@@ -5,8 +5,8 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <meta name="theme-color" content="#38bdf8" />
-  <meta name="description" content="Game Ular Tangga 3D berbahasa Indonesia untuk 2-5 pemain dengan karakter chibi lucu, 4 tema dunia 3D, dan efek seru!" />
-  <title>Ular Tangga 3D 🎲🐍🪜</title>
+  <meta name="description" content="Game Ular Tangga 3D berbahasa Indonesia untuk 2-5 pemain dengan tema Arena Balap ala Pixar Cars, 10 karakter 3D lucu, 5 tema dunia, dan efek seru!" />
+  <title>Ular Tangga 3D 🎲🏎️🪜</title>
 
   <!-- Ikon & Persiapan PWA untuk GitHub Pages -->
   <link rel="icon" type="image/png" href="./icon.png" />
@@ -197,11 +197,11 @@
       <!-- Kartu Giliran Aktif -->
       <div id="hud-turn-card" class="pointer-events-auto bg-gradient-to-r from-amber-50 via-white to-sky-50 backdrop-blur-md rounded-3xl border-4 border-amber-300 shadow-xl px-3.5 py-2.5 sm:px-4 sm:py-3 flex items-center gap-3 max-w-[62vw] sm:max-w-sm">
         <div id="hud-turn-avatar" class="w-11 h-11 sm:w-12 sm:h-12 rounded-2xl flex items-center justify-center text-2xl sm:text-3xl shadow-md border-2 border-white shrink-0">
-          🐱
+          🏎️
         </div>
         <div class="min-w-0">
           <div class="text-[11px] sm:text-xs font-black uppercase tracking-wider text-orange-500">✨ Giliran Sekarang</div>
-          <div id="hud-turn-name" class="font-display text-base sm:text-xl font-bold text-indigo-900 truncate">Kiko</div>
+          <div id="hud-turn-name" class="font-display text-base sm:text-xl font-bold text-indigo-900 truncate">Kilat</div>
           <div id="hud-turn-status" class="text-xs font-extrabold text-sky-600 truncate">Tekan Lempar Dadu!</div>
         </div>
       </div>
@@ -258,17 +258,17 @@
   <div id="setup-modal" class="fixed inset-0 z-40 flex items-center justify-center p-2.5 sm:p-4 bg-sky-500/25 backdrop-blur-[2px]">
     <div class="bg-gradient-to-b from-amber-50 via-white to-sky-50 w-full max-w-2xl max-h-[95vh] rounded-[2rem] border-4 border-amber-300 shadow-2xl flex flex-col overflow-hidden">
       <!-- Header Modal Pelangi Cerah -->
-      <div class="bg-gradient-to-r from-amber-400 via-pink-500 to-sky-500 px-5 py-4 text-center text-white relative">
-        <h1 class="font-display text-2xl sm:text-4xl font-bold drop-shadow-md tracking-wide">✨🎲 Ular Tangga 3D 🪜✨</h1>
-        <p class="text-xs sm:text-sm font-extrabold text-white/95 mt-0.5 drop-shadow-sm">Pilih tema dunia seru, tulis namamu, dan main bergantian 2–5 orang!</p>
+      <div class="bg-gradient-to-r from-red-500 via-amber-400 to-sky-500 px-5 py-4 text-center text-white relative">
+        <h1 class="font-display text-2xl sm:text-4xl font-bold drop-shadow-md tracking-wide">🏎️🎲 Ular Tangga 3D 🪜✨</h1>
+        <p class="text-xs sm:text-sm font-extrabold text-white/95 mt-0.5 drop-shadow-sm">Pilih Arena Balap atau tema dunia seru, tulis namamu, dan main 2–5 orang!</p>
       </div>
 
       <!-- Isi Modal -->
       <div class="p-4 sm:p-5 overflow-y-auto custom-scroll space-y-4">
-        <!-- 1. Pilih Tema Dunia -->
+        <!-- 1. Pilih Tema Dunia (5 Tema) -->
         <div>
           <label class="block text-sm font-black text-indigo-900 mb-2">🌍 Pilih Tema Dunia 3D:</label>
-          <div id="theme-selector" class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+          <div id="theme-selector" class="grid grid-cols-2 sm:grid-cols-5 gap-2">
             <!-- Diisi dinamis -->
           </div>
         </div>
@@ -281,11 +281,18 @@
           </div>
         </div>
 
-        <!-- 3. Nama Sendiri & Karakter Chibi -->
+        <!-- 3. Nama Sendiri & Karakter (Mobil Balap / Hewan Chibi) -->
         <div>
-          <div class="flex items-center justify-between mb-2">
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
             <label class="text-sm font-black text-indigo-900">✏️ Tulis Nama & Pilih Karakter:</label>
-            <span class="text-xs font-extrabold text-pink-600 bg-pink-100 px-2.5 py-0.5 rounded-full">Tap ikon untuk ganti!</span>
+            <div class="flex items-center gap-1.5">
+              <button id="btn-preset-cars" type="button" class="btn-juicy bg-gradient-to-r from-red-500 to-orange-500 text-white text-[11px] font-black px-2.5 py-1 rounded-full border-2 border-white">
+                🏎️ Mobil Balap
+              </button>
+              <button id="btn-preset-animals" type="button" class="btn-juicy bg-gradient-to-r from-emerald-400 to-teal-500 text-white text-[11px] font-black px-2.5 py-1 rounded-full border-2 border-white">
+                🐾 Hewan Chibi
+              </button>
+            </div>
           </div>
           <div id="player-inputs-container" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
             <!-- Diisi dinamis -->
@@ -306,11 +313,11 @@
       <div class="text-6xl animate-bounce">🏆</div>
       <h2 class="font-display text-3xl sm:text-4xl font-bold text-orange-500 drop-shadow-sm">HOREEE! MENANG!</h2>
       <div id="win-avatar" class="w-20 h-20 mx-auto rounded-3xl flex items-center justify-center text-5xl border-4 border-white shadow-lg">
-        🐱
+        🏎️
       </div>
       <div>
-        <div id="win-name" class="font-display text-2xl font-bold text-indigo-900">Kiko</div>
-        <div id="win-char-name" class="text-sm font-extrabold text-pink-600">Kucing Oren</div>
+        <div id="win-name" class="font-display text-2xl font-bold text-indigo-900">Kilat</div>
+        <div id="win-char-name" class="text-sm font-extrabold text-pink-600">Mobil Balap Merah</div>
         <p class="text-sm font-extrabold text-slate-600 mt-2">Berhasil mencapai Kotak 100 dan meraih Piala Emas! 🎉✨</p>
       </div>
       <div class="pt-2 flex gap-2.5">
@@ -332,7 +339,7 @@
       window.addEventListener('load', () => {
         let refreshing = false;
 
-        // Otomatis muat ulang sekali saja jika ada Service Worker versi baru yang aktif
+        // Otomatis muat ulang sekali jika ada versi baru yang aktif
         navigator.serviceWorker.addEventListener('controllerchange', () => {
           if (!refreshing) {
             refreshing = true;
@@ -344,24 +351,56 @@
           .register('./sw.js', { updateViaCache: 'none' })
           .then((reg) => {
             // Langsung cek pembaruan setiap game dibuka
-            reg.update().catch(() => {});
+            reg.update();
           })
           .catch(() => {});
       });
     }
 
     // =========================================================================
-    // 2. DATA KARAKTER CHIBI, 4 TEMA DUNIA, TANGGA, & ULAR
+    // 2. DATA 10 KARAKTER (5 MOBIL PIXAR CARS + 5 HEWAN CHIBI), 5 TEMA, TANGGA, ULAR
     // =========================================================================
     const CHARACTERS = [
-      { id: 'kiko', defaultName: 'Kiko', label: 'Kucing Oren', emoji: '🐱', color: '#fb923c', hex: 0xfb923c, bg: 'bg-orange-200', cardClass: 'bg-orange-50 border-orange-300', turnBorder: 'border-orange-400' },
-      { id: 'bobi', defaultName: 'Bobi', label: 'Beruang Madu', emoji: '🐻', color: '#d97706', hex: 0xd97706, bg: 'bg-amber-200', cardClass: 'bg-amber-50 border-amber-300', turnBorder: 'border-amber-400' },
-      { id: 'lulu', defaultName: 'Lulu', label: 'Kelinci Pink', emoji: '🐰', color: '#f472b6', hex: 0xf472b6, bg: 'bg-pink-200', cardClass: 'bg-pink-50 border-pink-300', turnBorder: 'border-pink-400' },
-      { id: 'dodo', defaultName: 'Dodo', label: 'Dino Hijau', emoji: '🦖', color: '#22c55e', hex: 0x22c55e, bg: 'bg-emerald-200', cardClass: 'bg-emerald-50 border-emerald-300', turnBorder: 'border-emerald-400' },
-      { id: 'pipo', defaultName: 'Pipo', label: 'Penguin Biru', emoji: '🐧', color: '#0ea5e9', hex: 0x0ea5e9, bg: 'bg-sky-200', cardClass: 'bg-sky-50 border-sky-300', turnBorder: 'border-sky-400' }
+      // 5 Karakter Mobil 3D Lucu ala Pixar Cars (Default 5 Pemain)
+      { id: 'kilat', isCar: true, defaultName: 'Kilat', label: 'Mobil Balap Merah', emoji: '🏎️', color: '#ef4444', hex: 0xef4444, bg: 'bg-red-200', cardClass: 'bg-red-50 border-red-300', turnBorder: 'border-red-400' },
+      { id: 'trukto', isCar: true, defaultName: 'Trukto', label: 'Truk Derek Ceria', emoji: '🛻', color: '#b45309', hex: 0xb45309, bg: 'bg-amber-200', cardClass: 'bg-amber-50 border-amber-300', turnBorder: 'border-amber-500' },
+      { id: 'biru', isCar: true, defaultName: 'Biru', label: 'Mobil Sport Biru', emoji: '🚙', color: '#0ea5e9', hex: 0x0ea5e9, bg: 'bg-sky-200', cardClass: 'bg-sky-50 border-sky-300', turnBorder: 'border-sky-400' },
+      { id: 'kuning', isCar: true, defaultName: 'Kuning', label: 'Mobil Turbo Kuning', emoji: '🚕', color: '#eab308', hex: 0xeab308, bg: 'bg-yellow-200', cardClass: 'bg-yellow-50 border-yellow-300', turnBorder: 'border-yellow-400' },
+      { id: 'siren', isCar: true, defaultName: 'Siren', label: 'Mobil Polisi Lucu', emoji: '🚓', color: '#1e293b', hex: 0x1e293b, bg: 'bg-slate-200', cardClass: 'bg-slate-100 border-slate-400', turnBorder: 'border-blue-500' },
+      // 5 Karakter Hewan Chibi Lucu
+      { id: 'kiko', isCar: false, defaultName: 'Kiko', label: 'Kucing Oren', emoji: '🐱', color: '#fb923c', hex: 0xfb923c, bg: 'bg-orange-200', cardClass: 'bg-orange-50 border-orange-300', turnBorder: 'border-orange-400' },
+      { id: 'bobi', isCar: false, defaultName: 'Bobi', label: 'Beruang Madu', emoji: '🐻', color: '#d97706', hex: 0xd97706, bg: 'bg-amber-200', cardClass: 'bg-amber-50 border-amber-300', turnBorder: 'border-amber-400' },
+      { id: 'lulu', isCar: false, defaultName: 'Lulu', label: 'Kelinci Pink', emoji: '🐰', color: '#f472b6', hex: 0xf472b6, bg: 'bg-pink-200', cardClass: 'bg-pink-50 border-pink-300', turnBorder: 'border-pink-400' },
+      { id: 'dodo', isCar: false, defaultName: 'Dodo', label: 'Dino Hijau', emoji: '🦖', color: '#22c55e', hex: 0x22c55e, bg: 'bg-emerald-200', cardClass: 'bg-emerald-50 border-emerald-300', turnBorder: 'border-emerald-400' },
+      { id: 'pipo', isCar: false, defaultName: 'Pipo', label: 'Penguin Biru', emoji: '🐧', color: '#0ea5e9', hex: 0x0ea5e9, bg: 'bg-sky-200', cardClass: 'bg-sky-50 border-sky-300', turnBorder: 'border-sky-400' }
     ];
 
+    const DEFAULT_NAMES_SET = new Set(CHARACTERS.map(c => c.defaultName));
+
     const THEMES = {
+      balap: {
+        id: 'balap',
+        name: 'Arena Balap',
+        icon: '🏎️',
+        cardBg: 'from-red-500 via-orange-500 to-amber-400 text-white',
+        skyHex: 0x38bdf8,
+        fogHex: 0x7dd3fc,
+        islandHex: 0xd97706,
+        dirtHex: 0x9a3412,
+        frameHex: 0xef4444,
+        tilePalette: ['#334155', '#475569'],
+        tileText: '#ffffff',
+        ladderRail: 0xef4444,
+        ladderRung: 0xfacc15,
+        snakePalettes: [
+          ['#ef4444', '#ffffff'], ['#facc15', '#0f172a'], ['#38bdf8', '#ffffff'],
+          ['#f97316', '#0f172a'], ['#22c55e', '#ffffff'], ['#ec4899', '#facc15'], ['#a855f7', '#ffffff']
+        ],
+        ambientColor: 0xfffbeb,
+        ambientGround: 0xd97706,
+        dirColor: 0xfff7ed,
+        dirIntensity: 0.78
+      },
       taman: {
         id: 'taman',
         name: 'Taman Ceria',
@@ -456,7 +495,7 @@
       }
     };
 
-    const THEME_ORDER = ['taman', 'permen', 'salju', 'angkasa'];
+    const THEME_ORDER = ['balap', 'taman', 'permen', 'salju', 'angkasa'];
 
     // 7 Tangga 3D
     const LADDERS = [
@@ -484,7 +523,7 @@
     const SNAKE_MAP = Object.fromEntries(SNAKES.map(s => [s.start, s]));
 
     // =========================================================================
-    // 3. AUDIO PROSEDURAL (WEB AUDIO API)
+    // 3. AUDIO PROSEDURAL (WEB AUDIO API DENGAN TRY/CATCH AMAN DI HP)
     // =========================================================================
     class SoundFX {
       constructor() {
@@ -493,36 +532,40 @@
       }
 
       init() {
-        if (!this.ctx) {
-          const AudioCtx = window.AudioContext || window.webkitAudioContext;
-          if (AudioCtx) this.ctx = new AudioCtx();
-        }
-        if (this.ctx && this.ctx.state === 'suspended') {
-          this.ctx.resume();
-        }
+        try {
+          if (!this.ctx) {
+            const AudioCtx = window.AudioContext || window.webkitAudioContext;
+            if (AudioCtx) this.ctx = new AudioCtx();
+          }
+          if (this.ctx && this.ctx.state === 'suspended') {
+            this.ctx.resume().catch(() => {});
+          }
+        } catch (e) {}
       }
 
       playTone(freq, duration, type = 'sine', volume = 0.14, slideTo = null, delay = 0) {
         if (this.muted) return;
-        this.init();
-        if (!this.ctx) return;
+        try {
+          this.init();
+          if (!this.ctx) return;
 
-        const now = this.ctx.currentTime + delay;
-        const osc = this.ctx.createOscillator();
-        const gain = this.ctx.createGain();
-        osc.type = type;
-        osc.frequency.setValueAtTime(freq, now);
-        if (slideTo) {
-          osc.frequency.exponentialRampToValueAtTime(slideTo, now + duration);
-        }
-        gain.gain.setValueAtTime(0.001, now);
-        gain.gain.linearRampToValueAtTime(volume, now + 0.02);
-        gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+          const now = this.ctx.currentTime + delay;
+          const osc = this.ctx.createOscillator();
+          const gain = this.ctx.createGain();
+          osc.type = type;
+          osc.frequency.setValueAtTime(freq, now);
+          if (slideTo) {
+            osc.frequency.exponentialRampToValueAtTime(slideTo, now + duration);
+          }
+          gain.gain.setValueAtTime(0.001, now);
+          gain.gain.linearRampToValueAtTime(volume, now + 0.02);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
 
-        osc.connect(gain);
-        gain.connect(this.ctx.destination);
-        osc.start(now);
-        osc.stop(now + duration + 0.02);
+          osc.connect(gain);
+          gain.connect(this.ctx.destination);
+          osc.start(now);
+          osc.stop(now + duration + 0.02);
+        } catch (e) {}
       }
 
       playClick() {
@@ -553,7 +596,6 @@
       }
 
       playSnakeDown() {
-        // Efek peluit meluncur (slide whistle) + boing lucu
         this.playTone(980, 0.85, 'sine', 0.18, 175, 0);
         this.playTone(200, 0.22, 'triangle', 0.18, 440, 0.82);
       }
@@ -579,7 +621,6 @@
     const TILE_SIZE = 1.6;
     const BOARD_SIZE = TILE_SIZE * 10;
 
-    // Grup dinamis agar bisa ganti tema kapan saja dengan bersih
     let worldGroup = new THREE.Group();
     let boardGroup = new THREE.Group();
     let laddersGroup = new THREE.Group();
@@ -587,17 +628,17 @@
 
     let diceMesh;
     let trophyGroup;
-    let floatingObjects = []; // awan, planet, roket
+    let floatingObjects = [];
     let snowParticles = null;
     let snakeCurves = {};
     let ladderPaths = {};
     let particles = [];
     let confettiPieces = [];
 
-    // State permainan
-    let currentThemeId = 'taman';
+    // State permainan (Default Tema: Arena Balap, Default 5 Mobil Balap)
+    let currentThemeId = 'balap';
     let setupPlayerCount = 5;
-    let setupPlayersConfig = CHARACTERS.map((c, idx) => ({
+    let setupPlayersConfig = CHARACTERS.slice(0, 5).map((c, idx) => ({
       name: c.defaultName,
       charIndex: idx
     }));
@@ -641,13 +682,12 @@
 
     function clearGroup(group) {
       while (group.children.length > 0) {
-        const obj = group.children[0];
-        group.remove(obj);
+        group.remove(group.children[0]);
       }
     }
 
     // =========================================================================
-    // 6. INISIALISASI SCENE 3D & PEMBANGUNAN TEMA
+    // 6. INISIALISASI SCENE 3D & PEMBANGUNAN 5 TEMA DUNIA
     // =========================================================================
     function initThree() {
       const container = document.getElementById('canvas-container');
@@ -674,7 +714,7 @@
       controls.target.set(0, 0, 0);
       controls.addEventListener('start', () => { isCameraLerping = false; });
 
-      // Pencahayaan seimbang agar warna tetap cerah segar tanpa overexposed
+      // Pencahayaan seimbang (cerah segar tanpa silau)
       ambientLight = new THREE.AmbientLight(0xffffff, 0.22);
       scene.add(ambientLight);
 
@@ -682,7 +722,7 @@
       hemiLight.position.set(0, 25, 0);
       scene.add(hemiLight);
 
-      dirLight = new THREE.DirectionalLight(0xfffbeb, 0.75);
+      dirLight = new THREE.DirectionalLight(0xfffbeb, 0.78);
       dirLight.position.set(12, 22, 14);
       dirLight.castShadow = true;
       dirLight.shadow.mapSize.width = 2048;
@@ -697,7 +737,6 @@
       dirLight.shadow.bias = -0.0005;
       scene.add(dirLight);
 
-      // Lampu fill lembut dari sisi berlawanan agar bayangan tidak terlalu gelap
       const fillLight = new THREE.DirectionalLight(0xe0f2fe, 0.18);
       fillLight.position.set(-12, 14, -10);
       scene.add(fillLight);
@@ -733,32 +772,67 @@
       buildSnakes(theme);
     }
 
-    // Dekorasi 3D sesuai 4 Tema
+    // Helper Tekstur Kerb Balap Merah-Putih & Bendera Kotak-Kotak
+    function createKerbTexture(repeats = 14) {
+      const canvas = document.createElement('canvas');
+      canvas.width = 256;
+      canvas.height = 32;
+      const ctx = canvas.getContext('2d');
+      for (let i = 0; i < 8; i++) {
+        ctx.fillStyle = i % 2 === 0 ? '#ef4444' : '#ffffff';
+        ctx.fillRect(i * 32, 0, 32, 32);
+      }
+      const tex = new THREE.CanvasTexture(canvas);
+      tex.wrapS = THREE.RepeatWrapping;
+      tex.wrapT = THREE.RepeatWrapping;
+      tex.repeat.set(repeats, 1);
+      return tex;
+    }
+
+    function createCheckeredTexture(cols = 8, rows = 2) {
+      const canvas = document.createElement('canvas');
+      canvas.width = 256;
+      canvas.height = 64;
+      const ctx = canvas.getContext('2d');
+      const cw = canvas.width / cols;
+      const ch = canvas.height / rows;
+      for (let r = 0; r < rows; r++) {
+        for (let c = 0; c < cols; c++) {
+          ctx.fillStyle = (r + c) % 2 === 0 ? '#0f172a' : '#ffffff';
+          ctx.fillRect(c * cw, r * ch, cw, ch);
+        }
+      }
+      return new THREE.CanvasTexture(canvas);
+    }
+
     function buildEnvironment(theme) {
       clearGroup(worldGroup);
       floatingObjects = [];
       snowParticles = null;
 
-      // Pulau dasar cerah
+      // Pulau dasar
       const island = new THREE.Mesh(
-        new THREE.CylinderGeometry(14.5, 13.2, 1.4, 36),
-        new THREE.MeshStandardMaterial({ color: theme.islandHex, roughness: 0.48 })
+        new THREE.CylinderGeometry(14.8, 13.4, 1.4, 36),
+        new THREE.MeshStandardMaterial({ color: theme.islandHex, roughness: 0.5 })
       );
       island.position.y = -0.75;
       island.receiveShadow = true;
       worldGroup.add(island);
 
       const dirt = new THREE.Mesh(
-        new THREE.CylinderGeometry(13.1, 9.5, 1.8, 28),
-        new THREE.MeshStandardMaterial({ color: theme.dirtHex, roughness: 0.65 })
+        new THREE.CylinderGeometry(13.3, 9.6, 1.8, 28),
+        new THREE.MeshStandardMaterial({ color: theme.dirtHex, roughness: 0.7 })
       );
       dirt.position.y = -2.3;
       worldGroup.add(dirt);
 
-      // Bingkai papan glossy
+      // Bingkai papan (kerb balap merah-putih untuk Arena Balap)
+      const frameMat = theme.id === 'balap'
+        ? new THREE.MeshStandardMaterial({ map: createKerbTexture(14), roughness: 0.35 })
+        : new THREE.MeshStandardMaterial({ color: theme.frameHex, roughness: 0.3 });
       const frame = new THREE.Mesh(
         new THREE.BoxGeometry(BOARD_SIZE + 0.95, 0.56, BOARD_SIZE + 0.95),
-        new THREE.MeshStandardMaterial({ color: theme.frameHex, roughness: 0.3 })
+        frameMat
       );
       frame.position.y = -0.06;
       frame.receiveShadow = true;
@@ -770,8 +844,140 @@
         [-9.8, 9.6], [10.2, 9.5], [-3.5, -10.8], [4.2, -10.6]
       ];
 
-      if (theme.id === 'taman') {
-        // Pohon lucu, jamur merah-putih, dan bunga
+      if (theme.id === 'balap') {
+        // 1. Rumput hijau pinggir sirkuit + Lintasan aspal oval/melingkar + kerb luar
+        const grassRing = new THREE.Mesh(
+          new THREE.RingGeometry(10.6, 11.45, 48),
+          new THREE.MeshStandardMaterial({ color: 0x22c55e, roughness: 0.75, side: THREE.DoubleSide })
+        );
+        grassRing.rotation.x = -Math.PI / 2;
+        grassRing.position.y = -0.03;
+        grassRing.receiveShadow = true;
+        worldGroup.add(grassRing);
+
+        const trackRing = new THREE.Mesh(
+          new THREE.RingGeometry(11.45, 13.75, 48),
+          new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.72, side: THREE.DoubleSide })
+        );
+        trackRing.rotation.x = -Math.PI / 2;
+        trackRing.position.y = -0.02;
+        trackRing.receiveShadow = true;
+        worldGroup.add(trackRing);
+
+        const kerbOuter = new THREE.Mesh(
+          new THREE.RingGeometry(13.75, 14.3, 48),
+          new THREE.MeshStandardMaterial({ map: createKerbTexture(24), roughness: 0.4, side: THREE.DoubleSide })
+        );
+        kerbOuter.rotation.x = -Math.PI / 2;
+        kerbOuter.position.y = -0.01;
+        worldGroup.add(kerbOuter);
+
+        // 2. Bukit batu merah gurun khas Radiator Springs (Mesa Rocks)
+        const mesaMat1 = new THREE.MeshStandardMaterial({ color: 0xc2410c, roughness: 0.85 });
+        const mesaMat2 = new THREE.MeshStandardMaterial({ color: 0xea580c, roughness: 0.8 });
+        [[-11.0, -10.2, 1.2], [11.0, -10.0, 1.05], [0, -12.4, 1.35]].forEach(([mx, mz, sc]) => {
+          const mesa = new THREE.Group();
+          const b1 = new THREE.Mesh(new THREE.CylinderGeometry(1.4 * sc, 2.1 * sc, 1.6 * sc, 7), mesaMat1);
+          b1.position.y = 0.8 * sc;
+          b1.castShadow = true;
+          const b2 = new THREE.Mesh(new THREE.CylinderGeometry(0.95 * sc, 1.35 * sc, 1.3 * sc, 7), mesaMat2);
+          b2.position.y = 2.05 * sc;
+          b2.castShadow = true;
+          mesa.add(b1, b2);
+          mesa.position.set(mx, -0.05, mz);
+          worldGroup.add(mesa);
+        });
+
+        // 3. Gerbang Start/Finish 3D melengkung dengan spanduk kotak-kotak & lampu start merah-kuning-hijau
+        const pos100 = getTilePosition(100);
+        const arch = new THREE.Group();
+        const poleMat = new THREE.MeshStandardMaterial({ color: 0xef4444, roughness: 0.3 });
+        const poleL = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.09, 2.3, 12), poleMat);
+        poleL.position.set(-0.95, 1.15, -0.78);
+        const poleR = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.09, 2.3, 12), poleMat);
+        poleR.position.set(0.95, 1.15, -0.78);
+        const banner = new THREE.Mesh(
+          new THREE.BoxGeometry(2.1, 0.48, 0.16),
+          new THREE.MeshStandardMaterial({ map: createCheckeredTexture(8, 2), roughness: 0.35 })
+        );
+        banner.position.set(0, 2.25, -0.78);
+        banner.castShadow = true;
+
+        // Lampu Start Merah-Kuning-Hijau di atas gerbang
+        const lightBox = new THREE.Mesh(
+          new THREE.BoxGeometry(0.95, 0.28, 0.2),
+          new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.5 })
+        );
+        lightBox.position.set(0, 2.66, -0.78);
+        const lampColors = [0xef4444, 0xfacc15, 0x22c55e];
+        lampColors.forEach((col, i) => {
+          const lamp = new THREE.Mesh(
+            new THREE.SphereGeometry(0.085, 12, 12),
+            new THREE.MeshBasicMaterial({ color: col })
+          );
+          lamp.position.set((i - 1) * 0.28, 2.66, -0.66);
+          arch.add(lamp);
+        });
+
+        arch.add(poleL, poleR, banner, lightBox);
+        arch.position.set(pos100.x, 0.2, pos100.z);
+        worldGroup.add(arch);
+
+        // 4. Tumpukan ban balap hitam & merah-putih di sudut-sudut arena
+        const tireBlack = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.7 });
+        const tireRed = new THREE.MeshStandardMaterial({ color: 0xef4444, roughness: 0.45 });
+        const tireWhite = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.45 });
+        [[-9.5, 2.0], [-9.5, -2.8], [9.5, 2.0], [9.5, -2.8], [-9.4, 7.6], [9.4, 7.6]].forEach(([tx, tz], idx) => {
+          const stack = new THREE.Group();
+          for (let h = 0; h < 3; h++) {
+            const mat = h === 1 ? (idx % 2 === 0 ? tireRed : tireWhite) : tireBlack;
+            const tire = new THREE.Mesh(new THREE.TorusGeometry(0.36, 0.14, 10, 18), mat);
+            tire.rotation.x = Math.PI / 2;
+            tire.position.y = 0.15 + h * 0.25;
+            tire.castShadow = true;
+            stack.add(tire);
+          }
+          stack.position.set(tx, -0.02, tz);
+          worldGroup.add(stack);
+        });
+
+        // 5. Kerucut lalu lintas (traffic cones) oranye-putih & bendera kotak-kotak
+        const coneOrange = new THREE.MeshStandardMaterial({ color: 0xf97316, roughness: 0.4 });
+        const coneWhite = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.4 });
+        [[-9.3, 5.0], [9.3, 5.0], [-5.2, -9.4], [5.2, -9.4]].forEach(([cx, cz]) => {
+          const cone = new THREE.Group();
+          const base = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.08, 0.42), coneOrange);
+          base.position.y = 0.04;
+          const body = new THREE.Mesh(new THREE.ConeGeometry(0.18, 0.55, 12), coneOrange);
+          body.position.y = 0.34;
+          const stripe = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.12, 0.12, 12), coneWhite);
+          stripe.position.y = 0.38;
+          cone.add(base, body, stripe);
+          cone.position.set(cx, -0.02, cz);
+          worldGroup.add(cone);
+        });
+
+        // Tiang Lampu Sorot Sirkuit & Bendera Kotak-Kotak
+        const metalMat = new THREE.MeshStandardMaterial({ color: 0x94a3b8, metalness: 0.5, roughness: 0.35 });
+        const checkMat = new THREE.MeshStandardMaterial({ map: createCheckeredTexture(4, 2), side: THREE.DoubleSide });
+        [[-9.8, -8.8], [9.8, -8.8], [-9.8, 9.2], [9.8, 9.2]].forEach(([lx, lz]) => {
+          const lampPost = new THREE.Group();
+          const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.09, 3.6, 10), metalMat);
+          pole.position.y = 1.8;
+          const head = new THREE.Mesh(new THREE.BoxGeometry(0.75, 0.3, 0.25), new THREE.MeshStandardMaterial({ color: 0x334155 }));
+          head.position.set(0, 3.6, 0);
+          const glow = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.18, 0.05), new THREE.MeshBasicMaterial({ color: 0xfef9c3 }));
+          glow.position.set(0, 3.6, 0.13);
+          const flag = new THREE.Mesh(new THREE.PlaneGeometry(0.8, 0.45), checkMat);
+          flag.position.set(0.45, 2.75, 0);
+          lampPost.add(pole, head, glow, flag);
+          lampPost.position.set(lx, -0.02, lz);
+          lampPost.lookAt(0, 0, 0);
+          worldGroup.add(lampPost);
+        });
+
+        addClouds(0xffffff);
+      } else if (theme.id === 'taman') {
         spots.forEach(([tx, tz], idx) => {
           const tree = new THREE.Group();
           const trunk = new THREE.Mesh(
@@ -793,7 +999,6 @@
           tree.position.set(tx, -0.05, tz);
           worldGroup.add(tree);
 
-          // Jamur merah-putih mungil di dekat pohon
           const mush = new THREE.Group();
           const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.16, 0.35, 10), new THREE.MeshStandardMaterial({ color: 0xfef3c7 }));
           stem.position.y = 0.18;
@@ -805,7 +1010,6 @@
         });
         addClouds(0xffffff);
       } else if (theme.id === 'permen') {
-        // Lolipop 3D besar & awan kapas pink
         const lolliColors = [0xf43f5e, 0x38bdf8, 0xa855f7, 0xfacc15, 0x34d399];
         spots.forEach(([tx, tz], idx) => {
           const lolli = new THREE.Group();
@@ -834,7 +1038,6 @@
         });
         addClouds(0xfff1f2);
       } else if (theme.id === 'salju') {
-        // Pohon cemara bersalju & boneka salju 3D imut
         spots.forEach(([tx, tz], idx) => {
           if (idx % 2 === 0) {
             const pine = new THREE.Group();
@@ -848,7 +1051,6 @@
             pine.position.set(tx, -0.05, tz);
             worldGroup.add(pine);
           } else {
-            // Boneka Salju Imut
             const sm = new THREE.Group();
             const whiteMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.6 });
             const b1 = new THREE.Mesh(new THREE.SphereGeometry(0.65, 16, 16), whiteMat);
@@ -869,7 +1071,6 @@
         addClouds(0xffffff);
         addSnowParticles();
       } else if (theme.id === 'angkasa') {
-        // Bintang berkilau + Planet bercincin melayang
         const starGeo = new THREE.BufferGeometry();
         const starVerts = [];
         for (let i = 0; i < 400; i++) {
@@ -933,13 +1134,76 @@
     }
 
     // =========================================================================
-    // 7. PAPAN 10x10 CERAH & GLOSSY SESUAI TEMA
+    // 7. PAPAN 10x10 (JALAN RAYA ARENA BALAP & 4 TEMA LAINNYA)
     // =========================================================================
     function createTileTexture(num, theme) {
       const canvas = document.createElement('canvas');
       canvas.width = 256;
       canvas.height = 256;
       const ctx = canvas.getContext('2d');
+
+      if (theme.id === 'balap') {
+        if (num === 1 || num === 100) {
+          // Kotak 1: Kotak-kotak Hijau-Putih START | Kotak 100: Kotak-kotak Hitam-Putih FINISH!
+          const sq = 32;
+          for (let r = 0; r < 8; r++) {
+            for (let c = 0; c < 8; c++) {
+              ctx.fillStyle = (r + c) % 2 === 0 ? (num === 1 ? '#16a34a' : '#0f172a') : '#ffffff';
+              ctx.fillRect(c * sq, r * sq, sq, sq);
+            }
+          }
+          ctx.fillStyle = num === 100 ? 'rgba(250, 204, 21, 0.92)' : 'rgba(34, 197, 94, 0.92)';
+          ctx.fillRect(22, 54, 212, 152);
+          ctx.strokeStyle = '#ffffff';
+          ctx.lineWidth = 8;
+          ctx.strokeRect(22, 54, 212, 152);
+        } else {
+          // Permukaan aspal jalan raya balap berselang-seling
+          ctx.fillStyle = theme.tilePalette[(num - 1) % theme.tilePalette.length];
+          ctx.fillRect(0, 0, 256, 256);
+
+          // Garis tepi kuning jalan raya
+          ctx.fillStyle = '#facc15';
+          ctx.fillRect(0, 12, 256, 10);
+          ctx.fillRect(0, 234, 256, 10);
+
+          // Marka garis putus-putus putih di tengah jalan
+          ctx.fillStyle = 'rgba(255, 255, 255, 0.85)';
+          ctx.fillRect(18, 123, 46, 10);
+          ctx.fillRect(192, 123, 46, 10);
+
+          // Border tipis pembatas petak
+          ctx.strokeStyle = 'rgba(255, 255, 255, 0.28)';
+          ctx.lineWidth = 6;
+          ctx.strokeRect(3, 3, 250, 250);
+        }
+
+        // Nomor balap tegas
+        ctx.font = 'bold 96px Fredoka, Nunito, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillStyle = 'rgba(15, 23, 42, 0.55)';
+        ctx.fillText(String(num), 130, 124);
+        ctx.fillStyle = num === 100 ? '#78350f' : (num === 1 ? '#052e16' : (num % 2 === 0 ? '#fef08a' : '#ffffff'));
+        ctx.fillText(String(num), 128, 118);
+
+        ctx.font = 'bold 34px Nunito, sans-serif';
+        if (num === 1) {
+          ctx.fillStyle = '#052e16';
+          ctx.fillText('START', 128, 184);
+        } else if (num === 100) {
+          ctx.fillStyle = '#78350f';
+          ctx.fillText('FINISH!', 128, 184);
+        } else if (LADDER_MAP[num]) {
+          ctx.fillText('🪜', 206, 56);
+        } else if (SNAKE_MAP[num]) {
+          ctx.fillText('🐍', 206, 56);
+        }
+
+        const tex = new THREE.CanvasTexture(canvas);
+        tex.anisotropy = 4;
+        return tex;
+      }
 
       let bgColor = theme.tilePalette[(num - 1) % theme.tilePalette.length];
       if (num === 1) bgColor = '#4ade80';
@@ -948,19 +1212,16 @@
       ctx.fillStyle = bgColor;
       ctx.fillRect(0, 0, 256, 256);
 
-      // Efek kilau glossy halus di bagian atas petak (tidak silau)
       const gloss = ctx.createLinearGradient(0, 0, 0, 128);
       gloss.addColorStop(0, 'rgba(255, 255, 255, 0.16)');
       gloss.addColorStop(1, 'rgba(255, 255, 255, 0)');
       ctx.fillStyle = gloss;
       ctx.fillRect(14, 14, 228, 110);
 
-      // Border petak putih bersih cerah
       ctx.strokeStyle = theme.id === 'angkasa' ? 'rgba(165, 243, 252, 0.85)' : 'rgba(255, 255, 255, 0.96)';
       ctx.lineWidth = 16;
       ctx.strokeRect(8, 8, 240, 240);
 
-      // Angka petak tegas & jelas dengan highlight halus
       ctx.font = 'bold 96px Fredoka, Nunito, sans-serif';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
@@ -992,8 +1253,8 @@
       clearGroup(boardGroup);
       const tileGeo = new THREE.BoxGeometry(TILE_SIZE - 0.06, 0.3, TILE_SIZE - 0.06);
       const sideMat = new THREE.MeshStandardMaterial({
-        color: theme.id === 'angkasa' ? 0x312e81 : 0xffffff,
-        roughness: 0.32
+        color: theme.id === 'angkasa' ? 0x312e81 : (theme.id === 'balap' ? 0x1e293b : 0xffffff),
+        roughness: 0.35
       });
 
       for (let i = 1; i <= 100; i++) {
@@ -1001,7 +1262,7 @@
         const topTex = createTileTexture(i, theme);
         const topMat = new THREE.MeshStandardMaterial({
           map: topTex,
-          roughness: i === 100 ? 0.22 : 0.34,
+          roughness: i === 100 ? 0.22 : (theme.id === 'balap' ? 0.55 : 0.34),
           metalness: i === 100 ? 0.3 : 0.04
         });
 
@@ -1035,7 +1296,7 @@
     }
 
     // =========================================================================
-    // 8. TANGGA 3D RAPI & PRESISI (MATEMATIKA VEKTOR + CROSS PRODUCT)
+    // 8. TANGGA 3D RAPI & PRESISI
     // =========================================================================
     function buildLadders(theme) {
       clearGroup(laddersGroup);
@@ -1056,7 +1317,6 @@
       LADDERS.forEach(ladder => {
         const start = getTilePosition(ladder.start);
         const end = getTilePosition(ladder.end);
-        // Angkat sedikit rapi di atas permukaan papan agar bebas z-fighting
         start.y = 0.30;
         end.y = 0.36;
 
@@ -1065,8 +1325,6 @@
         const dir = new THREE.Vector3().subVectors(end, start);
         const length = dir.length();
         const dirNorm = dir.clone().normalize();
-
-        // Vektor tegak lurus di bidang horizontal menggunakan cross product
         const right = new THREE.Vector3().crossVectors(dirNorm, up).normalize();
         const halfWidth = 0.27;
 
@@ -1075,7 +1333,6 @@
         const rightStart = start.clone().addScaledVector(right, halfWidth);
         const rightEnd = end.clone().addScaledVector(right, halfWidth);
 
-        // Fungsi pembuat silinder presisi dari titik A ke B dengan ujung bulat (cap)
         function createCylinderBetween(pA, pB, radius, mat, withCaps = false) {
           const g = new THREE.Group();
           const v = new THREE.Vector3().subVectors(pB, pA);
@@ -1097,11 +1354,9 @@
           return g;
         }
 
-        // 2 Tiang samping paralel
         laddersGroup.add(createCylinderBetween(leftStart, leftEnd, 0.06, railMat, true));
         laddersGroup.add(createCylinderBetween(rightStart, rightEnd, 0.06, railMat, true));
 
-        // Anak tangga (rungs) rata & tegak lurus sempurna
         const rungCount = Math.max(4, Math.floor(length / 0.62));
         for (let i = 1; i < rungCount; i++) {
           const t = i / rungCount;
@@ -1113,7 +1368,7 @@
     }
 
     // =========================================================================
-    // 9. ULAR 3D HALUS MERUNCING & KEPALA IMUT (TIDAK ANEH)
+    // 9. ULAR 3D HALUS MERUNCING & KEPALA IMUT
     // =========================================================================
     function createSnakeStripeTexture(colorA, colorB) {
       const canvas = document.createElement('canvas');
@@ -1131,7 +1386,6 @@
       return tex;
     }
 
-    // Custom Tapered TubeGeometry agar tubuh ular meruncing mulus ke ujung ekor
     function createTaperedSnakeGeometry(curve, tubularSegments = 48, radialSegments = 14) {
       const frames = curve.computeFrenetFrames(tubularSegments, false);
       const positions = [];
@@ -1143,20 +1397,17 @@
         const pt = curve.getPointAt(u);
         const N = frames.normals[i];
         const B = frames.binormals[i];
-
-        // Radius tebal di leher/badan (0.19), meruncing mulus ke ujung ekor (0.04)
         const radius = 0.19 * (1 - u * 0.78) + Math.sin(u * Math.PI) * 0.025;
 
         for (let j = 0; j <= radialSegments; j++) {
           const v = (j / radialSegments) * Math.PI * 2;
           const sin = Math.sin(v);
           const cos = -Math.cos(v);
-
-          const vx = pt.x + radius * (cos * N.x + sin * B.x);
-          const vy = pt.y + radius * (cos * N.y + sin * B.y);
-          const vz = pt.z + radius * (cos * N.z + sin * B.z);
-
-          positions.push(vx, vy, vz);
+          positions.push(
+            pt.x + radius * (cos * N.x + sin * B.x),
+            pt.y + radius * (cos * N.y + sin * B.y),
+            pt.z + radius * (cos * N.z + sin * B.z)
+          );
           uvs.push(u * 4, j / radialSegments);
         }
       }
@@ -1210,7 +1461,6 @@
         const curve = new THREE.CatmullRomCurve3(points);
         snakeCurves[snake.start] = curve;
 
-        // Tubuh ular meruncing halus & mengkilap seperti mainan
         const bodyGeo = createTaperedSnakeGeometry(curve, 48, 14);
         const bodyMat = new THREE.MeshStandardMaterial({
           map: createSnakeStripeTexture(colorA, colorB),
@@ -1220,7 +1470,6 @@
         bodyMesh.castShadow = true;
         snakesGroup.add(bodyMesh);
 
-        // Kepala Ular Imut di titik start menghadap arah alami (berlawanan tangent ekor)
         const tangent = curve.getTangentAt(0).normalize();
         const headGroup = new THREE.Group();
         headGroup.position.copy(start);
@@ -1236,7 +1485,6 @@
         headMesh.castShadow = true;
         headGroup.add(headMesh);
 
-        // Mata kartun besar lucu (putih + pupil hitam + kilau putih)
         const whiteMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
         const blackMat = new THREE.MeshBasicMaterial({ color: 0x0f172a });
         [-0.13, 0.13].forEach(ex => {
@@ -1249,7 +1497,6 @@
           headGroup.add(eye, pupil, glint);
         });
 
-        // Hidung mungil & lidah merah bercabang lucu
         const tongueMat = new THREE.MeshBasicMaterial({ color: 0xef4444 });
         const tongueBase = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.018, 0.2), tongueMat);
         tongueBase.position.set(0, -0.04, 0.36);
@@ -1323,11 +1570,209 @@
     }
 
     // =========================================================================
-    // 11. 5 KARAKTER PION 3D CHIBI / VINYL TOY LUCU & PROPORSIONAL
+    // 11. 10 KARAKTER 3D (5 MOBIL ALA PIXAR CARS + 5 HEWAN CHIBI LUCU)
     // =========================================================================
-    function createCuteCharacterMesh(charData) {
+    function createCuteCarMesh(charData) {
       const group = new THREE.Group();
 
+      const bodyMat = new THREE.MeshStandardMaterial({ color: charData.hex, roughness: 0.2, metalness: 0.16 });
+      const whiteMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.25 });
+      const darkMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.65 });
+      const silverMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, metalness: 0.5, roughness: 0.25 });
+      const yellowMat = new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.25 });
+      const goldMat = new THREE.MeshStandardMaterial({ color: 0xfacc15, metalness: 0.45, roughness: 0.22 });
+      const blueMat = new THREE.MeshStandardMaterial({ color: 0x2563eb, roughness: 0.25 });
+      const redMat = new THREE.MeshStandardMaterial({ color: 0xef4444, roughness: 0.25 });
+      const eyeMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.1 });
+
+      const isTruck = charData.id === 'trukto';
+      const isPolice = charData.id === 'siren';
+
+      // 1. Alas pion tipis berpinggiran emas
+      const pedestal = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.46, 0.5, 0.08, 24),
+        new THREE.MeshStandardMaterial({ color: charData.hex, roughness: 0.3 })
+      );
+      pedestal.position.y = 0.04;
+      pedestal.receiveShadow = true;
+      group.add(pedestal);
+
+      const rimGold = new THREE.Mesh(new THREE.TorusGeometry(0.48, 0.025, 10, 24), goldMat);
+      rimGold.rotation.x = Math.PI / 2;
+      rimGold.position.y = 0.075;
+      group.add(rimGold);
+
+      // 2. Bodi Bawah Mobil
+      const chassis = new THREE.Mesh(
+        new THREE.BoxGeometry(0.58, 0.24, isTruck ? 0.88 : 0.92),
+        bodyMat
+      );
+      chassis.position.y = 0.30;
+      chassis.castShadow = true;
+      group.add(chassis);
+
+      // Pintu putih samping untuk Mobil Polisi
+      if (isPolice) {
+        const whiteDoor = new THREE.Mesh(new THREE.BoxGeometry(0.60, 0.22, 0.42), whiteMat);
+        whiteDoor.position.set(0, 0.30, -0.02);
+        group.add(whiteDoor);
+      }
+
+      // Bumper depan membulat + senyum ceria
+      const frontBumper = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.095, 0.095, 0.58, 14),
+        isPolice ? silverMat : bodyMat
+      );
+      frontBumper.rotation.z = Math.PI / 2;
+      frontBumper.position.set(0, 0.25, 0.44);
+      group.add(frontBumper);
+
+      // Senyum ceria di bumper
+      const smile = new THREE.Mesh(
+        new THREE.TorusGeometry(0.10, 0.02, 8, 16, Math.PI),
+        whiteMat
+      );
+      smile.rotation.z = Math.PI;
+      smile.position.set(0, 0.26, 0.53);
+      group.add(smile);
+
+      // Gigi depan kecil lucu untuk Trukto (Truk Derek)
+      if (isTruck) {
+        [-0.032, 0.032].forEach(tx => {
+          const tooth = new THREE.Mesh(new THREE.BoxGeometry(0.048, 0.055, 0.03), whiteMat);
+          tooth.position.set(tx, 0.22, 0.54);
+          group.add(tooth);
+        });
+      }
+
+      // Lampu depan berkilau & lampu belakang merah
+      [-0.20, 0.20].forEach(lx => {
+        const hl = new THREE.Mesh(
+          new THREE.SphereGeometry(charData.id === 'biru' ? 0.07 : 0.06, 12, 12),
+          yellowMat
+        );
+        hl.scale.set(1, 0.85, 0.5);
+        hl.position.set(lx, 0.33, 0.47);
+        const tl = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.055, 0.04), redMat);
+        tl.position.set(lx, 0.33, -0.46);
+        group.add(hl, tl);
+      });
+
+      // 3. Kabin / Atap Mobil
+      const cabin = new THREE.Mesh(
+        new THREE.BoxGeometry(0.50, isTruck ? 0.32 : 0.23, isTruck ? 0.42 : 0.48),
+        isPolice ? whiteMat : bodyMat
+      );
+      cabin.position.set(0, isTruck ? 0.56 : 0.51, isTruck ? 0.12 : -0.04);
+      cabin.castShadow = true;
+      group.add(cabin);
+
+      // 4. Kaca Depan Putih berisi 2 MATA KARTUN BESAR + KILAU PUTIH ala Pixar Cars
+      const windshield = new THREE.Mesh(
+        new THREE.BoxGeometry(0.45, isTruck ? 0.21 : 0.17, 0.05),
+        whiteMat
+      );
+      windshield.position.set(0, isTruck ? 0.58 : 0.52, isTruck ? 0.34 : 0.21);
+      windshield.rotation.x = isTruck ? -0.14 : -0.30;
+      group.add(windshield);
+
+      [-0.11, 0.11].forEach(ex => {
+        const pupil = new THREE.Mesh(new THREE.SphereGeometry(0.056, 12, 12), eyeMat);
+        pupil.scale.set(1, 1, 0.45);
+        pupil.position.set(ex, isTruck ? 0.58 : 0.52, isTruck ? 0.37 : 0.24);
+        const glint = new THREE.Mesh(new THREE.SphereGeometry(0.02, 8, 8), whiteMat);
+        glint.position.set(ex + 0.02, isTruck ? 0.60 : 0.54, isTruck ? 0.39 : 0.26);
+        group.add(pupil, glint);
+      });
+
+      // 5. Empat Roda Hitam + Velg Berwarna
+      const wheelGeo = new THREE.CylinderGeometry(0.13, 0.13, 0.10, 16);
+      const rimGeo = new THREE.CylinderGeometry(0.072, 0.072, 0.11, 12);
+      const rimMat = charData.id === 'kilat' ? redMat : (charData.id === 'kuning' ? yellowMat : silverMat);
+      [[-0.29, 0.28], [0.29, 0.28], [-0.29, -0.28], [0.29, -0.28]].forEach(([wx, wz]) => {
+        const wheel = new THREE.Mesh(wheelGeo, darkMat);
+        wheel.rotation.z = Math.PI / 2;
+        wheel.position.set(wx, 0.20, wz);
+        wheel.castShadow = true;
+        const rim = new THREE.Mesh(rimGeo, rimMat);
+        rim.rotation.z = Math.PI / 2;
+        rim.position.set(wx, 0.20, wz);
+        group.add(wheel, rim);
+      });
+
+      // 6. Detail Khas Masing-Masing Mobil
+      if (charData.id === 'kilat') {
+        // Spoiler belakang merah + garis kilat kuning di samping
+        const spL = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.15, 0.06), redMat);
+        spL.position.set(-0.20, 0.48, -0.41);
+        const spR = spL.clone();
+        spR.position.x = 0.20;
+        const spWing = new THREE.Mesh(new THREE.BoxGeometry(0.60, 0.05, 0.15), redMat);
+        spWing.position.set(0, 0.57, -0.42);
+        group.add(spL, spR, spWing);
+
+        [-0.30, 0.30].forEach(sx => {
+          const bolt = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.075, 0.40), yellowMat);
+          bolt.position.set(sx, 0.31, 0);
+          bolt.rotation.x = 0.22;
+          group.add(bolt);
+        });
+      } else if (charData.id === 'trukto') {
+        // Derek / kait crane kecil di bak belakang
+        const boom = new THREE.Mesh(new THREE.CylinderGeometry(0.038, 0.038, 0.46, 10), darkMat);
+        boom.position.set(0, 0.55, -0.30);
+        boom.rotation.x = -0.58;
+        const hook = new THREE.Mesh(new THREE.TorusGeometry(0.06, 0.02, 8, 14, Math.PI * 1.4), yellowMat);
+        hook.position.set(0, 0.65, -0.47);
+        group.add(boom, hook);
+      } else if (charData.id === 'biru') {
+        // Spoiler kecil manis & bodi belakang sporty
+        const spWing = new THREE.Mesh(new THREE.BoxGeometry(0.52, 0.04, 0.10), bodyMat);
+        spWing.position.set(0, 0.48, -0.42);
+        group.add(spWing);
+      } else if (charData.id === 'kuning') {
+        // Garis balap sporty & spoiler belakang
+        const spWing = new THREE.Mesh(new THREE.BoxGeometry(0.58, 0.05, 0.13), darkMat);
+        spWing.position.set(0, 0.56, -0.42);
+        const spStand = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.13, 0.05), darkMat);
+        spStand.position.set(0, 0.48, -0.41);
+        const stripe = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.02, 0.34), darkMat);
+        stripe.position.set(0, 0.43, 0.30);
+        group.add(spWing, spStand, stripe);
+      } else if (charData.id === 'siren') {
+        // Lampu sirine merah-biru kecil di atas atap
+        const sirenBar = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.05, 0.09), darkMat);
+        sirenBar.position.set(0, 0.65, -0.02);
+        const lightRed = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.08, 0.09), new THREE.MeshBasicMaterial({ color: 0xef4444 }));
+        lightRed.position.set(-0.08, 0.69, -0.02);
+        const lightBlue = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.08, 0.09), new THREE.MeshBasicMaterial({ color: 0x3b82f6 }));
+        lightBlue.position.set(0.08, 0.69, -0.02);
+        group.add(sirenBar, lightRed, lightBlue);
+      }
+
+      // 7. Cincin Bintang Pusing 3D di atas atap saat meluncur di ular
+      const dizzyRing = new THREE.Group();
+      dizzyRing.position.y = 1.02;
+      dizzyRing.visible = false;
+      for (let i = 0; i < 4; i++) {
+        const angle = (i / 4) * Math.PI * 2;
+        const star = new THREE.Mesh(
+          new THREE.OctahedronGeometry(0.085, 0),
+          new THREE.MeshBasicMaterial({ color: i % 2 === 0 ? 0xfacc15 : 0xf472b6 })
+        );
+        star.position.set(Math.cos(angle) * 0.34, 0, Math.sin(angle) * 0.34);
+        dizzyRing.add(star);
+      }
+      group.add(dizzyRing);
+      group.userData.dizzyRing = dizzyRing;
+
+      return group;
+    }
+
+    function createCuteCharacterMesh(charData) {
+      if (charData.isCar) return createCuteCarMesh(charData);
+
+      const group = new THREE.Group();
       const mainMat = new THREE.MeshStandardMaterial({ color: charData.hex, roughness: 0.26 });
       const whiteMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.3 });
       const creamMat = new THREE.MeshStandardMaterial({ color: 0xfef3c7, roughness: 0.32 });
@@ -1337,7 +1782,6 @@
       const eyeMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.12 });
       const cheekMat = new THREE.MeshBasicMaterial({ color: 0xfda4af });
 
-      // 1. Alas Pion (Pedestal silinder rapi berpinggiran emas/putih)
       const pedestal = new THREE.Mesh(
         new THREE.CylinderGeometry(0.36, 0.42, 0.12, 24),
         new THREE.MeshStandardMaterial({ color: charData.hex, roughness: 0.3 })
@@ -1352,20 +1796,17 @@
       rim.position.y = 0.11;
       group.add(rim);
 
-      // 2. Tubuh Chibi bulat gemuk kecil
       const body = new THREE.Mesh(new THREE.SphereGeometry(0.28, 24, 24), mainMat);
       body.scale.set(1.0, 0.95, 0.92);
       body.position.y = 0.36;
       body.castShadow = true;
       group.add(body);
 
-      // 3. Kepala Chibi bulat besar & halus
       const head = new THREE.Mesh(new THREE.SphereGeometry(0.33, 28, 28), mainMat);
       head.position.y = 0.80;
       head.castShadow = true;
       group.add(head);
 
-      // 4. Mata bulat hitam mengkilap + kilau putih + pipi merona
       [-0.12, 0.12].forEach(ex => {
         const eye = new THREE.Mesh(new THREE.SphereGeometry(0.058, 14, 14), eyeMat);
         eye.position.set(ex, 0.83, 0.28);
@@ -1377,9 +1818,7 @@
         group.add(eye, glint, cheek);
       });
 
-      // 5. Detail Karakter Masing-Masing
       if (charData.id === 'kiko') {
-        // Kucing Oren: perut krem, telinga segitiga bulat, hidung pink, kumis tipis, ekor melengkung
         const belly = new THREE.Mesh(new THREE.SphereGeometry(0.21, 18, 18), creamMat);
         belly.scale.set(0.95, 0.9, 0.6);
         belly.position.set(0, 0.35, 0.17);
@@ -1396,7 +1835,6 @@
         nose.position.set(0, 0.77, 0.32);
         group.add(nose);
 
-        // Kumis tipis rapi
         const whiskMat = new THREE.MeshBasicMaterial({ color: 0x334155 });
         [-1, 1].forEach(side => {
           [-0.02, 0.02].forEach(wy => {
@@ -1412,7 +1850,6 @@
         tail.rotation.y = Math.PI / 2;
         group.add(tail);
       } else if (charData.id === 'bobi') {
-        // Beruang Madu: moncong krem bulat, telinga bulat + dalam krem, dasi kupu-kupu merah
         const snout = new THREE.Mesh(new THREE.SphereGeometry(0.11, 16, 16), creamMat);
         snout.scale.set(1.2, 0.88, 0.75);
         snout.position.set(0, 0.75, 0.28);
@@ -1428,7 +1865,6 @@
           group.add(ear, inner);
         });
 
-        // Dasi kupu-kupu merah
         const bowL = new THREE.Mesh(new THREE.ConeGeometry(0.06, 0.11, 8), redMat);
         bowL.rotation.z = -Math.PI / 2;
         bowL.position.set(-0.055, 0.52, 0.25);
@@ -1439,7 +1875,6 @@
         bowC.position.set(0, 0.52, 0.26);
         group.add(bowL, bowR, bowC);
       } else if (charData.id === 'lulu') {
-        // Kelinci Pink: telinga panjang rapi dengan CylinderGeometry + SphereGeometry caps (aman di Three.js r128)
         [-0.12, 0.12].forEach(ex => {
           const earGroup = new THREE.Group();
           const earShaft = new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.075, 0.40, 14), mainMat);
@@ -1460,17 +1895,13 @@
         tail.position.set(0, 0.32, -0.29);
         group.add(nose, tail);
       } else if (charData.id === 'dodo') {
-        // Dino Hijau: perut kuning krem, paku punggung bulat-bulat kuning rapi
         const belly = new THREE.Mesh(new THREE.SphereGeometry(0.21, 18, 18), creamMat);
         belly.scale.set(0.95, 0.9, 0.6);
         belly.position.set(0, 0.35, 0.17);
         group.add(belly);
 
         const spikeMat = new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.4 });
-        const spikePos = [
-          [0, 1.12, -0.05], [0, 1.02, -0.22], [0, 0.84, -0.32], [0, 0.56, -0.28]
-        ];
-        spikePos.forEach(([sx, sy, sz]) => {
+        [[0, 1.12, -0.05], [0, 1.02, -0.22], [0, 0.84, -0.32], [0, 0.56, -0.28]].forEach(([sx, sy, sz]) => {
           const sp = new THREE.Mesh(new THREE.SphereGeometry(0.075, 12, 12), spikeMat);
           sp.scale.set(0.7, 1.1, 1.1);
           sp.position.set(sx, sy, sz);
@@ -1482,7 +1913,6 @@
         tail.rotation.x = -Math.PI / 2.3;
         group.add(tail);
       } else if (charData.id === 'pipo') {
-        // Penguin Biru: perut & wajah putih, paruh kuning mungil, sayap sirip, syal merah
         const belly = new THREE.Mesh(new THREE.SphereGeometry(0.23, 18, 18), whiteMat);
         belly.scale.set(0.92, 0.95, 0.6);
         belly.position.set(0, 0.36, 0.16);
@@ -1507,7 +1937,6 @@
         group.add(belly, faceMask, beak, scarf);
       }
 
-      // Cincin Bintang Pusing 3D (tersembunyi, muncul saat meluncur di ular!)
       const dizzyRing = new THREE.Group();
       dizzyRing.position.y = 1.42;
       dizzyRing.visible = false;
@@ -1582,7 +2011,7 @@
     }
 
     // =========================================================================
-    // 13. UI, SETUP MODAL (TEMA + NAMA SENDIRI), & KAMERA
+    // 13. UI, SETUP MODAL (5 TEMA + 10 KARAKTER + NAMA SENDIRI), & KAMERA
     // =========================================================================
     function showToast(msg) {
       const box = document.getElementById('toast-box');
@@ -1615,8 +2044,20 @@
       isCameraLerping = true;
     }
 
+    function applyCharacterPreset(startOffset) {
+      setupPlayersConfig.forEach((cfg, idx) => {
+        const nextCharIdx = startOffset + idx;
+        const shouldReplaceName = DEFAULT_NAMES_SET.has((cfg.name || '').trim()) || !(cfg.name || '').trim();
+        cfg.charIndex = nextCharIdx;
+        if (shouldReplaceName) {
+          cfg.name = CHARACTERS[nextCharIdx].defaultName;
+        }
+      });
+      renderSetupUI();
+    }
+
     function renderSetupUI() {
-      // 1. Kartu Pemilih Tema Cerah + Badge Centang Aktif
+      // 1. Kartu Pemilih Tema (5 Tema)
       const themeBox = document.getElementById('theme-selector');
       themeBox.innerHTML = '';
       THEME_ORDER.forEach(tid => {
@@ -1624,13 +2065,13 @@
         const active = currentThemeId === tid;
         const btn = document.createElement('button');
         btn.type = 'button';
-        btn.className = `btn-juicy relative p-2.5 rounded-2xl bg-gradient-to-br ${th.cardBg} border-4 text-center flex flex-col items-center gap-0.5 ${
+        btn.className = `btn-juicy relative p-2 rounded-2xl bg-gradient-to-br ${th.cardBg} border-4 text-center flex flex-col items-center gap-0.5 ${
           active ? 'border-yellow-300 scale-[1.04] ring-4 ring-amber-300/80' : 'border-white opacity-90 hover:opacity-100'
         }`;
         btn.innerHTML = `
           ${active ? '<span class="absolute -top-2 -right-2 w-6 h-6 rounded-full bg-amber-400 text-white border-2 border-white flex items-center justify-center text-xs font-black shadow">✓</span>' : ''}
           <span class="text-2xl drop-shadow-sm">${th.icon}</span>
-          <span class="font-display font-bold text-xs sm:text-sm drop-shadow-sm">${th.name}</span>
+          <span class="font-display font-bold text-xs drop-shadow-sm leading-tight">${th.name}</span>
         `;
         btn.onclick = () => {
           sfx.playClick();
@@ -1640,14 +2081,14 @@
         themeBox.appendChild(btn);
       });
 
-      // 2. Jumlah Pemain (2, 3, 4, 5 Orang) Glossy
+      // 2. Jumlah Pemain (2, 3, 4, 5 Orang)
       const countBox = document.getElementById('player-count-btns');
       countBox.innerHTML = '';
       [2, 3, 4, 5].forEach(num => {
         const active = setupPlayerCount === num;
         const btn = document.createElement('button');
         btn.type = 'button';
-        btn.className = `btn-juicy py-2.5 rounded-2xl font-display font-bold text-base sm:text-lg border-3 ${
+        btn.className = `btn-juicy py-2.5 rounded-2xl font-display font-bold text-base sm:text-lg border-2 ${
           active
             ? 'bg-gradient-to-b from-sky-400 to-blue-500 text-white border-white ring-2 ring-sky-300'
             : 'bg-white text-indigo-800 border-sky-200 hover:bg-sky-50'
@@ -1661,7 +2102,7 @@
         countBox.appendChild(btn);
       });
 
-      // 3. Input Nama Sendiri & Karakter Berwarna Pastel Cerah
+      // 3. Input Nama Sendiri & Karakter
       const inputsBox = document.getElementById('player-inputs-container');
       inputsBox.innerHTML = '';
       for (let i = 0; i < setupPlayerCount; i++) {
@@ -1674,11 +2115,15 @@
         const charBtn = document.createElement('button');
         charBtn.type = 'button';
         charBtn.className = `btn-juicy ${char.bg} w-12 h-12 rounded-2xl flex items-center justify-center text-3xl border-2 border-white shrink-0`;
-        charBtn.title = `Ganti karakter (${char.label})`;
+        charBtn.title = `Tap untuk ganti karakter (${char.label})`;
         charBtn.textContent = char.emoji;
         charBtn.onclick = () => {
           sfx.playClick();
+          const oldDefault = CHARACTERS[cfg.charIndex].defaultName;
           cfg.charIndex = (cfg.charIndex + 1) % CHARACTERS.length;
+          if ((cfg.name || '').trim() === oldDefault) {
+            cfg.name = CHARACTERS[cfg.charIndex].defaultName;
+          }
           renderSetupUI();
         };
 
@@ -1707,7 +2152,6 @@
 
     function startGame() {
       sfx.playClick();
-      // Di HP, otomatis coba masuk layar penuh & kunci landscape saat mulai main
       const isMobile = window.innerWidth <= 900 && ('ontouchstart' in window || navigator.maxTouchPoints > 0);
       if (isMobile) toggleLandscapeMode(true);
 
@@ -1787,7 +2231,7 @@
     }
 
     // =========================================================================
-    // 14. ANIMASI GAMEPLAY (DADU, LOMPAT, TANGGA, ULAR + ANTI-MACET DI HP)
+    // 14. ANIMASI GAMEPLAY ANTI-MACET DI HP & PC (startTime = null + CLAMP t)
     // =========================================================================
     function sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
 
@@ -1799,22 +2243,15 @@
         const targetEuler = getDiceRotationForValue(result);
 
         function step(now) {
-          try {
-            if (startTime === null) startTime = now;
-            const t = Math.max(0, Math.min(1, (now - startTime) / duration));
-            const ease = 1 - Math.pow(1 - t, 3);
-            diceMesh.position.y = 1.2 + Math.abs(Math.sin(t * Math.PI * 2.5)) * (1 - t) * 3.2;
-            diceMesh.rotation.x = targetEuler.x + (1 - ease) * Math.PI * 6;
-            diceMesh.rotation.y = targetEuler.y + (1 - ease) * Math.PI * 4;
-            diceMesh.rotation.z = targetEuler.z + (1 - ease) * Math.PI * 5;
-            if (t < 1) {
-              requestAnimationFrame(step);
-            } else {
-              diceMesh.position.y = 1.2;
-              diceMesh.rotation.copy(targetEuler);
-              resolve();
-            }
-          } catch (e) {
+          if (startTime === null) startTime = now;
+          const t = Math.max(0, Math.min(1, (now - startTime) / duration));
+          const ease = 1 - Math.pow(1 - t, 3);
+          diceMesh.position.y = 1.2 + Math.abs(Math.sin(t * Math.PI * 2.5)) * (1 - t) * 3.2;
+          diceMesh.rotation.x = targetEuler.x + (1 - ease) * Math.PI * 6;
+          diceMesh.rotation.y = targetEuler.y + (1 - ease) * Math.PI * 4;
+          diceMesh.rotation.z = targetEuler.z + (1 - ease) * Math.PI * 5;
+          if (t < 1) requestAnimationFrame(step);
+          else {
             diceMesh.position.y = 1.2;
             diceMesh.rotation.copy(targetEuler);
             resolve();
@@ -1824,7 +2261,7 @@
       });
     }
 
-    function animateHop(player, targetPos, duration = 250) {
+    function animateHop(player, targetPos, duration = 240) {
       return new Promise(resolve => {
         sfx.playHop();
         const startPos = player.mesh.position.clone();
@@ -1833,18 +2270,12 @@
         if (startPos.distanceTo(lookTarget) > 0.05) player.mesh.lookAt(lookTarget);
 
         function step(now) {
-          try {
-            if (startTime === null) startTime = now;
-            const t = Math.max(0, Math.min(1, (now - startTime) / duration));
-            player.mesh.position.lerpVectors(startPos, targetPos, t);
-            player.mesh.position.y = startPos.y + Math.sin(t * Math.PI) * 0.9;
-            if (t < 1) {
-              requestAnimationFrame(step);
-            } else {
-              player.mesh.position.copy(targetPos);
-              resolve();
-            }
-          } catch (e) {
+          if (startTime === null) startTime = now;
+          const t = Math.max(0, Math.min(1, (now - startTime) / duration));
+          player.mesh.position.lerpVectors(startPos, targetPos, t);
+          player.mesh.position.y = startPos.y + Math.sin(t * Math.PI) * 0.9;
+          if (t < 1) requestAnimationFrame(step);
+          else {
             player.mesh.position.copy(targetPos);
             resolve();
           }
@@ -1895,7 +2326,7 @@
               spawnBurstParticles(endPos, 'ladder', 24);
               resolve();
             }
-          } catch (e) {
+          } catch (err) {
             player.mesh.position.copy(endPos);
             player.mesh.rotation.set(0, 0, 0);
             resolve();
@@ -1922,26 +2353,16 @@
         const dizzyRing = player.mesh.userData.dizzyRing;
         if (dizzyRing) dizzyRing.visible = true;
 
-        function finishSlide() {
-          player.mesh.position.copy(endPos);
-          player.mesh.rotation.set(0, 0, 0);
-          if (dizzyRing) dizzyRing.visible = false;
-          spawnBurstParticles(endPos, 'snake', 16);
-          resolve();
-        }
-
         function step(now) {
           try {
             if (startTime === null) startTime = now;
             const t = Math.max(0, Math.min(1, (now - startTime) / duration));
 
-            if (curve && typeof curve.getPointAt === 'function') {
+            if (curve) {
               const pt = curve.getPointAt(t);
               player.mesh.position.set(pt.x, pt.y + 0.14, pt.z);
             } else {
-              // Fallback aman jika kurva ular tidak ditemukan
               player.mesh.position.lerpVectors(startPos, endPos, t);
-              player.mesh.position.y += Math.sin(t * Math.PI) * 0.35;
             }
 
             player.mesh.rotation.y += 0.34;
@@ -1953,10 +2374,17 @@
             if (t < 1) {
               requestAnimationFrame(step);
             } else {
-              finishSlide();
+              player.mesh.position.copy(endPos);
+              player.mesh.rotation.set(0, 0, 0);
+              if (dizzyRing) dizzyRing.visible = false;
+              spawnBurstParticles(endPos, 'snake', 16);
+              resolve();
             }
-          } catch (e) {
-            finishSlide();
+          } catch (err) {
+            player.mesh.position.copy(endPos);
+            player.mesh.rotation.set(0, 0, 0);
+            if (dizzyRing) dizzyRing.visible = false;
+            resolve();
           }
         }
         requestAnimationFrame(step);
@@ -2033,7 +2461,6 @@
 
         if (player.tile === 100) {
           isGameOver = true;
-          isAnimating = false;
           updateHUD('MENANG! 🏆');
           sfx.playWin();
           spawnWinConfetti();
@@ -2054,20 +2481,20 @@
             `${player.name} mendapat bonus giliran!`,
             'from-emerald-400 to-cyan-500'
           );
-          isAnimating = false;
           updateHUD('Bonus angka 6! Lempar lagi!');
         } else {
           currentPlayerIdx = (currentPlayerIdx + 1) % players.length;
-          isAnimating = false;
           updateHUD('Tekan Lempar Dadu!');
           if (autoCamera) {
             focusCameraOn(players[currentPlayerIdx].mesh.position, new THREE.Vector3(0, 9.5, 11));
           }
         }
       } catch (err) {
-        // Pengaman agar game tidak pernah macet meskipun terjadi error tak terduga
-        isAnimating = false;
+        console.error('Error saat giliran:', err);
         updateHUD('Tekan Lempar Dadu!');
+      } finally {
+        isAnimating = false;
+        document.getElementById('btn-roll').disabled = isGameOver;
       }
     }
 
@@ -2079,12 +2506,11 @@
       const dt = Math.min(clock.getDelta(), 0.05);
       const elapsed = clock.getElapsedTime();
 
-      // Animasi idle karakter memantul ringan
       players.forEach((p, idx) => {
         if (!isAnimating || idx !== currentPlayerIdx) {
           const isWinner = isGameOver && p.tile === 100;
           const speed = isWinner ? 8 : 3.2;
-          const height = isWinner ? 0.45 : 0.06;
+          const height = isWinner ? 0.45 : (p.char.isCar ? 0.035 : 0.06);
           p.mesh.position.y = 0.25 + Math.abs(Math.sin(elapsed * speed + p.bobOffset)) * height;
           if (isWinner) p.mesh.rotation.y += dt * 4;
         }
@@ -2095,7 +2521,6 @@
         trophyGroup.position.y = 0.32 + Math.sin(elapsed * 2.5) * 0.06;
       }
 
-      // Awan & Planet melayang
       floatingObjects.forEach(obj => {
         if (obj.userData.speed) {
           obj.position.x += obj.userData.speed * dt;
@@ -2106,7 +2531,6 @@
         }
       });
 
-      // Efek salju turun di tema Kerajaan Salju
       if (snowParticles) {
         const posArr = snowParticles.geometry.attributes.position.array;
         for (let i = 1; i < posArr.length; i += 3) {
@@ -2116,7 +2540,6 @@
         snowParticles.geometry.attributes.position.needsUpdate = true;
       }
 
-      // Partikel ledakan bintang
       for (let i = particles.length - 1; i >= 0; i--) {
         const pt = particles[i];
         pt.userData.vel.y -= 7.5 * dt;
@@ -2131,7 +2554,6 @@
         }
       }
 
-      // Konfeti kemenangan
       confettiPieces.forEach(c => {
         c.position.y -= c.userData.fallSpeed * dt;
         c.rotation.x += c.userData.rotSpeed.x * dt;
@@ -2181,6 +2603,18 @@
     function bindUIEvents() {
       document.getElementById('btn-start-game').onclick = startGame;
       document.getElementById('btn-roll').onclick = handleRollDice;
+
+      document.getElementById('btn-preset-cars').onclick = () => {
+        sfx.playClick();
+        applyCharacterPreset(0);
+        showToast('Karakter diganti: 🏎️ 5 Mobil Balap!');
+      };
+
+      document.getElementById('btn-preset-animals').onclick = () => {
+        sfx.playClick();
+        applyCharacterPreset(5);
+        showToast('Karakter diganti: 🐾 5 Hewan Chibi!');
+      };
 
       document.getElementById('btn-landscape').onclick = () => {
         sfx.playClick();
