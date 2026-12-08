@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <meta name="theme-color" content="#38bdf8" />
-  <meta name="description" content="Game Ular Tangga 3D Ceria berbahasa Indonesia untuk 2-5 pemain dengan karakter chibi lucu, 4 tema dunia 3D, dan efek seru!" />
+  <meta name="description" content="Game Ular Tangga 3D berbahasa Indonesia untuk 2-5 pemain dengan karakter chibi lucu, 4 tema dunia 3D, dan efek seru!" />
   <title>Ular Tangga 3D 🎲🐍🪜</title>
 
   <!-- Ikon & Persiapan PWA untuk GitHub Pages -->
@@ -42,7 +42,7 @@
       height: 100%;
       overflow: hidden;
       font-family: 'Nunito', sans-serif;
-      background: #7dd3fc;
+      background: #38bdf8;
     }
 
     h1, h2, h3, .font-display {
@@ -64,24 +64,25 @@
       outline: none;
     }
 
-    /* Tombol 3D glossy ceria */
+    /* Tombol 3D glossy ceria ala mainan */
     .btn-juicy {
-      transition: transform 0.12s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.12s ease;
-      box-shadow: 0 5px 0 rgba(0, 0, 0, 0.2), 0 8px 18px rgba(0, 0, 0, 0.15);
+      transition: transform 0.14s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.14s ease, filter 0.14s ease;
+      box-shadow: 0 5px 0 rgba(15, 23, 42, 0.2), 0 10px 20px rgba(14, 165, 233, 0.22), inset 0 2px 0 rgba(255, 255, 255, 0.55);
     }
     .btn-juicy:hover:not(:disabled) {
-      transform: translateY(-2px) scale(1.02);
-      box-shadow: 0 7px 0 rgba(0, 0, 0, 0.2), 0 12px 22px rgba(0, 0, 0, 0.2);
+      transform: translateY(-2px) scale(1.03);
+      filter: brightness(1.04);
+      box-shadow: 0 7px 0 rgba(15, 23, 42, 0.2), 0 14px 24px rgba(14, 165, 233, 0.28), inset 0 2px 0 rgba(255, 255, 255, 0.65);
     }
     .btn-juicy:active:not(:disabled) {
-      transform: translateY(3px) scale(0.98);
-      box-shadow: 0 2px 0 rgba(0, 0, 0, 0.2), 0 4px 8px rgba(0, 0, 0, 0.12);
+      transform: translateY(3px) scale(0.97);
+      box-shadow: 0 2px 0 rgba(15, 23, 42, 0.2), 0 4px 8px rgba(15, 23, 42, 0.15);
     }
     .btn-juicy:disabled {
       opacity: 0.65;
       cursor: not-allowed;
       transform: translateY(2px);
-      box-shadow: 0 2px 0 rgba(0, 0, 0, 0.16);
+      box-shadow: 0 2px 0 rgba(15, 23, 42, 0.16);
     }
 
     /* Animasi Banner Aksi */
@@ -96,16 +97,16 @@
       animation: popBanner 0.42s cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
     }
 
-    /* Custom scrollbar */
+    /* Custom scrollbar cerah */
     .custom-scroll::-webkit-scrollbar {
-      width: 6px;
+      width: 7px;
     }
     .custom-scroll::-webkit-scrollbar-track {
-      background: rgba(148, 163, 184, 0.15);
+      background: rgba(254, 243, 199, 0.6);
       border-radius: 999px;
     }
     .custom-scroll::-webkit-scrollbar-thumb {
-      background: rgba(56, 189, 248, 0.65);
+      background: linear-gradient(180deg, #fb923c, #f472b6);
       border-radius: 999px;
     }
   </style>
@@ -121,8 +122,8 @@
     <div id="action-banner-sub" class="text-sm sm:text-base font-extrabold text-white/95 mt-1"></div>
   </div>
 
-  <!-- Toast Notifikasi Ringan -->
-  <div id="toast-box" class="hidden fixed top-20 left-1/2 -translate-x-1/2 z-50 bg-slate-900/90 text-white px-5 py-2.5 rounded-full font-bold text-sm shadow-xl border-2 border-white/30 transition-all">
+  <!-- Toast Notifikasi Ringan Cerah -->
+  <div id="toast-box" class="hidden fixed top-20 left-1/2 -translate-x-1/2 z-50 bg-gradient-to-r from-amber-400 to-orange-500 text-white px-5 py-2.5 rounded-full font-extrabold text-sm shadow-xl border-4 border-white transition-all">
     Pesan
   </div>
 
@@ -132,32 +133,32 @@
     <!-- Baris Atas: Info Giliran & Tombol Kontrol -->
     <div class="flex items-start justify-between gap-2">
       <!-- Kartu Giliran Aktif -->
-      <div class="pointer-events-auto bg-white/92 backdrop-blur-md rounded-3xl border-4 border-white shadow-xl px-3.5 py-2.5 sm:px-4 sm:py-3 flex items-center gap-3 max-w-[62vw] sm:max-w-sm">
-        <div id="hud-turn-avatar" class="w-11 h-11 sm:w-12 sm:h-12 rounded-2xl flex items-center justify-center text-2xl sm:text-3xl shadow-inner border-2 border-white shrink-0">
+      <div id="hud-turn-card" class="pointer-events-auto bg-gradient-to-r from-amber-50 via-white to-sky-50 backdrop-blur-md rounded-3xl border-4 border-amber-300 shadow-xl px-3.5 py-2.5 sm:px-4 sm:py-3 flex items-center gap-3 max-w-[62vw] sm:max-w-sm">
+        <div id="hud-turn-avatar" class="w-11 h-11 sm:w-12 sm:h-12 rounded-2xl flex items-center justify-center text-2xl sm:text-3xl shadow-md border-2 border-white shrink-0">
           🐱
         </div>
         <div class="min-w-0">
-          <div class="text-[11px] sm:text-xs font-extrabold uppercase tracking-wider text-sky-600">Giliran Sekarang</div>
-          <div id="hud-turn-name" class="font-display text-base sm:text-xl font-bold text-slate-800 truncate">Kiko</div>
-          <div id="hud-turn-status" class="text-xs font-bold text-slate-500 truncate">Tekan Lempar Dadu!</div>
+          <div class="text-[11px] sm:text-xs font-black uppercase tracking-wider text-orange-500">✨ Giliran Sekarang</div>
+          <div id="hud-turn-name" class="font-display text-base sm:text-xl font-bold text-indigo-900 truncate">Kiko</div>
+          <div id="hud-turn-status" class="text-xs font-extrabold text-sky-600 truncate">Tekan Lempar Dadu!</div>
         </div>
       </div>
 
       <!-- Tombol Kontrol Kanan Atas -->
       <div class="pointer-events-auto flex flex-wrap justify-end gap-1.5 sm:gap-2">
-        <button id="btn-theme-quick" title="Ganti Tema Dunia" class="btn-juicy bg-violet-500 text-white px-2.5 sm:px-3 h-10 sm:h-11 rounded-2xl border-2 border-white flex items-center gap-1 font-extrabold text-xs sm:text-sm">
+        <button id="btn-theme-quick" title="Ganti Tema Dunia" class="btn-juicy bg-gradient-to-b from-fuchsia-400 to-purple-500 text-white px-2.5 sm:px-3.5 h-10 sm:h-11 rounded-2xl border-2 border-white flex items-center gap-1 font-extrabold text-xs sm:text-sm">
           <span>🎨</span><span class="hidden sm:inline">Tema</span>
         </button>
-        <button id="btn-sound" title="Suara On/Off" class="btn-juicy bg-white/95 hover:bg-amber-50 text-slate-700 w-10 h-10 sm:w-11 sm:h-11 rounded-2xl border-2 border-white flex items-center justify-center text-lg sm:text-xl">
+        <button id="btn-sound" title="Suara On/Off" class="btn-juicy bg-gradient-to-b from-amber-300 to-yellow-400 text-amber-950 w-10 h-10 sm:w-11 sm:h-11 rounded-2xl border-2 border-white flex items-center justify-center text-lg sm:text-xl">
           🔊
         </button>
-        <button id="btn-autocam" title="Ikuti Pemain (Auto Kamera)" class="btn-juicy bg-emerald-400 text-white px-2.5 sm:px-3 h-10 sm:h-11 rounded-2xl border-2 border-white flex items-center gap-1 font-extrabold text-xs sm:text-sm">
+        <button id="btn-autocam" title="Ikuti Pemain (Auto Kamera)" class="btn-juicy bg-gradient-to-b from-emerald-400 to-green-500 text-white px-2.5 sm:px-3.5 h-10 sm:h-11 rounded-2xl border-2 border-white flex items-center gap-1 font-extrabold text-xs sm:text-sm">
           <span>🎥</span><span class="hidden sm:inline">Ikuti</span>
         </button>
-        <button id="btn-resetcam" title="Reset Sudut Kamera" class="btn-juicy bg-sky-400 text-white px-2.5 sm:px-3 h-10 sm:h-11 rounded-2xl border-2 border-white flex items-center gap-1 font-extrabold text-xs sm:text-sm">
+        <button id="btn-resetcam" title="Reset Sudut Kamera" class="btn-juicy bg-gradient-to-b from-sky-400 to-blue-500 text-white px-2.5 sm:px-3.5 h-10 sm:h-11 rounded-2xl border-2 border-white flex items-center gap-1 font-extrabold text-xs sm:text-sm">
           <span>🧭</span><span class="hidden sm:inline">Reset</span>
         </button>
-        <button id="btn-restart" title="Pengaturan / Mulai Ulang" class="btn-juicy bg-rose-400 text-white w-10 h-10 sm:w-11 sm:h-11 rounded-2xl border-2 border-white flex items-center justify-center text-lg sm:text-xl">
+        <button id="btn-restart" title="Pengaturan / Mulai Ulang" class="btn-juicy bg-gradient-to-b from-rose-400 to-pink-500 text-white w-10 h-10 sm:w-11 sm:h-11 rounded-2xl border-2 border-white flex items-center justify-center text-lg sm:text-xl">
           ⚙️
         </button>
       </div>
@@ -166,20 +167,20 @@
     <!-- Baris Bawah: Daftar Pemain & Tombol Lempar Dadu -->
     <div class="flex items-end justify-between gap-2 mt-auto">
       <!-- Daftar Posisi Pemain -->
-      <div id="hud-players-list" class="pointer-events-auto bg-white/90 backdrop-blur-md rounded-3xl border-4 border-white shadow-xl p-2 sm:p-2.5 flex flex-col gap-1.5 max-w-[165px] sm:max-w-[225px]">
+      <div id="hud-players-list" class="pointer-events-auto bg-white/95 backdrop-blur-md rounded-3xl border-4 border-sky-300 shadow-xl p-2 sm:p-2.5 flex flex-col gap-1.5 max-w-[170px] sm:max-w-[230px]">
         <!-- Diisi dinamis -->
       </div>
 
       <!-- Tombol Lempar Dadu -->
       <div class="pointer-events-auto flex flex-col items-center gap-2 ml-auto mr-auto sm:mr-4">
-        <div id="dice-result-pill" class="hidden bg-amber-400 text-slate-900 font-display font-bold text-sm sm:text-base px-4 py-1 rounded-full border-2 border-white shadow-md">
+        <div id="dice-result-pill" class="hidden bg-gradient-to-r from-yellow-300 via-amber-400 to-orange-400 text-amber-950 font-display font-bold text-sm sm:text-base px-4 py-1 rounded-full border-2 border-white shadow-lg">
           Dadu: 6
         </div>
-        <button id="btn-roll" class="btn-juicy bg-gradient-to-b from-amber-400 to-orange-500 text-white font-display font-bold text-lg sm:text-2xl px-6 sm:px-9 py-3.5 sm:py-4 rounded-full border-4 border-white flex items-center gap-2.5 tracking-wide">
+        <button id="btn-roll" class="btn-juicy bg-gradient-to-b from-yellow-400 via-amber-400 to-orange-500 text-white font-display font-bold text-lg sm:text-2xl px-7 sm:px-10 py-3.5 sm:py-4 rounded-full border-4 border-white flex items-center gap-2.5 tracking-wide drop-shadow">
           <span class="text-2xl sm:text-3xl">🎲</span>
-          <span>LEMPAR DADU!</span>
+          <span class="drop-shadow-sm">LEMPAR DADU!</span>
         </button>
-        <div class="hidden sm:block text-[11px] font-extrabold text-slate-800/80 bg-white/75 px-3 py-0.5 rounded-full">
+        <div class="hidden sm:block text-[11px] font-extrabold text-sky-900 bg-white/90 border-2 border-sky-200 px-3 py-0.5 rounded-full shadow-sm">
           Spasi: Lempar Dadu • Geser layar: Putar 3D
         </div>
       </div>
@@ -188,29 +189,29 @@
     </div>
   </div>
 
-  <!-- MODAL PENGATURAN AWAL (TEMA + 2-5 PEMAIN + NAMA SENDIRI) -->
-  <div id="setup-modal" class="fixed inset-0 z-40 flex items-center justify-center p-2.5 sm:p-4 bg-slate-900/50 backdrop-blur-sm">
-    <div class="bg-gradient-to-b from-white to-sky-50 w-full max-w-2xl max-h-[95vh] rounded-[2rem] border-4 border-white shadow-2xl flex flex-col overflow-hidden">
-      <!-- Header Modal -->
-      <div class="bg-gradient-to-r from-sky-400 via-indigo-400 to-purple-500 px-5 py-3.5 text-center text-white">
-        <h1 class="font-display text-2xl sm:text-3xl font-bold drop-shadow">🎲 Ular Tangga 3D 🪜</h1>
-        <p class="text-xs sm:text-sm font-bold text-white/90">Pilih tema dunia, tulis nama sendiri, dan main bergantian 2–5 orang!</p>
+  <!-- MODAL PENGATURAN AWAL (CERAH, GLOSSY, & CERIA) -->
+  <div id="setup-modal" class="fixed inset-0 z-40 flex items-center justify-center p-2.5 sm:p-4 bg-sky-500/25 backdrop-blur-[2px]">
+    <div class="bg-gradient-to-b from-amber-50 via-white to-sky-50 w-full max-w-2xl max-h-[95vh] rounded-[2rem] border-4 border-amber-300 shadow-2xl flex flex-col overflow-hidden">
+      <!-- Header Modal Pelangi Cerah -->
+      <div class="bg-gradient-to-r from-amber-400 via-pink-500 to-sky-500 px-5 py-4 text-center text-white relative">
+        <h1 class="font-display text-2xl sm:text-4xl font-bold drop-shadow-md tracking-wide">✨🎲 Ular Tangga 3D 🪜✨</h1>
+        <p class="text-xs sm:text-sm font-extrabold text-white/95 mt-0.5 drop-shadow-sm">Pilih tema dunia seru, tulis namamu, dan main bergantian 2–5 orang!</p>
       </div>
 
       <!-- Isi Modal -->
       <div class="p-4 sm:p-5 overflow-y-auto custom-scroll space-y-4">
         <!-- 1. Pilih Tema Dunia -->
         <div>
-          <label class="block text-sm font-extrabold text-slate-700 mb-2">🌍 Pilih Tema Dunia 3D:</label>
-          <div id="theme-selector" class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+          <label class="block text-sm font-black text-indigo-900 mb-2">🌍 Pilih Tema Dunia 3D:</label>
+          <div id="theme-selector" class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
             <!-- Diisi dinamis -->
           </div>
         </div>
 
         <!-- 2. Pilih Jumlah Pemain -->
         <div>
-          <label class="block text-sm font-extrabold text-slate-700 mb-2">👥 Jumlah Pemain:</label>
-          <div id="player-count-btns" class="grid grid-cols-4 gap-2">
+          <label class="block text-sm font-black text-indigo-900 mb-2">👥 Jumlah Pemain:</label>
+          <div id="player-count-btns" class="grid grid-cols-4 gap-2.5">
             <!-- Tombol 2, 3, 4, 5 -->
           </div>
         </div>
@@ -218,50 +219,37 @@
         <!-- 3. Nama Sendiri & Karakter Chibi -->
         <div>
           <div class="flex items-center justify-between mb-2">
-            <label class="text-sm font-extrabold text-slate-700">✏️ Tulis Nama & Pilih Karakter:</label>
-            <span class="text-xs font-bold text-sky-600">Klik ikon karakter untuk ganti</span>
+            <label class="text-sm font-black text-indigo-900">✏️ Tulis Nama & Pilih Karakter:</label>
+            <span class="text-xs font-extrabold text-pink-600 bg-pink-100 px-2.5 py-0.5 rounded-full">Tap ikon untuk ganti!</span>
           </div>
           <div id="player-inputs-container" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
             <!-- Diisi dinamis -->
           </div>
         </div>
 
-        <!-- Tombol Mulai -->
-        <button id="btn-start-game" class="btn-juicy w-full bg-gradient-to-r from-emerald-400 to-teal-500 text-white font-display font-bold text-xl sm:text-2xl py-3.5 rounded-2xl border-4 border-white tracking-wide">
-          🚀 MULAI MAIN!
+        <!-- Tombol Mulai Raksasa Glossy -->
+        <button id="btn-start-game" type="button" class="btn-juicy w-full bg-gradient-to-r from-emerald-400 via-green-400 to-lime-400 text-white font-display font-bold text-xl sm:text-2xl py-4 rounded-2xl border-4 border-white tracking-wide drop-shadow">
+          <span class="drop-shadow-sm">🚀 MULAI MAIN!</span>
         </button>
-
-        <!-- Helper Unduh File PWA untuk GitHub Pages -->
-        <div class="pt-2 border-t border-sky-200/80 flex flex-wrap items-center justify-between gap-2 text-xs">
-          <span class="font-bold text-slate-500">Siap upload ke GitHub Pages (PWA)?</span>
-          <div class="flex gap-2">
-            <button id="btn-dl-manifest" type="button" class="bg-sky-100 hover:bg-sky-200 text-sky-700 font-extrabold px-3 py-1.5 rounded-xl transition">
-              📦 Unduh manifest.json
-            </button>
-            <button id="btn-dl-sw" type="button" class="bg-purple-100 hover:bg-purple-200 text-purple-700 font-extrabold px-3 py-1.5 rounded-xl transition">
-              ⚙️ Unduh sw.js
-            </button>
-          </div>
-        </div>
       </div>
     </div>
   </div>
 
   <!-- MODAL KEMENANGAN -->
-  <div id="win-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/55 backdrop-blur-sm">
-    <div class="bg-gradient-to-b from-amber-50 to-white w-full max-w-md rounded-[2rem] border-4 border-amber-300 shadow-2xl p-6 text-center space-y-4">
+  <div id="win-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-sky-500/30 backdrop-blur-sm">
+    <div class="bg-gradient-to-b from-yellow-100 via-amber-50 to-white w-full max-w-md rounded-[2rem] border-4 border-amber-400 shadow-2xl p-6 text-center space-y-4">
       <div class="text-6xl animate-bounce">🏆</div>
-      <h2 class="font-display text-3xl sm:text-4xl font-bold text-amber-500 drop-shadow-sm">HOREEE! MENANG!</h2>
+      <h2 class="font-display text-3xl sm:text-4xl font-bold text-orange-500 drop-shadow-sm">HOREEE! MENANG!</h2>
       <div id="win-avatar" class="w-20 h-20 mx-auto rounded-3xl flex items-center justify-center text-5xl border-4 border-white shadow-lg">
         🐱
       </div>
       <div>
-        <div id="win-name" class="font-display text-2xl font-bold text-slate-800">Kiko</div>
-        <div id="win-char-name" class="text-sm font-extrabold text-sky-600">Kucing Oren</div>
-        <p class="text-sm font-bold text-slate-600 mt-2">Berhasil mencapai Kotak 100 dan meraih Piala Emas! 🎉✨</p>
+        <div id="win-name" class="font-display text-2xl font-bold text-indigo-900">Kiko</div>
+        <div id="win-char-name" class="text-sm font-extrabold text-pink-600">Kucing Oren</div>
+        <p class="text-sm font-extrabold text-slate-600 mt-2">Berhasil mencapai Kotak 100 dan meraih Piala Emas! 🎉✨</p>
       </div>
       <div class="pt-2 flex gap-2.5">
-        <button id="btn-play-again" class="btn-juicy flex-1 bg-gradient-to-r from-emerald-400 to-teal-500 text-white font-display font-bold text-lg py-3 rounded-2xl border-4 border-white">
+        <button id="btn-play-again" class="btn-juicy flex-1 bg-gradient-to-r from-emerald-400 to-lime-400 text-white font-display font-bold text-lg py-3 rounded-2xl border-4 border-white">
           🔄 Main Lagi
         </button>
         <button id="btn-open-setup" class="btn-juicy flex-1 bg-gradient-to-r from-sky-400 to-indigo-500 text-white font-display font-bold text-lg py-3 rounded-2xl border-4 border-white">
@@ -285,11 +273,11 @@
     // 2. DATA KARAKTER CHIBI, 4 TEMA DUNIA, TANGGA, & ULAR
     // =========================================================================
     const CHARACTERS = [
-      { id: 'kiko', defaultName: 'Kiko', label: 'Kucing Oren', emoji: '🐱', color: '#fb923c', hex: 0xfb923c, bg: 'bg-orange-100' },
-      { id: 'bobi', defaultName: 'Bobi', label: 'Beruang Madu', emoji: '🐻', color: '#b45309', hex: 0xb45309, bg: 'bg-amber-100' },
-      { id: 'lulu', defaultName: 'Lulu', label: 'Kelinci Pink', emoji: '🐰', color: '#f9a8d4', hex: 0xf9a8d4, bg: 'bg-pink-100' },
-      { id: 'dodo', defaultName: 'Dodo', label: 'Dino Hijau', emoji: '🦖', color: '#4ade80', hex: 0x4ade80, bg: 'bg-emerald-100' },
-      { id: 'pipo', defaultName: 'Pipo', label: 'Penguin Biru', emoji: '🐧', color: '#38bdf8', hex: 0x38bdf8, bg: 'bg-sky-100' }
+      { id: 'kiko', defaultName: 'Kiko', label: 'Kucing Oren', emoji: '🐱', color: '#fb923c', hex: 0xfb923c, bg: 'bg-orange-200', cardClass: 'bg-orange-50 border-orange-300', turnBorder: 'border-orange-400' },
+      { id: 'bobi', defaultName: 'Bobi', label: 'Beruang Madu', emoji: '🐻', color: '#d97706', hex: 0xd97706, bg: 'bg-amber-200', cardClass: 'bg-amber-50 border-amber-300', turnBorder: 'border-amber-400' },
+      { id: 'lulu', defaultName: 'Lulu', label: 'Kelinci Pink', emoji: '🐰', color: '#f472b6', hex: 0xf472b6, bg: 'bg-pink-200', cardClass: 'bg-pink-50 border-pink-300', turnBorder: 'border-pink-400' },
+      { id: 'dodo', defaultName: 'Dodo', label: 'Dino Hijau', emoji: '🦖', color: '#22c55e', hex: 0x22c55e, bg: 'bg-emerald-200', cardClass: 'bg-emerald-50 border-emerald-300', turnBorder: 'border-emerald-400' },
+      { id: 'pipo', defaultName: 'Pipo', label: 'Penguin Biru', emoji: '🐧', color: '#0ea5e9', hex: 0x0ea5e9, bg: 'bg-sky-200', cardClass: 'bg-sky-50 border-sky-300', turnBorder: 'border-sky-400' }
     ];
 
     const THEMES = {
@@ -297,93 +285,93 @@
         id: 'taman',
         name: 'Taman Ceria',
         icon: '🌳',
-        cardBg: 'from-emerald-300 to-sky-300',
-        skyHex: 0x87ceeb,
-        fogHex: 0x87ceeb,
+        cardBg: 'from-emerald-400 via-green-400 to-sky-400 text-white',
+        skyHex: 0x5cc8ff,
+        fogHex: 0x7dd3fc,
         islandHex: 0x4ade80,
-        dirtHex: 0x92400e,
-        frameHex: 0xb45309,
-        tilePalette: ['#fef08a', '#bbf7d0', '#fef9c3', '#dcfce7', '#fde68a', '#d9f99d'],
+        dirtHex: 0xb45309,
+        frameHex: 0xd97706,
+        tilePalette: ['#fde047', '#86efac', '#fef08a', '#bbf7d0', '#fed7aa', '#a7f3d0'],
         tileText: '#1e293b',
-        ladderRail: 0xb45309,
-        ladderRung: 0xfde68a,
+        ladderRail: 0xc2410c,
+        ladderRung: 0xfef08a,
         snakePalettes: [
-          ['#a3e635', '#15803d'], ['#fb7185', '#e11d48'], ['#38bdf8', '#2563eb'],
-          ['#facc15', '#ea580c'], ['#c084fc', '#7c3aed'], ['#2dd4bf', '#0f766e'], ['#f472b6', '#be185d']
+          ['#a3e635', '#16a34a'], ['#fb7185', '#e11d48'], ['#38bdf8', '#2563eb'],
+          ['#facc15', '#ea580c'], ['#c084fc', '#7c3aed'], ['#2dd4bf', '#0d9488'], ['#f472b6', '#db2777']
         ],
         ambientColor: 0xffffff,
-        ambientGround: 0x4ade80,
+        ambientGround: 0x86efac,
         dirColor: 0xfffbeb,
-        dirIntensity: 0.95
+        dirIntensity: 1.15
       },
       permen: {
         id: 'permen',
         name: 'Dunia Permen',
         icon: '🍭',
-        cardBg: 'from-pink-300 to-purple-300',
-        skyHex: 0xfbcfe8,
-        fogHex: 0xfbcfe8,
-        islandHex: 0xf9a8d4,
+        cardBg: 'from-pink-400 via-rose-400 to-purple-400 text-white',
+        skyHex: 0xffc6e5,
+        fogHex: 0xffd6ec,
+        islandHex: 0xf472b6,
         dirtHex: 0xc084fc,
         frameHex: 0xec4899,
-        tilePalette: ['#fbcfe8', '#a7f3d0', '#fef3c7', '#e9d5ff', '#fecdd3', '#bae6fd'],
-        tileText: '#4c1d95',
+        tilePalette: ['#fbcfe8', '#99f6e4', '#fef08a', '#e9d5ff', '#fecdd3', '#bae6fd'],
+        tileText: '#581c87',
         ladderRail: 0xf43f5e,
         ladderRung: 0xffffff,
         snakePalettes: [
           ['#f472b6', '#ffffff'], ['#34d399', '#fef08a'], ['#c084fc', '#fbcfe8'],
-          ['#fb923c', '#ffffff'], ['#38bdf8', '#fde68a'], ['#fb7185', '#fef3c7'], ['#a78bfa', '#ffffff']
+          ['#fb923c', '#ffffff'], ['#38bdf8', '#fde047'], ['#fb7185', '#fef3c7'], ['#a78bfa', '#ffffff']
         ],
-        ambientColor: 0xfff1f2,
-        ambientGround: 0xf472b6,
+        ambientColor: 0xfff5f7,
+        ambientGround: 0xf9a8d4,
         dirColor: 0xffffff,
-        dirIntensity: 0.9
+        dirIntensity: 1.12
       },
       salju: {
         id: 'salju',
         name: 'Kerajaan Salju',
         icon: '⛄',
-        cardBg: 'from-sky-200 to-indigo-300',
-        skyHex: 0xdbeafe,
-        fogHex: 0xdbeafe,
-        islandHex: 0xf8fafc,
-        dirtHex: 0x94a3b8,
-        frameHex: 0x60a5fa,
-        tilePalette: ['#e0f2fe', '#ffffff', '#e0e7ff', '#bae6fd', '#f1f5f9', '#dbeafe'],
+        cardBg: 'from-cyan-400 via-sky-400 to-blue-400 text-white',
+        skyHex: 0xbae6fd,
+        fogHex: 0xe0f2fe,
+        islandHex: 0xffffff,
+        dirtHex: 0x93c5fd,
+        frameHex: 0x38bdf8,
+        tilePalette: ['#e0f2fe', '#ffffff', '#ddd6fe', '#bae6fd', '#cffafe', '#dbeafe'],
         tileText: '#1e3a8a',
-        ladderRail: 0x38bdf8,
+        ladderRail: 0x0284c7,
         ladderRung: 0xe0f2fe,
         snakePalettes: [
           ['#38bdf8', '#0284c7'], ['#818cf8', '#4f46e5'], ['#2dd4bf', '#0d9488'],
           ['#f472b6', '#db2777'], ['#60a5fa', '#1d4ed8'], ['#a78bfa', '#6d28d9'], ['#22d3ee', '#0891b2']
         ],
         ambientColor: 0xf0f9ff,
-        ambientGround: 0x93c5fd,
+        ambientGround: 0xbae6fd,
         dirColor: 0xffffff,
-        dirIntensity: 0.92
+        dirIntensity: 1.12
       },
       angkasa: {
         id: 'angkasa',
         name: 'Luar Angkasa',
         icon: '🚀',
-        cardBg: 'from-indigo-500 to-slate-800 text-white',
-        skyHex: 0x0f172a,
-        fogHex: 0x0f172a,
-        islandHex: 0x312e81,
-        dirtHex: 0x1e1b4b,
-        frameHex: 0x6366f1,
-        tilePalette: ['#312e81', '#1e3a8a', '#4c1d95', '#1e293b', '#3730a3', '#3b0764'],
+        cardBg: 'from-indigo-500 via-purple-600 to-fuchsia-600 text-white',
+        skyHex: 0x1e1b4b,
+        fogHex: 0x1e1b4b,
+        islandHex: 0x4338ca,
+        dirtHex: 0x312e81,
+        frameHex: 0x818cf8,
+        tilePalette: ['#4338ca', '#2563eb', '#6d28d9', '#312e81', '#4f46e5', '#7e22ce'],
         tileText: '#fef08a',
         ladderRail: 0x22d3ee,
-        ladderRung: 0xfef08a,
+        ladderRung: 0xfde047,
         snakePalettes: [
-          ['#22d3ee', '#0284c7'], ['#f472b6', '#a21caf'], ['#a3e635', '#15803d'],
-          ['#fbbf24', '#d97706'], ['#c084fc', '#6b21a8'], ['#34d399', '#047857'], ['#fb7185', '#be123c']
+          ['#22d3ee', '#0284c7'], ['#f472b6', '#a21caf'], ['#a3e635', '#16a34a'],
+          ['#fbbf24', '#ea580c'], ['#c084fc', '#7c3aed'], ['#34d399', '#059669'], ['#fb7185', '#e11d48']
         ],
-        ambientColor: 0xc7d2fe,
-        ambientGround: 0x312e81,
-        dirColor: 0xe0e7ff,
-        dirIntensity: 1.05
+        ambientColor: 0xe0e7ff,
+        ambientGround: 0x6366f1,
+        dirColor: 0xf5f3ff,
+        dirIntensity: 1.2
       }
     };
 
@@ -505,7 +493,7 @@
     // =========================================================================
     // 4. VARIABEL GLOBAL THREE.JS & STATE GAME
     // =========================================================================
-    let scene, camera, renderer, controls, hemiLight, dirLight;
+    let scene, camera, renderer, controls, ambientLight, hemiLight, dirLight;
     let clock = new THREE.Clock();
     const TILE_SIZE = 1.6;
     const BOARD_SIZE = TILE_SIZE * 10;
@@ -603,11 +591,14 @@
       controls.target.set(0, 0, 0);
       controls.addEventListener('start', () => { isCameraLerping = false; });
 
-      hemiLight = new THREE.HemisphereLight(0xffffff, 0x4ade80, 0.85);
+      ambientLight = new THREE.AmbientLight(0xffffff, 0.55);
+      scene.add(ambientLight);
+
+      hemiLight = new THREE.HemisphereLight(0xffffff, 0x86efac, 1.05);
       hemiLight.position.set(0, 25, 0);
       scene.add(hemiLight);
 
-      dirLight = new THREE.DirectionalLight(0xfffbeb, 0.95);
+      dirLight = new THREE.DirectionalLight(0xfffbeb, 1.15);
       dirLight.position.set(12, 22, 14);
       dirLight.castShadow = true;
       dirLight.shadow.mapSize.width = 2048;
@@ -621,6 +612,11 @@
       dirLight.shadow.camera.bottom = -d;
       dirLight.shadow.bias = -0.0005;
       scene.add(dirLight);
+
+      // Lampu fill lembut dari sisi berlawanan agar karakter & papan cerah merata
+      const fillLight = new THREE.DirectionalLight(0xe0f2fe, 0.45);
+      fillLight.position.set(-12, 14, -10);
+      scene.add(fillLight);
 
       scene.add(worldGroup, boardGroup, laddersGroup, snakesGroup);
 
@@ -640,7 +636,8 @@
       const theme = THEMES[themeId];
 
       scene.background = new THREE.Color(theme.skyHex);
-      scene.fog = new THREE.Fog(theme.fogHex, 28, 70);
+      scene.fog = new THREE.Fog(theme.fogHex, 34, 82);
+      ambientLight.intensity = themeId === 'angkasa' ? 0.68 : 0.55;
       hemiLight.color.setHex(theme.ambientColor);
       hemiLight.groundColor.setHex(theme.ambientGround);
       dirLight.color.setHex(theme.dirColor);
@@ -658,10 +655,10 @@
       floatingObjects = [];
       snowParticles = null;
 
-      // Pulau dasar
+      // Pulau dasar cerah
       const island = new THREE.Mesh(
         new THREE.CylinderGeometry(14.5, 13.2, 1.4, 36),
-        new THREE.MeshStandardMaterial({ color: theme.islandHex, roughness: 0.82 })
+        new THREE.MeshStandardMaterial({ color: theme.islandHex, roughness: 0.48 })
       );
       island.position.y = -0.75;
       island.receiveShadow = true;
@@ -669,15 +666,15 @@
 
       const dirt = new THREE.Mesh(
         new THREE.CylinderGeometry(13.1, 9.5, 1.8, 28),
-        new THREE.MeshStandardMaterial({ color: theme.dirtHex, roughness: 0.92 })
+        new THREE.MeshStandardMaterial({ color: theme.dirtHex, roughness: 0.65 })
       );
       dirt.position.y = -2.3;
       worldGroup.add(dirt);
 
-      // Bingkai papan
+      // Bingkai papan glossy
       const frame = new THREE.Mesh(
         new THREE.BoxGeometry(BOARD_SIZE + 0.95, 0.56, BOARD_SIZE + 0.95),
-        new THREE.MeshStandardMaterial({ color: theme.frameHex, roughness: 0.55 })
+        new THREE.MeshStandardMaterial({ color: theme.frameHex, roughness: 0.3 })
       );
       frame.position.y = -0.06;
       frame.receiveShadow = true;
@@ -852,7 +849,7 @@
     }
 
     // =========================================================================
-    // 7. PAPAN 10x10 SESUAI TEMA
+    // 7. PAPAN 10x10 CERAH & GLOSSY SESUAI TEMA
     // =========================================================================
     function createTileTexture(num, theme) {
       const canvas = document.createElement('canvas');
@@ -862,19 +859,31 @@
 
       let bgColor = theme.tilePalette[(num - 1) % theme.tilePalette.length];
       if (num === 1) bgColor = '#4ade80';
-      if (num === 100) bgColor = '#fbbf24';
+      if (num === 100) bgColor = '#facc15';
 
       ctx.fillStyle = bgColor;
       ctx.fillRect(0, 0, 256, 256);
 
-      ctx.strokeStyle = theme.id === 'angkasa' ? 'rgba(129,140,248,0.65)' : 'rgba(255,255,255,0.9)';
-      ctx.lineWidth = 14;
-      ctx.strokeRect(7, 7, 242, 242);
+      // Efek kilau glossy di bagian atas petak
+      const gloss = ctx.createLinearGradient(0, 0, 0, 128);
+      gloss.addColorStop(0, 'rgba(255, 255, 255, 0.42)');
+      gloss.addColorStop(1, 'rgba(255, 255, 255, 0)');
+      ctx.fillStyle = gloss;
+      ctx.fillRect(14, 14, 228, 110);
 
-      ctx.fillStyle = num === 100 ? '#78350f' : (num === 1 ? '#14532d' : theme.tileText);
-      ctx.font = 'bold 92px Fredoka, Nunito, sans-serif';
+      // Border petak putih bersih cerah
+      ctx.strokeStyle = theme.id === 'angkasa' ? 'rgba(165, 243, 252, 0.85)' : 'rgba(255, 255, 255, 0.96)';
+      ctx.lineWidth = 16;
+      ctx.strokeRect(8, 8, 240, 240);
+
+      // Angka petak tegas & jelas dengan highlight halus
+      ctx.font = 'bold 96px Fredoka, Nunito, sans-serif';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
+      ctx.fillStyle = theme.id === 'angkasa' ? 'rgba(15, 23, 42, 0.45)' : 'rgba(255, 255, 255, 0.65)';
+      ctx.fillText(String(num), 128, 124);
+
+      ctx.fillStyle = num === 100 ? '#78350f' : (num === 1 ? '#14532d' : theme.tileText);
       ctx.fillText(String(num), 128, 118);
 
       ctx.font = 'bold 34px Nunito, sans-serif';
@@ -899,8 +908,8 @@
       clearGroup(boardGroup);
       const tileGeo = new THREE.BoxGeometry(TILE_SIZE - 0.06, 0.3, TILE_SIZE - 0.06);
       const sideMat = new THREE.MeshStandardMaterial({
-        color: theme.id === 'angkasa' ? 0x1e1b4b : 0xffffff,
-        roughness: 0.5
+        color: theme.id === 'angkasa' ? 0x312e81 : 0xffffff,
+        roughness: 0.32
       });
 
       for (let i = 1; i <= 100; i++) {
@@ -908,8 +917,8 @@
         const topTex = createTileTexture(i, theme);
         const topMat = new THREE.MeshStandardMaterial({
           map: topTex,
-          roughness: i === 100 ? 0.25 : 0.6,
-          metalness: i === 100 ? 0.35 : 0.05
+          roughness: i === 100 ? 0.22 : 0.34,
+          metalness: i === 100 ? 0.3 : 0.04
         });
 
         const mesh = new THREE.Mesh(tileGeo, [sideMat, sideMat, topMat, sideMat, sideMat, sideMat]);
@@ -950,12 +959,12 @@
 
       const railMat = new THREE.MeshStandardMaterial({
         color: theme.ladderRail,
-        roughness: 0.38,
-        metalness: theme.id === 'angkasa' ? 0.4 : 0.08
+        roughness: 0.28,
+        metalness: theme.id === 'angkasa' ? 0.35 : 0.08
       });
       const rungMat = new THREE.MeshStandardMaterial({
         color: theme.ladderRung,
-        roughness: 0.42
+        roughness: 0.3
       });
 
       const up = new THREE.Vector3(0, 1, 0);
@@ -1117,11 +1126,11 @@
         const curve = new THREE.CatmullRomCurve3(points);
         snakeCurves[snake.start] = curve;
 
-        // Tubuh ular meruncing halus
+        // Tubuh ular meruncing halus & mengkilap seperti mainan
         const bodyGeo = createTaperedSnakeGeometry(curve, 48, 14);
         const bodyMat = new THREE.MeshStandardMaterial({
           map: createSnakeStripeTexture(colorA, colorB),
-          roughness: 0.4
+          roughness: 0.28
         });
         const bodyMesh = new THREE.Mesh(bodyGeo, bodyMat);
         bodyMesh.castShadow = true;
@@ -1137,7 +1146,7 @@
 
         const headMesh = new THREE.Mesh(
           new THREE.SphereGeometry(0.27, 20, 20),
-          new THREE.MeshStandardMaterial({ color: colorA, roughness: 0.35 })
+          new THREE.MeshStandardMaterial({ color: colorA, roughness: 0.26 })
         );
         headMesh.scale.set(1.05, 0.85, 1.25);
         headMesh.castShadow = true;
@@ -1235,13 +1244,13 @@
     function createCuteCharacterMesh(charData) {
       const group = new THREE.Group();
 
-      const mainMat = new THREE.MeshStandardMaterial({ color: charData.hex, roughness: 0.38 });
-      const whiteMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.45 });
-      const creamMat = new THREE.MeshStandardMaterial({ color: 0xfef3c7, roughness: 0.45 });
-      const pinkMat = new THREE.MeshStandardMaterial({ color: 0xf472b6, roughness: 0.45 });
-      const redMat = new THREE.MeshStandardMaterial({ color: 0xef4444, roughness: 0.4 });
-      const goldMat = new THREE.MeshStandardMaterial({ color: 0xfacc15, metalness: 0.45, roughness: 0.25 });
-      const eyeMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.15 });
+      const mainMat = new THREE.MeshStandardMaterial({ color: charData.hex, roughness: 0.26 });
+      const whiteMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.3 });
+      const creamMat = new THREE.MeshStandardMaterial({ color: 0xfef3c7, roughness: 0.32 });
+      const pinkMat = new THREE.MeshStandardMaterial({ color: 0xf472b6, roughness: 0.3 });
+      const redMat = new THREE.MeshStandardMaterial({ color: 0xef4444, roughness: 0.28 });
+      const goldMat = new THREE.MeshStandardMaterial({ color: 0xfacc15, metalness: 0.45, roughness: 0.22 });
+      const eyeMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.12 });
       const cheekMat = new THREE.MeshBasicMaterial({ color: 0xfda4af });
 
       // 1. Alas Pion (Pedestal silinder rapi berpinggiran emas/putih)
@@ -1346,17 +1355,20 @@
         bowC.position.set(0, 0.52, 0.26);
         group.add(bowL, bowR, bowC);
       } else if (charData.id === 'lulu') {
-        // Kelinci Pink: telinga panjang rapi dengan bagian dalam pink, hidung mungil, ekor bola kapas
+        // Kelinci Pink: telinga panjang rapi dengan CylinderGeometry + SphereGeometry caps (aman di Three.js r128)
         [-0.12, 0.12].forEach(ex => {
-          const ear = new THREE.Mesh(new THREE.CapsuleGeometry ? new THREE.CylinderGeometry(0.065, 0.075, 0.42, 14) : new THREE.CylinderGeometry(0.065, 0.075, 0.42, 14), mainMat);
-          ear.position.set(ex, 1.24, 0);
-          ear.rotation.z = ex < 0 ? 0.12 : -0.12;
+          const earGroup = new THREE.Group();
+          const earShaft = new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.075, 0.40, 14), mainMat);
           const earTop = new THREE.Mesh(new THREE.SphereGeometry(0.065, 12, 12), mainMat);
-          earTop.position.set(ex * 1.15, 1.44, 0);
-          const inner = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.04, 0.30, 10), pinkMat);
-          inner.position.set(ex, 1.24, 0.055);
-          inner.rotation.z = ex < 0 ? 0.12 : -0.12;
-          group.add(ear, earTop, inner);
+          earTop.position.y = 0.20;
+          const earBottom = new THREE.Mesh(new THREE.SphereGeometry(0.075, 12, 12), mainMat);
+          earBottom.position.y = -0.20;
+          const inner = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.04, 0.28, 10), pinkMat);
+          inner.position.z = 0.052;
+          earGroup.add(earShaft, earTop, earBottom, inner);
+          earGroup.position.set(ex, 1.24, 0);
+          earGroup.rotation.z = ex < 0 ? 0.14 : -0.14;
+          group.add(earGroup);
         });
         const nose = new THREE.Mesh(new THREE.SphereGeometry(0.03, 10, 10), pinkMat);
         nose.position.set(0, 0.77, 0.32);
@@ -1519,7 +1531,7 @@
     }
 
     function renderSetupUI() {
-      // 1. Kartu Pemilih Tema
+      // 1. Kartu Pemilih Tema Cerah + Badge Centang Aktif
       const themeBox = document.getElementById('theme-selector');
       themeBox.innerHTML = '';
       THEME_ORDER.forEach(tid => {
@@ -1527,10 +1539,14 @@
         const active = currentThemeId === tid;
         const btn = document.createElement('button');
         btn.type = 'button';
-        btn.className = `btn-juicy p-2.5 rounded-2xl bg-gradient-to-br ${th.cardBg} border-4 text-center flex flex-col items-center gap-0.5 ${
-          active ? 'border-amber-400 scale-[1.03] ring-2 ring-amber-300' : 'border-white opacity-85 hover:opacity-100'
+        btn.className = `btn-juicy relative p-2.5 rounded-2xl bg-gradient-to-br ${th.cardBg} border-4 text-center flex flex-col items-center gap-0.5 ${
+          active ? 'border-yellow-300 scale-[1.04] ring-4 ring-amber-300/80' : 'border-white opacity-90 hover:opacity-100'
         }`;
-        btn.innerHTML = `<span class="text-2xl">${th.icon}</span><span class="font-display font-bold text-xs sm:text-sm">${th.name}</span>`;
+        btn.innerHTML = `
+          ${active ? '<span class="absolute -top-2 -right-2 w-6 h-6 rounded-full bg-amber-400 text-white border-2 border-white flex items-center justify-center text-xs font-black shadow">✓</span>' : ''}
+          <span class="text-2xl drop-shadow-sm">${th.icon}</span>
+          <span class="font-display font-bold text-xs sm:text-sm drop-shadow-sm">${th.name}</span>
+        `;
         btn.onclick = () => {
           sfx.playClick();
           applyTheme(tid);
@@ -1539,15 +1555,17 @@
         themeBox.appendChild(btn);
       });
 
-      // 2. Jumlah Pemain (2, 3, 4, 5)
+      // 2. Jumlah Pemain (2, 3, 4, 5 Orang) Glossy
       const countBox = document.getElementById('player-count-btns');
       countBox.innerHTML = '';
       [2, 3, 4, 5].forEach(num => {
         const active = setupPlayerCount === num;
         const btn = document.createElement('button');
         btn.type = 'button';
-        btn.className = `btn-juicy py-2 rounded-2xl font-display font-bold text-base sm:text-lg border-2 ${
-          active ? 'bg-sky-500 text-white border-white' : 'bg-white text-slate-600 border-sky-100 hover:bg-sky-50'
+        btn.className = `btn-juicy py-2.5 rounded-2xl font-display font-bold text-base sm:text-lg border-3 ${
+          active
+            ? 'bg-gradient-to-b from-sky-400 to-blue-500 text-white border-white ring-2 ring-sky-300'
+            : 'bg-white text-indigo-800 border-sky-200 hover:bg-sky-50'
         }`;
         btn.textContent = `${num} Orang`;
         btn.onclick = () => {
@@ -1558,7 +1576,7 @@
         countBox.appendChild(btn);
       });
 
-      // 3. Input Nama Sendiri & Karakter
+      // 3. Input Nama Sendiri & Karakter Berwarna Pastel Cerah
       const inputsBox = document.getElementById('player-inputs-container');
       inputsBox.innerHTML = '';
       for (let i = 0; i < setupPlayerCount; i++) {
@@ -1566,11 +1584,11 @@
         const char = CHARACTERS[cfg.charIndex];
 
         const row = document.createElement('div');
-        row.className = 'flex items-center gap-2.5 bg-white p-2 rounded-2xl border-2 border-sky-100 shadow-sm';
+        row.className = `flex items-center gap-2.5 p-2.5 rounded-2xl border-2 shadow-sm transition ${char.cardClass}`;
 
         const charBtn = document.createElement('button');
         charBtn.type = 'button';
-        charBtn.className = `${char.bg} w-11 h-11 rounded-xl flex items-center justify-center text-2xl border-2 border-white shadow-sm shrink-0 hover:scale-105 transition`;
+        charBtn.className = `btn-juicy ${char.bg} w-12 h-12 rounded-2xl flex items-center justify-center text-3xl border-2 border-white shrink-0`;
         charBtn.title = `Ganti karakter (${char.label})`;
         charBtn.textContent = char.emoji;
         charBtn.onclick = () => {
@@ -1587,12 +1605,12 @@
         input.maxLength = 16;
         input.value = cfg.name;
         input.placeholder = `Nama Pemain ${i + 1}`;
-        input.className = 'w-full font-extrabold text-slate-800 bg-sky-50/60 focus:bg-sky-100/70 px-2 py-1 rounded-lg outline-none text-sm';
+        input.className = 'w-full font-extrabold text-indigo-950 bg-white/95 focus:bg-white border-2 border-white focus:border-sky-400 px-2.5 py-1 rounded-xl outline-none text-sm shadow-inner';
         input.oninput = (e) => { cfg.name = e.target.value; };
 
         const charLabel = document.createElement('div');
-        charLabel.className = 'text-[11px] font-bold text-slate-400 mt-0.5 px-1 truncate';
-        charLabel.textContent = char.label;
+        charLabel.className = 'text-[11px] font-extrabold text-slate-600 mt-1 px-1 truncate';
+        charLabel.textContent = `✨ ${char.label}`;
 
         inputWrap.appendChild(input);
         inputWrap.appendChild(charLabel);
@@ -1645,9 +1663,12 @@
       const p = players[currentPlayerIdx];
       if (!p) return;
 
+      const turnCard = document.getElementById('hud-turn-card');
+      turnCard.className = `pointer-events-auto bg-white/95 backdrop-blur-md rounded-3xl border-4 ${p.char.turnBorder} shadow-xl px-3.5 py-2.5 sm:px-4 sm:py-3 flex items-center gap-3 max-w-[62vw] sm:max-w-sm transition-colors`;
+
       const avatarEl = document.getElementById('hud-turn-avatar');
       avatarEl.textContent = p.char.emoji;
-      avatarEl.className = `w-11 h-11 sm:w-12 sm:h-12 rounded-2xl flex items-center justify-center text-2xl sm:text-3xl shadow-inner border-2 border-white shrink-0 ${p.char.bg}`;
+      avatarEl.className = `w-12 h-12 sm:w-14 sm:h-14 rounded-2xl flex items-center justify-center text-3xl sm:text-4xl shadow-md border-4 border-white shrink-0 ${p.char.bg}`;
       document.getElementById('hud-turn-name').textContent = p.name;
       if (statusText) document.getElementById('hud-turn-status').textContent = statusText;
 
@@ -1656,15 +1677,17 @@
       players.forEach((pl, idx) => {
         const isCurrent = idx === currentPlayerIdx;
         const item = document.createElement('div');
-        item.className = `flex items-center justify-between gap-2 px-2 py-1 rounded-xl text-xs font-extrabold transition ${
-          isCurrent ? 'bg-sky-500 text-white shadow-sm scale-[1.02]' : 'bg-slate-100/85 text-slate-700'
+        item.className = `flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-xl text-xs font-extrabold border-2 transition ${
+          isCurrent
+            ? 'bg-gradient-to-r from-sky-400 to-blue-500 text-white border-white shadow-md scale-[1.03]'
+            : `${pl.char.cardClass} text-indigo-900`
         }`;
         item.innerHTML = `
           <div class="flex items-center gap-1.5 min-w-0">
             <span class="text-base">${pl.char.emoji}</span>
             <span class="truncate">${pl.name}</span>
           </div>
-          <span class="px-1.5 py-0.5 rounded-lg ${isCurrent ? 'bg-white/25 text-white' : 'bg-white text-sky-600'} shrink-0">
+          <span class="px-2 py-0.5 rounded-lg font-black ${isCurrent ? 'bg-white/25 text-white' : 'bg-white text-sky-600 shadow-sm'} shrink-0">
             ${pl.tile}
           </span>
         `;
@@ -1990,70 +2013,7 @@
     }
 
     // =========================================================================
-    // 16. HELPER UNDUH MANIFEST.JSON & SW.JS UNTUK GITHUB PAGES
-    // =========================================================================
-    function downloadTextFile(filename, content, mime = 'application/json') {
-      const blob = new Blob([content], { type: mime });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = filename;
-      document.body.appendChild(a);
-      a.click();
-      document.body.removeChild(a);
-      URL.revokeObjectURL(url);
-      showToast(`File ${filename} berhasil diunduh! 🎉`);
-    }
-
-    function setupPWAHelpers() {
-      document.getElementById('btn-dl-manifest').onclick = () => {
-        sfx.playClick();
-        const manifest = {
-          name: 'Ular Tangga 3D Ceria',
-          short_name: 'Ular Tangga 3D',
-          description: 'Game Ular Tangga 3D Bahasa Indonesia lucu untuk 2-5 pemain dengan 4 tema dunia.',
-          start_url: './index.html',
-          display: 'standalone',
-          background_color: '#7dd3fc',
-          theme_color: '#38bdf8',
-          orientation: 'any',
-          icons: [
-            { src: 'https://placehold.co/192x192/38bdf8/ffffff?text=3D', sizes: '192x192', type: 'image/png' },
-            { src: 'https://placehold.co/512x512/38bdf8/ffffff?text=3D', sizes: '512x512', type: 'image/png' }
-          ]
-        };
-        downloadTextFile('manifest.json', JSON.stringify(manifest, null, 2), 'application/json');
-      };
-
-      document.getElementById('btn-dl-sw').onclick = () => {
-        sfx.playClick();
-        const swCode = `const CACHE_NAME = 'ular-tangga-3d-v2';
-const ASSETS = ['./', './index.html', './manifest.json'];
-
-self.addEventListener('install', (event) => {
-  event.waitUntil(caches.open(CACHE_NAME).then((cache) => cache.addAll(ASSETS)));
-  self.skipWaiting();
-});
-
-self.addEventListener('activate', (event) => {
-  event.waitUntil(
-    caches.keys().then((keys) => Promise.all(keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k))))
-  );
-  self.clients.claim();
-});
-
-self.addEventListener('fetch', (event) => {
-  event.respondWith(
-    caches.match(event.request).then((cached) => cached || fetch(event.request))
-  );
-});
-`;
-        downloadTextFile('sw.js', swCode, 'application/javascript');
-      };
-    }
-
-    // =========================================================================
-    // 17. EVENT LISTENERS & STARTUP
+    // 16. EVENT LISTENERS & STARTUP
     // =========================================================================
     function bindUIEvents() {
       document.getElementById('btn-start-game').onclick = startGame;
@@ -2095,8 +2055,8 @@ self.addEventListener('fetch', (event) => {
         sfx.playClick();
         autoCamera = !autoCamera;
         e.currentTarget.className = `btn-juicy ${
-          autoCamera ? 'bg-emerald-400' : 'bg-slate-400'
-        } text-white px-2.5 sm:px-3 h-10 sm:h-11 rounded-2xl border-2 border-white flex items-center gap-1 font-extrabold text-xs sm:text-sm`;
+          autoCamera ? 'bg-gradient-to-b from-emerald-400 to-green-500' : 'bg-gradient-to-b from-slate-400 to-slate-500'
+        } text-white px-2.5 sm:px-3.5 h-10 sm:h-11 rounded-2xl border-2 border-white flex items-center gap-1 font-extrabold text-xs sm:text-sm`;
         showToast(autoCamera ? 'Auto Kamera: AKTIF 🎥' : 'Auto Kamera: MATI (Bebas Putar)');
       };
 
@@ -2112,8 +2072,6 @@ self.addEventListener('fetch', (event) => {
           handleRollDice();
         }
       });
-
-      setupPWAHelpers();
     }
 
     window.onload = function () {
