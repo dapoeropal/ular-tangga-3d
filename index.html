@@ -325,11 +325,27 @@
 
   <script>
     // =========================================================================
-    // 1. REGISTRASI SERVICE WORKER AMAN UNTUK GITHUB PAGES / PWA
+    // 1. REGISTRASI SERVICE WORKER AUTO-UPDATE UNTUK GITHUB PAGES / PWA
     // =========================================================================
     if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
       window.addEventListener('load', () => {
-        navigator.serviceWorker.register('./sw.js').catch(() => {});
+        let refreshing = false;
+
+        // Otomatis muat ulang sekali jika ada versi baru yang aktif
+        navigator.serviceWorker.addEventListener('controllerchange', () => {
+          if (!refreshing) {
+            refreshing = true;
+            window.location.reload();
+          }
+        });
+
+        navigator.serviceWorker
+          .register('./sw.js', { updateViaCache: 'none' })
+          .then((reg) => {
+            // Langsung cek pembaruan setiap game dibuka
+            reg.update();
+          })
+          .catch(() => {});
       });
     }
 
