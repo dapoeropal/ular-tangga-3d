@@ -109,6 +109,51 @@
       background: linear-gradient(180deg, #fb923c, #f472b6);
       border-radius: 999px;
     }
+
+    /* Tampilkan saran putar layar hanya di HP mode potret */
+    #rotate-hint {
+      display: none;
+    }
+    @media (max-width: 767px) and (orientation: portrait) {
+      #rotate-hint:not(.dismissed) {
+        display: flex;
+      }
+    }
+
+    /* Tata letak ringkas saat HP dalam mode Landscape (layar pendek) */
+    @media (max-height: 520px) and (orientation: landscape) {
+      #game-hud {
+        padding: 0.45rem 0.75rem;
+      }
+      #hud-turn-card {
+        padding: 0.35rem 0.65rem;
+        gap: 0.5rem;
+      }
+      #hud-turn-avatar {
+        width: 2.3rem !important;
+        height: 2.3rem !important;
+        font-size: 1.35rem !important;
+      }
+      #hud-turn-name {
+        font-size: 0.95rem !important;
+      }
+      #hud-players-list {
+        max-height: 46vh;
+        overflow-y: auto;
+        padding: 0.35rem;
+        gap: 0.25rem;
+      }
+      #btn-roll {
+        padding: 0.55rem 1.35rem !important;
+        font-size: 1rem !important;
+      }
+      #setup-modal > div {
+        max-height: 96vh;
+      }
+      #setup-modal h1 {
+        font-size: 1.35rem !important;
+      }
+    }
   </style>
 </head>
 <body>
@@ -125,6 +170,22 @@
   <!-- Toast Notifikasi Ringan Cerah -->
   <div id="toast-box" class="hidden fixed top-20 left-1/2 -translate-x-1/2 z-50 bg-gradient-to-r from-amber-400 to-orange-500 text-white px-5 py-2.5 rounded-full font-extrabold text-sm shadow-xl border-4 border-white transition-all">
     Pesan
+  </div>
+
+  <!-- Saran Mode Landscape Khusus HP Potret (Bisa Ditutup) -->
+  <div id="rotate-hint" class="fixed bottom-3 left-1/2 -translate-x-1/2 z-50 w-[92vw] max-w-sm bg-indigo-900/92 backdrop-blur-md text-white px-3.5 py-2.5 rounded-2xl border-2 border-sky-300 shadow-2xl items-center justify-between gap-2">
+    <div class="flex items-center gap-2 min-w-0">
+      <span class="text-xl shrink-0">📱↻</span>
+      <span class="text-xs font-extrabold leading-tight">Lebih seru main layar miring (Landscape)!</span>
+    </div>
+    <div class="flex items-center gap-1.5 shrink-0">
+      <button id="btn-rotate-now" type="button" class="bg-amber-400 hover:bg-amber-300 text-indigo-950 font-black text-xs px-2.5 py-1.5 rounded-xl">
+        Putar
+      </button>
+      <button id="btn-rotate-close" type="button" title="Tutup" class="bg-white/20 hover:bg-white/30 text-white font-black text-xs w-7 h-7 rounded-xl flex items-center justify-center">
+        ✕
+      </button>
+    </div>
   </div>
 
   <!-- HUD IN-GAME -->
@@ -146,6 +207,9 @@
 
       <!-- Tombol Kontrol Kanan Atas -->
       <div class="pointer-events-auto flex flex-wrap justify-end gap-1.5 sm:gap-2">
+        <button id="btn-landscape" title="Mode Layar Penuh / Landscape" class="btn-juicy bg-gradient-to-b from-indigo-400 to-blue-600 text-white px-2.5 sm:px-3.5 h-10 sm:h-11 rounded-2xl border-2 border-white flex items-center gap-1 font-extrabold text-xs sm:text-sm">
+          <span>📱</span><span class="hidden sm:inline">Landscape</span>
+        </button>
         <button id="btn-theme-quick" title="Ganti Tema Dunia" class="btn-juicy bg-gradient-to-b from-fuchsia-400 to-purple-500 text-white px-2.5 sm:px-3.5 h-10 sm:h-11 rounded-2xl border-2 border-white flex items-center gap-1 font-extrabold text-xs sm:text-sm">
           <span>🎨</span><span class="hidden sm:inline">Tema</span>
         </button>
@@ -302,7 +366,7 @@
         ambientColor: 0xffffff,
         ambientGround: 0x86efac,
         dirColor: 0xfffbeb,
-        dirIntensity: 1.15
+        dirIntensity: 0.75
       },
       permen: {
         id: 'permen',
@@ -325,7 +389,7 @@
         ambientColor: 0xfff5f7,
         ambientGround: 0xf9a8d4,
         dirColor: 0xffffff,
-        dirIntensity: 1.12
+        dirIntensity: 0.72
       },
       salju: {
         id: 'salju',
@@ -348,7 +412,7 @@
         ambientColor: 0xf0f9ff,
         ambientGround: 0xbae6fd,
         dirColor: 0xffffff,
-        dirIntensity: 1.12
+        dirIntensity: 0.68
       },
       angkasa: {
         id: 'angkasa',
@@ -371,7 +435,7 @@
         ambientColor: 0xe0e7ff,
         ambientGround: 0x6366f1,
         dirColor: 0xf5f3ff,
-        dirIntensity: 1.2
+        dirIntensity: 0.85
       }
     };
 
@@ -580,6 +644,8 @@
       renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
       renderer.shadowMap.enabled = true;
       renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+      renderer.toneMapping = THREE.ACESFilmicToneMapping;
+      renderer.toneMappingExposure = 0.94;
       container.appendChild(renderer.domElement);
 
       controls = new THREE.OrbitControls(camera, renderer.domElement);
@@ -591,14 +657,15 @@
       controls.target.set(0, 0, 0);
       controls.addEventListener('start', () => { isCameraLerping = false; });
 
-      ambientLight = new THREE.AmbientLight(0xffffff, 0.55);
+      // Pencahayaan seimbang agar warna tetap cerah segar tanpa overexposed
+      ambientLight = new THREE.AmbientLight(0xffffff, 0.22);
       scene.add(ambientLight);
 
-      hemiLight = new THREE.HemisphereLight(0xffffff, 0x86efac, 1.05);
+      hemiLight = new THREE.HemisphereLight(0xffffff, 0x86efac, 0.55);
       hemiLight.position.set(0, 25, 0);
       scene.add(hemiLight);
 
-      dirLight = new THREE.DirectionalLight(0xfffbeb, 1.15);
+      dirLight = new THREE.DirectionalLight(0xfffbeb, 0.75);
       dirLight.position.set(12, 22, 14);
       dirLight.castShadow = true;
       dirLight.shadow.mapSize.width = 2048;
@@ -613,8 +680,8 @@
       dirLight.shadow.bias = -0.0005;
       scene.add(dirLight);
 
-      // Lampu fill lembut dari sisi berlawanan agar karakter & papan cerah merata
-      const fillLight = new THREE.DirectionalLight(0xe0f2fe, 0.45);
+      // Lampu fill lembut dari sisi berlawanan agar bayangan tidak terlalu gelap
+      const fillLight = new THREE.DirectionalLight(0xe0f2fe, 0.18);
       fillLight.position.set(-12, 14, -10);
       scene.add(fillLight);
 
@@ -637,7 +704,7 @@
 
       scene.background = new THREE.Color(theme.skyHex);
       scene.fog = new THREE.Fog(theme.fogHex, 34, 82);
-      ambientLight.intensity = themeId === 'angkasa' ? 0.68 : 0.55;
+      ambientLight.intensity = themeId === 'angkasa' ? 0.34 : 0.22;
       hemiLight.color.setHex(theme.ambientColor);
       hemiLight.groundColor.setHex(theme.ambientGround);
       dirLight.color.setHex(theme.dirColor);
@@ -864,9 +931,9 @@
       ctx.fillStyle = bgColor;
       ctx.fillRect(0, 0, 256, 256);
 
-      // Efek kilau glossy di bagian atas petak
+      // Efek kilau glossy halus di bagian atas petak (tidak silau)
       const gloss = ctx.createLinearGradient(0, 0, 0, 128);
-      gloss.addColorStop(0, 'rgba(255, 255, 255, 0.42)');
+      gloss.addColorStop(0, 'rgba(255, 255, 255, 0.16)');
       gloss.addColorStop(1, 'rgba(255, 255, 255, 0)');
       ctx.fillStyle = gloss;
       ctx.fillRect(14, 14, 228, 110);
@@ -1525,8 +1592,9 @@
     }
 
     function resetCameraView() {
+      const isPortrait = window.innerHeight > window.innerWidth;
       controlsTargetPos.set(0, 0, 0);
-      cameraTargetPos.set(0, 15.5, 16.5);
+      cameraTargetPos.set(0, isPortrait ? 18.5 : 14.5, isPortrait ? 20.5 : 15.5);
       isCameraLerping = true;
     }
 
@@ -1622,6 +1690,10 @@
 
     function startGame() {
       sfx.playClick();
+      // Di HP, otomatis coba masuk layar penuh & kunci landscape saat mulai main
+      const isMobile = window.innerWidth <= 900 && ('ontouchstart' in window || navigator.maxTouchPoints > 0);
+      if (isMobile) toggleLandscapeMode(true);
+
       clearConfetti();
       players.forEach(p => { if (p.mesh) scene.remove(p.mesh); });
       players = [];
@@ -2013,11 +2085,52 @@
     }
 
     // =========================================================================
-    // 16. EVENT LISTENERS & STARTUP
+    // 16. MODE LANDSCAPE / FULLSCREEN UNTUK HP & EVENT LISTENERS
     // =========================================================================
+    async function toggleLandscapeMode(forceEnter = false) {
+      try {
+        const docEl = document.documentElement;
+        if (!document.fullscreenElement) {
+          if (docEl.requestFullscreen) await docEl.requestFullscreen();
+          else if (docEl.webkitRequestFullscreen) await docEl.webkitRequestFullscreen();
+
+          if (screen.orientation && screen.orientation.lock) {
+            await screen.orientation.lock('landscape').catch(() => {});
+          }
+          if (!forceEnter) showToast('Mode Layar Penuh & Landscape aktif! 📱');
+        } else if (!forceEnter) {
+          if (screen.orientation && screen.orientation.unlock) {
+            screen.orientation.unlock();
+          }
+          if (document.exitFullscreen) await document.exitFullscreen();
+          else if (document.webkitExitFullscreen) await document.webkitExitFullscreen();
+          showToast('Keluar dari Layar Penuh');
+        }
+      } catch (err) {
+        if (!forceEnter) {
+          showToast('Silakan miringkan HP kamu untuk mode Landscape 📱↻');
+        }
+      }
+    }
+
     function bindUIEvents() {
       document.getElementById('btn-start-game').onclick = startGame;
       document.getElementById('btn-roll').onclick = handleRollDice;
+
+      document.getElementById('btn-landscape').onclick = () => {
+        sfx.playClick();
+        toggleLandscapeMode(false);
+      };
+
+      document.getElementById('btn-rotate-now').onclick = () => {
+        sfx.playClick();
+        toggleLandscapeMode(true);
+      };
+
+      document.getElementById('btn-rotate-close').onclick = () => {
+        sfx.playClick();
+        document.getElementById('rotate-hint').classList.add('dismissed');
+      };
 
       document.getElementById('btn-play-again').onclick = () => {
         sfx.playClick();
