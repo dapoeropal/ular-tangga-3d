@@ -1,5 +1,5 @@
 // =========================================================================
-// AUTO-UPDATE ALA FILEMTIME (ANTI-LOOP) + LOGIKA GAMEPLAY, KAMERA POV & UI
+// AUTO-UPDATE ALA FILEMTIME (ANTI-LOOP) + UI HOME TAB + 3D CHARACTER PICKER
 // =========================================================================
 (function setupAutoUpdate() {
   const isWeb = location.protocol === 'https:' || location.protocol === 'http:';
@@ -47,7 +47,6 @@
     if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
       const hadController = !!navigator.serviceWorker.controller;
       let refreshing = false;
-
       navigator.serviceWorker.addEventListener('controllerchange', () => {
         if (hadController && !refreshing && canReloadNow()) {
           refreshing = true;
@@ -55,7 +54,6 @@
           window.location.reload();
         }
       });
-
       navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' })
         .then(reg => reg.update()).catch(() => {});
     }
@@ -65,6 +63,179 @@
     if (document.visibilityState === 'visible') checkFileUpdated();
   });
 })();
+
+const THEME_DESCS = {
+  balap: 'Sirkuit aspal, kerb balap & bukit gurun',
+  naga: 'Sungai lava menyala & 4 naga sembur api',
+  taman: 'Padang rumput hijau, pohon & awan cerah',
+  permen: 'Pulau manis penuh lolipop warna-warni',
+  salju: 'Hujan salju lembut & manusia salju',
+  angkasa: 'Langit bintang, galaksi & planet melayang'
+};
+
+const CHAR_CATEGORIES = [
+  { id: 'pokemon', label: '⚡ Pokémon', start: 20, end: 24 },
+  { id: 'gugu', label: '🐧 GuGu', start: 15, end: 19 },
+  { id: 'dragon', label: '🐉 Naga', start: 10, end: 14 },
+  { id: 'car', label: '🏎️ Mobil', start: 0, end: 4 },
+  { id: 'animal', label: '🐾 Hewan', start: 5, end: 9 }
+];
+
+function getCharSkillDesc(char) {
+  if (char.isCar) return '🏎️ Gaya Jalan: Ngebut nempel aspal + Api NOS Biru';
+  if (char.isDragon) return '🐉 Gaya Jalan: Terbang mengepak sayap + Sembur Api';
+  if (char.isGugu) return '🏂 Gaya Jalan: Seluncur salju (Snowboard) + Cipratan Salju';
+  if (char.isPokemon) {
+    if (char.id === 'charmander') return '🔥 Gaya Jalan: Lompat Api (Evolusi jadi Charizard Terbang!)';
+    if (char.id === 'pikachu') return '⚡ Gaya Jalan: Lompat cepat + Percikan Petir';
+    if (char.id === 'squirtle') return '💧 Gaya Jalan: Lompat ceria + Percikan Air';
+    if (char.id === 'bulbasaur') return '🌿 Gaya Jalan: Lompat ceria + Daun & Bunga';
+    return '✨ Gaya Jalan: Lompat ceria + Bintang Cahaya';
+  }
+  return '🐾 Gaya Jalan: Lompat kenyal ceria ala kartun';
+}
+
+// State Preview 3D Character Picker
+let isCharPickerOpen = false;
+let pickerPlayerIdx = 0;
+let pickerCharIdx = 20;
+let previewEvolved = false;
+let previewScene = null, previewCamera = null, previewRenderer = null, previewMesh = null;
+
+function initCharPreview3D() {
+  if (previewRenderer) return;
+  const canvas = document.getElementById('char-preview-canvas');
+  previewScene = new THREE.Scene();
+  previewCamera = new THREE.PerspectiveCamera(40, 1.8, 0.1, 30);
+  previewCamera.position.set(0, 1.35, 3.25);
+  previewCamera.lookAt(0, 0.65, 0);
+
+  previewRenderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
+  previewRenderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+  previewRenderer.toneMapping = THREE.NoToneMapping;
+
+  previewScene.add(new THREE.AmbientLight(0xffffff, 0.55));
+  const pHemi = new THREE.HemisphereLight(0xffffff, 0xbae6fd, 0.55);
+  previewScene.add(pHemi);
+  const pDir = new THREE.DirectionalLight(0xfffbeb, 0.85);
+  pDir.position.set(3, 6, 5);
+  previewScene.add(pDir);
+}
+
+function resizeCharPreview() {
+  if (!previewRenderer || !previewCamera) return;
+  const canvas = document.getElementById('char-preview-canvas');
+  const rect = canvas.parentElement.getBoundingClientRect();
+  if (rect.width > 0 && rect.height > 0) {
+    previewRenderer.setSize(rect.width, rect.height, false);
+    previewCamera.aspect = rect.width / rect.height;
+    previewCamera.updateProjectionMatrix();
+  }
+}
+
+function updateCharPickerDisplay() {
+  const char = CHARACTERS[pickerCharIdx];
+  initCharPreview3D();
+  resizeCharPreview();
+
+  if (previewMesh) previewScene.remove(previewMesh);
+  previewMesh = createCuteCharacterMesh(char, previewEvolved);
+  previewMesh.position.set(0, 0.05, 0);
+  previewMesh.scale.setScalar(previewEvolved ? 1.12 : 1.05);
+  previewScene.add(previewMesh);
+
+  document.getElementById('char-picker-title').textContent = `Pilih Karakter Pemain ${pickerPlayerIdx + 1}`;
+  document.getElementById('picker-char-name').textContent = `${char.emoji} ${previewEvolved ? (char.evoLabel || char.label) : char.label}`;
+  document.getElementById('picker-char-skill').textContent = getCharSkillDesc(char);
+  document.getElementById('picker-char-evo').textContent = `🌟 Evolusi Mystery Box: ${char.evoLabel || ('Super ' + char.label)}`;
+  document.getElementById('picker-counter-badge').textContent = `${pickerCharIdx + 1} / ${CHARACTERS.length}`;
+
+  const evoBtn = document.getElementById('btn-preview-evo');
+  evoBtn.textContent = previewEvolved ? '↩️ Bentuk Awal' : '⚡ Lihat Evolusi';
+  evoBtn.className = `btn-juicy absolute top-2 right-2 text-white text-[11px] font-black px-2.5 py-1 rounded-full border-2 border-white shadow ${
+    previewEvolved ? 'bg-gradient-to-r from-indigo-500 to-purple-500' : 'bg-gradient-to-r from-amber-400 to-orange-500'
+  }`;
+
+  // Highlight tab kategori aktif
+  const activeCat = CHAR_CATEGORIES.find(c => pickerCharIdx >= c.start && pickerCharIdx <= c.end) || CHAR_CATEGORIES[0];
+  const catBox = document.getElementById('picker-cat-tabs');
+  catBox.innerHTML = '';
+  CHAR_CATEGORIES.forEach(cat => {
+    const isAct = cat.id === activeCat.id;
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = `px-2.5 py-1 rounded-full text-xs font-black whitespace-nowrap border-2 transition ${
+      isAct ? 'bg-sky-500 text-white border-white shadow' : 'bg-white text-indigo-900 border-sky-200'
+    }`;
+    b.textContent = cat.label;
+    b.onclick = () => {
+      sfx.playClick();
+      pickerCharIdx = cat.start;
+      previewEvolved = false;
+      updateCharPickerDisplay();
+    };
+    catBox.appendChild(b);
+  });
+
+  // Render 5 thumbnail cepat dalam kategori aktif
+  const thumbBox = document.getElementById('picker-thumbs');
+  thumbBox.innerHTML = '';
+  for (let i = activeCat.start; i <= activeCat.end; i++) {
+    const c = CHARACTERS[i];
+    const isSel = i === pickerCharIdx;
+    const tb = document.createElement('button');
+    tb.type = 'button';
+    tb.className = `btn-juicy p-1.5 rounded-xl border-2 flex flex-col items-center gap-0.5 ${
+      isSel ? 'bg-amber-100 border-amber-500 ring-2 ring-amber-300 scale-105' : 'bg-white border-sky-200'
+    }`;
+    tb.innerHTML = `<span class="text-xl leading-none">${c.emoji}</span><span class="text-[10px] font-black text-indigo-950 truncate w-full text-center">${c.defaultName}</span>`;
+    tb.onclick = () => {
+      sfx.playClick();
+      pickerCharIdx = i;
+      previewEvolved = false;
+      updateCharPickerDisplay();
+    };
+    thumbBox.appendChild(tb);
+  }
+}
+
+function openCharPicker(playerIdx) {
+  sfx.playClick();
+  pickerPlayerIdx = playerIdx;
+  pickerCharIdx = setupPlayersConfig[playerIdx].charIndex;
+  previewEvolved = false;
+  isCharPickerOpen = true;
+  document.getElementById('char-picker-modal').classList.remove('hidden');
+  requestAnimationFrame(() => updateCharPickerDisplay());
+}
+
+function closeCharPicker() {
+  isCharPickerOpen = false;
+  document.getElementById('char-picker-modal').classList.add('hidden');
+}
+
+function switchSetupTab(tabName) {
+  ['arena', 'pemain', 'hadiah'].forEach(t => {
+    document.getElementById(`tab-${t}`).classList.toggle('hidden', t !== tabName);
+  });
+  document.querySelectorAll('.setup-tab-btn').forEach(btn => {
+    btn.classList.toggle('tab-active', btn.dataset.tab === tabName);
+  });
+  if (tabName === 'hadiah') updateSetupSummary();
+}
+
+function updateSetupSummary() {
+  const th = THEMES[currentThemeId];
+  const names = setupPlayersConfig.slice(0, setupPlayerCount).map((cfg, i) => {
+    const c = CHARACTERS[cfg.charIndex];
+    return `${c.emoji} ${(cfg.name || '').trim() || ('Pemain ' + (i + 1))}`;
+  }).join(' • ');
+  document.getElementById('setup-summary-box').innerHTML = `
+    <div class="text-sky-700 font-black uppercase text-[11px]">📋 Ringkasan Permainan:</div>
+    <div>🌍 Arena: <span class="text-indigo-950">${th.icon} ${th.name}</span></div>
+    <div>👥 Pemain (${setupPlayerCount}): <span class="text-indigo-950">${names}</span></div>
+  `;
+}
 
 function showToast(msg) {
   const box = document.getElementById('toast-box');
@@ -122,12 +293,25 @@ function applyCharacterPreset(startOffset) {
 }
 
 function renderSetupUI() {
+  const curTh = THEMES[currentThemeId];
+  const badge = document.getElementById('selected-arena-badge');
+  if (badge) badge.textContent = `${curTh.icon} ${curTh.name}`;
+
   const themeBox = document.getElementById('theme-selector'); themeBox.innerHTML = '';
   THEME_ORDER.forEach(tid => {
     const th = THEMES[tid], active = currentThemeId === tid;
     const btn = document.createElement('button'); btn.type = 'button';
-    btn.className = `btn-juicy relative p-2 rounded-2xl bg-gradient-to-br ${th.cardBg} border-4 text-center flex flex-col items-center gap-0.5 ${active ? 'border-yellow-300 scale-[1.04] ring-4 ring-amber-300/80' : 'border-white opacity-90 hover:opacity-100'}`;
-    btn.innerHTML = `${active ? '<span class="absolute -top-2 -right-2 w-6 h-6 rounded-full bg-amber-400 text-white border-2 border-white flex items-center justify-center text-xs font-black shadow">✓</span>' : ''}<span class="text-2xl drop-shadow-sm">${th.icon}</span><span class="font-display font-bold text-xs drop-shadow-sm leading-tight">${th.name}</span>`;
+    btn.className = `btn-juicy relative p-2.5 rounded-2xl bg-gradient-to-br ${th.cardBg} border-4 text-left flex flex-col gap-1 ${
+      active ? 'border-yellow-300 scale-[1.03] ring-4 ring-amber-300/80' : 'border-white opacity-92 hover:opacity-100'
+    }`;
+    btn.innerHTML = `
+      ${active ? '<span class="absolute -top-2 -right-2 w-6 h-6 rounded-full bg-amber-400 text-white border-2 border-white flex items-center justify-center text-xs font-black shadow">✓</span>' : ''}
+      <div class="flex items-center gap-2">
+        <span class="text-2xl drop-shadow-sm">${th.icon}</span>
+        <span class="font-display font-bold text-sm drop-shadow-sm leading-tight">${th.name}</span>
+      </div>
+      <div class="text-[10px] font-extrabold text-white/95 leading-snug">${THEME_DESCS[tid] || ''}</div>
+    `;
     btn.onclick = () => { sfx.playClick(); applyTheme(tid); renderSetupUI(); };
     themeBox.appendChild(btn);
   });
@@ -135,7 +319,7 @@ function renderSetupUI() {
   const countBox = document.getElementById('player-count-btns'); countBox.innerHTML = '';
   [2, 3, 4, 5].forEach(num => {
     const active = setupPlayerCount === num, btn = document.createElement('button'); btn.type = 'button';
-    btn.className = `btn-juicy py-2.5 rounded-2xl font-display font-bold text-base sm:text-lg border-2 ${active ? 'bg-gradient-to-b from-sky-400 to-blue-500 text-white border-white ring-2 ring-sky-300' : 'bg-white text-indigo-800 border-sky-200 hover:bg-sky-50'}`;
+    btn.className = `btn-juicy py-2 rounded-2xl font-display font-bold text-sm sm:text-base border-2 ${active ? 'bg-gradient-to-b from-sky-400 to-blue-500 text-white border-white ring-2 ring-sky-300' : 'bg-white text-indigo-800 border-sky-200 hover:bg-sky-50'}`;
     btn.textContent = `${num} Orang`;
     btn.onclick = () => { sfx.playClick(); setupPlayerCount = num; renderSetupUI(); };
     countBox.appendChild(btn);
@@ -145,37 +329,44 @@ function renderSetupUI() {
   for (let i = 0; i < setupPlayerCount; i++) {
     const cfg = setupPlayersConfig[i], char = CHARACTERS[cfg.charIndex];
     const row = document.createElement('div');
-    row.className = `flex items-center gap-2.5 p-2.5 rounded-2xl border-2 shadow-sm transition ${char.cardClass}`;
+    row.className = `flex items-center gap-2 p-2 rounded-2xl border-2 shadow-sm transition ${char.cardClass}`;
+
     const charBtn = document.createElement('button'); charBtn.type = 'button';
     charBtn.className = `btn-juicy ${char.bg} w-12 h-12 rounded-2xl flex items-center justify-center text-3xl border-2 border-white shrink-0`;
+    charBtn.title = 'Lihat & Pilih Karakter 3D';
     charBtn.textContent = char.emoji;
-    charBtn.onclick = () => {
-      sfx.playClick();
-      const oldDef = CHARACTERS[cfg.charIndex].defaultName;
-      cfg.charIndex = (cfg.charIndex + 1) % CHARACTERS.length;
-      if ((cfg.name || '').trim() === oldDef) cfg.name = CHARACTERS[cfg.charIndex].defaultName;
-      renderSetupUI();
-    };
+    charBtn.onclick = () => openCharPicker(i);
+
     const wrap = document.createElement('div'); wrap.className = 'flex-1 min-w-0';
     const inp = document.createElement('input');
     inp.type = 'text'; inp.maxLength = 16; inp.value = cfg.name; inp.placeholder = `Nama Pemain ${i + 1}`;
     inp.className = 'w-full font-extrabold text-indigo-950 bg-white/95 focus:bg-white border-2 border-white focus:border-sky-400 px-2.5 py-1 rounded-xl outline-none text-sm shadow-inner';
     inp.oninput = e => { cfg.name = e.target.value; };
-    const lbl = document.createElement('div'); lbl.className = 'text-[11px] font-extrabold text-slate-600 mt-1 px-1 truncate';
+    const lbl = document.createElement('div'); lbl.className = 'text-[11px] font-extrabold text-slate-600 mt-0.5 px-1 truncate';
     lbl.textContent = `✨ ${char.label}`;
-    wrap.append(inp, lbl); row.append(charBtn, wrap); inputsBox.appendChild(row);
+    wrap.append(inp, lbl);
+
+    const pickBtn = document.createElement('button'); pickBtn.type = 'button';
+    pickBtn.className = 'btn-juicy bg-white text-indigo-900 border-2 border-sky-300 px-2.5 py-1.5 rounded-xl font-black text-[11px] shrink-0';
+    pickBtn.textContent = 'Ganti 3D';
+    pickBtn.onclick = () => openCharPicker(i);
+
+    row.append(charBtn, wrap, pickBtn);
+    inputsBox.appendChild(row);
   }
+  updateSetupSummary();
 }
 
 function startGame() {
   sfx.playClick();
+  document.body.classList.remove('in-setup');
+  closeCharPicker();
   const isMobile = window.innerWidth <= 900 && ('ontouchstart' in window || navigator.maxTouchPoints > 0);
   if (isMobile) toggleLandscapeMode(true);
 
   clearConfetti();
   players.forEach(p => { if (p.mesh) scene.remove(p.mesh); });
   players = [];
-
   buildMysteryBoxes();
 
   for (let i = 0; i < setupPlayerCount; i++) {
@@ -626,6 +817,23 @@ function animate() {
   const dt = Math.min(clock.getDelta(), 0.05);
   const elapsed = clock.getElapsedTime();
 
+  // Render preview 3D karakter kalau modal picker sedang terbuka
+  if (isCharPickerOpen && previewRenderer && previewScene && previewCamera) {
+    if (previewMesh) {
+      previewMesh.rotation.y += dt * 1.25;
+      if (previewMesh.userData.wingL && previewMesh.userData.wingR) {
+        const fa = Math.sin(elapsed * 7) * 0.45;
+        previewMesh.userData.wingL.rotation.z = fa; previewMesh.userData.wingR.rotation.z = -fa;
+      }
+      if (previewMesh.userData.armL && previewMesh.userData.armR) {
+        const wa = Math.sin(elapsed * 6) * 0.35;
+        previewMesh.userData.armL.rotation.z = wa; previewMesh.userData.armR.rotation.z = -wa;
+      }
+      if (previewMesh.userData.evoAura) previewMesh.userData.evoAura.rotation.y += dt * 2.4;
+    }
+    previewRenderer.render(previewScene, previewCamera);
+  }
+
   players.forEach((p, idx) => {
     const isFlyer = !!p.char.isDragon || (p.char.id === 'charmander' && p.evoLevel > 0);
     if (!isAnimating || idx !== currentPlayerIdx) {
@@ -646,9 +854,7 @@ function animate() {
       const wa = Math.sin(elapsed * ws + p.bobOffset) * 0.35;
       p.mesh.userData.armL.rotation.z = wa; p.mesh.userData.armR.rotation.z = -wa;
     }
-    if (p.mesh.userData.evoAura) {
-      p.mesh.userData.evoAura.rotation.y += dt * 2.2;
-    }
+    if (p.mesh.userData.evoAura) p.mesh.userData.evoAura.rotation.y += dt * 2.2;
 
     if (isFlyer) {
       if (p.fireTimer === undefined) p.fireTimer = 1.0 + idx * 0.9;
@@ -763,6 +969,8 @@ async function toggleLandscapeMode(forceEnter = false) {
 
 function returnToHome() {
   sfx.playClick();
+  document.body.classList.add('in-setup');
+  closeCharPicker();
   clearConfetti(); clearGroup(mysteryBoxGroup); mysteryBoxes = [];
   isAnimating = false; isGameOver = false; isShakingDice = false;
   if (shakerLid) shakerLid.visible = false;
@@ -779,11 +987,48 @@ function returnToHome() {
 }
 
 function bindUIEvents() {
+  document.querySelectorAll('.setup-tab-btn').forEach(btn => {
+    btn.onclick = () => { sfx.playClick(); switchSetupTab(btn.dataset.tab); };
+  });
+
+  document.getElementById('btn-setup-rotate').onclick = () => { sfx.playClick(); toggleLandscapeMode(false); };
   document.getElementById('btn-start-game').onclick = startGame;
   document.getElementById('btn-roll').onclick = handleRollDice;
   document.getElementById('btn-open-setup').onclick = returnToHome;
   document.getElementById('btn-restart').onclick = returnToHome;
   document.getElementById('btn-play-again').onclick = () => { sfx.playClick(); startGame(); };
+
+  // Event Character Picker 3D
+  document.getElementById('btn-close-picker').onclick = () => { sfx.playClick(); closeCharPicker(); };
+  document.getElementById('btn-preview-prev').onclick = () => {
+    sfx.playClick();
+    pickerCharIdx = (pickerCharIdx - 1 + CHARACTERS.length) % CHARACTERS.length;
+    previewEvolved = false;
+    updateCharPickerDisplay();
+  };
+  document.getElementById('btn-preview-next').onclick = () => {
+    sfx.playClick();
+    pickerCharIdx = (pickerCharIdx + 1) % CHARACTERS.length;
+    previewEvolved = false;
+    updateCharPickerDisplay();
+  };
+  document.getElementById('btn-preview-evo').onclick = () => {
+    sfx.playClick();
+    previewEvolved = !previewEvolved;
+    updateCharPickerDisplay();
+  };
+  document.getElementById('btn-confirm-char').onclick = () => {
+    sfx.playClick();
+    const cfg = setupPlayersConfig[pickerPlayerIdx];
+    const oldDef = CHARACTERS[cfg.charIndex].defaultName;
+    cfg.charIndex = pickerCharIdx;
+    if ((cfg.name || '').trim() === oldDef || !(cfg.name || '').trim()) {
+      cfg.name = CHARACTERS[pickerCharIdx].defaultName;
+    }
+    closeCharPicker();
+    renderSetupUI();
+    showToast(`Pemain ${pickerPlayerIdx + 1}: ${CHARACTERS[pickerCharIdx].emoji} ${CHARACTERS[pickerCharIdx].label}!`);
+  };
 
   document.getElementById('btn-preset-cars').onclick = () => { sfx.playClick(); applyCharacterPreset(0); showToast('Karakter: 🏎️ 5 Mobil Balap!'); };
   document.getElementById('btn-preset-animals').onclick = () => { sfx.playClick(); applyCharacterPreset(5); showToast('Karakter: 🐾 5 Hewan Chibi!'); };
@@ -820,6 +1065,10 @@ function bindUIEvents() {
     e.currentTarget.textContent = sfx.muted ? '🔇' : '🔊';
     if (!sfx.muted) sfx.playClick();
   };
+
+  window.addEventListener('resize', () => {
+    if (isCharPickerOpen) resizeCharPreview();
+  });
 
   window.addEventListener('keydown', e => {
     if (e.code === 'Space' && !document.getElementById('game-hud').classList.contains('hidden')) {
