@@ -1,5 +1,5 @@
 // =========================================================================
-// AUTO-UPDATE ALA FILEMTIME + LOGIKA GAMEPLAY, KAMERA POV & UI
+// AUTO-UPDATE ALA FILEMTIME (ANTI-LOOP) + LOGIKA GAMEPLAY, KAMERA POV & UI
 // =========================================================================
 (function setupAutoUpdate() {
   const isWeb = location.protocol === 'https:' || location.protocol === 'http:';
@@ -10,10 +10,16 @@
   }
 
   const VERSION_KEY = 'ut3d_filemtime_sig';
+  const COOLDOWN_KEY = 'ut3d_last_reload';
   let isChecking = false;
 
+  function canReloadNow() {
+    const last = Number(sessionStorage.getItem(COOLDOWN_KEY) || 0);
+    return Date.now() - last > 10000;
+  }
+
   async function checkFileUpdated() {
-    if (isChecking || !navigator.onLine) return;
+    if (isChecking || !navigator.onLine || !canReloadNow()) return;
     isChecking = true;
     try {
       const res = await fetch(location.pathname + '?cek=' + Date.now(), { method: 'HEAD', cache: 'no-store' });
@@ -26,6 +32,7 @@
         localStorage.setItem(VERSION_KEY, serverSig);
       } else if (savedSig !== serverSig) {
         localStorage.setItem(VERSION_KEY, serverSig);
+        sessionStorage.setItem(COOLDOWN_KEY, String(Date.now()));
         if ('caches' in window) {
           const keys = await caches.keys();
           await Promise.all(keys.map(k => caches.delete(k)));
@@ -38,11 +45,18 @@
   window.addEventListener('load', () => {
     checkFileUpdated();
     if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
+      const hadController = !!navigator.serviceWorker.controller;
       let refreshing = false;
+
       navigator.serviceWorker.addEventListener('controllerchange', () => {
-        if (!refreshing) { refreshing = true; window.location.reload(); }
+        if (hadController && !refreshing && canReloadNow()) {
+          refreshing = true;
+          sessionStorage.setItem(COOLDOWN_KEY, String(Date.now()));
+          window.location.reload();
+        }
       });
-      navigator.serviceWorker.register('./sw.js?v=' + Date.now(), { updateViaCache: 'none' })
+
+      navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' })
         .then(reg => reg.update()).catch(() => {});
     }
   });
