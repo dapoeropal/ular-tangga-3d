@@ -1,0 +1,822 @@
+// =========================================================================
+// AUTO-UPDATE ALA FILEMTIME + LOGIKA GAMEPLAY, KAMERA POV & UI
+// =========================================================================
+(function setupAutoUpdate() {
+  const isWeb = location.protocol === 'https:' || location.protocol === 'http:';
+  if (!isWeb) return;
+
+  if (location.search.includes('upd=')) {
+    window.history.replaceState({}, document.title, location.pathname + location.hash);
+  }
+
+  const VERSION_KEY = 'ut3d_filemtime_sig';
+  let isChecking = false;
+
+  async function checkFileUpdated() {
+    if (isChecking || !navigator.onLine) return;
+    isChecking = true;
+    try {
+      const res = await fetch(location.pathname + '?cek=' + Date.now(), { method: 'HEAD', cache: 'no-store' });
+      if (!res.ok) return;
+      const serverSig = res.headers.get('etag') || res.headers.get('last-modified');
+      if (!serverSig) return;
+
+      const savedSig = localStorage.getItem(VERSION_KEY);
+      if (!savedSig) {
+        localStorage.setItem(VERSION_KEY, serverSig);
+      } else if (savedSig !== serverSig) {
+        localStorage.setItem(VERSION_KEY, serverSig);
+        if ('caches' in window) {
+          const keys = await caches.keys();
+          await Promise.all(keys.map(k => caches.delete(k)));
+        }
+        window.location.replace(location.pathname + '?upd=' + Date.now());
+      }
+    } catch (e) {} finally { isChecking = false; }
+  }
+
+  window.addEventListener('load', () => {
+    checkFileUpdated();
+    if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
+      let refreshing = false;
+      navigator.serviceWorker.addEventListener('controllerchange', () => {
+        if (!refreshing) { refreshing = true; window.location.reload(); }
+      });
+      navigator.serviceWorker.register('./sw.js?v=' + Date.now(), { updateViaCache: 'none' })
+        .then(reg => reg.update()).catch(() => {});
+    }
+  });
+
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') checkFileUpdated();
+  });
+})();
+
+function showToast(msg) {
+  const box = document.getElementById('toast-box');
+  box.textContent = msg; box.classList.remove('hidden');
+  clearTimeout(box._timer); box._timer = setTimeout(() => box.classList.add('hidden'), 2500);
+}
+
+function showActionBanner(title, sub, gradientClass) {
+  const banner = document.getElementById('action-banner');
+  banner.className = `fixed top-14 sm:top-16 left-1/2 z-30 pointer-events-none px-4 py-1.5 sm:px-5 sm:py-2 rounded-full border-2 border-white shadow-xl text-center max-w-[88vw] banner-pop bg-gradient-to-r ${gradientClass}`;
+  document.getElementById('action-banner-text').textContent = title;
+  document.getElementById('action-banner-sub').textContent = sub;
+  clearTimeout(banner._timer); banner._timer = setTimeout(() => banner.classList.add('hidden'), 2600);
+}
+
+function focusCameraOn(targetVec, offset = new THREE.Vector3(0, 7.5, 8.5)) {
+  if (!autoCamera) return;
+  isChaseCam = false; targetFov = 45;
+  controlsTargetPos.copy(targetVec); cameraTargetPos.copy(targetVec).add(offset); isCameraLerping = true;
+}
+
+function updateChaseCamera(player, forwardDir) {
+  if (!autoCamera) return;
+  isChaseCam = true; isCameraLerping = true;
+  let dist = 4.1, height = 2.1, lookAhead = 4.0, lookY = 0.65, fov = 52;
+  if (player.char.isCar) { dist = 3.2; height = 1.35; lookAhead = 5.2; lookY = 0.45; fov = 60; }
+  else if (player.char.isDragon || (player.char.id === 'charmander' && player.evoLevel > 0)) { dist = 4.5; height = 2.45; lookAhead = 5.0; lookY = 0.95; fov = 56; }
+  else if (player.char.isGugu) { dist = 3.7; height = 1.75; lookAhead = 4.4; lookY = 0.65; fov = 54; }
+
+  if (currentThemeId === 'balap') { height -= 0.15; fov += 3; }
+  else if (currentThemeId === 'naga' || currentThemeId === 'angkasa') { dist += 0.4; fov += 2; }
+
+  targetFov = fov;
+  const pos = player.mesh.position, fwd = forwardDir.clone().normalize();
+  cameraTargetPos.set(pos.x - fwd.x * dist, Math.max(1.1, pos.y + height), pos.z - fwd.z * dist);
+  controlsTargetPos.set(pos.x + fwd.x * lookAhead, pos.y + lookY, pos.z + fwd.z * lookAhead);
+}
+
+function resetCameraView() {
+  const isPortrait = window.innerHeight > window.innerWidth;
+  isChaseCam = false; targetFov = 45;
+  controlsTargetPos.set(0, 0, 0);
+  cameraTargetPos.set(0, isPortrait ? 18.5 : 14.5, isPortrait ? 20.5 : 15.5);
+  isCameraLerping = true;
+}
+
+function applyCharacterPreset(startOffset) {
+  setupPlayersConfig.forEach((cfg, idx) => {
+    const nextIdx = startOffset + idx;
+    const replaceName = DEFAULT_NAMES_SET.has((cfg.name || '').trim()) || !(cfg.name || '').trim();
+    cfg.charIndex = nextIdx;
+    if (replaceName) cfg.name = CHARACTERS[nextIdx].defaultName;
+  });
+  renderSetupUI();
+}
+
+function renderSetupUI() {
+  const themeBox = document.getElementById('theme-selector'); themeBox.innerHTML = '';
+  THEME_ORDER.forEach(tid => {
+    const th = THEMES[tid], active = currentThemeId === tid;
+    const btn = document.createElement('button'); btn.type = 'button';
+    btn.className = `btn-juicy relative p-2 rounded-2xl bg-gradient-to-br ${th.cardBg} border-4 text-center flex flex-col items-center gap-0.5 ${active ? 'border-yellow-300 scale-[1.04] ring-4 ring-amber-300/80' : 'border-white opacity-90 hover:opacity-100'}`;
+    btn.innerHTML = `${active ? '<span class="absolute -top-2 -right-2 w-6 h-6 rounded-full bg-amber-400 text-white border-2 border-white flex items-center justify-center text-xs font-black shadow">✓</span>' : ''}<span class="text-2xl drop-shadow-sm">${th.icon}</span><span class="font-display font-bold text-xs drop-shadow-sm leading-tight">${th.name}</span>`;
+    btn.onclick = () => { sfx.playClick(); applyTheme(tid); renderSetupUI(); };
+    themeBox.appendChild(btn);
+  });
+
+  const countBox = document.getElementById('player-count-btns'); countBox.innerHTML = '';
+  [2, 3, 4, 5].forEach(num => {
+    const active = setupPlayerCount === num, btn = document.createElement('button'); btn.type = 'button';
+    btn.className = `btn-juicy py-2.5 rounded-2xl font-display font-bold text-base sm:text-lg border-2 ${active ? 'bg-gradient-to-b from-sky-400 to-blue-500 text-white border-white ring-2 ring-sky-300' : 'bg-white text-indigo-800 border-sky-200 hover:bg-sky-50'}`;
+    btn.textContent = `${num} Orang`;
+    btn.onclick = () => { sfx.playClick(); setupPlayerCount = num; renderSetupUI(); };
+    countBox.appendChild(btn);
+  });
+
+  const inputsBox = document.getElementById('player-inputs-container'); inputsBox.innerHTML = '';
+  for (let i = 0; i < setupPlayerCount; i++) {
+    const cfg = setupPlayersConfig[i], char = CHARACTERS[cfg.charIndex];
+    const row = document.createElement('div');
+    row.className = `flex items-center gap-2.5 p-2.5 rounded-2xl border-2 shadow-sm transition ${char.cardClass}`;
+    const charBtn = document.createElement('button'); charBtn.type = 'button';
+    charBtn.className = `btn-juicy ${char.bg} w-12 h-12 rounded-2xl flex items-center justify-center text-3xl border-2 border-white shrink-0`;
+    charBtn.textContent = char.emoji;
+    charBtn.onclick = () => {
+      sfx.playClick();
+      const oldDef = CHARACTERS[cfg.charIndex].defaultName;
+      cfg.charIndex = (cfg.charIndex + 1) % CHARACTERS.length;
+      if ((cfg.name || '').trim() === oldDef) cfg.name = CHARACTERS[cfg.charIndex].defaultName;
+      renderSetupUI();
+    };
+    const wrap = document.createElement('div'); wrap.className = 'flex-1 min-w-0';
+    const inp = document.createElement('input');
+    inp.type = 'text'; inp.maxLength = 16; inp.value = cfg.name; inp.placeholder = `Nama Pemain ${i + 1}`;
+    inp.className = 'w-full font-extrabold text-indigo-950 bg-white/95 focus:bg-white border-2 border-white focus:border-sky-400 px-2.5 py-1 rounded-xl outline-none text-sm shadow-inner';
+    inp.oninput = e => { cfg.name = e.target.value; };
+    const lbl = document.createElement('div'); lbl.className = 'text-[11px] font-extrabold text-slate-600 mt-1 px-1 truncate';
+    lbl.textContent = `✨ ${char.label}`;
+    wrap.append(inp, lbl); row.append(charBtn, wrap); inputsBox.appendChild(row);
+  }
+}
+
+function startGame() {
+  sfx.playClick();
+  const isMobile = window.innerWidth <= 900 && ('ontouchstart' in window || navigator.maxTouchPoints > 0);
+  if (isMobile) toggleLandscapeMode(true);
+
+  clearConfetti();
+  players.forEach(p => { if (p.mesh) scene.remove(p.mesh); });
+  players = [];
+
+  buildMysteryBoxes();
+
+  for (let i = 0; i < setupPlayerCount; i++) {
+    const cfg = setupPlayersConfig[i], charData = CHARACTERS[cfg.charIndex];
+    const mesh = createCuteCharacterMesh(charData, false);
+    scene.add(mesh);
+    players.push({
+      id: i, name: (cfg.name || '').trim() || `Pemain ${i + 1}`,
+      char: charData, tile: 1, mesh, bobOffset: i * 1.3, evoLevel: 0
+    });
+  }
+  players.forEach((p, idx) => p.mesh.position.copy(getPlayerSlotPosition(1, idx)));
+
+  currentPlayerIdx = 0; isAnimating = false; isGameOver = false;
+  document.getElementById('setup-modal').classList.add('hidden');
+  document.getElementById('win-modal').classList.add('hidden');
+  document.getElementById('game-hud').classList.remove('hidden');
+  document.getElementById('dice-result-pill').classList.add('hidden');
+
+  const isSmallScreen = window.innerWidth <= 920 || window.innerHeight <= 560;
+  const listEl = document.getElementById('hud-players-list'), lblEl = document.getElementById('toggle-players-label');
+  if (isSmallScreen) { listEl.classList.add('hidden'); lblEl.textContent = 'Skor'; }
+  else { listEl.classList.remove('hidden'); lblEl.textContent = 'Sembunyikan'; }
+
+  updateHUD('Tekan Lempar Dadu!');
+  resetCameraView();
+}
+
+function updateHUD(statusText = '') {
+  const p = players[currentPlayerIdx]; if (!p) return;
+  document.getElementById('hud-turn-card').className = `pointer-events-auto bg-white/95 backdrop-blur-md rounded-3xl border-4 ${p.char.turnBorder} shadow-xl px-3.5 py-2.5 sm:px-4 sm:py-3 flex items-center gap-3 max-w-[62vw] sm:max-w-sm transition-colors`;
+  const av = document.getElementById('hud-turn-avatar');
+  av.textContent = p.char.emoji;
+  av.className = `w-12 h-12 sm:w-14 sm:h-14 rounded-2xl flex items-center justify-center text-3xl sm:text-4xl shadow-md border-4 border-white shrink-0 ${p.char.bg}`;
+  document.getElementById('hud-turn-name').textContent = p.evoLevel > 0 ? `${p.name} ⭐` : p.name;
+  if (statusText) document.getElementById('hud-turn-status').textContent = statusText;
+
+  const listEl = document.getElementById('hud-players-list'); listEl.innerHTML = '';
+  players.forEach((pl, idx) => {
+    const cur = idx === currentPlayerIdx, item = document.createElement('div');
+    item.className = `flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-xl text-xs font-extrabold border-2 transition ${cur ? 'bg-gradient-to-r from-sky-400 to-blue-500 text-white border-white shadow-md scale-[1.03]' : `${pl.char.cardClass} text-indigo-900`}`;
+    item.innerHTML = `<div class="flex items-center gap-1.5 min-w-0"><span class="text-base">${pl.char.emoji}</span><span class="truncate">${pl.name}${pl.evoLevel > 0 ? ' ⭐' : ''}</span></div><span class="px-2 py-0.5 rounded-lg font-black ${cur ? 'bg-white/25 text-white' : 'bg-white text-sky-600 shadow-sm'} shrink-0">${pl.tile}</span>`;
+    listEl.appendChild(item);
+  });
+  document.getElementById('btn-roll').disabled = isAnimating || isGameOver;
+}
+
+function sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
+
+function animateDiceRoll(results) {
+  return new Promise(resolve => {
+    try {
+      if (!diceMeshes.length || !shakerGroup) { resolve(); return; }
+      sfx.playDiceRoll(); isShakingDice = true; if (shakerLid) shakerLid.visible = true;
+
+      const cupHome = new THREE.Vector3(10.3, 0.15, 4.8);
+      const startPositions = diceMeshes.map(d => d.position.clone());
+      const targetEulers = results.map(val => getDiceRotationForValue(val));
+      const landingPositions = [new THREE.Vector3(-0.95, 0.72, 0.35), new THREE.Vector3(0.95, 0.72, -0.35)];
+      const duration = 2300;
+      let startTime = null, hasFocusedCenter = false, hasBurstLanding = false;
+
+      function step(now) {
+        if (startTime === null) startTime = now;
+        const t = Math.max(0, Math.min(1, (now - startTime) / duration));
+
+        if (t < 0.16) {
+          const p = t / 0.16, ease = 1 - Math.pow(1 - p, 2);
+          diceMeshes.forEach((d, idx) => {
+            const inside = new THREE.Vector3(cupHome.x + (idx === 0 ? -0.25 : 0.25), cupHome.y + 0.9, cupHome.z);
+            d.position.lerpVectors(startPositions[idx], inside, ease);
+            d.position.y += Math.sin(p * Math.PI) * 0.9;
+            d.rotation.x += 0.14; d.rotation.y += 0.16;
+          });
+        } else if (t < 0.58) {
+          const p = (t - 0.16) / 0.42;
+          const lift = Math.sin(Math.min(1, p * 4) * (Math.PI / 2)) * 0.85;
+          const sx = Math.sin(p * Math.PI * 6) * 0.42, sy = Math.abs(Math.sin(p * Math.PI * 6)) * 0.45, sz = Math.cos(p * Math.PI * 5) * 0.24;
+          shakerGroup.position.set(cupHome.x + sx, cupHome.y + lift + sy, cupHome.z + sz);
+          shakerGroup.rotation.z = -sx * 0.45; shakerGroup.rotation.x = sz * 0.3;
+          if (shakerLid) shakerLid.position.y = 2.35 + Math.sin(p * Math.PI * 6) * 0.06;
+          diceMeshes.forEach((d, idx) => {
+            d.position.set(shakerGroup.position.x + (idx === 0 ? -0.22 : 0.22), shakerGroup.position.y + 0.85, shakerGroup.position.z);
+            d.rotation.x += 0.22; d.rotation.y += 0.25; d.rotation.z += 0.18;
+          });
+        } else if (t < 0.90) {
+          const p = (t - 0.58) / 0.32, ease = 1 - Math.pow(1 - p, 2.2);
+          if (!hasFocusedCenter && autoCamera) {
+            hasFocusedCenter = true; focusCameraOn(new THREE.Vector3(0, 0.5, 0), new THREE.Vector3(0, 11.5, 12.0));
+          }
+          const tilt = Math.sin(Math.min(1, p * 1.4) * Math.PI);
+          shakerGroup.position.set(cupHome.x - tilt * 1.2, cupHome.y + tilt * 0.9, cupHome.z - tilt * 0.4);
+          shakerGroup.rotation.set(0, 0, tilt * 1.15);
+          if (shakerLid) shakerLid.visible = false;
+
+          const bounceY = p < 0.68 ? Math.sin((p / 0.68) * Math.PI) * 4.2 : Math.sin(((p - 0.68) / 0.32) * Math.PI) * 1.05;
+          diceMeshes.forEach((d, idx) => {
+            const startOut = new THREE.Vector3(cupHome.x - 1.1, 2.0, cupHome.z + (idx === 0 ? -0.3 : 0.3));
+            d.position.lerpVectors(startOut, landingPositions[idx], ease);
+            d.position.y = THREE.MathUtils.lerp(2.0, landingPositions[idx].y, ease) + bounceY;
+            const spinLeft = (1 - ease) * Math.PI * 4;
+            d.rotation.set(targetEulers[idx].x + spinLeft, targetEulers[idx].y + spinLeft * 0.75, targetEulers[idx].z + spinLeft * 0.5);
+          });
+        } else {
+          const p = (t - 0.90) / 0.10;
+          if (!hasBurstLanding) { hasBurstLanding = true; spawnBurstParticles(new THREE.Vector3(0, 0.5, 0), 'ladder', 20); }
+          shakerGroup.position.lerp(cupHome, 0.25); shakerGroup.rotation.set(0, 0, 0);
+          const popScale = 1 + Math.sin(p * Math.PI) * 0.18;
+          diceMeshes.forEach((d, idx) => { d.position.copy(landingPositions[idx]); d.rotation.copy(targetEulers[idx]); d.scale.setScalar(popScale); });
+        }
+
+        if (t < 1) requestAnimationFrame(step);
+        else {
+          shakerGroup.position.copy(cupHome); shakerGroup.rotation.set(0, 0, 0);
+          if (shakerLid) shakerLid.visible = false; isShakingDice = false;
+          diceMeshes.forEach((d, idx) => { d.position.copy(landingPositions[idx]); d.rotation.copy(targetEulers[idx]); d.scale.setScalar(1); });
+          resolve();
+        }
+      }
+      requestAnimationFrame(step);
+    } catch (err) { isShakingDice = false; if (shakerLid) shakerLid.visible = false; resolve(); }
+  });
+}
+
+function animateHop(player, targetPos, duration = 240, stepIdx = 0, totalSteps = 1) {
+  return new Promise(resolve => {
+    const startPos = player.mesh.position.clone(), groundY = targetPos.y;
+    const dx = targetPos.x - startPos.x, dz = targetPos.z - startPos.z;
+    const targetYaw = (Math.abs(dx) > 0.01 || Math.abs(dz) > 0.01) ? Math.atan2(dx, dz) : player.mesh.rotation.y;
+    player.mesh.rotation.order = 'YXZ';
+    const startYaw = player.mesh.rotation.y;
+    const deltaYaw = Math.atan2(Math.sin(targetYaw - startYaw), Math.cos(targetYaw - startYaw));
+
+    const isCar = !!player.char.isCar;
+    const isFlyer = !!player.char.isDragon || (player.char.id === 'charmander' && player.evoLevel > 0);
+    const isGugu = !!player.char.isGugu;
+    const isPokemon = !!player.char.isPokemon;
+    const isFirst = stepIdx === 0, isLast = stepIdx === totalSteps - 1;
+    const baseScale = player.evoLevel >= 2 ? 1.24 : (player.evoLevel === 1 ? 1.15 : 1.0);
+
+    let actualDuration = 410;
+    if (isCar) { if (isFirst || stepIdx % 2 === 0) sfx.playCarNos(); actualDuration = 320; }
+    else if (isFlyer) { if (isFirst || stepIdx % 2 === 0) sfx.playDragonFly(); actualDuration = 400; }
+    else if (isGugu) { if (isFirst || stepIdx % 2 === 0) sfx.playSnowSlide(); actualDuration = 360; if (player.mesh.userData.snowboard) player.mesh.userData.snowboard.visible = true; }
+    else if (isPokemon) { sfx.playPokemonStep(); actualDuration = 380; }
+    else { sfx.playHop(); }
+
+    let startTime = null, lastTrail = 0;
+
+    function step(now) {
+      if (startTime === null) startTime = now;
+      const t = Math.max(0, Math.min(1, (now - startTime) / actualDuration));
+
+      let moveT = t;
+      if (isFirst && isLast) moveT = t < 0.5 ? 2*t*t : 1 - Math.pow(-2*t + 2, 2)/2;
+      else if (isFirst) moveT = 1 - Math.cos(t * Math.PI * 0.5);
+      else if (isLast) moveT = Math.sin(t * Math.PI * 0.5);
+
+      const turnT = Math.min(1, t * 2.8);
+      const curYaw = startYaw + deltaYaw * (1 - Math.pow(1 - turnT, 2));
+      const forward = new THREE.Vector3(Math.sin(curYaw), 0, Math.cos(curYaw)).normalize();
+      const backward = forward.clone().negate();
+      const right = new THREE.Vector3(Math.cos(curYaw), 0, -Math.sin(curYaw)).normalize();
+
+      updateChaseCamera(player, forward);
+
+      if (isCar) {
+        player.mesh.position.set(THREE.MathUtils.lerp(startPos.x, targetPos.x, moveT), groundY, THREE.MathUtils.lerp(startPos.z, targetPos.z, moveT));
+        const pitch = isFirst ? -Math.sin(t * Math.PI) * 0.12 : (isLast ? Math.sin(t * Math.PI) * 0.08 : -0.04);
+        player.mesh.rotation.set(pitch, curYaw, 0);
+        player.mesh.scale.set(baseScale * 0.96, baseScale * 0.98, baseScale * (isLast ? (1 + (1 - t) * 0.08) : 1.08));
+        if (now - lastTrail > 28) {
+          lastTrail = now;
+          spawnMoveTrail(player.mesh.position.clone().add(new THREE.Vector3(0, 0.28, 0)).addScaledVector(backward, 0.52), backward, 'nos');
+        }
+      } else if (isFlyer) {
+        const cruiseH = (isFirst && isLast) ? Math.sin(t * Math.PI) * 1.45 : (isFirst ? Math.sin(t * Math.PI * 0.5) * 1.15 : (isLast ? Math.cos(t * Math.PI * 0.5) * 1.15 : 1.15));
+        const bobH = Math.sin((stepIdx + moveT) * Math.PI * 2) * 0.18;
+        player.mesh.position.set(THREE.MathUtils.lerp(startPos.x, targetPos.x, moveT), groundY + cruiseH + (isLast ? bobH * (1 - t) : bobH), THREE.MathUtils.lerp(startPos.z, targetPos.z, moveT));
+        player.mesh.rotation.set(0.18, curYaw, Math.sin((stepIdx + moveT) * Math.PI) * 0.14);
+        if (now - lastTrail > 45) {
+          lastTrail = now;
+          spawnFireBreath(player.mesh.position.clone().add(new THREE.Vector3(0, 0.85, 0)).addScaledVector(forward, 0.58), forward, 0.72, 3);
+        }
+      } else if (isGugu) {
+        const phase = (stepIdx + moveT) * Math.PI, carve = Math.sin(phase);
+        const lift = (isFirst && isLast) ? Math.sin(t * Math.PI) * 0.08 : (isFirst ? Math.min(1, t * 3) * 0.08 : (isLast ? Math.max(0, (1 - t) * 3) * 0.08 : 0.08));
+        player.mesh.position.set(THREE.MathUtils.lerp(startPos.x, targetPos.x, moveT) + right.x * carve * 0.16, groundY + lift, THREE.MathUtils.lerp(startPos.z, targetPos.z, moveT) + right.z * carve * 0.16);
+        player.mesh.rotation.set(0.06, curYaw + carve * 0.22, -carve * 0.24);
+        if (now - lastTrail > 35) {
+          lastTrail = now;
+          spawnMoveTrail(player.mesh.position.clone().add(new THREE.Vector3(0, 0.14, 0)).addScaledVector(backward, 0.45), backward, 'snow');
+        }
+      } else {
+        const jumpArc = Math.sin(t * Math.PI);
+        player.mesh.position.lerpVectors(startPos, targetPos, t);
+        player.mesh.position.y = groundY + jumpArc * 0.95;
+        player.mesh.rotation.set(0, curYaw, 0);
+        const sy = 1 + jumpArc * 0.22 - (t > 0.85 ? (t - 0.85) * 1.1 : 0);
+        const sxz = 1 / Math.sqrt(Math.max(0.75, sy));
+        player.mesh.scale.set(baseScale * sxz, baseScale * sy, baseScale * sxz);
+        if (isPokemon && now - lastTrail > 45) {
+          lastTrail = now;
+          spawnMoveTrail(player.mesh.position.clone().add(new THREE.Vector3(0, 0.35, 0)), backward, player.char.element || 'star');
+        }
+      }
+
+      if (t < 1) requestAnimationFrame(step);
+      else {
+        player.mesh.position.x = targetPos.x; player.mesh.position.z = targetPos.z;
+        if (isLast || (!isCar && !isFlyer && !isGugu)) {
+          player.mesh.position.y = groundY; player.mesh.rotation.set(0, targetYaw, 0); player.mesh.scale.setScalar(baseScale);
+          if (isGugu && player.mesh.userData.snowboard) player.mesh.userData.snowboard.visible = false;
+        }
+        resolve();
+      }
+    }
+    requestAnimationFrame(step);
+  });
+}
+
+function animateMysteryBoxEvolution(player, boxObj) {
+  return new Promise(resolve => {
+    boxObj.collected = true;
+    mysteryBoxGroup.remove(boxObj.mesh);
+
+    sfx.playEvolution();
+    player.evoLevel = (player.evoLevel || 0) + 1;
+    const evoTitle = player.evoLevel === 1
+      ? `⚡ EVOLUSI! ${player.name} Berubah! ✨`
+      : `🌟 MEGA EVOLUSI Lv.${player.evoLevel}! ${player.name}!`;
+    const evoSub = player.evoLevel === 1
+      ? `Menjadi ${player.char.evoLabel || ('Super ' + player.char.label)}!`
+      : `Kekuatan & Aura semakin keren!`;
+
+    showActionBanner(evoTitle, evoSub, 'from-yellow-400 via-orange-500 to-pink-500');
+    if (autoCamera) focusCameraOn(player.mesh.position, new THREE.Vector3(0, 4.8, 5.8));
+
+    const basePos = player.mesh.position.clone();
+    const oldRotY = player.mesh.rotation.y;
+    const duration = 1750;
+    let startTime = null, swapped = false;
+
+    spawnBurstParticles(basePos, 'ladder', 32);
+
+    function step(now) {
+      if (startTime === null) startTime = now;
+      const t = Math.max(0, Math.min(1, (now - startTime) / duration));
+
+      if (t >= 0.48 && !swapped) {
+        swapped = true;
+        const newMesh = createCuteCharacterMesh(player.char, true);
+        newMesh.position.copy(player.mesh.position);
+        newMesh.rotation.copy(player.mesh.rotation);
+        scene.remove(player.mesh);
+        scene.add(newMesh);
+        player.mesh = newMesh;
+        spawnBurstParticles(basePos, 'ladder', 40);
+      }
+
+      const rise = Math.sin(t * Math.PI) * 1.15;
+      player.mesh.position.set(basePos.x, basePos.y + rise, basePos.z);
+      player.mesh.rotation.y = oldRotY + t * Math.PI * 6;
+      const targetSc = player.evoLevel >= 2 ? 1.24 : 1.15;
+      const pulse = swapped ? targetSc + Math.sin((t - 0.48) * Math.PI * 2) * 0.16 : 1 + Math.sin(t * Math.PI * 4) * 0.12;
+      player.mesh.scale.setScalar(pulse);
+
+      if (t < 1) requestAnimationFrame(step);
+      else {
+        player.mesh.position.copy(basePos);
+        player.mesh.rotation.set(0, oldRotY, 0);
+        player.mesh.scale.setScalar(targetSc);
+        updateHUD('Keren! Karakter Berevolusi! ⚡');
+        resolve();
+      }
+    }
+    requestAnimationFrame(step);
+  });
+}
+
+function animateLadderClimb(player, ladder) {
+  return new Promise(resolve => {
+    sfx.playLadderUp();
+    showActionBanner(`HORE! ${player.name} Naik Tangga! 🚀🪜`, `Melesat dari Kotak ${ladder.start} ke Kotak ${ladder.end}!`, 'from-amber-400 via-orange-400 to-pink-500');
+    const path = ladderPaths[ladder.start];
+    const startPos = path ? path.startVec.clone() : player.mesh.position.clone();
+    const endPos = getPlayerSlotPosition(ladder.end, currentPlayerIdx);
+    const duration = 2150;
+    let startTime = null, lastBurst = 0;
+    spawnBurstParticles(startPos, 'ladder', 22);
+
+    function step(now) {
+      if (startTime === null) startTime = now;
+      const t = Math.max(0, Math.min(1, (now - startTime) / duration));
+      const ease = t < 0.5 ? 2*t*t : 1 - Math.pow(-2*t + 2, 2)/2;
+      player.mesh.position.lerpVectors(startPos, endPos, ease);
+      player.mesh.position.y += Math.sin(t * Math.PI) * 0.55;
+      player.mesh.rotation.y += 0.24;
+      if (autoCamera) focusCameraOn(player.mesh.position, new THREE.Vector3(0, 6.5, 7.5));
+      if (now - lastBurst > 240) { spawnBurstParticles(player.mesh.position, 'ladder', 8); lastBurst = now; }
+      if (t < 1) requestAnimationFrame(step);
+      else { player.mesh.position.copy(endPos); player.mesh.rotation.set(0, 0, 0); spawnBurstParticles(endPos, 'ladder', 24); resolve(); }
+    }
+    requestAnimationFrame(step);
+  });
+}
+
+function animateSnakeSlide(player, snake) {
+  return new Promise(resolve => {
+    sfx.playSnakeDown();
+    showActionBanner(`WADUH! ${player.name} Meluncur! 🐍💨`, `Turun dari Kotak ${snake.start} ke Kotak ${snake.end}!`, 'from-purple-500 via-fuchsia-500 to-rose-500');
+    const curve = snakeCurves[snake.start], startPos = player.mesh.position.clone();
+    const endPos = getPlayerSlotPosition(snake.end, currentPlayerIdx);
+    const duration = 2350;
+    let startTime = null;
+    const dizzyRing = player.mesh.userData.dizzyRing;
+    if (dizzyRing) dizzyRing.visible = true;
+
+    function step(now) {
+      if (startTime === null) startTime = now;
+      const t = Math.max(0, Math.min(1, (now - startTime) / duration));
+      if (curve) { const pt = curve.getPointAt(t); player.mesh.position.set(pt.x, pt.y + 0.14, pt.z); }
+      else player.mesh.position.lerpVectors(startPos, endPos, t);
+      player.mesh.rotation.y += 0.28; player.mesh.rotation.z = Math.sin(t * Math.PI * 10) * 0.4;
+      if (dizzyRing) dizzyRing.rotation.y += 0.25;
+      if (autoCamera) focusCameraOn(player.mesh.position, new THREE.Vector3(0, 6.5, 7.5));
+      if (t < 1) requestAnimationFrame(step);
+      else {
+        player.mesh.position.copy(endPos); player.mesh.rotation.set(0, 0, 0);
+        if (dizzyRing) dizzyRing.visible = false;
+        spawnBurstParticles(endPos, 'snake', 16); resolve();
+      }
+    }
+    requestAnimationFrame(step);
+  });
+}
+
+function rearrangeTileOccupants(tileNum) {
+  players.forEach((p, idx) => {
+    if (p.tile === tileNum) {
+      const t = getPlayerSlotPosition(tileNum, idx);
+      p.mesh.position.x = t.x; p.mesh.position.z = t.z;
+    }
+  });
+}
+
+async function handleRollDice() {
+  if (isAnimating || isGameOver) return;
+  isAnimating = true;
+  updateHUD('Mengocok 2 dadu...');
+
+  try {
+    const player = players[currentPlayerIdx];
+    const d1 = Math.floor(Math.random() * 6) + 1;
+    const d2 = Math.floor(Math.random() * 6) + 1;
+    const roll = d1 + d2;
+
+    await animateDiceRoll([d1, d2]);
+
+    const pill = document.getElementById('dice-result-pill');
+    pill.textContent = `🎲 ${player.name}: ${d1} + ${d2} = ${roll}!`;
+    pill.classList.remove('hidden');
+    updateHUD(`Melangkah ${roll} kotak...`);
+
+    await sleep(1300);
+    diceMeshes.forEach((d, idx) => d.position.set(10.3 + (idx === 0 ? -0.28 : 0.28), 0.65, 4.8));
+
+    const oldTile = player.tile, targetTile = player.tile + roll;
+    let bouncedBack = false;
+    const steps = [];
+    if (targetTile <= 100) {
+      for (let s = player.tile + 1; s <= targetTile; s++) steps.push(s);
+    } else {
+      bouncedBack = true;
+      for (let s = player.tile + 1; s <= 100; s++) steps.push(s);
+      for (let s = 99; s >= 100 - (targetTile - 100); s--) steps.push(s);
+    }
+
+    for (let i = 0; i < steps.length; i++) {
+      player.tile = steps[i];
+      await animateHop(player, getPlayerSlotPosition(steps[i], currentPlayerIdx), 240, i, steps.length);
+    }
+    rearrangeTileOccupants(oldTile);
+    rearrangeTileOccupants(player.tile);
+
+    isChaseCam = false; targetFov = 45;
+    if (autoCamera) focusCameraOn(player.mesh.position, new THREE.Vector3(0, 8.5, 9.5));
+
+    if (bouncedBack) showToast('Ups! Kelebihan dari 100, memantul mundur! ↩️');
+
+    const mBox = mysteryBoxes.find(b => !b.collected && b.tile === player.tile);
+    if (mBox) {
+      await sleep(450);
+      await animateMysteryBoxEvolution(player, mBox);
+      await sleep(600);
+    }
+
+    if (LADDER_MAP[player.tile]) {
+      const ladder = LADDER_MAP[player.tile];
+      await sleep(650);
+      const prev = player.tile; player.tile = ladder.end;
+      await animateLadderClimb(player, ladder);
+      rearrangeTileOccupants(prev); rearrangeTileOccupants(player.tile);
+    } else if (SNAKE_MAP[player.tile]) {
+      const snake = SNAKE_MAP[player.tile];
+      await sleep(650);
+      const prev = player.tile; player.tile = snake.end;
+      await animateSnakeSlide(player, snake);
+      rearrangeTileOccupants(prev); rearrangeTileOccupants(player.tile);
+    }
+
+    if (player.tile === 100) {
+      isGameOver = true; updateHUD('MENANG! 🏆'); sfx.playWin(); spawnWinConfetti();
+      focusCameraOn(player.mesh.position, new THREE.Vector3(0, 5.5, 6.5));
+      document.getElementById('win-avatar').textContent = player.char.emoji;
+      document.getElementById('win-avatar').className = `w-20 h-20 mx-auto rounded-3xl flex items-center justify-center text-5xl border-4 border-white shadow-lg ${player.char.bg}`;
+      document.getElementById('win-name').textContent = player.name;
+      document.getElementById('win-char-name').textContent = player.evoLevel > 0 ? (player.char.evoLabel || player.char.label) : player.char.label;
+
+      const prizeVal = (document.getElementById('input-prize')?.value || '').trim();
+      const prizeBox = document.getElementById('win-prize-box');
+      if (prizeVal) { document.getElementById('win-prize-text').textContent = prizeVal; prizeBox.classList.remove('hidden'); }
+      else prizeBox.classList.add('hidden');
+
+      document.getElementById('win-modal').classList.remove('hidden');
+      return;
+    }
+
+    if (d1 === d2) {
+      sfx.playBonusSix();
+      showActionBanner(d1 === 6 ? 'DOUBLE SIX (6+6)! Main lagi! 🌟🎲' : `Dadu Kembar (${d1}+${d2})! Main lagi! 🌟🎲`, `${player.name} mendapat bonus giliran!`, 'from-emerald-400 to-cyan-500');
+      updateHUD('Bonus dadu kembar! Lempar lagi!');
+    } else {
+      await sleep(850);
+      currentPlayerIdx = (currentPlayerIdx + 1) % players.length;
+      updateHUD('Tekan Lempar Dadu!');
+      if (autoCamera) focusCameraOn(players[currentPlayerIdx].mesh.position, new THREE.Vector3(0, 9.5, 11));
+    }
+  } catch (err) {
+    console.error(err); updateHUD('Tekan Lempar Dadu!');
+  } finally {
+    isAnimating = false; document.getElementById('btn-roll').disabled = isGameOver;
+  }
+}
+
+function animate() {
+  requestAnimationFrame(animate);
+  const dt = Math.min(clock.getDelta(), 0.05);
+  const elapsed = clock.getElapsedTime();
+
+  players.forEach((p, idx) => {
+    const isFlyer = !!p.char.isDragon || (p.char.id === 'charmander' && p.evoLevel > 0);
+    if (!isAnimating || idx !== currentPlayerIdx) {
+      const isWinner = isGameOver && p.tile === 100;
+      const speed = isWinner ? 8 : (isFlyer ? 4.5 : 3.2);
+      const height = isWinner ? 0.45 : (p.char.isCar ? 0.03 : (isFlyer ? 0.14 : 0.06));
+      p.mesh.position.y = 0.25 + Math.abs(Math.sin(elapsed * speed + p.bobOffset)) * height;
+      if (isWinner) p.mesh.rotation.y += dt * 4;
+    }
+
+    if (p.mesh.userData.wingL && p.mesh.userData.wingR) {
+      const fs = (isAnimating && idx === currentPlayerIdx) ? 14 : 6.5;
+      const fa = Math.sin(elapsed * fs + p.bobOffset) * 0.52;
+      p.mesh.userData.wingL.rotation.z = fa; p.mesh.userData.wingR.rotation.z = -fa;
+    }
+    if (p.mesh.userData.armL && p.mesh.userData.armR) {
+      const ws = (isAnimating && idx === currentPlayerIdx) ? 12 : 5.5;
+      const wa = Math.sin(elapsed * ws + p.bobOffset) * 0.35;
+      p.mesh.userData.armL.rotation.z = wa; p.mesh.userData.armR.rotation.z = -wa;
+    }
+    if (p.mesh.userData.evoAura) {
+      p.mesh.userData.evoAura.rotation.y += dt * 2.2;
+    }
+
+    if (isFlyer) {
+      if (p.fireTimer === undefined) p.fireTimer = 1.0 + idx * 0.9;
+      p.fireTimer -= dt;
+      if (p.fireTimer <= 0) { p.fireBurstLeft = 0.55; p.fireTimer = 2.6 + Math.random() * 1.8; }
+      if (p.fireBurstLeft > 0) {
+        p.fireBurstLeft -= dt;
+        const fwd = new THREE.Vector3(0, 0, 1).applyQuaternion(p.mesh.quaternion).normalize();
+        spawnFireBreath(p.mesh.position.clone().add(new THREE.Vector3(0, 0.86, 0)).addScaledVector(fwd, 0.60), fwd, 0.78, 3);
+      }
+    }
+  });
+
+  mysteryBoxes.forEach(mb => {
+    if (!mb.collected && mb.mesh.userData.cube) {
+      const ud = mb.mesh.userData;
+      ud.cube.rotation.y += dt * 1.8;
+      ud.cube.position.y = 0.68 + Math.sin(elapsed * 3.0 + ud.offset) * 0.14;
+      ud.halo.scale.setScalar(1 + Math.sin(elapsed * 4.0 + ud.offset) * 0.12);
+    }
+  });
+
+  dragonsList.forEach((dr, idx) => {
+    const ud = dr.userData;
+    const flap = Math.sin(elapsed * 5.2 + idx * 1.5) * 0.42;
+    ud.wingL.rotation.z = flap; ud.wingR.rotation.z = -flap;
+    ud.fireTimer -= dt;
+    if (ud.fireTimer <= 0) { ud.breathDuration = 1.05; ud.fireTimer = 3.2 + Math.random() * 1.5; }
+    if (ud.breathDuration > 0) {
+      ud.breathDuration -= dt;
+      const mw = new THREE.Vector3(); ud.mouthRef.getWorldPosition(mw);
+      spawnFireBreath(mw, new THREE.Vector3(0, -0.18, 1).applyQuaternion(dr.quaternion).normalize(), 1.35, 3);
+    }
+  });
+
+  for (let i = fireParticles.length - 1; i >= 0; i--) {
+    const fp = fireParticles[i]; fp.userData.age += dt;
+    const ratio = fp.userData.age / fp.userData.maxAge;
+    if (ratio >= 1) { scene.remove(fp); fireParticles.splice(i, 1); continue; }
+    fp.position.addScaledVector(fp.userData.vel, dt); fp.userData.vel.y += 2.2 * dt;
+    fp.scale.setScalar(ratio < 0.35 ? 1 + ratio * 1.6 : Math.max(0.1, (1 - ratio) * 2.2));
+    if (ratio < 0.25) fp.material.color.setHex(0xfef08a);
+    else if (ratio < 0.55) fp.material.color.setHex(0xf97316);
+    else if (ratio < 0.82) fp.material.color.setHex(0xdc2626);
+    else fp.material.color.setHex(0x44403c);
+    fp.material.opacity = Math.max(0, 1 - ratio);
+  }
+
+  if (trophyGroup) {
+    trophyGroup.rotation.y = elapsed * 1.2;
+    trophyGroup.position.y = 0.32 + Math.sin(elapsed * 2.5) * 0.06;
+  }
+
+  floatingObjects.forEach(obj => {
+    if (obj.userData.speed) { obj.position.x += obj.userData.speed * dt; if (obj.position.x > 26) obj.position.x = -26; }
+    else if (obj.userData.spin) { obj.rotation.y += obj.userData.spin * dt; obj.position.y = obj.userData.baseY + Math.sin(elapsed * 1.5 + obj.userData.floatOffset) * 0.35; }
+  });
+
+  if (snowParticles) {
+    const arr = snowParticles.geometry.attributes.position.array;
+    for (let i = 1; i < arr.length; i += 3) { arr[i] -= 1.6 * dt; if (arr[i] < 0) arr[i] = 18; }
+    snowParticles.geometry.attributes.position.needsUpdate = true;
+  }
+
+  for (let i = particles.length - 1; i >= 0; i--) {
+    const pt = particles[i];
+    pt.userData.vel.y -= 7.5 * dt; pt.position.addScaledVector(pt.userData.vel, dt);
+    pt.rotation.x += 5 * dt; pt.rotation.y += 5 * dt;
+    pt.userData.life -= pt.userData.decay * dt; pt.material.opacity = Math.max(0, pt.userData.life);
+    if (pt.userData.life <= 0) { scene.remove(pt); particles.splice(i, 1); }
+  }
+
+  confettiPieces.forEach(c => {
+    c.position.y -= c.userData.fallSpeed * dt;
+    c.rotation.x += c.userData.rotSpeed.x * dt; c.rotation.y += c.userData.rotSpeed.y * dt;
+    if (c.position.y < -1) c.position.y = 14 + Math.random() * 4;
+  });
+
+  if (isCameraLerping) {
+    camera.position.lerp(cameraTargetPos, isChaseCam ? 0.11 : 0.038);
+    controls.target.lerp(controlsTargetPos, isChaseCam ? 0.14 : 0.052);
+    if (!isChaseCam && camera.position.distanceTo(cameraTargetPos) < 0.15) isCameraLerping = false;
+  }
+
+  if (Math.abs(camera.fov - targetFov) > 0.05) {
+    camera.fov = THREE.MathUtils.lerp(camera.fov, targetFov, 0.08);
+    camera.updateProjectionMatrix();
+  }
+
+  controls.update();
+  renderer.render(scene, camera);
+}
+
+async function toggleLandscapeMode(forceEnter = false) {
+  try {
+    const el = document.documentElement;
+    if (!document.fullscreenElement) {
+      if (el.requestFullscreen) await el.requestFullscreen();
+      else if (el.webkitRequestFullscreen) await el.webkitRequestFullscreen();
+      if (screen.orientation && screen.orientation.lock) await screen.orientation.lock('landscape').catch(() => {});
+      if (!forceEnter) showToast('Mode Layar Penuh & Landscape aktif! 📱');
+    } else if (!forceEnter) {
+      if (screen.orientation && screen.orientation.unlock) screen.orientation.unlock();
+      if (document.exitFullscreen) await document.exitFullscreen();
+      else if (document.webkitExitFullscreen) await document.webkitExitFullscreen();
+      showToast('Keluar dari Layar Penuh');
+    }
+  } catch (err) {
+    if (!forceEnter) showToast('Silakan miringkan HP kamu untuk mode Landscape 📱↻');
+  }
+}
+
+function returnToHome() {
+  sfx.playClick();
+  clearConfetti(); clearGroup(mysteryBoxGroup); mysteryBoxes = [];
+  isAnimating = false; isGameOver = false; isShakingDice = false;
+  if (shakerLid) shakerLid.visible = false;
+  players.forEach(p => { if (p.mesh) scene.remove(p.mesh); }); players = [];
+  diceMeshes.forEach((d, idx) => { d.position.set(10.3 + (idx === 0 ? -0.28 : 0.28), 0.65, 4.8); d.scale.setScalar(1); });
+
+  document.getElementById('action-banner').classList.add('hidden');
+  document.getElementById('dice-result-pill').classList.add('hidden');
+  document.getElementById('win-modal').classList.add('hidden');
+  document.getElementById('game-hud').classList.add('hidden');
+  document.getElementById('setup-modal').classList.remove('hidden');
+  resetCameraView();
+  showToast('Kembali ke Home! 🏠');
+}
+
+function bindUIEvents() {
+  document.getElementById('btn-start-game').onclick = startGame;
+  document.getElementById('btn-roll').onclick = handleRollDice;
+  document.getElementById('btn-open-setup').onclick = returnToHome;
+  document.getElementById('btn-restart').onclick = returnToHome;
+  document.getElementById('btn-play-again').onclick = () => { sfx.playClick(); startGame(); };
+
+  document.getElementById('btn-preset-cars').onclick = () => { sfx.playClick(); applyCharacterPreset(0); showToast('Karakter: 🏎️ 5 Mobil Balap!'); };
+  document.getElementById('btn-preset-animals').onclick = () => { sfx.playClick(); applyCharacterPreset(5); showToast('Karakter: 🐾 5 Hewan Chibi!'); };
+  document.getElementById('btn-preset-dragons').onclick = () => { sfx.playClick(); applyCharacterPreset(10); showToast('Karakter: 🐉 5 Naga 3D!'); };
+  document.getElementById('btn-preset-gugu').onclick = () => { sfx.playClick(); applyCharacterPreset(15); showToast('Karakter: 🐧 5 GuGu Gaga 3D!'); };
+  document.getElementById('btn-preset-pokemon').onclick = () => { sfx.playClick(); applyCharacterPreset(20); showToast('Karakter: ⚡ 5 Pokémon 3D!'); };
+
+  document.getElementById('btn-toggle-players').onclick = () => {
+    sfx.playClick();
+    const isHidden = document.getElementById('hud-players-list').classList.toggle('hidden');
+    document.getElementById('toggle-players-label').textContent = isHidden ? 'Skor' : 'Sembunyikan';
+  };
+
+  document.getElementById('btn-landscape').onclick = () => { sfx.playClick(); toggleLandscapeMode(false); };
+  document.getElementById('btn-rotate-now').onclick = () => { sfx.playClick(); toggleLandscapeMode(true); };
+  document.getElementById('btn-rotate-close').onclick = () => { sfx.playClick(); document.getElementById('rotate-hint').classList.add('dismissed'); };
+  document.getElementById('btn-resetcam').onclick = () => { sfx.playClick(); resetCameraView(); };
+
+  document.getElementById('btn-theme-quick').onclick = () => {
+    sfx.playClick();
+    const nextId = THEME_ORDER[(THEME_ORDER.indexOf(currentThemeId) + 1) % THEME_ORDER.length];
+    applyTheme(nextId); renderSetupUI();
+    showToast(`Tema diganti: ${THEMES[nextId].icon} ${THEMES[nextId].name}`);
+  };
+
+  document.getElementById('btn-autocam').onclick = e => {
+    sfx.playClick(); autoCamera = !autoCamera;
+    e.currentTarget.className = `btn-juicy ${autoCamera ? 'bg-gradient-to-b from-emerald-400 to-green-500' : 'bg-gradient-to-b from-slate-400 to-slate-500'} text-white px-2.5 sm:px-3.5 h-10 sm:h-11 rounded-2xl border-2 border-white flex items-center gap-1 font-extrabold text-xs sm:text-sm`;
+    showToast(autoCamera ? 'Auto Kamera & POV: AKTIF 🎥' : 'Auto Kamera: MATI (Bebas Putar)');
+  };
+
+  document.getElementById('btn-sound').onclick = e => {
+    sfx.muted = !sfx.muted;
+    e.currentTarget.textContent = sfx.muted ? '🔇' : '🔊';
+    if (!sfx.muted) sfx.playClick();
+  };
+
+  window.addEventListener('keydown', e => {
+    if (e.code === 'Space' && !document.getElementById('game-hud').classList.contains('hidden')) {
+      e.preventDefault(); handleRollDice();
+    }
+  });
+}
+
+window.onload = function () {
+  initThree();
+  renderSetupUI();
+  bindUIEvents();
+  animate();
+};
