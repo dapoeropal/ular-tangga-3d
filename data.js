@@ -1,5 +1,5 @@
 // =========================================================================
-// DATA 25 KARAKTER, 6 TEMA, TANGGA, ULAR, AUDIO & VARIABEL GLOBAL
+// DATA 25 KARAKTER, 6 TEMA, 4 LEVEL KESULITAN, AUDIO & VARIABEL GLOBAL
 // =========================================================================
 const CHARACTERS = [
   // 0-4: Mobil Balap
@@ -83,17 +83,97 @@ const THEMES = {
 
 const THEME_ORDER = ['balap', 'naga', 'taman', 'permen', 'salju', 'angkasa'];
 
-const LADDERS = [
-  { start: 4, end: 25 }, { start: 13, end: 46 }, { start: 33, end: 49 },
-  { start: 42, end: 63 }, { start: 50, end: 69 }, { start: 62, end: 81 }, { start: 74, end: 92 }
-];
-const SNAKES = [
-  { start: 27, end: 5 }, { start: 40, end: 3 }, { start: 43, end: 18 },
-  { start: 54, end: 31 }, { start: 66, end: 45 }, { start: 89, end: 53 }, { start: 97, end: 78 }
-];
-const LADDER_MAP = Object.fromEntries(LADDERS.map(l => [l.start, l]));
-const SNAKE_MAP = Object.fromEntries(SNAKES.map(s => [s.start, s]));
+// =========================================================================
+// 4 TINGKATAN LEVEL (SUSUNAN TANGGA, ULAR & MYSTERY BOX BERBEDA-BEDA)
+// =========================================================================
+const LEVELS = {
+  mudah: {
+    id: 'mudah', num: 1, name: 'Mudah', icon: '🌱',
+    desc: '9 Tangga • 4 Ular',
+    btnClass: 'from-emerald-400 to-green-500 text-white',
+    badgeClass: 'bg-emerald-100 text-emerald-800',
+    mysteryCount: 8,
+    ladders: [
+      { start: 3, end: 22 }, { start: 8, end: 26 }, { start: 14, end: 35 },
+      { start: 21, end: 42 }, { start: 29, end: 51 }, { start: 45, end: 66 },
+      { start: 56, end: 77 }, { start: 68, end: 88 }, { start: 76, end: 94 }
+    ],
+    snakes: [
+      { start: 38, end: 20 }, { start: 59, end: 41 },
+      { start: 82, end: 63 }, { start: 95, end: 75 }
+    ]
+  },
+  sedang: {
+    id: 'sedang', num: 2, name: 'Sedang', icon: '⚖️',
+    desc: '7 Tangga • 7 Ular',
+    btnClass: 'from-sky-400 to-blue-500 text-white',
+    badgeClass: 'bg-sky-100 text-sky-800',
+    mysteryCount: 7,
+    ladders: [
+      { start: 4, end: 25 }, { start: 13, end: 46 }, { start: 33, end: 49 },
+      { start: 42, end: 63 }, { start: 50, end: 69 }, { start: 62, end: 81 }, { start: 74, end: 92 }
+    ],
+    snakes: [
+      { start: 27, end: 5 }, { start: 40, end: 3 }, { start: 43, end: 18 },
+      { start: 54, end: 31 }, { start: 66, end: 45 }, { start: 89, end: 53 }, { start: 97, end: 78 }
+    ]
+  },
+  susah: {
+    id: 'susah', num: 3, name: 'Susah', icon: '🔥',
+    desc: '5 Tangga • 10 Ular',
+    btnClass: 'from-amber-400 to-orange-500 text-white',
+    badgeClass: 'bg-orange-100 text-orange-800',
+    mysteryCount: 6,
+    ladders: [
+      { start: 6, end: 24 }, { start: 19, end: 41 }, { start: 37, end: 58 },
+      { start: 52, end: 72 }, { start: 71, end: 89 }
+    ],
+    snakes: [
+      { start: 28, end: 9 }, { start: 35, end: 14 }, { start: 47, end: 26 },
+      { start: 56, end: 32 }, { start: 65, end: 44 }, { start: 77, end: 55 },
+      { start: 84, end: 61 }, { start: 91, end: 68 }, { start: 96, end: 74 }, { start: 98, end: 79 }
+    ]
+  },
+  ekstrem: {
+    id: 'ekstrem', num: 4, name: 'Ekstrem', icon: '💀',
+    desc: '4 Tangga • 13 Ular!',
+    btnClass: 'from-rose-500 to-red-700 text-white',
+    badgeClass: 'bg-rose-100 text-rose-800',
+    mysteryCount: 5,
+    ladders: [
+      { start: 5, end: 23 }, { start: 22, end: 43 },
+      { start: 48, end: 67 }, { start: 70, end: 88 }
+    ],
+    snakes: [
+      { start: 25, end: 4 }, { start: 34, end: 12 }, { start: 41, end: 17 },
+      { start: 51, end: 29 }, { start: 59, end: 36 }, { start: 64, end: 38 },
+      { start: 73, end: 46 }, { start: 80, end: 53 }, { start: 85, end: 57 },
+      { start: 92, end: 62 }, { start: 95, end: 66 }, { start: 97, end: 71 }, { start: 99, end: 55 }
+    ]
+  }
+};
 
+const LEVEL_ORDER = ['mudah', 'sedang', 'susah', 'ekstrem'];
+
+let currentLevelId = 'mudah';
+let LADDERS = [];
+let SNAKES = [];
+let LADDER_MAP = {};
+let SNAKE_MAP = {};
+
+function setActiveLevel(levelId) {
+  const lv = LEVELS[levelId] || LEVELS.mudah;
+  currentLevelId = lv.id;
+  LADDERS = lv.ladders;
+  SNAKES = lv.snakes;
+  LADDER_MAP = Object.fromEntries(LADDERS.map(l => [l.start, l]));
+  SNAKE_MAP = Object.fromEntries(SNAKES.map(s => [s.start, s]));
+}
+setActiveLevel(currentLevelId);
+
+// =========================================================================
+// AUDIO PROSEDURAL (WEB AUDIO API)
+// =========================================================================
 class SoundFX {
   constructor() { this.ctx = null; this.muted = false; }
   init() {
@@ -117,19 +197,21 @@ class SoundFX {
       osc.frequency.setValueAtTime(freq, now);
       if (slideTo) osc.frequency.exponentialRampToValueAtTime(slideTo, now + duration);
       gain.gain.setValueAtTime(0.001, now);
-      gain.gain.linearRampToValueAtTime(volume, now + 0.02);
+      gain.gain.linearRampToValueAtTime(volume, now + 0.015);
       gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
       osc.connect(gain); gain.connect(this.ctx.destination);
       osc.start(now); osc.stop(now + duration + 0.02);
     } catch (e) {}
   }
   playClick() { this.playTone(540, 0.07, 'triangle', 0.12, 780); }
-  playDiceRoll() {
-    for (let i = 0; i < 7; i++) {
-      this.playTone(210 + Math.random() * 190, 0.06, 'triangle', 0.08, 140, 0.35 + i * 0.14);
-    }
-    this.playTone(320, 0.09, 'sine', 0.16, 150, 1.78);
-    this.playTone(420, 0.07, 'sine', 0.12, 220, 2.02);
+  playCupSnap() { this.playTone(280, 0.08, 'triangle', 0.14, 520); }
+  playDiceRattle() {
+    this.playTone(240 + Math.random() * 210, 0.045, 'triangle', 0.09, 150);
+    this.playTone(520 + Math.random() * 180, 0.035, 'sine', 0.05, 340, 0.02);
+  }
+  playDiceBounce(strength = 1) {
+    this.playTone(190 + strength * 120, 0.075, 'sine', 0.16 * strength, 110);
+    this.playTone(460 + strength * 140, 0.04, 'triangle', 0.08 * strength, 280);
   }
   playHop() { this.playTone(340, 0.13, 'sine', 0.14, 640); }
   playCarNos() {
@@ -184,7 +266,7 @@ let laddersGroup = new THREE.Group();
 let snakesGroup = new THREE.Group();
 let mysteryBoxGroup = new THREE.Group();
 
-let diceMeshes = [], shakerGroup, shakerLid, isShakingDice = false, trophyGroup;
+let diceMeshes = [], diceLandingRings = [], shakerGroup, shakerLid, isShakingDice = false, trophyGroup;
 let floatingObjects = [], snowParticles = null, dragonsList = [], fireParticles = [];
 let mysteryBoxes = [];
 let snakeCurves = {}, ladderPaths = {}, particles = [], confettiPieces = [];
