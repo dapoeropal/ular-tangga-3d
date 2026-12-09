@@ -19,7 +19,7 @@
   <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
 
-  <link rel="stylesheet" href="./style.css" />
+  <link rel="stylesheet" href="./style.css?v=7" />
 </head>
 <body class="in-setup">
   <div id="canvas-container"></div>
@@ -182,28 +182,23 @@
     </div>
   </div>
 
-  <!-- MODAL PEMILIH KARAKTER 3D INTERAKTIF (BUKA SATU PER SATU + GAMBARAN 3D) -->
+  <!-- MODAL PEMILIH KARAKTER 3D INTERAKTIF -->
   <div id="char-picker-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-2.5 sm:p-4 bg-indigo-950/60 backdrop-blur-sm">
     <div class="bg-gradient-to-b from-sky-50 via-white to-amber-50 w-full max-w-md max-h-[94vh] rounded-[1.8rem] border-4 border-sky-300 shadow-2xl flex flex-col overflow-hidden">
-      <!-- Header Picker -->
       <div class="bg-gradient-to-r from-indigo-500 via-sky-500 to-cyan-400 px-4 py-2.5 text-white flex items-center justify-between shrink-0">
         <h2 id="char-picker-title" class="font-display text-lg font-bold">Pilih Karakter Pemain 1</h2>
         <button id="btn-close-picker" type="button" class="w-8 h-8 rounded-xl bg-white/25 hover:bg-white/35 font-black text-sm flex items-center justify-center">✕</button>
       </div>
 
-      <!-- Filter Kategori Karakter -->
       <div id="picker-cat-tabs" class="flex items-center gap-1.5 px-3 py-2 overflow-x-auto bg-sky-50/80 border-b border-sky-100 shrink-0"></div>
 
-      <!-- Area Preview 3D Berputar -->
       <div class="p-3 overflow-y-auto custom-scroll space-y-2.5">
         <div class="relative w-full h-48 sm:h-52 rounded-2xl bg-gradient-to-b from-sky-200 via-sky-100 to-amber-100 border-3 border-white shadow-inner overflow-hidden">
           <canvas id="char-preview-canvas" class="w-full h-full block"></canvas>
 
-          <!-- Tombol Geser Kiri / Kanan Satu per Satu -->
           <button id="btn-preview-prev" type="button" class="btn-juicy absolute left-2 top-1/2 -translate-y-1/2 w-10 h-10 rounded-full bg-white/90 text-indigo-900 font-black text-lg border-2 border-sky-300 flex items-center justify-center shadow">◀</button>
           <button id="btn-preview-next" type="button" class="btn-juicy absolute right-2 top-1/2 -translate-y-1/2 w-10 h-10 rounded-full bg-white/90 text-indigo-900 font-black text-lg border-2 border-sky-300 flex items-center justify-center shadow">▶</button>
 
-          <!-- Tombol Intip Bentuk Evolusi 3D -->
           <button id="btn-preview-evo" type="button" class="btn-juicy absolute top-2 right-2 bg-gradient-to-r from-amber-400 to-orange-500 text-white text-[11px] font-black px-2.5 py-1 rounded-full border-2 border-white shadow">
             ⚡ Lihat Evolusi
           </button>
@@ -211,18 +206,15 @@
           <div id="picker-counter-badge" class="absolute bottom-2 left-2 bg-indigo-950/70 text-white text-[11px] font-black px-2.5 py-0.5 rounded-full">1 / 25</div>
         </div>
 
-        <!-- Info Karakter & Kemampuan -->
         <div class="bg-white rounded-2xl border-2 border-sky-200 p-2.5 text-center space-y-1 shadow-sm">
           <div id="picker-char-name" class="font-display text-lg font-bold text-indigo-950">⚡ Pikachu Petir</div>
           <div id="picker-char-skill" class="text-xs font-extrabold text-sky-700">⚡ Gaya Jalan: Lompat cepat + Percikan Petir</div>
           <div id="picker-char-evo" class="text-[11px] font-black text-orange-600">🌟 Evolusi Mystery Box: Raichu Super Petir ⚡</div>
         </div>
 
-        <!-- Pilihan Cepat Dalam Kategori -->
         <div id="picker-thumbs" class="grid grid-cols-5 gap-1.5"></div>
       </div>
 
-      <!-- Tombol Konfirmasi -->
       <div class="px-3 py-2.5 bg-white border-t border-sky-100 shrink-0">
         <button id="btn-confirm-char" type="button" class="btn-juicy w-full bg-gradient-to-r from-emerald-400 to-green-500 text-white font-display font-bold text-base py-2.5 rounded-2xl border-3 border-white">
           ✅ Pilih Karakter Ini
@@ -253,9 +245,9 @@
     </div>
   </div>
 
-  <script src="./data.js"></script>
-  <script src="./world.js"></script>
-  <script src="./characters.js"></script>
-  <script src="./game.js"></script>
+  <script src="./data.js?v=7"></script>
+  <script src="./world.js?v=7"></script>
+  <script src="./characters.js?v=7"></script>
+  <script src="./game.js?v=7"></script>
 </body>
 </html>
