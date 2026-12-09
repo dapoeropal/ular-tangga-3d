@@ -1,5 +1,5 @@
 // =========================================================================
-// KOORDINAT PAPAN, SCENE 3D, 6 TEMA DUNIA, TANGGA, ULAR, DADU & MYSTERY BOX
+// KOORDINAT PAPAN, 6 TEMA DUNIA, 4 LEVEL, DADU BULAT 3D & MYSTERY BOX
 // =========================================================================
 function getTilePosition(tileNum) {
   const clamped = Math.max(1, Math.min(100, tileNum));
@@ -96,6 +96,14 @@ function applyTheme(themeId) {
   dirLight.intensity = theme.dirIntensity;
 
   buildEnvironment(theme);
+  buildBoard(theme);
+  buildLadders(theme);
+  buildSnakes(theme);
+}
+
+function applyLevel(levelId) {
+  setActiveLevel(levelId);
+  const theme = THEMES[currentThemeId];
   buildBoard(theme);
   buildLadders(theme);
   buildSnakes(theme);
@@ -503,41 +511,142 @@ function buildSnakes(theme) {
   });
 }
 
+// =========================================================================
+// DADU 3D SUDUT MEMBULAT GLOSSY + CANGKIR KOCOK MEWAH BERTUTUP EMAS
+// =========================================================================
+function createRoundedCubeGeometry(size = 0.86, radius = 0.15, segments = 6) {
+  const geo = new THREE.BoxGeometry(size, size, size, segments, segments, segments);
+  const pos = geo.attributes.position;
+  const norm = geo.attributes.normal;
+  const ih = size / 2 - radius;
+
+  for (let i = 0; i < pos.count; i++) {
+    const x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i);
+    const cx = Math.max(-ih, Math.min(ih, x));
+    const cy = Math.max(-ih, Math.min(ih, y));
+    const cz = Math.max(-ih, Math.min(ih, z));
+    const dx = x - cx, dy = y - cy, dz = z - cz;
+    const len = Math.hypot(dx, dy, dz);
+    if (len > 0.0001) {
+      const nx = dx / len, ny = dy / len, nz = dz / len;
+      pos.setXYZ(i, cx + nx * radius, cy + ny * radius, cz + nz * radius);
+      norm.setXYZ(i, nx, ny, nz);
+    }
+  }
+  pos.needsUpdate = true;
+  norm.needsUpdate = true;
+  return geo;
+}
+
 function createDiceFaceTexture(num) {
   const c = document.createElement('canvas'); c.width = 256; c.height = 256;
   const ctx = c.getContext('2d');
-  ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, 256, 256);
-  ctx.strokeStyle = '#e2e8f0'; ctx.lineWidth = 16; ctx.strokeRect(8, 8, 240, 240);
-  ctx.fillStyle = num === 1 || num === 6 ? '#ef4444' : '#1e293b';
-  const m = 128, l = 64, r = 192;
-  const pos = { 1:[[m,m]], 2:[[l,l],[r,r]], 3:[[l,l],[m,m],[r,r]], 4:[[l,l],[r,l],[l,r],[r,r]], 5:[[l,l],[r,l],[m,m],[l,r],[r,r]], 6:[[l,l],[r,l],[l,m],[r,m],[l,r],[r,r]] };
-  pos[num].forEach(([px, py]) => { ctx.beginPath(); ctx.arc(px, py, 24, 0, Math.PI * 2); ctx.fill(); });
-  return new THREE.CanvasTexture(c);
+  const grad = ctx.createRadialGradient(128, 128, 18, 128, 128, 165);
+  grad.addColorStop(0, '#ffffff');
+  grad.addColorStop(1, '#f1f5f9');
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, 256, 256);
+
+  const m = 128, l = 66, r = 190;
+  const pos = {
+    1: [[m, m]],
+    2: [[l, l], [r, r]],
+    3: [[l, l], [m, m], [r, r]],
+    4: [[l, l], [r, l], [l, r], [r, r]],
+    5: [[l, l], [r, l], [m, m], [l, r], [r, r]],
+    6: [[l, l], [r, l], [l, m], [r, m], [l, r], [r, r]]
+  };
+
+  pos[num].forEach(([px, py]) => {
+    // Bayangan cekungan pip dadu
+    ctx.beginPath();
+    ctx.arc(px, py + 3, num === 1 ? 30 : 23, 0, Math.PI * 2);
+    ctx.fillStyle = 'rgba(15, 23, 42, 0.22)';
+    ctx.fill();
+
+    // Titik dadu mengilap (1 & 6 merah ruby, lainnya biru tua glossy)
+    ctx.beginPath();
+    ctx.arc(px, py, num === 1 ? 28 : 22, 0, Math.PI * 2);
+    ctx.fillStyle = (num === 1 || num === 6) ? '#dc2626' : '#0f172a';
+    ctx.fill();
+
+    // Kilau putih kecil di tiap titik
+    ctx.beginPath();
+    ctx.arc(px - 6, py - 6, num === 1 ? 7 : 5, 0, Math.PI * 2);
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.45)';
+    ctx.fill();
+  });
+
+  const tex = new THREE.CanvasTexture(c);
+  tex.anisotropy = 4;
+  return tex;
 }
 
 function buildDice() {
   diceMeshes.forEach(d => scene.remove(d)); diceMeshes = [];
+  diceLandingRings.forEach(r => scene.remove(r)); diceLandingRings = [];
   if (shakerGroup) scene.remove(shakerGroup);
 
   shakerGroup = new THREE.Group();
   shakerGroup.position.set(10.3, 0.15, 4.8);
-  shakerGroup.scale.setScalar(0.68);
+  shakerGroup.scale.setScalar(0.72);
 
-  const cupMat = new THREE.MeshStandardMaterial({ color: 0xf97316, roughness: 0.28, metalness: 0.1, side: THREE.DoubleSide });
-  const goldMat = new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.25, metalness: 0.45 });
-  const cupBody = new THREE.Mesh(new THREE.CylinderGeometry(1.45, 1.25, 2.2, 24, 1, true), cupMat); cupBody.position.y = 1.1; cupBody.castShadow = true;
-  const cupBase = new THREE.Mesh(new THREE.CylinderGeometry(1.25, 1.3, 0.16, 24), goldMat); cupBase.position.y = 0.08; cupBase.receiveShadow = true;
-  const rimRing = new THREE.Mesh(new THREE.TorusGeometry(1.45, 0.09, 12, 28), goldMat); rimRing.rotation.x = Math.PI / 2; rimRing.position.y = 2.2;
-  shakerLid = new THREE.Mesh(new THREE.CylinderGeometry(1.5, 1.5, 0.2, 24), goldMat); shakerLid.position.y = 2.35; shakerLid.visible = false;
-  shakerGroup.add(cupBody, cupBase, rimRing, shakerLid); scene.add(shakerGroup);
+  const cupOuterMat = new THREE.MeshStandardMaterial({ color: 0xea580c, roughness: 0.22, metalness: 0.18 });
+  const cupInnerMat = new THREE.MeshStandardMaterial({ color: 0x450a0a, roughness: 0.85, side: THREE.BackSide });
+  const goldMat = new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.2, metalness: 0.6 });
+  const gripMat = new THREE.MeshStandardMaterial({ color: 0x7c2d12, roughness: 0.45 });
+
+  const cupOuter = new THREE.Mesh(new THREE.CylinderGeometry(1.48, 1.18, 2.3, 32, 1, true), cupOuterMat);
+  cupOuter.position.y = 1.15; cupOuter.castShadow = true;
+  const cupInner = new THREE.Mesh(new THREE.CylinderGeometry(1.44, 1.14, 2.28, 32, 1, true), cupInnerMat);
+  cupInner.position.y = 1.15;
+  const cupBase = new THREE.Mesh(new THREE.CylinderGeometry(1.22, 1.28, 0.22, 32), goldMat);
+  cupBase.position.y = 0.11; cupBase.receiveShadow = true;
+  const gripBand = new THREE.Mesh(new THREE.TorusGeometry(1.33, 0.08, 12, 32), gripMat);
+  gripBand.rotation.x = Math.PI / 2; gripBand.position.y = 1.15;
+  const rimRing = new THREE.Mesh(new THREE.TorusGeometry(1.48, 0.11, 14, 32), goldMat);
+  rimRing.rotation.x = Math.PI / 2; rimRing.position.y = 2.3;
+
+  // Tutup cangkir mewah dengan pegangan bola emas
+  shakerLid = new THREE.Group();
+  const lidDisc = new THREE.Mesh(new THREE.CylinderGeometry(1.52, 1.56, 0.22, 32), goldMat);
+  const lidKnob = new THREE.Mesh(new THREE.SphereGeometry(0.28, 18, 18), cupOuterMat);
+  lidKnob.position.y = 0.26;
+  const lidKnobRing = new THREE.Mesh(new THREE.TorusGeometry(0.26, 0.05, 10, 20), goldMat);
+  lidKnobRing.rotation.x = Math.PI / 2; lidKnobRing.position.y = 0.14;
+  shakerLid.add(lidDisc, lidKnob, lidKnobRing);
+  shakerLid.position.y = 2.45;
+  shakerLid.visible = false;
+
+  shakerGroup.add(cupOuter, cupInner, cupBase, gripBand, rimRing, shakerLid);
+  scene.add(shakerGroup);
 
   const faceNumbers = [3, 4, 1, 6, 2, 5];
-  [-0.46, 0.46].forEach((ox, idx) => {
-    const mats = faceNumbers.map(n => new THREE.MeshStandardMaterial({ map: createDiceFaceTexture(n), roughness: 0.25 }));
-    const mesh = new THREE.Mesh(new THREE.BoxGeometry(0.82, 0.82, 0.82), mats);
-    mesh.position.set(10.3 + ox * 0.65, 0.65, 4.8);
-    mesh.rotation.set(idx * 0.4, idx * 0.6, 0); mesh.castShadow = true;
-    scene.add(mesh); diceMeshes.push(mesh);
+  const roundedDiceGeo = createRoundedCubeGeometry(0.86, 0.15, 6);
+
+  [-0.42, 0.42].forEach((ox, idx) => {
+    const mats = faceNumbers.map(n => new THREE.MeshStandardMaterial({
+      map: createDiceFaceTexture(n),
+      roughness: 0.18,
+      metalness: 0.06
+    }));
+    const mesh = new THREE.Mesh(roundedDiceGeo, mats);
+    mesh.position.set(10.3 + ox * 0.65, 0.68, 4.8);
+    mesh.rotation.set(idx * 0.4, idx * 0.6, 0);
+    mesh.castShadow = true;
+    scene.add(mesh);
+    diceMeshes.push(mesh);
+
+    // Cincin cahaya emas di bawah dadu saat mendarat di tengah papan
+    const ring = new THREE.Mesh(
+      new THREE.RingGeometry(0.55, 0.72, 32),
+      new THREE.MeshBasicMaterial({ color: 0xfacc15, transparent: true, opacity: 0.85, side: THREE.DoubleSide })
+    );
+    ring.rotation.x = -Math.PI / 2;
+    ring.position.set(0, 0.28, 0);
+    ring.visible = false;
+    scene.add(ring);
+    diceLandingRings.push(ring);
   });
 }
 
@@ -583,15 +692,17 @@ function buildMysteryBoxes() {
     [candidates[i], candidates[j]] = [candidates[j], candidates[i]];
   }
 
-  const chosen = candidates.slice(0, 7);
+  const count = (LEVELS[currentLevelId] && LEVELS[currentLevelId].mysteryCount) || 7;
+  const chosen = candidates.slice(0, count);
   const boxTex = createMysteryBoxTexture();
   const boxMat = new THREE.MeshStandardMaterial({ map: boxTex, roughness: 0.22, metalness: 0.2 });
   const haloMat = new THREE.MeshBasicMaterial({ color: 0xfef08a, transparent: true, opacity: 0.85 });
+  const boxGeo = createRoundedCubeGeometry(0.68, 0.10, 4);
 
   chosen.forEach((tileNum, idx) => {
     const pos = getTilePosition(tileNum);
     const grp = new THREE.Group();
-    const cube = new THREE.Mesh(new THREE.BoxGeometry(0.66, 0.66, 0.66), boxMat);
+    const cube = new THREE.Mesh(boxGeo, boxMat);
     cube.position.y = 0.68; cube.castShadow = true;
     const halo = new THREE.Mesh(new THREE.TorusGeometry(0.46, 0.04, 10, 24), haloMat);
     halo.rotation.x = Math.PI / 2; halo.position.y = 0.14;
