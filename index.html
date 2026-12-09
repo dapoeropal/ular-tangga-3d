@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <meta name="theme-color" content="#38bdf8" />
-  <meta name="description" content="Game Ular Tangga 3D Bahasa Indonesia seru untuk 2-5 pemain dengan 4 level, 10 lintasan jalan 3D rapi anti-kusut, 30 karakter 3D, Duel Salip 3D, dan Mystery Box Evolusi!" />
+  <meta name="description" content="Game Ular Tangga 3D Bahasa Indonesia seru untuk 2-5 pemain dengan Mode Klasik 10x10 & Mode Petualangan 3D, Mega Tangga Langit, Ular Bos, Kotak Turbo, dan 30 Karakter 3D!" />
   <title>Ular Tangga 3D 🎲🛡️⚡🐉</title>
 
   <link rel="icon" type="image/png" href="./icon.png" />
@@ -19,7 +19,7 @@
   <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
 
-  <link rel="stylesheet" href="./style.css?v=13" />
+  <link rel="stylesheet" href="./style.css?v=14" />
 </head>
 <body class="in-setup">
   <div id="canvas-container"></div>
@@ -128,7 +128,7 @@
       <div class="px-4 py-3 text-white flex items-center justify-between gap-2 shrink-0" style="background: linear-gradient(to right, #ef4444, #fbbf24, #0ea5e9);">
         <div class="min-w-0">
           <h1 class="font-display text-xl sm:text-3xl font-bold drop-shadow-md leading-tight">🎲 Ular Tangga 3D</h1>
-          <p class="text-[11px] sm:text-xs font-extrabold text-white/95 truncate">10 Lintasan Rapi • Duel Salip 3D • 30 Karakter ⚡</p>
+          <p class="text-[11px] sm:text-xs font-extrabold text-white/95 truncate">Klasik 10×10 & Petualangan 3D • Mega Tangga & Ular Bos! ⚡</p>
         </div>
         <button id="btn-setup-rotate" type="button" class="btn-juicy bg-white/25 hover:bg-white/35 text-white border-2 border-white px-2.5 py-1.5 rounded-xl font-black text-xs flex items-center gap-1 shrink-0">
           <span>📱↻</span><span>Putar</span>
@@ -148,8 +148,33 @@
       </div>
 
       <div class="p-3 sm:p-4 overflow-y-auto custom-scroll flex-1">
-        <!-- TAB 1: PILIH LEVEL & ARENA -->
+        <!-- TAB 1: PILIH MODE PAPAN, LEVEL & ARENA -->
         <div id="tab-arena" class="space-y-3">
+          <!-- Pilihan 2 Mode Papan (Klasik 10x10 vs Petualangan 3D) -->
+          <div class="bg-white/95 border-2 border-sky-200 rounded-2xl p-2.5 space-y-2 shadow-sm">
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-xs sm:text-sm font-black text-indigo-900">🗺️ Pilih Mode Papan:</span>
+              <span id="selected-board-badge" class="text-[11px] font-black bg-indigo-100 text-indigo-800 px-2.5 py-0.5 rounded-full">🎢 Petualangan 3D</span>
+            </div>
+            <div class="grid grid-cols-2 gap-2">
+              <button id="btn-mode-klasik" type="button" class="btn-juicy p-2.5 rounded-2xl border-2 text-left flex items-center gap-2 transition bg-slate-50 text-indigo-950 border-slate-200">
+                <span class="text-2xl shrink-0">🟩</span>
+                <div class="min-w-0">
+                  <div class="font-display font-bold text-xs sm:text-sm leading-tight">Klasik 10×10</div>
+                  <div class="text-[10px] font-extrabold opacity-80 leading-tight">Papan kotak ikonik</div>
+                </div>
+              </button>
+              <button id="btn-mode-petualangan" type="button" class="btn-juicy p-2.5 rounded-2xl border-2 text-left flex items-center gap-2 transition bg-gradient-to-br from-indigo-500 to-sky-500 text-white border-white ring-2 ring-amber-300">
+                <span class="text-2xl shrink-0">🎢</span>
+                <div class="min-w-0">
+                  <div class="font-display font-bold text-xs sm:text-sm leading-tight">Petualangan 3D</div>
+                  <div class="text-[10px] font-extrabold opacity-90 leading-tight">Lintasan berkelok + Turbo</div>
+                </div>
+              </button>
+            </div>
+          </div>
+
+          <!-- Kartu Sorotan Arena + Intip 3D -->
           <div id="arena-hero-card" class="relative overflow-hidden rounded-2xl border-3 border-white shadow-lg p-3 text-white bg-gradient-to-r from-slate-800 via-blue-700 to-cyan-500">
             <div class="flex items-center justify-between gap-2.5">
               <div class="flex items-center gap-2.5 min-w-0">
@@ -178,7 +203,7 @@
 
           <div class="space-y-2">
             <div class="flex items-center justify-between">
-              <span class="text-xs sm:text-sm font-black text-indigo-900">🌍 Pilih 10 Lintasan Unik 3D:</span>
+              <span class="text-xs sm:text-sm font-black text-indigo-900">🌍 Pilih 10 Dunia 3D:</span>
               <span id="selected-arena-badge" class="text-[11px] font-black bg-amber-200 text-amber-950 px-2.5 py-0.5 rounded-full">🏙️ Kota Pahlawan</span>
             </div>
             <div id="theme-selector" class="grid grid-cols-2 sm:grid-cols-3 gap-2.5"></div>
@@ -291,9 +316,9 @@
     </div>
   </div>
 
-  <script src="./data.js?v=13"></script>
-  <script src="./world.js?v=13"></script>
-  <script src="./characters.js?v=13"></script>
-  <script src="./game.js?v=13"></script>
+  <script src="./data.js?v=14"></script>
+  <script src="./world.js?v=14"></script>
+  <script src="./characters.js?v=14"></script>
+  <script src="./game.js?v=14"></script>
 </body>
 </html>
