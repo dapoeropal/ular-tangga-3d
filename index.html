@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <meta name="theme-color" content="#38bdf8" />
-  <meta name="description" content="Game Ular Tangga 3D Bahasa Indonesia seru untuk 2-5 pemain dengan 4 level, 6 tema dunia, 30 karakter 3D (termasuk Avengers & Pokémon), POV balapan, dan Mystery Box Evolusi!" />
+  <meta name="description" content="Game Ular Tangga 3D Bahasa Indonesia seru untuk 2-5 pemain dengan 4 level, 10 arena 3D spektakuler, 30 karakter 3D, POV balapan, dan Mystery Box Evolusi!" />
   <title>Ular Tangga 3D 🎲🛡️⚡🐉</title>
 
   <link rel="icon" type="image/png" href="./icon.png" />
@@ -19,7 +19,7 @@
   <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
 
-  <link rel="stylesheet" href="./style.css?v=9" />
+  <link rel="stylesheet" href="./style.css?v=10" />
 </head>
 <body class="in-setup">
   <div id="canvas-container"></div>
@@ -33,6 +33,21 @@
   <!-- Toast Notifikasi -->
   <div id="toast-box" class="hidden fixed top-20 left-1/2 -translate-x-1/2 z-[60] bg-gradient-to-r from-amber-400 to-orange-500 text-white px-5 py-2.5 rounded-full font-extrabold text-sm shadow-xl border-4 border-white transition-all">
     Pesan
+  </div>
+
+  <!-- Bar Melayang Khusus Mode "Intip Arena 3D" (Bebas Putar & Zoom Arena!) -->
+  <div id="peek-arena-bar" class="hidden fixed bottom-4 left-1/2 -translate-x-1/2 z-50 w-[94vw] max-w-md bg-slate-900/88 backdrop-blur-md text-white p-3 rounded-3xl border-2 border-sky-300 shadow-2xl space-y-2.5">
+    <div class="flex items-center justify-between gap-2">
+      <button id="btn-peek-prev" type="button" class="btn-juicy w-10 h-10 rounded-2xl bg-white/15 hover:bg-white/25 border border-white/40 font-black text-base flex items-center justify-center shrink-0">◀</button>
+      <div class="text-center min-w-0 flex-1">
+        <div id="peek-arena-name" class="font-display text-base sm:text-lg font-bold text-amber-300 truncate">🏎️ Arena Balap</div>
+        <div id="peek-arena-desc" class="text-[11px] font-bold text-sky-100 truncate">Geser layar untuk putar 3D & cubit untuk zoom!</div>
+      </div>
+      <button id="btn-peek-next" type="button" class="btn-juicy w-10 h-10 rounded-2xl bg-white/15 hover:bg-white/25 border border-white/40 font-black text-base flex items-center justify-center shrink-0">▶</button>
+    </div>
+    <button id="btn-peek-close" type="button" class="btn-juicy w-full bg-gradient-to-r from-emerald-400 to-green-500 text-white font-display font-bold text-sm py-2 rounded-2xl border-2 border-white">
+      ✅ Pakai Arena Ini & Kembali ke Menu
+    </button>
   </div>
 
   <!-- Saran Mode Landscape (Hanya muncul saat In-Game) -->
@@ -66,8 +81,8 @@
         <button id="btn-landscape" title="Mode Layar Penuh / Landscape" class="btn-juicy bg-gradient-to-b from-indigo-400 to-blue-600 text-white px-2.5 sm:px-3.5 h-10 sm:h-11 rounded-2xl border-2 border-white flex items-center gap-1 font-extrabold text-xs sm:text-sm">
           <span>📱</span><span class="hidden sm:inline">Landscape</span>
         </button>
-        <button id="btn-theme-quick" title="Ganti Tema Dunia" class="btn-juicy bg-gradient-to-b from-fuchsia-400 to-purple-500 text-white px-2.5 sm:px-3.5 h-10 sm:h-11 rounded-2xl border-2 border-white flex items-center gap-1 font-extrabold text-xs sm:text-sm">
-          <span>🎨</span><span class="hidden sm:inline">Tema</span>
+        <button id="btn-theme-quick" title="Ganti Arena 3D" class="btn-juicy bg-gradient-to-b from-fuchsia-400 to-purple-500 text-white px-2.5 sm:px-3.5 h-10 sm:h-11 rounded-2xl border-2 border-white flex items-center gap-1 font-extrabold text-xs sm:text-sm">
+          <span>🎨</span><span class="hidden sm:inline">Arena</span>
         </button>
         <button id="btn-sound" title="Suara On/Off" class="btn-juicy bg-gradient-to-b from-amber-300 to-yellow-400 text-amber-950 w-10 h-10 sm:w-11 sm:h-11 rounded-2xl border-2 border-white flex items-center justify-center text-lg sm:text-xl">🔊</button>
         <button id="btn-autocam" title="Ikuti Pemain (POV & Auto Kamera)" class="btn-juicy bg-gradient-to-b from-emerald-400 to-green-500 text-white px-2.5 sm:px-3.5 h-10 sm:h-11 rounded-2xl border-2 border-white flex items-center gap-1 font-extrabold text-xs sm:text-sm">
@@ -111,7 +126,7 @@
       <div class="bg-gradient-to-r from-red-500 via-amber-400 to-sky-500 px-4 py-3 text-white flex items-center justify-between gap-2 shrink-0">
         <div class="min-w-0">
           <h1 class="font-display text-xl sm:text-3xl font-bold drop-shadow-md leading-tight">🎲 Ular Tangga 3D</h1>
-          <p class="text-[11px] sm:text-xs font-extrabold text-white/95 truncate">4 Level • 6 Arena • 30 Karakter 3D • Avengers! 🛡️</p>
+          <p class="text-[11px] sm:text-xs font-extrabold text-white/95 truncate">4 Level • 10 Arena 3D • 30 Karakter • Evolusi ⚡</p>
         </div>
         <button id="btn-setup-rotate" type="button" class="btn-juicy bg-white/25 hover:bg-white/35 text-white border-2 border-white px-2.5 py-1.5 rounded-xl font-black text-xs flex items-center gap-1 shrink-0">
           <span>📱↻</span><span>Putar</span>
@@ -133,8 +148,28 @@
 
       <!-- Konten Tab -->
       <div class="p-3 sm:p-4 overflow-y-auto custom-scroll flex-1">
-        <!-- TAB 1: PILIH LEVEL & ARENA -->
-        <div id="tab-arena" class="space-y-3.5">
+        <!-- TAB 1: PILIH LEVEL & ARENA (UPGRADED UI) -->
+        <div id="tab-arena" class="space-y-3">
+          <!-- Kartu Sorotan Arena Terpilih + Tombol Intip 3D -->
+          <div id="arena-hero-card" class="relative overflow-hidden rounded-2xl border-3 border-white shadow-lg p-3 text-white bg-gradient-to-r from-red-500 via-orange-500 to-amber-400">
+            <div class="flex items-center justify-between gap-2.5">
+              <div class="flex items-center gap-2.5 min-w-0">
+                <div id="arena-hero-icon" class="w-12 h-12 rounded-2xl bg-white/25 backdrop-blur-sm border-2 border-white/60 flex items-center justify-center text-3xl shadow shrink-0">🏎️</div>
+                <div class="min-w-0">
+                  <div class="text-[10px] font-black uppercase tracking-wider text-white/90">✨ Arena Aktif Sekarang</div>
+                  <div id="arena-hero-title" class="font-display text-lg sm:text-xl font-bold leading-tight truncate drop-shadow-sm">Arena Balap</div>
+                  <div id="arena-hero-desc" class="text-[11px] font-extrabold text-white/95 leading-snug line-clamp-2">Sirkuit aspal, tribun penonton, pit-stop & bukit gurun</div>
+                </div>
+              </div>
+              <button id="btn-peek-arena" type="button" class="btn-juicy bg-white text-indigo-950 border-2 border-amber-200 px-3 py-2 rounded-2xl font-black text-xs flex flex-col items-center justify-center leading-tight shrink-0 shadow-md">
+                <span class="text-base">👁️</span>
+                <span>Intip 3D</span>
+              </button>
+            </div>
+            <div id="arena-hero-tags" class="flex flex-wrap gap-1.5 mt-2"></div>
+          </div>
+
+          <!-- Pilihan 4 Tingkatan Level -->
           <div class="bg-white/90 border-2 border-amber-200 rounded-2xl p-2.5 space-y-2 shadow-sm">
             <div class="flex items-center justify-between gap-2">
               <span class="text-xs sm:text-sm font-black text-indigo-900">🎯 Pilih Level Tantangan:</span>
@@ -143,9 +178,10 @@
             <div id="level-selector" class="grid grid-cols-2 sm:grid-cols-4 gap-2"></div>
           </div>
 
+          <!-- Grid 10 Arena 3D -->
           <div class="space-y-2">
             <div class="flex items-center justify-between">
-              <span class="text-xs sm:text-sm font-black text-indigo-900">🌍 Pilih Dunia 3D Favoritmu:</span>
+              <span class="text-xs sm:text-sm font-black text-indigo-900">🌍 Pilih 10 Dunia 3D:</span>
               <span id="selected-arena-badge" class="text-[11px] font-black bg-amber-200 text-amber-950 px-2.5 py-0.5 rounded-full">🏎️ Arena Balap</span>
             </div>
             <div id="theme-selector" class="grid grid-cols-2 sm:grid-cols-3 gap-2.5"></div>
@@ -259,9 +295,9 @@
     </div>
   </div>
 
-  <script src="./data.js?v=9"></script>
-  <script src="./world.js?v=9"></script>
-  <script src="./characters.js?v=9"></script>
-  <script src="./game.js?v=9"></script>
+  <script src="./data.js?v=10"></script>
+  <script src="./world.js?v=10"></script>
+  <script src="./characters.js?v=10"></script>
+  <script src="./game.js?v=10"></script>
 </body>
 </html>
