@@ -1,5 +1,5 @@
 // =========================================================================
-// AUTO-UPDATE ANTI-LOOP + AVENGERS + NAIK TANGGA HEROIK + TURUN ULAR LUCU
+// AUTO-UPDATE ANTI-LOOP + 10 ARENA + INTIP 3D + AVENGERS + TANGGA/ULAR PRO
 // =========================================================================
 (function setupAutoUpdate() {
   const isWeb = location.protocol === 'https:' || location.protocol === 'http:';
@@ -64,15 +64,6 @@
   });
 })();
 
-const THEME_DESCS = {
-  balap: 'Sirkuit aspal, kerb balap & bukit gurun',
-  naga: 'Sungai lava menyala & 4 naga sembur api',
-  taman: 'Padang rumput hijau, pohon & awan cerah',
-  permen: 'Pulau manis penuh lolipop warna-warni',
-  salju: 'Hujan salju lembut & manusia salju',
-  angkasa: 'Langit bintang, galaksi & planet melayang'
-};
-
 const CHAR_CATEGORIES = [
   { id: 'avengers', label: '🛡️ Avengers', start: 25, end: 29 },
   { id: 'pokemon', label: '⚡ Pokémon', start: 20, end: 24 },
@@ -103,9 +94,10 @@ function getCharSkillDesc(char) {
   return '🐾 Gaya Jalan: Lompat kenyal ceria ala kartun';
 }
 
-// State Preview 3D Character Picker
+// State Preview 3D Character Picker & Mode Intip Arena
 let isCharPickerOpen = false, pickerPlayerIdx = 0, pickerCharIdx = 25, previewEvolved = false;
 let previewScene = null, previewCamera = null, previewRenderer = null, previewMesh = null;
+let isPeekingArena = false;
 
 function initCharPreview3D() {
   if (previewRenderer) return;
@@ -203,6 +195,46 @@ function closeCharPicker() {
   document.getElementById('char-picker-modal').classList.add('hidden');
 }
 
+// =========================================================================
+// MODE INTIP ARENA 3D FULL SCREEN (BEBAS PUTAR, ZOOM & GANTI 10 ARENA!)
+// =========================================================================
+function updatePeekBar() {
+  const th = THEMES[currentThemeId] || THEMES.balap;
+  const idx = THEME_ORDER.indexOf(currentThemeId) + 1;
+  document.getElementById('peek-arena-name').textContent = `${th.icon} ${th.name} (${idx}/${THEME_ORDER.length})`;
+  document.getElementById('peek-arena-desc').textContent = th.desc;
+}
+
+function enterPeekArena() {
+  sfx.playClick();
+  isPeekingArena = true;
+  document.getElementById('setup-modal').classList.add('hidden');
+  document.getElementById('peek-arena-bar').classList.remove('hidden');
+  updatePeekBar();
+  // Arahkan kamera sudut sinematik rendah biar detail arena 3D terlihat megah
+  isChaseCam = false; targetFov = 46;
+  controlsTargetPos.set(0, 0.8, 0);
+  cameraTargetPos.set(11.5, 11.5, 16.5);
+  isCameraLerping = true;
+  showToast('Geser layar untuk putar 3D & cubit untuk zoom! 🌍');
+}
+
+function exitPeekArena() {
+  sfx.playClick();
+  isPeekingArena = false;
+  document.getElementById('peek-arena-bar').classList.add('hidden');
+  document.getElementById('setup-modal').classList.remove('hidden');
+  renderSetupUI();
+}
+
+function cyclePeekArena(dir) {
+  sfx.playClick();
+  const idx = (THEME_ORDER.indexOf(currentThemeId) + dir + THEME_ORDER.length) % THEME_ORDER.length;
+  applyTheme(THEME_ORDER[idx]);
+  updatePeekBar();
+  renderSetupUI();
+}
+
 function switchSetupTab(tabName) {
   ['arena', 'pemain', 'hadiah'].forEach(t => document.getElementById(`tab-${t}`).classList.toggle('hidden', t !== tabName));
   document.querySelectorAll('.setup-tab-btn').forEach(btn => btn.classList.toggle('tab-active', btn.dataset.tab === tabName));
@@ -253,8 +285,8 @@ function updateChaseCamera(player, forwardDir, extraFov = 0) {
   } else if (player.char.isGugu) { dist = 3.7; height = 1.75; lookAhead = 4.4; lookY = 0.65; fov = 54; }
   else if (player.char.isAvenger) { dist = 3.9; height = 1.95; lookAhead = 4.4; lookY = 0.85; fov = 55; }
 
-  if (currentThemeId === 'balap') { height -= 0.15; fov += 3; }
-  else if (currentThemeId === 'naga' || currentThemeId === 'angkasa') { dist += 0.4; fov += 2; }
+  if (currentThemeId === 'balap' || currentThemeId === 'kota') { height -= 0.15; fov += 3; }
+  else if (['naga', 'angkasa', 'laut', 'purba'].includes(currentThemeId)) { dist += 0.4; fov += 2; }
 
   targetFov = fov + extraFov;
   const pos = player.mesh.position, fwd = forwardDir.clone().normalize();
@@ -281,6 +313,20 @@ function applyCharacterPreset(startOffset) {
 }
 
 function renderSetupUI() {
+  const curTh = THEMES[currentThemeId] || THEMES.balap;
+
+  // 0. Update Kartu Sorotan Arena Terpilih
+  const heroCard = document.getElementById('arena-hero-card');
+  if (heroCard) {
+    heroCard.className = `relative overflow-hidden rounded-2xl border-3 border-white shadow-lg p-3 text-white bg-gradient-to-r ${curTh.cardBg}`;
+    document.getElementById('arena-hero-icon').textContent = curTh.icon;
+    document.getElementById('arena-hero-title').textContent = curTh.name;
+    document.getElementById('arena-hero-desc').textContent = curTh.desc;
+    const tagBox = document.getElementById('arena-hero-tags');
+    tagBox.innerHTML = (curTh.tags || []).map(tg => `<span class="bg-black/20 backdrop-blur-sm border border-white/35 text-[10px] font-black px-2 py-0.5 rounded-full">${tg}</span>`).join('');
+  }
+
+  // 1. Render 4 Tingkatan Level
   const curLv = LEVELS[currentLevelId] || LEVELS.mudah;
   const lvBadge = document.getElementById('selected-level-badge');
   if (lvBadge) {
@@ -303,7 +349,7 @@ function renderSetupUI() {
     });
   }
 
-  const curTh = THEMES[currentThemeId];
+  // 2. Render Grid 10 Arena 3D
   const badge = document.getElementById('selected-arena-badge');
   if (badge) badge.textContent = `${curTh.icon} ${curTh.name}`;
 
@@ -314,11 +360,20 @@ function renderSetupUI() {
     btn.className = `btn-juicy relative p-2.5 rounded-2xl bg-gradient-to-br ${th.cardBg} border-4 text-left flex flex-col gap-1 ${
       active ? 'border-yellow-300 scale-[1.03] ring-4 ring-amber-300/80' : 'border-white opacity-92 hover:opacity-100'
     }`;
-    btn.innerHTML = `${active ? '<span class="absolute -top-2 -right-2 w-6 h-6 rounded-full bg-amber-400 text-white border-2 border-white flex items-center justify-center text-xs font-black shadow">✓</span>' : ''}<div class="flex items-center gap-2"><span class="text-2xl drop-shadow-sm">${th.icon}</span><span class="font-display font-bold text-sm drop-shadow-sm leading-tight">${th.name}</span></div><div class="text-[10px] font-extrabold text-white/95 leading-snug">${THEME_DESCS[tid] || ''}</div>`;
+    btn.innerHTML = `
+      ${active ? '<span class="absolute -top-2 -right-2 w-6 h-6 rounded-full bg-amber-400 text-white border-2 border-white flex items-center justify-center text-xs font-black shadow">✓</span>' : ''}
+      ${!active && th.isNew ? '<span class="absolute -top-2 -right-1 bg-yellow-300 text-indigo-950 border-2 border-white text-[9px] font-black px-1.5 py-0.2 rounded-full shadow">BARU</span>' : ''}
+      <div class="flex items-center gap-1.5">
+        <span class="text-2xl drop-shadow-sm shrink-0">${th.icon}</span>
+        <span class="font-display font-bold text-xs sm:text-sm drop-shadow-sm leading-tight">${th.name}</span>
+      </div>
+      <div class="text-[10px] font-extrabold text-white/90 leading-snug line-clamp-2">${th.desc}</div>
+    `;
     btn.onclick = () => { sfx.playClick(); applyTheme(tid); renderSetupUI(); };
     themeBox.appendChild(btn);
   });
 
+  // 3. Jumlah Pemain
   const countBox = document.getElementById('player-count-btns'); countBox.innerHTML = '';
   [2, 3, 4, 5].forEach(num => {
     const active = setupPlayerCount === num, btn = document.createElement('button'); btn.type = 'button';
@@ -328,6 +383,7 @@ function renderSetupUI() {
     countBox.appendChild(btn);
   });
 
+  // 4. Input Nama & Tombol Ganti 3D
   const inputsBox = document.getElementById('player-inputs-container'); inputsBox.innerHTML = '';
   for (let i = 0; i < setupPlayerCount; i++) {
     const cfg = setupPlayersConfig[i], char = CHARACTERS[cfg.charIndex];
@@ -361,6 +417,8 @@ function renderSetupUI() {
 
 function startGame() {
   sfx.playClick();
+  isPeekingArena = false;
+  document.getElementById('peek-arena-bar').classList.add('hidden');
   document.body.classList.remove('in-setup');
   closeCharPicker();
   const isMobile = window.innerWidth <= 900 && ('ontouchstart' in window || navigator.maxTouchPoints > 0);
@@ -429,7 +487,7 @@ function updateHUD(statusText = '') {
 function sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
 
 // =========================================================================
-// 1. ANIMASI KOCOKAN DADU 3D SINEMATIK
+// ANIMASI DADU, JALAN, EVOLUSI, NAIK TANGGA HEROIK & TURUN ULAR KOMEDI
 // =========================================================================
 function animateDiceRoll(results) {
   return new Promise(resolve => {
@@ -532,9 +590,6 @@ function animateDiceRoll(results) {
   });
 }
 
-// =========================================================================
-// 2. ANIMASI JALAN SESUAI KARAKTER (AVENGERS, MOBIL, NAGA, GUGU, POKÉMON)
-// =========================================================================
 function animateHop(player, targetPos, duration = 240, stepIdx = 0, totalSteps = 1) {
   return new Promise(resolve => {
     const startPos = player.mesh.position.clone(), groundY = targetPos.y;
@@ -597,49 +652,33 @@ function animateHop(player, targetPos, duration = 240, stepIdx = 0, totalSteps =
         const cruiseH = (isFirst && isLast) ? Math.sin(t * Math.PI) * 1.45 : (isFirst ? Math.sin(t * Math.PI * 0.5) * 1.2 : (isLast ? Math.cos(t * Math.PI * 0.5) * 1.2 : 1.2));
         const bobH = Math.sin((stepIdx + moveT) * Math.PI * 2) * 0.16;
         player.mesh.position.set(THREE.MathUtils.lerp(startPos.x, targetPos.x, moveT), groundY + cruiseH + (isLast ? bobH * (1 - t) : bobH), THREE.MathUtils.lerp(startPos.z, targetPos.z, moveT));
-        // Iron Man & Thor terbang condong ala superhero!
         player.mesh.rotation.set(isHeroFlyer ? 0.52 : 0.18, curYaw, Math.sin((stepIdx + moveT) * Math.PI) * 0.14);
         if (now - lastTrail > 38) {
           lastTrail = now;
-          if (isDragonFlyer) {
-            spawnFireBreath(player.mesh.position.clone().add(new THREE.Vector3(0, 0.85, 0)).addScaledVector(forward, 0.58), forward, 0.72, 3);
-          } else {
-            const trailType = player.char.id === 'ironman' ? 'repulsor' : 'thunder';
-            spawnMoveTrail(player.mesh.position.clone().add(new THREE.Vector3(0, 0.25, 0)).addScaledVector(backward, 0.45), backward, trailType);
-          }
+          if (isDragonFlyer) spawnFireBreath(player.mesh.position.clone().add(new THREE.Vector3(0, 0.85, 0)).addScaledVector(forward, 0.58), forward, 0.72, 3);
+          else spawnMoveTrail(player.mesh.position.clone().add(new THREE.Vector3(0, 0.25, 0)).addScaledVector(backward, 0.45), backward, player.char.id === 'ironman' ? 'repulsor' : 'thunder');
         }
       } else if (isSpidey) {
-        // Spider-Man: Lompatan akrobatik salto depan 360 derajat + jejak jaring!
         const jumpArc = Math.sin(t * Math.PI);
         player.mesh.position.lerpVectors(startPos, targetPos, t);
         player.mesh.position.y = groundY + jumpArc * 1.35;
         player.mesh.rotation.set(t * Math.PI * 2, curYaw, 0);
-        if (now - lastTrail > 40) {
-          lastTrail = now;
-          spawnMoveTrail(player.mesh.position.clone().add(new THREE.Vector3(0, 0.5, 0)), backward, 'web');
-        }
+        if (now - lastTrail > 40) { lastTrail = now; spawnMoveTrail(player.mesh.position.clone().add(new THREE.Vector3(0, 0.5, 0)), backward, 'web'); }
       } else if (isHulk) {
-        // Hulk: Lompatan berat + HULK SMASH getar tanah & shockwave hijau tiap mendarat!
         const jumpArc = Math.sin(t * Math.PI);
         player.mesh.position.lerpVectors(startPos, targetPos, t);
         player.mesh.position.y = groundY + jumpArc * 1.25;
         player.mesh.rotation.set(jumpArc * 0.18, curYaw, 0);
         if (t > 0.88 && !smashPlayed) {
-          smashPlayed = true;
-          sfx.playHulkSmash();
-          screenShake = Math.max(screenShake, 0.18);
-          spawnShockwaveRing(targetPos, 0x4ade80, 1.8, 0.35);
-          spawnBurstParticles(targetPos, 'gamma', 8);
+          smashPlayed = true; sfx.playHulkSmash(); screenShake = Math.max(screenShake, 0.18);
+          spawnShockwaveRing(targetPos, 0x4ade80, 1.8, 0.35); spawnBurstParticles(targetPos, 'gamma', 8);
         }
       } else if (isGugu) {
         const phase = (stepIdx + moveT) * Math.PI, carve = Math.sin(phase);
         const lift = (isFirst && isLast) ? Math.sin(t * Math.PI) * 0.08 : (isFirst ? Math.min(1, t * 3) * 0.08 : (isLast ? Math.max(0, (1 - t) * 3) * 0.08 : 0.08));
         player.mesh.position.set(THREE.MathUtils.lerp(startPos.x, targetPos.x, moveT) + right.x * carve * 0.16, groundY + lift, THREE.MathUtils.lerp(startPos.z, targetPos.z, moveT) + right.z * carve * 0.16);
         player.mesh.rotation.set(0.06, curYaw + carve * 0.22, -carve * 0.24);
-        if (now - lastTrail > 35) {
-          lastTrail = now;
-          spawnMoveTrail(player.mesh.position.clone().add(new THREE.Vector3(0, 0.14, 0)).addScaledVector(backward, 0.45), backward, 'snow');
-        }
+        if (now - lastTrail > 35) { lastTrail = now; spawnMoveTrail(player.mesh.position.clone().add(new THREE.Vector3(0, 0.14, 0)).addScaledVector(backward, 0.45), backward, 'snow'); }
       } else {
         const jumpArc = Math.sin(t * Math.PI);
         player.mesh.position.lerpVectors(startPos, targetPos, t);
@@ -648,10 +687,7 @@ function animateHop(player, targetPos, duration = 240, stepIdx = 0, totalSteps =
         const sy = 1 + jumpArc * 0.22 - (t > 0.85 ? (t - 0.85) * 1.1 : 0);
         const sxz = 1 / Math.sqrt(Math.max(0.75, sy));
         player.mesh.scale.set(baseScale * sxz, baseScale * sy, baseScale * sxz);
-        if (isPokemon && now - lastTrail > 45) {
-          lastTrail = now;
-          spawnMoveTrail(player.mesh.position.clone().add(new THREE.Vector3(0, 0.35, 0)), backward, player.char.element || 'star');
-        }
+        if (isPokemon && now - lastTrail > 45) { lastTrail = now; spawnMoveTrail(player.mesh.position.clone().add(new THREE.Vector3(0, 0.35, 0)), backward, player.char.element || 'star'); }
       }
 
       if (t < 1) requestAnimationFrame(step);
@@ -668,9 +704,6 @@ function animateHop(player, targetPos, duration = 240, stepIdx = 0, totalSteps =
   });
 }
 
-// =========================================================================
-// 3. ANIMASI MYSTERY BOX EVOLUSI
-// =========================================================================
 function animateMysteryBoxEvolution(player, boxObj) {
   return new Promise(resolve => {
     boxObj.collected = true;
@@ -678,59 +711,41 @@ function animateMysteryBoxEvolution(player, boxObj) {
 
     sfx.playEvolution();
     player.evoLevel = (player.evoLevel || 0) + 1;
-    const evoTitle = player.evoLevel === 1
-      ? `⚡ EVOLUSI! ${player.name} Berubah! ✨`
-      : `🌟 MEGA EVOLUSI Lv.${player.evoLevel}! ${player.name}!`;
-    const evoSub = player.evoLevel === 1
-      ? `Menjadi ${player.char.evoLabel || ('Super ' + player.char.label)}!`
-      : `Kekuatan & Aura semakin keren!`;
-
+    const evoTitle = player.evoLevel === 1 ? `⚡ EVOLUSI! ${player.name} Berubah! ✨` : `🌟 MEGA EVOLUSI Lv.${player.evoLevel}! ${player.name}!`;
+    const evoSub = player.evoLevel === 1 ? `Menjadi ${player.char.evoLabel || ('Super ' + player.char.label)}!` : `Kekuatan & Aura semakin keren!`;
     showActionBanner(evoTitle, evoSub, 'from-yellow-400 via-orange-500 to-pink-500');
     if (autoCamera) focusCameraOn(player.mesh.position, new THREE.Vector3(0, 4.8, 5.8));
 
-    const basePos = player.mesh.position.clone(), oldRotY = player.mesh.rotation.y;
-    const duration = 1750;
+    const basePos = player.mesh.position.clone(), oldRotY = player.mesh.rotation.y, duration = 1750;
     let startTime = null, swapped = false;
-
     spawnBurstParticles(basePos, 'ladder', 32);
     spawnShockwaveRing(basePos, 0xfacc15, 2.8, 0.55);
 
     function step(now) {
       if (startTime === null) startTime = now;
       const t = Math.max(0, Math.min(1, (now - startTime) / duration));
-
       if (t >= 0.48 && !swapped) {
         swapped = true;
         const newMesh = createCuteCharacterMesh(player.char, true);
-        newMesh.position.copy(player.mesh.position);
-        newMesh.rotation.copy(player.mesh.rotation);
-        scene.remove(player.mesh); scene.add(newMesh);
-        player.mesh = newMesh;
-        spawnBurstParticles(basePos, 'ladder', 40);
-        spawnShockwaveRing(basePos, 0x38bdf8, 3.6, 0.65);
+        newMesh.position.copy(player.mesh.position); newMesh.rotation.copy(player.mesh.rotation);
+        scene.remove(player.mesh); scene.add(newMesh); player.mesh = newMesh;
+        spawnBurstParticles(basePos, 'ladder', 40); spawnShockwaveRing(basePos, 0x38bdf8, 3.6, 0.65);
       }
-
-      const rise = Math.sin(t * Math.PI) * 1.15;
-      player.mesh.position.set(basePos.x, basePos.y + rise, basePos.z);
+      player.mesh.position.set(basePos.x, basePos.y + Math.sin(t * Math.PI) * 1.15, basePos.z);
       player.mesh.rotation.y = oldRotY + t * Math.PI * 6;
       const targetSc = player.evoLevel >= 2 ? 1.24 : 1.15;
-      const pulse = swapped ? targetSc + Math.sin((t - 0.48) * Math.PI * 2) * 0.16 : 1 + Math.sin(t * Math.PI * 4) * 0.12;
-      player.mesh.scale.setScalar(pulse);
+      player.mesh.scale.setScalar(swapped ? targetSc + Math.sin((t - 0.48) * Math.PI * 2) * 0.16 : 1 + Math.sin(t * Math.PI * 4) * 0.12);
 
       if (t < 1) requestAnimationFrame(step);
       else {
         player.mesh.position.copy(basePos); player.mesh.rotation.set(0, oldRotY, 0); player.mesh.scale.setScalar(targetSc);
-        updateHUD('Keren! Karakter Berevolusi! ⚡');
-        resolve();
+        updateHUD('Keren! Karakter Berevolusi! ⚡'); resolve();
       }
     }
     requestAnimationFrame(step);
   });
 }
 
-// =========================================================================
-// 4. EFEK NAIK TANGGA HEROIK (CHARGE-UP + SPEED RINGS + SALTO + SHOCKWAVE!)
-// =========================================================================
 function animateLadderClimb(player, ladder) {
   return new Promise(resolve => {
     sfx.playChargeUp();
@@ -751,10 +766,8 @@ function animateLadderClimb(player, ladder) {
     player.mesh.rotation.order = 'YXZ';
     const duration = 2600;
     let startTime = null, lastTrail = 0, shockDone = false;
-    const ringMarks = [0.24, 0.44, 0.64, 0.80];
-    const ringHit = [false, false, false, false];
+    const ringMarks = [0.24, 0.44, 0.64, 0.80], ringHit = [false, false, false, false];
     const ringColors = [0xfacc15, 0x38bdf8, 0x4ade80, 0xf472b6];
-
     spawnShockwaveRing(startPos, 0xfacc15, 2.2, 0.45);
 
     function step(now) {
@@ -762,110 +775,67 @@ function animateLadderClimb(player, ladder) {
       const t = Math.max(0, Math.min(1, (now - startTime) / duration));
 
       if (t < 0.16) {
-        // FASE 1: Ancang-ancang (jongkok charge-up!)
-        const p = t / 0.16;
-        const sqY = 1 - Math.sin(p * Math.PI * 0.5) * 0.28;
-        const sqXZ = 1 / Math.sqrt(sqY);
-        player.mesh.position.copy(startPos);
-        player.mesh.rotation.set(0, climbYaw, 0);
+        const p = t / 0.16, sqY = 1 - Math.sin(p * Math.PI * 0.5) * 0.28, sqXZ = 1 / Math.sqrt(sqY);
+        player.mesh.position.copy(startPos); player.mesh.rotation.set(0, climbYaw, 0);
         player.mesh.scale.set(baseScale * sqXZ, baseScale * sqY, baseScale * sqXZ);
         if (autoCamera) updateChaseCamera(player, flatFwd, 4);
       } else if (t < 0.84) {
-        // FASE 2: Melesat menembus 4 Speed Rings bercahaya!
-        const p = (t - 0.16) / 0.68;
-        const ease = p < 0.5 ? 2 * p * p : 1 - Math.pow(-2 * p + 2, 2) / 2;
-
-        // Munculkan Speed Ring saat titik dilewati
+        const p = (t - 0.16) / 0.68, ease = p < 0.5 ? 2*p*p : 1 - Math.pow(-2*p + 2, 2)/2;
         ringMarks.forEach((mark, idx) => {
           if (t >= mark && !ringHit[idx]) {
-            ringHit[idx] = true;
-            sfx.playSpeedRing(idx);
-            const rPos = new THREE.Vector3().lerpVectors(startPos, endPos, ease);
-            rPos.y += 0.75;
-            spawnSpeedRing(rPos, climbDir, ringColors[idx]);
-            spawnBurstParticles(rPos, 'ladder', 10);
+            ringHit[idx] = true; sfx.playSpeedRing(idx);
+            const rPos = new THREE.Vector3().lerpVectors(startPos, endPos, ease); rPos.y += 0.75;
+            spawnSpeedRing(rPos, climbDir, ringColors[idx]); spawnBurstParticles(rPos, 'ladder', 10);
           }
         });
-
-        player.mesh.position.lerpVectors(startPos, endPos, ease);
-        player.mesh.scale.setScalar(baseScale);
+        player.mesh.position.lerpVectors(startPos, endPos, ease); player.mesh.scale.setScalar(baseScale);
 
         if (isCar) {
-          // Mobil ngebut menanjak lurus + Double NOS biru!
-          player.mesh.position.y += 0.18;
-          player.mesh.rotation.set(-0.24, climbYaw, 0);
-          if (now - lastTrail > 26) {
-            lastTrail = now;
-            spawnMoveTrail(player.mesh.position.clone().addScaledVector(flatFwd, -0.5), flatFwd.clone().negate(), 'nos');
-          }
+          player.mesh.position.y += 0.18; player.mesh.rotation.set(-0.24, climbYaw, 0);
+          if (now - lastTrail > 26) { lastTrail = now; spawnMoveTrail(player.mesh.position.clone().addScaledVector(flatFwd, -0.5), flatFwd.clone().negate(), 'nos'); }
         } else if (isFlyer) {
-          // Naga / Iron Man / Thor terbang spiral mengitari tangga!
-          const spiralA = p * Math.PI * 4;
-          const rad = Math.sin(p * Math.PI) * 0.55;
+          const spiralA = p * Math.PI * 4, rad = Math.sin(p * Math.PI) * 0.55;
           player.mesh.position.addScaledVector(rightVec, Math.cos(spiralA) * rad);
           player.mesh.position.y += 0.65 + Math.sin(spiralA) * 0.25 + Math.sin(p * Math.PI) * 0.8;
           player.mesh.rotation.set(0.35, climbYaw + Math.cos(spiralA) * 0.35, -Math.cos(spiralA) * 0.35);
           if (now - lastTrail > 38) {
             lastTrail = now;
-            if (player.char.isDragon || player.char.id === 'charmander') {
-              spawnFireBreath(player.mesh.position.clone().add(new THREE.Vector3(0, 0.7, 0)), flatFwd, 0.8, 3);
-            } else {
-              spawnMoveTrail(player.mesh.position.clone(), flatFwd.clone().negate(), player.char.id === 'ironman' ? 'repulsor' : 'thunder');
-            }
+            if (player.char.isDragon || player.char.id === 'charmander') spawnFireBreath(player.mesh.position.clone().add(new THREE.Vector3(0, 0.7, 0)), flatFwd, 0.8, 3);
+            else spawnMoveTrail(player.mesh.position.clone(), flatFwd.clone().negate(), player.char.id === 'ironman' ? 'repulsor' : 'thunder');
           }
         } else {
-          // Karakter lain meniti anak tangga cepat + goyang ceria!
-          const rungHop = Math.abs(Math.sin(p * Math.PI * 7)) * 0.38;
-          const sway = Math.sin(p * Math.PI * 7) * 0.16;
-          player.mesh.position.y += 0.15 + rungHop;
-          player.mesh.rotation.set(0.18, climbYaw, sway);
-          if (now - lastTrail > 55) {
-            lastTrail = now;
-            spawnMoveTrail(player.mesh.position.clone(), flatFwd.clone().negate(), 'star');
-          }
+          player.mesh.position.y += 0.15 + Math.abs(Math.sin(p * Math.PI * 7)) * 0.38;
+          player.mesh.rotation.set(0.18, climbYaw, Math.sin(p * Math.PI * 7) * 0.16);
+          if (now - lastTrail > 55) { lastTrail = now; spawnMoveTrail(player.mesh.position.clone(), flatFwd.clone().negate(), 'star'); }
         }
-
         if (autoCamera) updateChaseCamera(player, flatFwd, 8);
       } else {
-        // FASE 3: Salto perayaan di puncak + mendarat Shockwave Emas!
         const p = (t - 0.84) / 0.16;
-        const hopEnd = Math.sin(p * Math.PI) * 1.05;
-        player.mesh.position.set(endPos.x, endPos.y + hopEnd, endPos.z);
+        player.mesh.position.set(endPos.x, endPos.y + Math.sin(p * Math.PI) * 1.05, endPos.z);
         player.mesh.rotation.set(isCar ? 0 : p * Math.PI * 2, climbYaw, 0);
-
         if (p > 0.82 && !shockDone) {
-          shockDone = true;
-          sfx.playShockwave();
-          spawnShockwaveRing(endPos, 0xfacc15, 3.4, 0.62);
-          spawnShockwaveRing(endPos, 0x38bdf8, 2.4, 0.48);
-          spawnBurstParticles(endPos, 'ladder', 28);
-          screenShake = Math.max(screenShake, 0.16);
+          shockDone = true; sfx.playShockwave();
+          spawnShockwaveRing(endPos, 0xfacc15, 3.4, 0.62); spawnShockwaveRing(endPos, 0x38bdf8, 2.4, 0.48);
+          spawnBurstParticles(endPos, 'ladder', 28); screenShake = Math.max(screenShake, 0.16);
         }
       }
 
       if (t < 1) requestAnimationFrame(step);
       else {
-        player.mesh.position.copy(endPos);
-        player.mesh.rotation.set(0, climbYaw, 0);
-        player.mesh.scale.setScalar(baseScale);
-        isChaseCam = false; targetFov = 45;
-        resolve();
+        player.mesh.position.copy(endPos); player.mesh.rotation.set(0, climbYaw, 0); player.mesh.scale.setScalar(baseScale);
+        isChaseCam = false; targetFov = 45; resolve();
       }
     }
     requestAnimationFrame(step);
   });
 }
 
-// =========================================================================
-// 5. EFEK TURUN ULAR KOMEDI PIXAR (KAGET BOING + PEROSOTAN + GUBRAK + GETAR!)
-// =========================================================================
 function animateSnakeSlide(player, snake) {
   return new Promise(resolve => {
     sfx.playStartled();
     showActionBanner(`WADUH! ${player.name} Kena Ular! 🐍💫`, `Meluncur dari Kotak ${snake.start} ke Kotak ${snake.end}!`, 'from-purple-500 via-fuchsia-500 to-rose-500');
 
-    const curve = snakeCurves[snake.start];
-    const startPos = player.mesh.position.clone();
+    const curve = snakeCurves[snake.start], startPos = player.mesh.position.clone();
     const endPos = getPlayerSlotPosition(snake.end, currentPlayerIdx);
     const baseScale = player.evoLevel >= 2 ? 1.24 : (player.evoLevel === 1 ? 1.15 : 1.0);
     const dizzyRing = player.mesh.userData.dizzyRing;
@@ -873,7 +843,6 @@ function animateSnakeSlide(player, snake) {
 
     const duration = 2950;
     let startTime = null, whistlePlayed = false, gubrakPlayed = false, lastTrail = 0;
-
     if (autoCamera) focusCameraOn(startPos, new THREE.Vector3(0, 5.5, 6.5));
 
     function step(now) {
@@ -881,53 +850,34 @@ function animateSnakeSlide(player, snake) {
       const t = Math.max(0, Math.min(1, (now - startTime) / duration));
 
       if (t < 0.20) {
-        // FASE 1: Momen Kaget ("Hap! Boing!") lompat di kepala ular
-        const p = t / 0.20;
-        const jumpKaget = Math.sin(p * Math.PI) * 1.15;
-        player.mesh.position.set(startPos.x, startPos.y + jumpKaget, startPos.z);
+        const p = t / 0.20, stretch = 1 + Math.sin(p * Math.PI) * 0.25;
+        player.mesh.position.set(startPos.x, startPos.y + Math.sin(p * Math.PI) * 1.15, startPos.z);
         player.mesh.rotation.z = Math.sin(p * Math.PI * 6) * 0.28;
-        const stretch = 1 + Math.sin(p * Math.PI) * 0.25;
         player.mesh.scale.set(baseScale / Math.sqrt(stretch), baseScale * stretch, baseScale / Math.sqrt(stretch));
         if (dizzyRing) dizzyRing.rotation.y += 0.35;
       } else if (t < 0.84) {
-        // FASE 2: Meluncur miring kiri-kanan ala perosotan air mengikuti badan ular!
         if (!whistlePlayed) { whistlePlayed = true; sfx.playSlideWhistle(); }
-        const p = (t - 0.20) / 0.64;
-        const ease = p < 0.5 ? 2 * p * p : 1 - Math.pow(-2 * p + 2, 2) / 2;
-
+        const p = (t - 0.20) / 0.64, ease = p < 0.5 ? 2*p*p : 1 - Math.pow(-2*p + 2, 2)/2;
         if (curve) {
-          const pt = curve.getPointAt(ease);
-          const tangent = curve.getTangentAt(ease).normalize();
+          const pt = curve.getPointAt(ease), tangent = curve.getTangentAt(ease).normalize();
           player.mesh.position.set(pt.x, pt.y + 0.16, pt.z);
-          const slideYaw = Math.atan2(tangent.x, tangent.z);
-          player.mesh.rotation.set(0.25, slideYaw + Math.sin(p * Math.PI * 6) * 0.7, Math.sin(p * Math.PI * 10) * 0.45);
+          player.mesh.rotation.set(0.25, Math.atan2(tangent.x, tangent.z) + Math.sin(p * Math.PI * 6) * 0.7, Math.sin(p * Math.PI * 10) * 0.45);
         } else {
-          player.mesh.position.lerpVectors(startPos, endPos, ease);
-          player.mesh.rotation.y += 0.28;
+          player.mesh.position.lerpVectors(startPos, endPos, ease); player.mesh.rotation.y += 0.28;
         }
         player.mesh.scale.setScalar(baseScale);
         if (dizzyRing) dizzyRing.rotation.y += 0.32;
-
-        if (now - lastTrail > 48) {
-          lastTrail = now;
-          spawnMoveTrail(player.mesh.position.clone(), new THREE.Vector3(0, 1, 0), 'snake');
-        }
+        if (now - lastTrail > 48) { lastTrail = now; spawnMoveTrail(player.mesh.position.clone(), new THREE.Vector3(0, 1, 0), 'snake'); }
         if (autoCamera) focusCameraOn(player.mesh.position, new THREE.Vector3(0, 6.2, 7.2));
       } else {
-        // FASE 3: Mendarat "GUBRAK!" + gepeng kenyal + kepulan debu + getar layar!
         const p = (t - 0.84) / 0.16;
         if (!gubrakPlayed) {
-          gubrakPlayed = true;
-          sfx.playGubrak();
-          screenShake = Math.max(screenShake, 0.32);
-          spawnBurstParticles(endPos, 'dust', 22);
-          spawnShockwaveRing(endPos, 0xc084fc, 2.5, 0.52);
+          gubrakPlayed = true; sfx.playGubrak(); screenShake = Math.max(screenShake, 0.32);
+          spawnBurstParticles(endPos, 'dust', 22); spawnShockwaveRing(endPos, 0xc084fc, 2.5, 0.52);
         }
-
         const smallBounce = p < 0.55 ? Math.sin((p / 0.55) * Math.PI) * 0.48 : 0;
         const squash = p < 0.28 ? (1 - Math.sin((p / 0.28) * Math.PI) * 0.38) : 1;
         const widen = 1 / Math.sqrt(Math.max(0.55, squash));
-
         player.mesh.position.set(endPos.x, endPos.y + smallBounce, endPos.z);
         player.mesh.scale.set(baseScale * widen, baseScale * squash, baseScale * widen);
         player.mesh.rotation.set(0, 0, Math.sin(p * Math.PI * 4) * 0.22 * (1 - p));
@@ -936,11 +886,8 @@ function animateSnakeSlide(player, snake) {
 
       if (t < 1) requestAnimationFrame(step);
       else {
-        player.mesh.position.copy(endPos);
-        player.mesh.rotation.set(0, 0, 0);
-        player.mesh.scale.setScalar(baseScale);
-        if (dizzyRing) dizzyRing.visible = false;
-        resolve();
+        player.mesh.position.copy(endPos); player.mesh.rotation.set(0, 0, 0); player.mesh.scale.setScalar(baseScale);
+        if (dizzyRing) dizzyRing.visible = false; resolve();
       }
     }
     requestAnimationFrame(step);
@@ -1057,14 +1004,13 @@ async function handleRollDice() {
 }
 
 // =========================================================================
-// 6. LOOP ANIMASI UTAMA (60 FPS + SHOCKWAVE + SCREEN SHAKE + AVENGERS IDLE)
+// LOOP ANIMASI UTAMA (60 FPS + OBJEK ORBIT 10 ARENA + PARTIKEL ALAM)
 // =========================================================================
 function animate() {
   requestAnimationFrame(animate);
   const dt = Math.min(clock.getDelta(), 0.05);
   const elapsed = clock.getElapsedTime();
 
-  // Render preview 3D karakter di modal picker
   if (isCharPickerOpen && previewRenderer && previewScene && previewCamera) {
     if (previewMesh) {
       previewMesh.rotation.y += dt * 1.25;
@@ -1086,18 +1032,46 @@ function animate() {
     if (ring.visible) ring.scale.setScalar(1 + Math.sin(elapsed * 6 + i) * 0.12);
   });
 
-  // Update cincin efek Shockwave & Speed Rings
-  for (let i = effectRings.length - 1; i >= 0; i--) {
-    const er = effectRings[i];
-    er.userData.age += dt;
-    const ratio = er.userData.age / er.userData.maxAge;
-    if (ratio >= 1) {
-      scene.remove(er);
-      effectRings.splice(i, 1);
-      continue;
+  // Animasi Drone Kota, Ikan Laut, Kapal Bajak Laut & UFO Angkasa!
+  orbitObjects.forEach(obj => {
+    const ud = obj.userData;
+    ud.angle += ud.speed * dt;
+    const x = Math.cos(ud.angle) * ud.radius;
+    const z = Math.sin(ud.angle) * ud.radius;
+    const y = ud.height + Math.sin(elapsed * 2.5 + ud.angle) * (ud.bobAmp || 0.2);
+    obj.position.set(x, y, z);
+    const nx = Math.cos(ud.angle + 0.08) * ud.radius;
+    const nz = Math.sin(ud.angle + 0.08) * ud.radius;
+    obj.lookAt(nx, y, nz);
+  });
+
+  // Update Partikel Alam (Salju turun, Gelembung & Bara naik, Kunang-kunang melayang)
+  ambientParticles.forEach(pts => {
+    const arr = pts.geometry.attributes.position.array;
+    const mode = pts.userData.mode;
+    for (let i = 0; i < arr.length; i += 3) {
+      if (mode === 'snow') {
+        arr[i + 1] -= 1.6 * dt;
+        if (arr[i + 1] < 0) arr[i + 1] = 16;
+      } else if (mode === 'bubbles' || mode === 'embers') {
+        arr[i + 1] += (mode === 'embers' ? 2.1 : 1.35) * dt;
+        arr[i] += Math.sin(elapsed * 2 + i) * 0.25 * dt;
+        if (arr[i + 1] > 16) arr[i + 1] = 0.2;
+      } else if (mode === 'fireflies') {
+        arr[i] += Math.sin(elapsed * 1.4 + i) * 0.4 * dt;
+        arr[i + 1] += Math.cos(elapsed * 1.8 + i) * 0.35 * dt;
+        if (arr[i + 1] < 0.5) arr[i + 1] = 8;
+        if (arr[i + 1] > 12) arr[i + 1] = 2;
+      }
     }
-    const sc = 0.6 + ratio * er.userData.maxScale;
-    er.scale.setScalar(sc);
+    pts.geometry.attributes.position.needsUpdate = true;
+  });
+
+  for (let i = effectRings.length - 1; i >= 0; i--) {
+    const er = effectRings[i]; er.userData.age += dt;
+    const ratio = er.userData.age / er.userData.maxAge;
+    if (ratio >= 1) { scene.remove(er); effectRings.splice(i, 1); continue; }
+    er.scale.setScalar(0.6 + ratio * er.userData.maxScale);
     er.material.opacity = Math.max(0, 1 - ratio);
   }
 
@@ -1120,15 +1094,10 @@ function animate() {
     if (p.mesh.userData.armL && p.mesh.userData.armR) {
       const ws = (isAnimating && idx === currentPlayerIdx) ? 12 : 5.0;
       const wa = Math.sin(elapsed * ws + p.bobOffset) * (p.char.isAvenger ? 0.15 : 0.35);
-      if (p.char.isAvenger) {
-        p.mesh.userData.armL.rotation.x = wa; p.mesh.userData.armR.rotation.x = -wa;
-      } else {
-        p.mesh.userData.armL.rotation.z = wa; p.mesh.userData.armR.rotation.z = -wa;
-      }
+      if (p.char.isAvenger) { p.mesh.userData.armL.rotation.x = wa; p.mesh.userData.armR.rotation.x = -wa; }
+      else { p.mesh.userData.armL.rotation.z = wa; p.mesh.userData.armR.rotation.z = -wa; }
     }
-    if (p.mesh.userData.cape) {
-      p.mesh.userData.cape.rotation.x = Math.sin(elapsed * 6.5 + p.bobOffset) * 0.14;
-    }
+    if (p.mesh.userData.cape) p.mesh.userData.cape.rotation.x = Math.sin(elapsed * 6.5 + p.bobOffset) * 0.14;
     if (p.mesh.userData.evoAura) p.mesh.userData.evoAura.rotation.y += dt * 2.2;
 
     if (isDragonFlyer) {
@@ -1188,12 +1157,6 @@ function animate() {
     else if (obj.userData.spin) { obj.rotation.y += obj.userData.spin * dt; obj.position.y = obj.userData.baseY + Math.sin(elapsed * 1.5 + obj.userData.floatOffset) * 0.35; }
   });
 
-  if (snowParticles) {
-    const arr = snowParticles.geometry.attributes.position.array;
-    for (let i = 1; i < arr.length; i += 3) { arr[i] -= 1.6 * dt; if (arr[i] < 0) arr[i] = 18; }
-    snowParticles.geometry.attributes.position.needsUpdate = true;
-  }
-
   for (let i = particles.length - 1; i >= 0; i--) {
     const pt = particles[i];
     pt.userData.vel.y -= 7.5 * dt; pt.position.addScaledVector(pt.userData.vel, dt);
@@ -1209,8 +1172,8 @@ function animate() {
   });
 
   if (isCameraLerping) {
-    camera.position.lerp(cameraTargetPos, isChaseCam ? 0.11 : 0.038);
-    controls.target.lerp(controlsTargetPos, isChaseCam ? 0.14 : 0.052);
+    camera.position.lerp(cameraTargetPos, isChaseCam ? 0.11 : 0.042);
+    controls.target.lerp(controlsTargetPos, isChaseCam ? 0.14 : 0.055);
     if (!isChaseCam && camera.position.distanceTo(cameraTargetPos) < 0.15) isCameraLerping = false;
   }
 
@@ -1221,7 +1184,6 @@ function animate() {
 
   controls.update();
 
-  // Efek Getar Kamera (Screen Shake) halus tanpa mengganggu OrbitControls
   if (screenShake > 0.004) {
     const savedCam = camera.position.clone();
     camera.position.x += (Math.random() - 0.5) * screenShake;
@@ -1256,6 +1218,8 @@ async function toggleLandscapeMode(forceEnter = false) {
 
 function returnToHome() {
   sfx.playClick();
+  isPeekingArena = false;
+  document.getElementById('peek-arena-bar').classList.add('hidden');
   document.body.classList.add('in-setup');
   closeCharPicker();
   clearConfetti(); clearGroup(mysteryBoxGroup); mysteryBoxes = [];
@@ -1278,6 +1242,12 @@ function bindUIEvents() {
   document.querySelectorAll('.setup-tab-btn').forEach(btn => {
     btn.onclick = () => { sfx.playClick(); switchSetupTab(btn.dataset.tab); };
   });
+
+  // Event Mode Intip Arena 3D
+  document.getElementById('btn-peek-arena').onclick = enterPeekArena;
+  document.getElementById('btn-peek-close').onclick = exitPeekArena;
+  document.getElementById('btn-peek-prev').onclick = () => cyclePeekArena(-1);
+  document.getElementById('btn-peek-next').onclick = () => cyclePeekArena(1);
 
   document.getElementById('btn-setup-rotate').onclick = () => { sfx.playClick(); toggleLandscapeMode(false); };
   document.getElementById('btn-start-game').onclick = startGame;
@@ -1339,7 +1309,7 @@ function bindUIEvents() {
     sfx.playClick();
     const nextId = THEME_ORDER[(THEME_ORDER.indexOf(currentThemeId) + 1) % THEME_ORDER.length];
     applyTheme(nextId); renderSetupUI();
-    showToast(`Tema diganti: ${THEMES[nextId].icon} ${THEMES[nextId].name}`);
+    showToast(`Arena diganti: ${THEMES[nextId].icon} ${THEMES[nextId].name}`);
   };
 
   document.getElementById('btn-autocam').onclick = e => {
