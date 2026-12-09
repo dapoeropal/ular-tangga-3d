@@ -4,8 +4,8 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <meta name="theme-color" content="#38bdf8" />
-  <meta name="description" content="Game Ular Tangga 3D Bahasa Indonesia seru untuk 2-5 pemain dengan 4 level, 6 tema dunia, 25 karakter 3D, POV balapan, dan Mystery Box Evolusi!" />
-  <title>Ular Tangga 3D 🎲🏎️🐉⚡</title>
+  <meta name="description" content="Game Ular Tangga 3D Bahasa Indonesia seru untuk 2-5 pemain dengan 4 level, 6 tema dunia, 30 karakter 3D (termasuk Avengers & Pokémon), POV balapan, dan Mystery Box Evolusi!" />
+  <title>Ular Tangga 3D 🎲🛡️⚡🐉</title>
 
   <link rel="icon" type="image/png" href="./icon.png" />
   <link rel="apple-touch-icon" href="./icon.png" />
@@ -19,7 +19,7 @@
   <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
 
-  <link rel="stylesheet" href="./style.css?v=8" />
+  <link rel="stylesheet" href="./style.css?v=9" />
 </head>
 <body class="in-setup">
   <div id="canvas-container"></div>
@@ -51,13 +51,13 @@
   <div id="game-hud" class="hidden fixed inset-0 z-20 pointer-events-none flex flex-col justify-between p-3 sm:p-4">
     <div class="flex items-start justify-between gap-2">
       <div id="hud-turn-card" class="pointer-events-auto bg-gradient-to-r from-amber-50 via-white to-sky-50 backdrop-blur-md rounded-3xl border-4 border-amber-300 shadow-xl px-3.5 py-2.5 sm:px-4 sm:py-3 flex items-center gap-3 max-w-[62vw] sm:max-w-sm">
-        <div id="hud-turn-avatar" class="w-11 h-11 sm:w-12 sm:h-12 rounded-2xl flex items-center justify-center text-2xl sm:text-3xl shadow-md border-2 border-white shrink-0">⚡</div>
+        <div id="hud-turn-avatar" class="w-11 h-11 sm:w-12 sm:h-12 rounded-2xl flex items-center justify-center text-2xl sm:text-3xl shadow-md border-2 border-white shrink-0">🦾</div>
         <div class="min-w-0">
           <div class="flex items-center gap-1.5">
             <span class="text-[11px] sm:text-xs font-black uppercase tracking-wider text-orange-500">✨ Giliran</span>
-            <span id="hud-level-pill" class="text-[10px] font-black bg-indigo-100 text-indigo-800 px-1.5 py-0.5 rounded-full">Lv.1 Mudah</span>
+            <span id="hud-level-pill" class="text-[10px] font-black bg-emerald-100 text-emerald-800 px-1.5 py-0.5 rounded-full">🌱 Lv.1 Mudah</span>
           </div>
-          <div id="hud-turn-name" class="font-display text-base sm:text-xl font-bold text-indigo-900 truncate">Pika</div>
+          <div id="hud-turn-name" class="font-display text-base sm:text-xl font-bold text-indigo-900 truncate">Iron Man</div>
           <div id="hud-turn-status" class="text-xs font-extrabold text-sky-600 truncate">Tekan Lempar Dadu!</div>
         </div>
       </div>
@@ -111,7 +111,7 @@
       <div class="bg-gradient-to-r from-red-500 via-amber-400 to-sky-500 px-4 py-3 text-white flex items-center justify-between gap-2 shrink-0">
         <div class="min-w-0">
           <h1 class="font-display text-xl sm:text-3xl font-bold drop-shadow-md leading-tight">🎲 Ular Tangga 3D</h1>
-          <p class="text-[11px] sm:text-xs font-extrabold text-white/95 truncate">4 Level • 6 Arena • 25 Karakter 3D • Evolusi ⚡</p>
+          <p class="text-[11px] sm:text-xs font-extrabold text-white/95 truncate">4 Level • 6 Arena • 30 Karakter 3D • Avengers! 🛡️</p>
         </div>
         <button id="btn-setup-rotate" type="button" class="btn-juicy bg-white/25 hover:bg-white/35 text-white border-2 border-white px-2.5 py-1.5 rounded-xl font-black text-xs flex items-center gap-1 shrink-0">
           <span>📱↻</span><span>Putar</span>
@@ -135,7 +135,6 @@
       <div class="p-3 sm:p-4 overflow-y-auto custom-scroll flex-1">
         <!-- TAB 1: PILIH LEVEL & ARENA -->
         <div id="tab-arena" class="space-y-3.5">
-          <!-- Pilihan 4 Tingkatan Level -->
           <div class="bg-white/90 border-2 border-amber-200 rounded-2xl p-2.5 space-y-2 shadow-sm">
             <div class="flex items-center justify-between gap-2">
               <span class="text-xs sm:text-sm font-black text-indigo-900">🎯 Pilih Level Tantangan:</span>
@@ -144,7 +143,6 @@
             <div id="level-selector" class="grid grid-cols-2 sm:grid-cols-4 gap-2"></div>
           </div>
 
-          <!-- Pilihan 6 Tema Arena -->
           <div class="space-y-2">
             <div class="flex items-center justify-between">
               <span class="text-xs sm:text-sm font-black text-indigo-900">🌍 Pilih Dunia 3D Favoritmu:</span>
@@ -167,6 +165,7 @@
               <span class="text-[11px] font-extrabold text-sky-600">Tap karakter untuk lihat 3D!</span>
             </div>
             <div class="flex flex-wrap items-center gap-1.5 mb-2.5">
+              <button id="btn-preset-avengers" type="button" class="btn-juicy bg-gradient-to-r from-red-600 via-blue-600 to-indigo-700 text-white text-[11px] font-black px-2.5 py-1 rounded-full border-2 border-white">🛡️ Avengers</button>
               <button id="btn-preset-pokemon" type="button" class="btn-juicy bg-gradient-to-r from-yellow-400 via-amber-500 to-red-500 text-white text-[11px] font-black px-2.5 py-1 rounded-full border-2 border-white">⚡ Pokémon</button>
               <button id="btn-preset-gugu" type="button" class="btn-juicy bg-gradient-to-r from-slate-800 via-pink-500 to-sky-400 text-white text-[11px] font-black px-2.5 py-1 rounded-full border-2 border-white">🐧 GuGu</button>
               <button id="btn-preset-dragons" type="button" class="btn-juicy bg-gradient-to-r from-rose-600 via-orange-500 to-amber-500 text-white text-[11px] font-black px-2.5 py-1 rounded-full border-2 border-white">🐉 Naga</button>
@@ -218,13 +217,13 @@
             ⚡ Lihat Evolusi
           </button>
 
-          <div id="picker-counter-badge" class="absolute bottom-2 left-2 bg-indigo-950/70 text-white text-[11px] font-black px-2.5 py-0.5 rounded-full">1 / 25</div>
+          <div id="picker-counter-badge" class="absolute bottom-2 left-2 bg-indigo-950/70 text-white text-[11px] font-black px-2.5 py-0.5 rounded-full">1 / 30</div>
         </div>
 
         <div class="bg-white rounded-2xl border-2 border-sky-200 p-2.5 text-center space-y-1 shadow-sm">
-          <div id="picker-char-name" class="font-display text-lg font-bold text-indigo-950">⚡ Pikachu Petir</div>
-          <div id="picker-char-skill" class="text-xs font-extrabold text-sky-700">⚡ Gaya Jalan: Lompat cepat + Percikan Petir</div>
-          <div id="picker-char-evo" class="text-[11px] font-black text-orange-600">🌟 Evolusi Mystery Box: Raichu Super Petir ⚡</div>
+          <div id="picker-char-name" class="font-display text-lg font-bold text-indigo-950">🦾 Iron Man</div>
+          <div id="picker-char-skill" class="text-xs font-extrabold text-sky-700">🚀 Gaya Jalan: Terbang Jet Repulsor</div>
+          <div id="picker-char-evo" class="text-[11px] font-black text-orange-600">🌟 Evolusi Mystery Box: Iron Man Mark 85 Nano-Wings</div>
         </div>
 
         <div id="picker-thumbs" class="grid grid-cols-5 gap-1.5"></div>
@@ -243,10 +242,10 @@
     <div class="bg-gradient-to-b from-yellow-100 via-amber-50 to-white w-full max-w-md rounded-[2rem] border-4 border-amber-400 shadow-2xl p-6 text-center space-y-4">
       <div class="text-6xl animate-bounce">🏆</div>
       <h2 class="font-display text-3xl sm:text-4xl font-bold text-orange-500 drop-shadow-sm">HOREEE! MENANG!</h2>
-      <div id="win-avatar" class="w-20 h-20 mx-auto rounded-3xl flex items-center justify-center text-5xl border-4 border-white shadow-lg">⚡</div>
+      <div id="win-avatar" class="w-20 h-20 mx-auto rounded-3xl flex items-center justify-center text-5xl border-4 border-white shadow-lg">🦾</div>
       <div>
-        <div id="win-name" class="font-display text-2xl font-bold text-indigo-900">Pika</div>
-        <div id="win-char-name" class="text-sm font-extrabold text-pink-600">Pikachu Petir</div>
+        <div id="win-name" class="font-display text-2xl font-bold text-indigo-900">Iron Man</div>
+        <div id="win-char-name" class="text-sm font-extrabold text-pink-600">Iron Man Mark 50</div>
         <p class="text-sm font-extrabold text-slate-600 mt-2">Berhasil mencapai Kotak 100 dan meraih Piala Emas! 🎉✨</p>
       </div>
       <div id="win-prize-box" class="hidden bg-gradient-to-r from-amber-200 via-yellow-100 to-orange-200 border-4 border-amber-400 rounded-2xl px-4 py-3 shadow-md">
@@ -260,9 +259,9 @@
     </div>
   </div>
 
-  <script src="./data.js?v=8"></script>
-  <script src="./world.js?v=8"></script>
-  <script src="./characters.js?v=8"></script>
-  <script src="./game.js?v=8"></script>
+  <script src="./data.js?v=9"></script>
+  <script src="./world.js?v=9"></script>
+  <script src="./characters.js?v=9"></script>
+  <script src="./game.js?v=9"></script>
 </body>
 </html>
