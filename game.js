@@ -1,5 +1,5 @@
 // =========================================================================
-// AUTO-UPDATE + 10 LINTASAN BERKELOK + 1 DADU (91–100) + DUEL SALIP 3D
+// AUTO-UPDATE + ANTI-KUSUT ULAR/TANGGA + FIX 1 DADU (91–100) + DUEL SALIP 3D
 // =========================================================================
 (function setupAutoUpdate() {
   const isWeb = location.protocol === 'https:' || location.protocol === 'http:';
@@ -64,6 +64,217 @@
   });
 })();
 
+// =========================================================================
+// GENERATOR ULAR & TANGGA ANTI-KUSUT (RAPI LINTAS 1 JALUR + TANPA SILANG)
+// =========================================================================
+function seededRand(seedStr) {
+  let h = 2166136261 >>> 0;
+  for (let i = 0; i < seedStr.length; i++) {
+    h ^= seedStr.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return function () {
+    h += 0x6D2B79F5;
+    let t = Math.imul(h ^ (h >>> 15), 1 | h);
+    t ^= t + Math.imul(t ^ (t >>> 7), 61 | t);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+function distXZ(a, b) {
+  return Math.hypot(a.x - b.x, a.z - b.z);
+}
+
+function ccw2D(a, b, c) {
+  return (c.z - a.z) * (b.x - a.x) > (b.z - a.z) * (c.x - a.x);
+}
+
+function segmentsIntersect2D(a, b, c, d) {
+  return (ccw2D(a, c, d) !== ccw2D(b, c, d)) && (ccw2D(a, b, c) !== ccw2D(a, b, d));
+}
+
+function generateCleanLaddersAndSnakes(themeId, levelId) {
+  const lv = LEVELS[levelId] || LEVELS.mudah;
+  const wantLadders = lv.ladderCount || (lv.ladders ? lv.ladders.length : 6);
+  const wantSnakes = lv.snakeCount || (lv.snakes ? lv.snakes.length : 5);
+
+  if (typeof tilePositions === 'undefined' || !tilePositions || tilePositions.length !== 100) {
+    return;
+  }
+
+  const rng = seededRand(`${themeId}_${levelId}_clean_v13`);
+  const chosenLadders = [];
+  const chosenSnakes = [];
+  const usedSegments = [];
+  const usedTiles = new Set([1, 2, 99, 100]);
+
+  function canPlace(a, b, minTileGap, minMidDist) {
+    if (a < 4 || b > 96 || a >= b) return false;
+    for (const ut of usedTiles) {
+      if (Math.abs(ut - a) < minTileGap || Math.abs(ut - b) < minTileGap) return false;
+    }
+    const pA = tilePositions[a - 1];
+    const pB = tilePositions[b - 1];
+    const mid = new THREE.Vector3().addVectors(pA, pB).multiplyScalar(0.5);
+
+    for (const seg of usedSegments) {
+      if (segmentsIntersect2D(pA, pB, seg.a, seg.b)) return false;
+      if (distXZ(pA, seg.a) < 1.65 || distXZ(pA, seg.b) < 1.65 || distXZ(pB, seg.a) < 1.65 || distXZ(pB, seg.b) < 1.65) {
+        return false;
+      }
+      if (distXZ(mid, seg.mid) < minMidDist) return false;
+    }
+    return true;
+  }
+
+  function buildCandidates(minDist, maxDist, minJump, maxJump) {
+    const list = [];
+    for (let a = 4; a <= 84; a++) {
+      const pA = tilePositions[a - 1];
+      let bestB = -1, bestScore = 999;
+      for (let b = a + minJump; b <= Math.min(96, a + maxJump); b++) {
+        const d = distXZ(pA, tilePositions[b - 1]);
+        if (d >= minDist && d <= maxDist) {
+          // Prioritaskan pasangan yang dekat & rapi melintasi 1 jalur saja
+          const score = Math.abs(d - 3.3) + Math.abs((b - a) - 18) * 0.08;
+          if (score < bestScore) { bestScore = score; bestB = b; }
+        }
+      }
+      if (bestB !== -1) list.push({ low: a, high: bestB, score: bestScore });
+    }
+    // Acak deterministik agar menyebar merata dari awal sampai akhir lintasan
+    for (let i = list.length - 1; i > 0; i--) {
+      const j = Math.floor(rng() * (i + 1));
+      [list[i], list[j]] = [list[j], list[i]];
+    }
+    return list;
+  }
+
+  function tryFill(passConfig) {
+    const cands = buildCandidates(passConfig.minDist, passConfig.maxDist, passConfig.minJump, passConfig.maxJump);
+    // Selang-seling isi tangga dan ular biar merata di seluruh lintasan
+    let toggle = 0;
+    for (const c of cands) {
+      if (chosenLadders.length >= wantLadders && chosenSnakes.length >= wantSnakes) break;
+      if (!canPlace(c.low, c.high, passConfig.tileGap, passConfig.midDist)) continue;
+
+      const needL = chosenLadders.length < wantLadders;
+      const needS = chosenSnakes.length < wantSnakes;
+      let asLadder = needL && (!needS || toggle % 2 === 0);
+      // Ular lebih seru kalau posisinya mulai dari kotak >= 20
+      if (!asLadder && c.high < 20 && needL) asLadder = true;
+      if (!asLadder && c.high < 20) continue;
+
+      const pA = tilePositions[c.low - 1];
+      const pB = tilePositions[c.high - 1];
+      const mid = new THREE.Vector3().addVectors(pA, pB).multiplyScalar(0.5);
+
+      usedTiles.add(c.low);
+      usedTiles.add(c.high);
+      usedSegments.push({ a: pA, b: pB, mid });
+
+      if (asLadder) chosenLadders.push({ start: c.low, end: c.high });
+      else chosenSnakes.push({ start: c.high, end: c.low });
+      toggle++;
+    }
+  }
+
+  // Pass 1: Super rapi, jarak pendek 1 jalur, spasi lega
+  tryFill({ minDist: 2.1, maxDist: 4.8, minJump: 11, maxJump: 26, tileGap: 3, midDist: 2.2 });
+  // Pass 2: Sedikit longgar jika level Susah/Ekstrem masih butuh tambahan (tetap anti-silang!)
+  if (chosenLadders.length < wantLadders || chosenSnakes.length < wantSnakes) {
+    tryFill({ minDist: 1.8, maxDist: 6.2, minJump: 9, maxJump: 32, tileGap: 2, midDist: 1.5 });
+  }
+  // Pass 3: Pengaman terakhir jika masih kurang
+  if (chosenLadders.length < wantLadders || chosenSnakes.length < wantSnakes) {
+    tryFill({ minDist: 1.5, maxDist: 7.5, minJump: 8, maxJump: 36, tileGap: 1, midDist: 1.1 });
+  }
+
+  LADDERS = chosenLadders;
+  SNAKES = chosenSnakes;
+  LADDER_MAP = Object.fromEntries(LADDERS.map(l => [l.start, l]));
+  SNAKE_MAP = Object.fromEntries(SNAKES.map(s => [s.start, s]));
+}
+
+// Poles tampilan ular jadi gradasi lembut & kurangi silau biar mata adem
+function createSmoothSnakeGradientTexture(colorA, colorB) {
+  const c = document.createElement('canvas'); c.width = 256; c.height = 64;
+  const ctx = c.getContext('2d');
+  const g = ctx.createLinearGradient(0, 0, 256, 0);
+  g.addColorStop(0, colorA);
+  g.addColorStop(0.5, colorB);
+  g.addColorStop(1, colorA);
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, 256, 64);
+
+  // Garis punggung lembut mengilap (bukan belang zebra yang bikin pusing)
+  ctx.fillStyle = 'rgba(255,255,255,0.28)';
+  ctx.fillRect(0, 24, 256, 16);
+  const tex = new THREE.CanvasTexture(c);
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(1, 1);
+  return tex;
+}
+
+function polishSnakesAndLaddersVisuals() {
+  const theme = THEMES[currentThemeId] || THEMES.balap;
+  let snakeIdx = 0;
+
+  if (typeof snakesGroup !== 'undefined' && snakesGroup) {
+    snakesGroup.children.forEach(child => {
+      if (child.isMesh && child.material && child.material.map) {
+        const pal = theme.snakePalettes[snakeIdx % theme.snakePalettes.length];
+        child.material.map = createSmoothSnakeGradientTexture(pal[0], pal[1]);
+        child.material.roughness = 0.24;
+        child.material.metalness = 0.08;
+        child.material.transparent = true;
+        child.material.opacity = 0.90;
+        child.material.needsUpdate = true;
+        snakeIdx++;
+      }
+    });
+  }
+
+  if (typeof laddersGroup !== 'undefined' && laddersGroup) {
+    // Tambah cincin cahaya lembut di pangkal setiap tangga biar mudah dikenali
+    LADDERS.forEach(ld => {
+      const sp = getTilePosition(ld.start);
+      const ring = new THREE.Mesh(
+        new THREE.TorusGeometry(0.58, 0.035, 8, 24),
+        new THREE.MeshBasicMaterial({ color: 0x4ade80, transparent: true, opacity: 0.78 })
+      );
+      ring.rotation.x = Math.PI / 2;
+      ring.position.set(sp.x, sp.y + 0.03, sp.z);
+      laddersGroup.add(ring);
+    });
+  }
+}
+
+// Kaitkan generator anti-kusut ke applyTheme & applyLevel milik world.js
+const _origWorldApplyTheme = typeof applyTheme === 'function' ? applyTheme : null;
+if (_origWorldApplyTheme) {
+  applyTheme = function (themeId) {
+    currentThemeId = themeId;
+    if (typeof buildPathLayout === 'function') buildPathLayout(themeId);
+    generateCleanLaddersAndSnakes(themeId, currentLevelId);
+    _origWorldApplyTheme(themeId);
+    polishSnakesAndLaddersVisuals();
+  };
+}
+
+const _origWorldApplyLevel = typeof applyLevel === 'function' ? applyLevel : null;
+if (_origWorldApplyLevel) {
+  applyLevel = function (levelId) {
+    setActiveLevel(levelId);
+    generateCleanLaddersAndSnakes(currentThemeId, levelId);
+    _origWorldApplyLevel(levelId);
+    polishSnakesAndLaddersVisuals();
+  };
+}
+
+// =========================================================================
+// KATEGORI KARAKTER, PREVIEW 3D & MODE INTIP ARENA
+// =========================================================================
 const CHAR_CATEGORIES = [
   { id: 'avengers', label: '🛡️ Avengers', start: 25, end: 29 },
   { id: 'pokemon', label: '⚡ Pokémon', start: 20, end: 24 },
@@ -94,11 +305,14 @@ function getCharSkillDesc(char) {
   return '🐾 Jalan: Lompat Ceria • Duel: Terjangan Bintang!';
 }
 
-// State Preview 3D Character Picker, Mode Intip Arena & Grup Efek Duel
 let isCharPickerOpen = false, pickerPlayerIdx = 0, pickerCharIdx = 25, previewEvolved = false;
 let previewScene = null, previewCamera = null, previewRenderer = null, previewMesh = null;
 let isPeekingArena = false;
 let duelEffectsGroup = new THREE.Group();
+
+function getCupHomeVec() {
+  return (typeof CUP_HOME !== 'undefined' && CUP_HOME) ? CUP_HOME.clone() : new THREE.Vector3(10.3, 0.15, 4.8);
+}
 
 function initCharPreview3D() {
   if (previewRenderer) return;
@@ -196,9 +410,6 @@ function closeCharPicker() {
   document.getElementById('char-picker-modal').classList.add('hidden');
 }
 
-// =========================================================================
-// MODE INTIP ARENA 3D FULL SCREEN
-// =========================================================================
 function updatePeekBar() {
   const th = THEMES[currentThemeId] || THEMES.balap;
   const idx = THEME_ORDER.indexOf(currentThemeId) + 1;
@@ -411,20 +622,50 @@ function renderSetupUI() {
 }
 
 // =========================================================================
-// ATURAN OTOMATIS 1 DADU DI KOTAK 91–100
+// FIX TOTAL MODE 1 DADU DI KOTAK 91–100 (UI + CANGKIR + ANIMASI 3D)
 // =========================================================================
 function isSingleDieTurn(player) {
-  return !!(player && player.tile >= 91);
+  return !!(player && Number(player.tile) >= 91);
 }
 
 function resetDiceToCup(singleDie = false) {
+  const cupHome = getCupHomeVec();
   diceLandingRings.forEach(r => { r.visible = false; });
   diceMeshes.forEach((d, idx) => {
-    d.visible = singleDie ? idx === 0 : true;
-    const offsetX = singleDie ? 0 : (idx === 0 ? -0.28 : 0.28);
-    d.position.set(CUP_HOME.x + offsetX, CUP_HOME.y + 0.52, CUP_HOME.z);
-    d.scale.setScalar(1);
+    const show = singleDie ? idx === 0 : true;
+    d.visible = show;
+    if (show) {
+      const offsetX = singleDie ? 0 : (idx === 0 ? -0.28 : 0.28);
+      d.position.set(cupHome.x + offsetX, cupHome.y + 0.52, cupHome.z);
+      d.scale.setScalar(1);
+    } else {
+      // Singkirkan dadu ke-2 jauh di bawah lantai agar 100% tidak muncul!
+      d.position.set(cupHome.x, -50, cupHome.z);
+    }
   });
+}
+
+function syncDiceModeUI(singleDie) {
+  const banner = document.getElementById('single-die-banner');
+  if (banner) banner.classList.toggle('hidden', !singleDie);
+
+  const rollBtn = document.getElementById('btn-roll');
+  const rollText = document.getElementById('btn-roll-text');
+  const rollIcon = document.getElementById('btn-roll-icon');
+  if (rollText) rollText.textContent = singleDie ? 'LEMPAR 1 DADU!' : 'LEMPAR 2 DADU!';
+  if (rollIcon) rollIcon.textContent = singleDie ? '🎯' : '🎲';
+  if (rollBtn) {
+    rollBtn.className = `btn-juicy ${
+      singleDie
+        ? 'bg-gradient-to-b from-rose-500 via-orange-500 to-red-600'
+        : 'bg-gradient-to-b from-yellow-400 via-amber-400 to-orange-500'
+    } text-white font-display font-bold text-lg sm:text-2xl px-7 sm:px-10 py-3.5 sm:py-4 rounded-full border-4 border-white flex items-center gap-2.5 tracking-wide drop-shadow`;
+    rollBtn.disabled = isAnimating || isGameOver;
+  }
+
+  if (!isShakingDice) {
+    resetDiceToCup(singleDie);
+  }
 }
 
 function startGame() {
@@ -489,26 +730,12 @@ function updateHUD(statusText = '') {
   document.getElementById('hud-turn-name').textContent = p.evoLevel > 0 ? `${p.name} ⭐` : p.name;
   if (statusText) document.getElementById('hud-turn-status').textContent = statusText;
 
-  const rollBtn = document.getElementById('btn-roll');
-  const rollText = document.getElementById('btn-roll-text');
-  if (rollText) rollText.textContent = singleDie ? 'LEMPAR 1 DADU!' : 'LEMPAR 2 DADU!';
-  if (rollBtn) {
-    rollBtn.className = `btn-juicy ${
-      singleDie
-        ? 'bg-gradient-to-b from-rose-400 via-orange-500 to-red-600'
-        : 'bg-gradient-to-b from-yellow-400 via-amber-400 to-orange-500'
-    } text-white font-display font-bold text-lg sm:text-2xl px-7 sm:px-10 py-3.5 sm:py-4 rounded-full border-4 border-white flex items-center gap-2.5 tracking-wide drop-shadow`;
-    rollBtn.disabled = isAnimating || isGameOver;
-  }
-
-  if (!isShakingDice && !isAnimating) {
-    resetDiceToCup(singleDie);
-  }
+  syncDiceModeUI(singleDie);
 
   const listEl = document.getElementById('hud-players-list'); listEl.innerHTML = '';
   players.forEach((pl, idx) => {
     const cur = idx === currentPlayerIdx, item = document.createElement('div');
-    const in1DieZone = pl.tile >= 91;
+    const in1DieZone = Number(pl.tile) >= 91;
     item.className = `flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-xl text-xs font-extrabold border-2 transition ${cur ? 'bg-gradient-to-r from-sky-400 to-blue-500 text-white border-white shadow-md scale-[1.03]' : `${pl.char.cardClass} text-indigo-900`}`;
     item.innerHTML = `<div class="flex items-center gap-1.5 min-w-0"><span class="text-base">${pl.char.emoji}</span><span class="truncate">${pl.name}${pl.evoLevel > 0 ? ' ⭐' : ''}</span></div><span class="px-2 py-0.5 rounded-lg font-black ${cur ? 'bg-white/25 text-white' : (in1DieZone ? 'bg-amber-200 text-amber-950' : 'bg-white text-sky-600 shadow-sm')} shrink-0">${pl.tile}${in1DieZone ? '🎯' : ''}</span>`;
     listEl.appendChild(item);
@@ -598,7 +825,6 @@ function animateOvertakeDuel(attacker, victim) {
         focusCameraOn(midPt.clone().add(new THREE.Vector3(0, 0.7, 0)), camOffset);
       }
 
-      // Siapkan objek 3D jurus sesuai jenis serangan
       const up = new THREE.Vector3(0, 1, 0);
       let weaponObj = null, iceCube = null, webCage = null, boltMesh = null;
       const attChest = attBase.clone().add(new THREE.Vector3(0, 0.78, 0));
@@ -623,11 +849,14 @@ function animateOvertakeDuel(attacker, victim) {
         duelEffectsGroup.add(beamG);
         weaponObj = beamG;
       } else if (prof.type === 'shield') {
+        const topMat = typeof createCapShieldTexture === 'function'
+          ? new THREE.MeshStandardMaterial({ map: createCapShieldTexture(), metalness: 0.5, roughness: 0.22 })
+          : new THREE.MeshStandardMaterial({ color: 0x1d4ed8, metalness: 0.5, roughness: 0.22 });
         const shield = new THREE.Mesh(
           new THREE.CylinderGeometry(0.38, 0.38, 0.06, 28),
           [
             new THREE.MeshStandardMaterial({ color: 0xdc2626, metalness: 0.6, roughness: 0.2 }),
-            new THREE.MeshStandardMaterial({ map: createCapShieldTexture(), metalness: 0.5, roughness: 0.22 }),
+            topMat,
             new THREE.MeshStandardMaterial({ color: 0x94a3b8, metalness: 0.7, roughness: 0.25 })
           ]
         );
@@ -690,7 +919,6 @@ function animateOvertakeDuel(attacker, victim) {
         weaponObj = swarm;
       }
 
-      // Mainkan suara awalan jurus
       if (prof.type === 'beam') sfx.playRepulsor();
       else if (prof.type === 'lightning') sfx.playChargeUp();
       else if (prof.type === 'web') sfx.playWebZip();
@@ -709,9 +937,7 @@ function animateOvertakeDuel(attacker, victim) {
         const t = Math.max(0, Math.min(1, (now - startTime) / duration));
 
         if (t < 0.42) {
-          // FASE 1: Persiapan & Peluncuran Jurus!
           const p = t / 0.42;
-
           if (prof.type === 'beam' || prof.type === 'water') {
             if (weaponObj) { weaponObj.visible = p > 0.25; weaponObj.scale.set(1 + Math.sin(p * 20) * 0.15, Math.min(1, p * 2.2), 1 + Math.sin(p * 20) * 0.15); }
             attacker.mesh.position.copy(attBase).addScaledVector(dir, -Math.sin(p * Math.PI) * 0.15);
@@ -726,22 +952,14 @@ function animateOvertakeDuel(attacker, victim) {
             attacker.mesh.position.set(attBase.x, attBase.y + Math.sin(p * Math.PI) * 0.8, attBase.z);
           } else if (prof.type === 'fire') {
             attacker.mesh.position.set(attBase.x, attBase.y + Math.sin(p * Math.PI) * 0.55, attBase.z);
-            if (now - lastFx > 40) {
-              lastFx = now;
-              spawnFireBreath(attChest.clone().addScaledVector(dir, 0.35), dir, 0.95, 4);
-            }
+            if (now - lastFx > 40) { lastFx = now; spawnFireBreath(attChest.clone().addScaledVector(dir, 0.35), dir, 0.95, 4); }
           } else if (prof.type === 'smash') {
-            // Hulk lompat tinggi menukik ke depan lawan!
             const jumpTarget = vicBase.clone().addScaledVector(dir, -0.75);
             attacker.mesh.position.lerpVectors(attBase, jumpTarget, p);
             attacker.mesh.position.y = Math.max(attBase.y, vicBase.y) + Math.sin(p * Math.PI) * 1.95;
           } else if (prof.type === 'nos') {
-            // Mobil balap nge-drift muter & sembur NOS biru!
             attacker.mesh.rotation.y = attYaw + p * Math.PI * 2;
-            if (now - lastFx > 30) {
-              lastFx = now;
-              spawnMoveTrail(attBase.clone().add(new THREE.Vector3(0, 0.28, 0)), dir, 'nos');
-            }
+            if (now - lastFx > 30) { lastFx = now; spawnMoveTrail(attBase.clone().add(new THREE.Vector3(0, 0.28, 0)), dir, 'nos'); }
           } else if (prof.type === 'bonk') {
             attacker.mesh.position.lerpVectors(attBase, vicBase.clone().addScaledVector(dir, -0.55), p);
             attacker.mesh.position.y = THREE.MathUtils.lerp(attBase.y, vicBase.y, p) + Math.sin(p * Math.PI) * 0.7;
@@ -749,9 +967,7 @@ function animateOvertakeDuel(attacker, victim) {
             attacker.mesh.position.set(attBase.x, attBase.y + Math.sin(p * Math.PI * 0.5) * 0.75, attBase.z);
           }
         } else {
-          // FASE 2: BENTURAN ("DUAR!") + LAWAN TERPENTAL PUSING!
           const p = (t - 0.42) / 0.58;
-
           if (!hitDone) {
             hitDone = true;
             if (dizzyRing) dizzyRing.visible = true;
@@ -761,13 +977,9 @@ function animateOvertakeDuel(attacker, victim) {
               sfx.playThunder();
               boltMesh = createLightningBoltMesh(vicBase.clone().add(new THREE.Vector3(0, 7.5, 0)), vicChest, prof.color);
               duelEffectsGroup.add(boltMesh);
-            } else if (prof.type === 'smash') {
-              sfx.playHulkSmash();
-            } else if (prof.type === 'bonk' || prof.type === 'shield') {
-              sfx.playGubrak();
-            } else {
-              sfx.playShockwave();
-            }
+            } else if (prof.type === 'smash') sfx.playHulkSmash();
+            else if (prof.type === 'bonk' || prof.type === 'shield') sfx.playGubrak();
+            else sfx.playShockwave();
 
             if (iceCube) { iceCube.visible = true; if (weaponObj) weaponObj.visible = false; }
             if (webCage) { webCage.visible = true; if (weaponObj) weaponObj.visible = false; }
@@ -776,9 +988,7 @@ function animateOvertakeDuel(attacker, victim) {
             spawnBurstParticles(vicBase, prof.type === 'smash' ? 'gamma' : (prof.type === 'ice' ? 'dust' : 'ladder'), 24);
           }
 
-          // Efek lanjutan jurus saat fase benturan
           if (prof.type === 'shield' && weaponObj) {
-            // Perisai bumerang memantul balik ke Captain America!
             weaponObj.position.lerpVectors(vicChest, attChest, Math.min(1, p * 1.35));
             weaponObj.position.addScaledVector(right, Math.sin(p * Math.PI) * 0.85);
             weaponObj.rotation.y += 0.55;
@@ -791,8 +1001,7 @@ function animateOvertakeDuel(attacker, victim) {
             weaponObj.rotation.y += 0.4;
             weaponObj.scale.setScalar(Math.max(0.01, 1 - p * 0.9));
           } else if (prof.type === 'fire' && p < 0.45 && now - lastFx > 45) {
-            lastFx = now;
-            spawnFireBreath(attChest.clone().addScaledVector(dir, 0.35), dir, 0.95, 3);
+            lastFx = now; spawnFireBreath(attChest.clone().addScaledVector(dir, 0.35), dir, 0.95, 3);
           } else if (prof.type === 'ice' && iceCube) {
             iceCube.scale.setScalar(p > 0.78 ? Math.max(0.01, (1 - p) * 4.5) : 1.0);
           } else if (prof.type === 'web' && webCage) {
@@ -800,10 +1009,8 @@ function animateOvertakeDuel(attacker, victim) {
             webCage.scale.setScalar(p > 0.78 ? Math.max(0.01, (1 - p) * 4.5) : 1.0);
           }
 
-          // Kembalikan penyerang ke posisi semula dengan halus
           attacker.mesh.position.lerp(attBase, 0.18);
 
-          // Animasi LAWAN terpental & berputar pusing!
           const recoil = Math.sin(p * Math.PI);
           victim.mesh.position.set(
             vicBase.x + dir.x * recoil * 0.48,
@@ -839,7 +1046,7 @@ function animateOvertakeDuel(attacker, victim) {
 }
 
 // =========================================================================
-// ANIMASI DADU 3D (OTOMATIS MENDUKUNG 1 DADU ATAU 2 DADU!)
+// ANIMASI DADU 3D (100% AKURAT 1 DADU DI KOTAK 91–100 & 2 DADU DI 1–90)
 // =========================================================================
 function animateDiceRoll(results) {
   return new Promise(resolve => {
@@ -847,11 +1054,15 @@ function animateDiceRoll(results) {
       if (!diceMeshes.length || !shakerGroup) { resolve(); return; }
       isShakingDice = true;
       const activeCount = results.length;
-      const cupHome = CUP_HOME.clone();
-      const safeY = getCenterSafeDiceY();
+      const cupHome = getCupHomeVec();
+      const safeY = typeof getCenterSafeDiceY === 'function' ? getCenterSafeDiceY() : 0.72;
 
       diceLandingRings.forEach(r => { r.visible = false; });
-      diceMeshes.forEach((d, idx) => { d.visible = idx < activeCount; });
+      diceMeshes.forEach((d, idx) => {
+        const active = idx < activeCount;
+        d.visible = active;
+        if (!active) d.position.set(cupHome.x, -50, cupHome.z);
+      });
 
       const startPositions = diceMeshes.map(d => d.position.clone());
       const targetEulers = results.map(val => getDiceRotationForValue(val));
@@ -953,7 +1164,7 @@ function animateDiceRoll(results) {
           }
           shakerGroup.position.lerp(cupHome, 0.22); shakerGroup.rotation.set(0, 0, 0);
           if (shakerLid) shakerLid.visible = false;
-          const popScale = (activeCount === 1 ? 1.12 : 1.0) + Math.sin(p * Math.PI) * 0.16;
+          const popScale = (activeCount === 1 ? 1.15 : 1.0) + Math.sin(p * Math.PI) * 0.16;
           for (let idx = 0; idx < activeCount; idx++) {
             const d = diceMeshes[idx];
             d.position.copy(landingPositions[idx]);
@@ -971,7 +1182,7 @@ function animateDiceRoll(results) {
             const d = diceMeshes[idx];
             d.position.copy(landingPositions[idx]);
             d.rotation.copy(targetEulers[idx]);
-            d.scale.setScalar(activeCount === 1 ? 1.12 : 1.0);
+            d.scale.setScalar(activeCount === 1 ? 1.15 : 1.0);
           }
           resolve();
         }
@@ -982,7 +1193,7 @@ function animateDiceRoll(results) {
 }
 
 // =========================================================================
-// ANIMASI JALAN MENGIKUTI TANJAKAN, TURUNAN & BELOKAN LINTASAN 3D
+// ANIMASI JALAN, EVOLUSI, NAIK TANGGA HEROIK & TURUN ULAR KOMEDI
 // =========================================================================
 function animateHop(player, targetPos, duration = 240, stepIdx = 0, totalSteps = 1) {
   return new Promise(resolve => {
@@ -1308,7 +1519,8 @@ async function handleRollDice() {
   try {
     const player = players[currentPlayerIdx];
     const singleDie = isSingleDieTurn(player);
-    updateHUD(singleDie ? 'Mengocok 1 dadu (Zona 91–100)...' : 'Mengocok 2 dadu...');
+    syncDiceModeUI(singleDie);
+    updateHUD(singleDie ? '🎯 Mengocok 1 Dadu (Zona 91–100)...' : 'Mengocok 2 dadu...');
 
     let d1, d2 = 0, roll, results;
     if (singleDie) {
@@ -1351,7 +1563,6 @@ async function handleRollDice() {
     for (let i = 0; i < steps.length; i++) {
       const nextTile = steps[i];
 
-      // Cek apakah karakter sedang menyalip lawan di kotak depan (di luar Kotak 1 Start)!
       if (nextTile > 1 && duelCountThisTurn < 2) {
         const rival = players.find(
           other => other.id !== player.id && other.tile === nextTile && !dueledIds.has(other.id)
@@ -1396,6 +1607,9 @@ async function handleRollDice() {
       rearrangeTileOccupants(prev); rearrangeTileOccupants(player.tile);
     }
 
+    // Langsung perbarui mode 1 dadu jika pemain baru masuk kotak 91–99!
+    syncDiceModeUI(isSingleDieTurn(player));
+
     if (player.tile === 100) {
       isGameOver = true; updateHUD('MENANG! 🏆'); sfx.playWin(); spawnWinConfetti();
       focusCameraOn(player.mesh.position, new THREE.Vector3(0, 5.5, 6.5));
@@ -1420,18 +1634,19 @@ async function handleRollDice() {
     const gotBonus = singleDie ? (d1 === 6) : (d1 === d2);
     if (gotBonus) {
       sfx.playBonusSix();
+      const nowSingle = isSingleDieTurn(player);
       const bonusTitle = singleDie
         ? 'ANGKA 6! Bonus Lempar 1 Dadu! 🌟🎲'
         : (d1 === 6 ? 'DOUBLE SIX (6+6)! Main lagi! 🌟🎲' : `Dadu Kembar (${d1}+${d2})! Main lagi! 🌟🎲`);
       showActionBanner(bonusTitle, `${player.name} mendapat bonus giliran!`, 'from-emerald-400 to-cyan-500');
       isAnimating = false;
-      updateHUD(isSingleDieTurn(player) ? 'Bonus! Lempar 1 Dadu lagi!' : 'Bonus dadu kembar! Lempar lagi!');
+      updateHUD(nowSingle ? '🎯 Bonus! Lempar 1 Dadu lagi!' : 'Bonus dadu kembar! Lempar lagi!');
     } else {
       await sleep(850);
       currentPlayerIdx = (currentPlayerIdx + 1) % players.length;
       const nextP = players[currentPlayerIdx];
       isAnimating = false;
-      updateHUD(isSingleDieTurn(nextP) ? 'Zona 91–100: Lempar 1 Dadu! 🎯' : 'Tekan Lempar Dadu!');
+      updateHUD(isSingleDieTurn(nextP) ? '🎯 Zona 91–100: Lempar 1 Dadu!' : 'Tekan Lempar Dadu!');
       if (autoCamera) focusCameraOn(nextP.mesh.position, new THREE.Vector3(0, 9.5, 11));
     }
   } catch (err) {
@@ -1517,7 +1732,6 @@ function animate() {
     const isDragonFlyer = !!p.char.isDragon || (p.char.id === 'charmander' && p.evoLevel > 0);
     const isHoverHero = p.char.id === 'ironman' || p.char.id === 'thor';
     if (!isAnimating || idx !== currentPlayerIdx) {
-      // Jangan timpa posisi korban yang sedang terpental saat duel
       const isVictimInDuel = duelEffectsGroup.children.length > 0 && p.mesh.userData.dizzyRing && p.mesh.userData.dizzyRing.visible;
       if (!isVictimInDuel) {
         const isWinner = isGameOver && p.tile === 100;
@@ -1670,7 +1884,7 @@ function returnToHome() {
   isAnimating = false; isGameOver = false; isShakingDice = false; screenShake = 0;
   if (shakerLid) { shakerLid.visible = false; shakerLid.position.y = 2.45; }
   players.forEach(p => { if (p.mesh) scene.remove(p.mesh); }); players = [];
-  resetDiceToCup(false);
+  syncDiceModeUI(false);
 
   document.getElementById('action-banner').classList.add('hidden');
   document.getElementById('dice-result-pill').classList.add('hidden');
