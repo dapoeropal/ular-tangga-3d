@@ -1,5 +1,5 @@
 // =========================================================================
-// AUTO-UPDATE + ANTI-KUSUT ULAR/TANGGA + FIX 1 DADU (91–100) + DUEL SALIP 3D
+// AUTO-UPDATE + 2 MODE PAPAN + MEGA TANGGA + ULAR BOS + KOTAK AKSI + DUEL 3D
 // =========================================================================
 (function setupAutoUpdate() {
   const isWeb = location.protocol === 'https:' || location.protocol === 'http:';
@@ -65,7 +65,7 @@
 })();
 
 // =========================================================================
-// GENERATOR ULAR & TANGGA ANTI-KUSUT (RAPI LINTAS 1 JALUR + TANPA SILANG)
+// GENERATOR ULAR & TANGGA (MEGA TANGGA LANGIT + ULAR BOS + KOTAK TURBO/TRAP)
 // =========================================================================
 function seededRand(seedStr) {
   let h = 2166136261 >>> 0;
@@ -81,184 +81,139 @@ function seededRand(seedStr) {
   };
 }
 
-function distXZ(a, b) {
-  return Math.hypot(a.x - b.x, a.z - b.z);
-}
-
-function ccw2D(a, b, c) {
-  return (c.z - a.z) * (b.x - a.x) > (b.z - a.z) * (c.x - a.x);
-}
-
+function distXZ(a, b) { return Math.hypot(a.x - b.x, a.z - b.z); }
+function ccw2D(a, b, c) { return (c.z - a.z) * (b.x - a.x) > (b.z - a.z) * (c.x - a.x); }
 function segmentsIntersect2D(a, b, c, d) {
   return (ccw2D(a, c, d) !== ccw2D(b, c, d)) && (ccw2D(a, b, c) !== ccw2D(a, b, d));
 }
 
-function generateCleanLaddersAndSnakes(themeId, levelId) {
+function generateExcitingBoardLayout(themeId, levelId) {
   const lv = LEVELS[levelId] || LEVELS.mudah;
-  const wantLadders = lv.ladderCount || (lv.ladders ? lv.ladders.length : 6);
-  const wantSnakes = lv.snakeCount || (lv.snakes ? lv.snakes.length : 5);
+  const wantLadders = lv.ladderCount || 6;
+  const wantSnakes = lv.snakeCount || 5;
+  const rng = seededRand(`${currentBoardMode}_${themeId}_${levelId}_v14`);
 
-  if (typeof tilePositions === 'undefined' || !tilePositions || tilePositions.length !== 100) {
-    return;
-  }
-
-  const rng = seededRand(`${themeId}_${levelId}_clean_v13`);
   const chosenLadders = [];
   const chosenSnakes = [];
   const usedSegments = [];
-  const usedTiles = new Set([1, 2, 99, 100]);
+  const usedTiles = new Set([1, 2, 25, 50, 75, 91, 99, 100]);
+  actionTiles = {};
 
-  function canPlace(a, b, minTileGap, minMidDist) {
-    if (a < 4 || b > 96 || a >= b) return false;
-    for (const ut of usedTiles) {
-      if (Math.abs(ut - a) < minTileGap || Math.abs(ut - b) < minTileGap) return false;
+  if (!tilePositions || tilePositions.length !== 100) return;
+
+  // 1. Pasang 1-2 MEGA TANGGA LANGIT (Lompat 30–44 kotak! Melengkung tinggi di udara)
+  const megaCount = (levelId === 'mudah' || levelId === 'sedang') ? 2 : 1;
+  const megaPresets = [
+    { start: 7 + Math.floor(rng() * 7), jump: 32 + Math.floor(rng() * 10) },
+    { start: 34 + Math.floor(rng() * 10), jump: 32 + Math.floor(rng() * 12) }
+  ];
+  for (let m = 0; m < megaCount; m++) {
+    const st = megaPresets[m].start;
+    const en = Math.min(89, st + megaPresets[m].jump);
+    if (!usedTiles.has(st) && !usedTiles.has(en)) {
+      usedTiles.add(st); usedTiles.add(en);
+      chosenLadders.push({ start: st, end: en, isMega: true });
     }
-    const pA = tilePositions[a - 1];
-    const pB = tilePositions[b - 1];
-    const mid = new THREE.Vector3().addVectors(pA, pB).multiplyScalar(0.5);
+  }
 
+  // 2. Pasang 1-2 ULAR BOS di Zona Kritis 93–98 (Turun 30–45 kotak!)
+  const bossCount = (levelId === 'susah' || levelId === 'ekstrem') ? 2 : 1;
+  const bossStarts = [97 - Math.floor(rng() * 2), 94 - Math.floor(rng() * 2)];
+  for (let b = 0; b < bossCount; b++) {
+    const st = bossStarts[b];
+    const en = Math.max(46, st - (32 + Math.floor(rng() * 12)));
+    if (!usedTiles.has(st) && !usedTiles.has(en)) {
+      usedTiles.add(st); usedTiles.add(en);
+      chosenSnakes.push({ start: st, end: en, isBoss: true });
+    }
+  }
+
+  // 3. Isi sisa Tangga & Ular Normal yang rapi & tidak saling silang
+  function canPlaceNormal(a, b, minGap) {
+    if (a < 4 || b > 92 || a >= b) return false;
+    for (const ut of usedTiles) {
+      if (Math.abs(ut - a) < minGap || Math.abs(ut - b) < minGap) return false;
+    }
+    const pA = tilePositions[a - 1], pB = tilePositions[b - 1];
     for (const seg of usedSegments) {
       if (segmentsIntersect2D(pA, pB, seg.a, seg.b)) return false;
-      if (distXZ(pA, seg.a) < 1.65 || distXZ(pA, seg.b) < 1.65 || distXZ(pB, seg.a) < 1.65 || distXZ(pB, seg.b) < 1.65) {
-        return false;
-      }
-      if (distXZ(mid, seg.mid) < minMidDist) return false;
+      if (distXZ(pA, seg.a) < 1.5 || distXZ(pB, seg.b) < 1.5) return false;
     }
     return true;
   }
 
-  function buildCandidates(minDist, maxDist, minJump, maxJump) {
-    const list = [];
-    for (let a = 4; a <= 84; a++) {
-      const pA = tilePositions[a - 1];
-      let bestB = -1, bestScore = 999;
-      for (let b = a + minJump; b <= Math.min(96, a + maxJump); b++) {
-        const d = distXZ(pA, tilePositions[b - 1]);
-        if (d >= minDist && d <= maxDist) {
-          // Prioritaskan pasangan yang dekat & rapi melintasi 1 jalur saja
-          const score = Math.abs(d - 3.3) + Math.abs((b - a) - 18) * 0.08;
-          if (score < bestScore) { bestScore = score; bestB = b; }
-        }
+  const cands = [];
+  for (let a = 4; a <= 76; a++) {
+    const pA = tilePositions[a - 1];
+    let bestB = -1, bestScore = 999;
+    const minJ = currentBoardMode === 'klasik' ? 14 : 12;
+    const maxJ = currentBoardMode === 'klasik' ? 28 : 24;
+    for (let b = a + minJ; b <= Math.min(90, a + maxJ); b++) {
+      const d = distXZ(pA, tilePositions[b - 1]);
+      if (d >= 2.0 && d <= 6.2) {
+        const sc = Math.abs(d - 3.6);
+        if (sc < bestScore) { bestScore = sc; bestB = b; }
       }
-      if (bestB !== -1) list.push({ low: a, high: bestB, score: bestScore });
     }
-    // Acak deterministik agar menyebar merata dari awal sampai akhir lintasan
-    for (let i = list.length - 1; i > 0; i--) {
-      const j = Math.floor(rng() * (i + 1));
-      [list[i], list[j]] = [list[j], list[i]];
-    }
-    return list;
+    if (bestB !== -1) cands.push({ low: a, high: bestB });
+  }
+  for (let i = cands.length - 1; i > 0; i--) {
+    const j = Math.floor(rng() * (i + 1));
+    [cands[i], cands[j]] = [cands[j], cands[i]];
   }
 
-  function tryFill(passConfig) {
-    const cands = buildCandidates(passConfig.minDist, passConfig.maxDist, passConfig.minJump, passConfig.maxJump);
-    // Selang-seling isi tangga dan ular biar merata di seluruh lintasan
-    let toggle = 0;
+  let toggle = 0;
+  for (const passGap of [3, 2, 1]) {
     for (const c of cands) {
       if (chosenLadders.length >= wantLadders && chosenSnakes.length >= wantSnakes) break;
-      if (!canPlace(c.low, c.high, passConfig.tileGap, passConfig.midDist)) continue;
-
+      if (!canPlaceNormal(c.low, c.high, passGap)) continue;
       const needL = chosenLadders.length < wantLadders;
       const needS = chosenSnakes.length < wantSnakes;
       let asLadder = needL && (!needS || toggle % 2 === 0);
-      // Ular lebih seru kalau posisinya mulai dari kotak >= 20
-      if (!asLadder && c.high < 20 && needL) asLadder = true;
-      if (!asLadder && c.high < 20) continue;
+      if (!asLadder && c.high < 22 && needL) asLadder = true;
+      if (!asLadder && c.high < 22) continue;
 
-      const pA = tilePositions[c.low - 1];
-      const pB = tilePositions[c.high - 1];
-      const mid = new THREE.Vector3().addVectors(pA, pB).multiplyScalar(0.5);
-
-      usedTiles.add(c.low);
-      usedTiles.add(c.high);
-      usedSegments.push({ a: pA, b: pB, mid });
-
-      if (asLadder) chosenLadders.push({ start: c.low, end: c.high });
-      else chosenSnakes.push({ start: c.high, end: c.low });
+      usedTiles.add(c.low); usedTiles.add(c.high);
+      usedSegments.push({ a: tilePositions[c.low - 1], b: tilePositions[c.high - 1] });
+      if (asLadder) chosenLadders.push({ start: c.low, end: c.high, isMega: false });
+      else chosenSnakes.push({ start: c.high, end: c.low, isBoss: false });
       toggle++;
     }
-  }
-
-  // Pass 1: Super rapi, jarak pendek 1 jalur, spasi lega
-  tryFill({ minDist: 2.1, maxDist: 4.8, minJump: 11, maxJump: 26, tileGap: 3, midDist: 2.2 });
-  // Pass 2: Sedikit longgar jika level Susah/Ekstrem masih butuh tambahan (tetap anti-silang!)
-  if (chosenLadders.length < wantLadders || chosenSnakes.length < wantSnakes) {
-    tryFill({ minDist: 1.8, maxDist: 6.2, minJump: 9, maxJump: 32, tileGap: 2, midDist: 1.5 });
-  }
-  // Pass 3: Pengaman terakhir jika masih kurang
-  if (chosenLadders.length < wantLadders || chosenSnakes.length < wantSnakes) {
-    tryFill({ minDist: 1.5, maxDist: 7.5, minJump: 8, maxJump: 36, tileGap: 1, midDist: 1.1 });
   }
 
   LADDERS = chosenLadders;
   SNAKES = chosenSnakes;
   LADDER_MAP = Object.fromEntries(LADDERS.map(l => [l.start, l]));
   SNAKE_MAP = Object.fromEntries(SNAKES.map(s => [s.start, s]));
-}
 
-// Poles tampilan ular jadi gradasi lembut & kurangi silau biar mata adem
-function createSmoothSnakeGradientTexture(colorA, colorB) {
-  const c = document.createElement('canvas'); c.width = 256; c.height = 64;
-  const ctx = c.getContext('2d');
-  const g = ctx.createLinearGradient(0, 0, 256, 0);
-  g.addColorStop(0, colorA);
-  g.addColorStop(0.5, colorB);
-  g.addColorStop(1, colorA);
-  ctx.fillStyle = g;
-  ctx.fillRect(0, 0, 256, 64);
-
-  // Garis punggung lembut mengilap (bukan belang zebra yang bikin pusing)
-  ctx.fillStyle = 'rgba(255,255,255,0.28)';
-  ctx.fillRect(0, 24, 256, 16);
-  const tex = new THREE.CanvasTexture(c);
-  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
-  tex.repeat.set(1, 1);
-  return tex;
-}
-
-function polishSnakesAndLaddersVisuals() {
-  const theme = THEMES[currentThemeId] || THEMES.balap;
-  let snakeIdx = 0;
-
-  if (typeof snakesGroup !== 'undefined' && snakesGroup) {
-    snakesGroup.children.forEach(child => {
-      if (child.isMesh && child.material && child.material.map) {
-        const pal = theme.snakePalettes[snakeIdx % theme.snakePalettes.length];
-        child.material.map = createSmoothSnakeGradientTexture(pal[0], pal[1]);
-        child.material.roughness = 0.24;
-        child.material.metalness = 0.08;
-        child.material.transparent = true;
-        child.material.opacity = 0.90;
-        child.material.needsUpdate = true;
-        snakeIdx++;
-      }
-    });
-  }
-
-  if (typeof laddersGroup !== 'undefined' && laddersGroup) {
-    // Tambah cincin cahaya lembut di pangkal setiap tangga biar mudah dikenali
-    LADDERS.forEach(ld => {
-      const sp = getTilePosition(ld.start);
-      const ring = new THREE.Mesh(
-        new THREE.TorusGeometry(0.58, 0.035, 8, 24),
-        new THREE.MeshBasicMaterial({ color: 0x4ade80, transparent: true, opacity: 0.78 })
-      );
-      ring.rotation.x = Math.PI / 2;
-      ring.position.set(sp.x, sp.y + 0.03, sp.z);
-      laddersGroup.add(ring);
-    });
+  // 4. Khusus Mode Petualangan: Tambah 4 Kotak Turbo (+4) & 3 Kotak Pusaran (-3)!
+  if (currentBoardMode === 'petualangan') {
+    const freeTiles = [];
+    for (let t = 6; t <= 88; t++) {
+      if (!usedTiles.has(t)) freeTiles.push(t);
+    }
+    for (let i = freeTiles.length - 1; i > 0; i--) {
+      const j = Math.floor(rng() * (i + 1));
+      [freeTiles[i], freeTiles[j]] = [freeTiles[j], freeTiles[i]];
+    }
+    let idx = 0;
+    for (let k = 0; k < 4 && idx < freeTiles.length; k++, idx++) {
+      actionTiles[freeTiles[idx]] = { type: 'turbo', delta: 4 };
+    }
+    for (let k = 0; k < 3 && idx < freeTiles.length; k++, idx++) {
+      actionTiles[freeTiles[idx]] = { type: 'trap', delta: -3 };
+    }
   }
 }
 
-// Kaitkan generator anti-kusut ke applyTheme & applyLevel milik world.js
+// Kaitkan generator ke applyTheme & applyLevel milik world.js
 const _origWorldApplyTheme = typeof applyTheme === 'function' ? applyTheme : null;
 if (_origWorldApplyTheme) {
   applyTheme = function (themeId) {
     currentThemeId = themeId;
     if (typeof buildPathLayout === 'function') buildPathLayout(themeId);
-    generateCleanLaddersAndSnakes(themeId, currentLevelId);
+    generateExcitingBoardLayout(themeId, currentLevelId);
     _origWorldApplyTheme(themeId);
-    polishSnakesAndLaddersVisuals();
   };
 }
 
@@ -266,10 +221,19 @@ const _origWorldApplyLevel = typeof applyLevel === 'function' ? applyLevel : nul
 if (_origWorldApplyLevel) {
   applyLevel = function (levelId) {
     setActiveLevel(levelId);
-    generateCleanLaddersAndSnakes(currentThemeId, levelId);
+    generateExcitingBoardLayout(currentThemeId, levelId);
     _origWorldApplyLevel(levelId);
-    polishSnakesAndLaddersVisuals();
   };
+}
+
+function setBoardMode(mode) {
+  currentBoardMode = mode === 'klasik' ? 'klasik' : 'petualangan';
+  applyTheme(currentThemeId);
+  renderSetupUI();
+  showToast(currentBoardMode === 'klasik'
+    ? '🟩 Mode Klasik 10×10 aktif!'
+    : '🎢 Mode Petualangan 3D aktif (Mega Tangga + Kotak Turbo)!'
+  );
 }
 
 // =========================================================================
@@ -311,7 +275,7 @@ let isPeekingArena = false;
 let duelEffectsGroup = new THREE.Group();
 
 function getCupHomeVec() {
-  return (typeof CUP_HOME !== 'undefined' && CUP_HOME) ? CUP_HOME.clone() : new THREE.Vector3(10.3, 0.15, 4.8);
+  return (typeof CUP_HOME !== 'undefined' && CUP_HOME) ? CUP_HOME.clone() : new THREE.Vector3(13.6, 0.22, 5.6);
 }
 
 function initCharPreview3D() {
@@ -413,7 +377,8 @@ function closeCharPicker() {
 function updatePeekBar() {
   const th = THEMES[currentThemeId] || THEMES.balap;
   const idx = THEME_ORDER.indexOf(currentThemeId) + 1;
-  document.getElementById('peek-arena-name').textContent = `${th.icon} ${th.name} (${idx}/${THEME_ORDER.length})`;
+  const modeTxt = currentBoardMode === 'klasik' ? 'Klasik' : 'Petualangan';
+  document.getElementById('peek-arena-name').textContent = `${th.icon} ${th.name} • ${modeTxt} (${idx}/${THEME_ORDER.length})`;
   document.getElementById('peek-arena-desc').textContent = th.desc;
 }
 
@@ -454,12 +419,14 @@ function switchSetupTab(tabName) {
 
 function updateSetupSummary() {
   const th = THEMES[currentThemeId], lv = LEVELS[currentLevelId] || LEVELS.mudah;
+  const modeLabel = currentBoardMode === 'klasik' ? '🟩 Klasik 10×10' : '🎢 Petualangan 3D';
   const names = setupPlayersConfig.slice(0, setupPlayerCount).map((cfg, i) => {
     const c = CHARACTERS[cfg.charIndex];
     return `${c.emoji} ${(cfg.name || '').trim() || ('Pemain ' + (i + 1))}`;
   }).join(' • ');
   document.getElementById('setup-summary-box').innerHTML = `
     <div class="text-sky-700 font-black uppercase text-[11px]">📋 Ringkasan Permainan:</div>
+    <div>🗺️ Mode Papan: <span class="text-indigo-950">${modeLabel}</span></div>
     <div>🎯 Level: <span class="text-indigo-950">${lv.icon} Lv.${lv.num} ${lv.name} (${lv.desc})</span></div>
     <div>🌍 Arena: <span class="text-indigo-950">${th.icon} ${th.name}</span></div>
     <div>👥 Pemain (${setupPlayerCount}): <span class="text-indigo-950">${names}</span></div>
@@ -525,6 +492,24 @@ function applyCharacterPreset(startOffset) {
 
 function renderSetupUI() {
   const curTh = THEMES[currentThemeId] || THEMES.balap;
+  const isKlasik = currentBoardMode === 'klasik';
+
+  // Update tombol sakelar Mode Papan
+  const modeBadge = document.getElementById('selected-board-badge');
+  if (modeBadge) {
+    modeBadge.textContent = isKlasik ? '🟩 Klasik 10×10' : '🎢 Petualangan 3D';
+    modeBadge.className = `text-[11px] font-black px-2.5 py-0.5 rounded-full ${isKlasik ? 'bg-emerald-100 text-emerald-800' : 'bg-indigo-100 text-indigo-800'}`;
+  }
+  const btnKlasik = document.getElementById('btn-mode-klasik');
+  const btnPet = document.getElementById('btn-mode-petualangan');
+  if (btnKlasik && btnPet) {
+    btnKlasik.className = `btn-juicy p-2.5 rounded-2xl border-2 text-left flex items-center gap-2 transition ${
+      isKlasik ? 'bg-gradient-to-br from-emerald-500 to-green-600 text-white border-white ring-2 ring-amber-300 scale-[1.02]' : 'bg-slate-50 text-indigo-950 border-slate-200 hover:bg-white'
+    }`;
+    btnPet.className = `btn-juicy p-2.5 rounded-2xl border-2 text-left flex items-center gap-2 transition ${
+      !isKlasik ? 'bg-gradient-to-br from-indigo-500 to-sky-500 text-white border-white ring-2 ring-amber-300 scale-[1.02]' : 'bg-slate-50 text-indigo-950 border-slate-200 hover:bg-white'
+    }`;
+  }
 
   const heroCard = document.getElementById('arena-hero-card');
   if (heroCard) {
@@ -622,7 +607,7 @@ function renderSetupUI() {
 }
 
 // =========================================================================
-// FIX TOTAL MODE 1 DADU DI KOTAK 91–100 (UI + CANGKIR + ANIMASI 3D)
+// FIX TOTAL MODE 1 DADU DI KOTAK 91–100
 // =========================================================================
 function isSingleDieTurn(player) {
   return !!(player && Number(player.tile) >= 91);
@@ -639,7 +624,6 @@ function resetDiceToCup(singleDie = false) {
       d.position.set(cupHome.x + offsetX, cupHome.y + 0.52, cupHome.z);
       d.scale.setScalar(1);
     } else {
-      // Singkirkan dadu ke-2 jauh di bawah lantai agar 100% tidak muncul!
       d.position.set(cupHome.x, -50, cupHome.z);
     }
   });
@@ -663,9 +647,7 @@ function syncDiceModeUI(singleDie) {
     rollBtn.disabled = isAnimating || isGameOver;
   }
 
-  if (!isShakingDice) {
-    resetDiceToCup(singleDie);
-  }
+  if (!isShakingDice) resetDiceToCup(singleDie);
 }
 
 function startGame() {
@@ -764,28 +746,17 @@ function getDuelProfile(char) {
 }
 
 function createLightningBoltMesh(topPos, botPos, colorHex) {
-  const g = new THREE.Group();
-  const pts = [];
-  const segs = 7;
-  for (let i = 0; i <= segs; i++) {
-    const t = i / segs;
-    const p = new THREE.Vector3().lerpVectors(topPos, botPos, t);
-    if (i > 0 && i < segs) {
-      p.x += (Math.random() - 0.5) * 0.72;
-      p.z += (Math.random() - 0.5) * 0.72;
-    }
+  const g = new THREE.Group(), pts = [];
+  for (let i = 0; i <= 7; i++) {
+    const p = new THREE.Vector3().lerpVectors(topPos, botPos, i / 7);
+    if (i > 0 && i < 7) { p.x += (Math.random() - 0.5) * 0.72; p.z += (Math.random() - 0.5) * 0.72; }
     pts.push(p);
   }
   const curve = new THREE.CatmullRomCurve3(pts);
-  const bolt = new THREE.Mesh(
-    new THREE.TubeGeometry(curve, 18, 0.085, 8, false),
-    new THREE.MeshBasicMaterial({ color: colorHex })
+  g.add(
+    new THREE.Mesh(new THREE.TubeGeometry(curve, 18, 0.085, 8, false), new THREE.MeshBasicMaterial({ color: colorHex })),
+    new THREE.Mesh(new THREE.TubeGeometry(curve, 18, 0.04, 6, false), new THREE.MeshBasicMaterial({ color: 0xffffff }))
   );
-  const core = new THREE.Mesh(
-    new THREE.TubeGeometry(curve, 18, 0.04, 6, false),
-    new THREE.MeshBasicMaterial({ color: 0xffffff })
-  );
-  g.add(bolt, core);
   return g;
 }
 
@@ -794,30 +765,21 @@ function animateOvertakeDuel(attacker, victim) {
     try {
       clearGroup(duelEffectsGroup);
       const prof = getDuelProfile(attacker.char);
-      const attBase = attacker.mesh.position.clone();
-      const vicBase = victim.mesh.position.clone();
+      const attBase = attacker.mesh.position.clone(), vicBase = victim.mesh.position.clone();
       const attScale = attacker.evoLevel >= 2 ? 1.24 : (attacker.evoLevel === 1 ? 1.15 : 1.0);
       const vicScale = victim.evoLevel >= 2 ? 1.24 : (victim.evoLevel === 1 ? 1.15 : 1.0);
 
-      const dir = new THREE.Vector3().subVectors(vicBase, attBase);
-      dir.y = 0;
+      const dir = new THREE.Vector3().subVectors(vicBase, attBase); dir.y = 0;
       const dist = Math.max(0.9, dir.length());
       if (dir.lengthSq() < 0.001) dir.set(0, 0, 1); else dir.normalize();
-      const attYaw = Math.atan2(dir.x, dir.z);
-      const vicYaw = Math.atan2(-dir.x, -dir.z);
+      const attYaw = Math.atan2(dir.x, dir.z), vicYaw = Math.atan2(-dir.x, -dir.z);
       const right = new THREE.Vector3(-dir.z, 0, dir.x);
       const midPt = new THREE.Vector3().addVectors(attBase, vicBase).multiplyScalar(0.5);
 
-      attacker.mesh.rotation.order = 'YXZ';
-      victim.mesh.rotation.order = 'YXZ';
-      attacker.mesh.rotation.set(0, attYaw, 0);
-      victim.mesh.rotation.set(0, vicYaw, 0);
+      attacker.mesh.rotation.order = 'YXZ'; victim.mesh.rotation.order = 'YXZ';
+      attacker.mesh.rotation.set(0, attYaw, 0); victim.mesh.rotation.set(0, vicYaw, 0);
 
-      showActionBanner(
-        `⚔️ ${attacker.name}: ${prof.name}`,
-        `Menyalip ${victim.name} dengan jurus spesial! 💥`,
-        prof.grad
-      );
+      showActionBanner(`⚔️ ${attacker.name}: ${prof.name}`, `Menyalip ${victim.name} dengan jurus spesial! 💥`, prof.grad);
       updateHUD(`⚔️ ${attacker.name} menyalip ${victim.name}!`);
 
       if (autoCamera) {
@@ -831,105 +793,62 @@ function animateOvertakeDuel(attacker, victim) {
       const vicChest = vicBase.clone().add(new THREE.Vector3(0, 0.75, 0));
 
       if (prof.type === 'beam' || prof.type === 'water') {
-        const isWater = prof.type === 'water';
-        const beamG = new THREE.Group();
-        const outer = new THREE.Mesh(
-          new THREE.CylinderGeometry(isWater ? 0.17 : 0.14, isWater ? 0.12 : 0.10, dist, 14),
-          new THREE.MeshBasicMaterial({ color: prof.color, transparent: true, opacity: 0.85 })
+        const isWater = prof.type === 'water', beamG = new THREE.Group();
+        beamG.add(
+          new THREE.Mesh(new THREE.CylinderGeometry(isWater ? 0.17 : 0.14, isWater ? 0.12 : 0.10, dist, 14), new THREE.MeshBasicMaterial({ color: prof.color, transparent: true, opacity: 0.85 })),
+          new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.05, dist, 10), new THREE.MeshBasicMaterial({ color: 0xffffff }))
         );
-        const inner = new THREE.Mesh(
-          new THREE.CylinderGeometry(0.06, 0.05, dist, 10),
-          new THREE.MeshBasicMaterial({ color: 0xffffff })
-        );
-        beamG.add(outer, inner);
         const span = new THREE.Vector3().subVectors(vicChest, attChest);
         beamG.position.copy(attChest).addScaledVector(span, 0.5);
         beamG.quaternion.setFromUnitVectors(up, span.clone().normalize());
-        beamG.visible = false;
-        duelEffectsGroup.add(beamG);
-        weaponObj = beamG;
+        beamG.visible = false; duelEffectsGroup.add(beamG); weaponObj = beamG;
       } else if (prof.type === 'shield') {
         const topMat = typeof createCapShieldTexture === 'function'
           ? new THREE.MeshStandardMaterial({ map: createCapShieldTexture(), metalness: 0.5, roughness: 0.22 })
           : new THREE.MeshStandardMaterial({ color: 0x1d4ed8, metalness: 0.5, roughness: 0.22 });
-        const shield = new THREE.Mesh(
-          new THREE.CylinderGeometry(0.38, 0.38, 0.06, 28),
-          [
-            new THREE.MeshStandardMaterial({ color: 0xdc2626, metalness: 0.6, roughness: 0.2 }),
-            topMat,
-            new THREE.MeshStandardMaterial({ color: 0x94a3b8, metalness: 0.7, roughness: 0.25 })
-          ]
-        );
-        shield.position.copy(attChest);
-        duelEffectsGroup.add(shield);
-        weaponObj = shield;
+        const shield = new THREE.Mesh(new THREE.CylinderGeometry(0.38, 0.38, 0.06, 28), [
+          new THREE.MeshStandardMaterial({ color: 0xdc2626, metalness: 0.6 }), topMat, new THREE.MeshStandardMaterial({ color: 0x94a3b8 })
+        ]);
+        shield.position.copy(attChest); duelEffectsGroup.add(shield); weaponObj = shield;
       } else if (prof.type === 'web') {
-        const webG = new THREE.Group();
-        const lineMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
+        const webG = new THREE.Group(), lineMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
         for (let i = 0; i < 4; i++) {
           const r = new THREE.Mesh(new THREE.TorusGeometry(0.42, 0.025, 8, 20), lineMat);
-          r.rotation.set(i * 0.75, i * 0.9, 0);
-          webG.add(r);
+          r.rotation.set(i * 0.75, i * 0.9, 0); webG.add(r);
         }
-        webG.position.copy(vicChest);
-        webG.visible = false;
-        duelEffectsGroup.add(webG);
-        webCage = webG;
-
+        webG.position.copy(vicChest); webG.visible = false; duelEffectsGroup.add(webG); webCage = webG;
         const strand = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, dist, 8), lineMat);
         const span = new THREE.Vector3().subVectors(vicChest, attChest);
         strand.position.copy(attChest).addScaledVector(span, 0.5);
         strand.quaternion.setFromUnitVectors(up, span.clone().normalize());
-        strand.visible = false;
-        duelEffectsGroup.add(strand);
-        weaponObj = strand;
+        strand.visible = false; duelEffectsGroup.add(strand); weaponObj = strand;
       } else if (prof.type === 'ice') {
-        const ball = new THREE.Mesh(
-          new THREE.SphereGeometry(0.24, 16, 16),
-          new THREE.MeshStandardMaterial({ color: 0xe0f2fe, roughness: 0.2 })
-        );
-        ball.position.copy(attChest);
-        duelEffectsGroup.add(ball);
-        weaponObj = ball;
-
-        const cube = new THREE.Mesh(
-          new THREE.BoxGeometry(0.95, 1.35, 0.95),
-          new THREE.MeshStandardMaterial({ color: 0x7dd3fc, transparent: true, opacity: 0.58, roughness: 0.1, metalness: 0.2 })
-        );
-        cube.position.copy(vicBase).add(new THREE.Vector3(0, 0.72, 0));
-        cube.visible = false;
-        duelEffectsGroup.add(cube);
-        iceCube = cube;
+        const ball = new THREE.Mesh(new THREE.SphereGeometry(0.24, 16, 16), new THREE.MeshStandardMaterial({ color: 0xe0f2fe, roughness: 0.2 }));
+        ball.position.copy(attChest); duelEffectsGroup.add(ball); weaponObj = ball;
+        const cube = new THREE.Mesh(new THREE.BoxGeometry(0.95, 1.35, 0.95), new THREE.MeshStandardMaterial({ color: 0x7dd3fc, transparent: true, opacity: 0.58, roughness: 0.1 }));
+        cube.position.copy(vicBase).add(new THREE.Vector3(0, 0.72, 0)); cube.visible = false; duelEffectsGroup.add(cube); iceCube = cube;
       } else if (prof.type === 'leaf' || prof.type === 'stars') {
-        const swarm = new THREE.Group();
-        const isLeaf = prof.type === 'leaf';
-        const mat = new THREE.MeshBasicMaterial({ color: isLeaf ? 0x22c55e : 0xfacc15 });
+        const swarm = new THREE.Group(), isLeaf = prof.type === 'leaf', mat = new THREE.MeshBasicMaterial({ color: isLeaf ? 0x22c55e : 0xfacc15 });
         for (let i = 0; i < 6; i++) {
-          const piece = new THREE.Mesh(
-            isLeaf ? new THREE.SphereGeometry(0.14, 8, 8) : new THREE.OctahedronGeometry(0.14, 0),
-            mat
-          );
+          const piece = new THREE.Mesh(isLeaf ? new THREE.SphereGeometry(0.14, 8, 8) : new THREE.OctahedronGeometry(0.14, 0), mat);
           if (isLeaf) piece.scale.set(1.5, 0.25, 0.7);
           const a = (i / 6) * Math.PI * 2;
           piece.position.set(Math.cos(a) * 0.48, (i % 2 - 0.5) * 0.28, Math.sin(a) * 0.48);
           swarm.add(piece);
         }
-        swarm.position.copy(attChest);
-        duelEffectsGroup.add(swarm);
-        weaponObj = swarm;
+        swarm.position.copy(attChest); duelEffectsGroup.add(swarm); weaponObj = swarm;
       }
 
       if (prof.type === 'beam') sfx.playRepulsor();
-      else if (prof.type === 'lightning') sfx.playChargeUp();
+      else if (prof.type === 'lightning' || prof.type === 'smash') sfx.playChargeUp();
       else if (prof.type === 'web') sfx.playWebZip();
       else if (prof.type === 'fire') sfx.playDragonFly();
       else if (prof.type === 'nos') sfx.playCarNos();
       else if (prof.type === 'ice') sfx.playSnowSlide();
-      else if (prof.type === 'smash') sfx.playChargeUp();
       else sfx.playPokemonStep();
 
       const dizzyRing = victim.mesh.userData.dizzyRing;
-      const duration = 1350;
+      const duration = 1300;
       let startTime = null, hitDone = false, lastFx = 0;
 
       function step(now) {
@@ -942,11 +861,7 @@ function animateOvertakeDuel(attacker, victim) {
             if (weaponObj) { weaponObj.visible = p > 0.25; weaponObj.scale.set(1 + Math.sin(p * 20) * 0.15, Math.min(1, p * 2.2), 1 + Math.sin(p * 20) * 0.15); }
             attacker.mesh.position.copy(attBase).addScaledVector(dir, -Math.sin(p * Math.PI) * 0.15);
           } else if (prof.type === 'shield' || prof.type === 'ice' || prof.type === 'leaf' || prof.type === 'stars') {
-            if (weaponObj) {
-              weaponObj.position.lerpVectors(attChest, vicChest, p);
-              weaponObj.position.y += Math.sin(p * Math.PI) * 0.45;
-              weaponObj.rotation.y += 0.45;
-            }
+            if (weaponObj) { weaponObj.position.lerpVectors(attChest, vicChest, p); weaponObj.position.y += Math.sin(p * Math.PI) * 0.45; weaponObj.rotation.y += 0.45; }
           } else if (prof.type === 'web') {
             if (weaponObj) weaponObj.visible = p > 0.2;
             attacker.mesh.position.set(attBase.x, attBase.y + Math.sin(p * Math.PI) * 0.8, attBase.z);
@@ -972,7 +887,6 @@ function animateOvertakeDuel(attacker, victim) {
             hitDone = true;
             if (dizzyRing) dizzyRing.visible = true;
             screenShake = Math.max(screenShake, prof.shake);
-
             if (prof.type === 'lightning') {
               sfx.playThunder();
               boltMesh = createLightningBoltMesh(vicBase.clone().add(new THREE.Vector3(0, 7.5, 0)), vicChest, prof.color);
@@ -983,7 +897,6 @@ function animateOvertakeDuel(attacker, victim) {
 
             if (iceCube) { iceCube.visible = true; if (weaponObj) weaponObj.visible = false; }
             if (webCage) { webCage.visible = true; if (weaponObj) weaponObj.visible = false; }
-
             spawnShockwaveRing(vicBase, prof.color, prof.type === 'smash' ? 3.5 : 2.5, 0.52);
             spawnBurstParticles(vicBase, prof.type === 'smash' ? 'gamma' : (prof.type === 'ice' ? 'dust' : 'ladder'), 24);
           }
@@ -992,31 +905,16 @@ function animateOvertakeDuel(attacker, victim) {
             weaponObj.position.lerpVectors(vicChest, attChest, Math.min(1, p * 1.35));
             weaponObj.position.addScaledVector(right, Math.sin(p * Math.PI) * 0.85);
             weaponObj.rotation.y += 0.55;
-          } else if ((prof.type === 'beam' || prof.type === 'water') && weaponObj) {
-            weaponObj.visible = p < 0.55;
-          } else if (prof.type === 'lightning' && boltMesh) {
-            boltMesh.visible = p < 0.42 && Math.floor(p * 30) % 2 === 0;
-          } else if ((prof.type === 'leaf' || prof.type === 'stars') && weaponObj) {
-            weaponObj.position.copy(vicChest);
-            weaponObj.rotation.y += 0.4;
-            weaponObj.scale.setScalar(Math.max(0.01, 1 - p * 0.9));
-          } else if (prof.type === 'fire' && p < 0.45 && now - lastFx > 45) {
-            lastFx = now; spawnFireBreath(attChest.clone().addScaledVector(dir, 0.35), dir, 0.95, 3);
-          } else if (prof.type === 'ice' && iceCube) {
-            iceCube.scale.setScalar(p > 0.78 ? Math.max(0.01, (1 - p) * 4.5) : 1.0);
-          } else if (prof.type === 'web' && webCage) {
-            webCage.rotation.y += 0.15;
-            webCage.scale.setScalar(p > 0.78 ? Math.max(0.01, (1 - p) * 4.5) : 1.0);
-          }
+          } else if ((prof.type === 'beam' || prof.type === 'water') && weaponObj) weaponObj.visible = p < 0.55;
+          else if (prof.type === 'lightning' && boltMesh) boltMesh.visible = p < 0.42 && Math.floor(p * 30) % 2 === 0;
+          else if ((prof.type === 'leaf' || prof.type === 'stars') && weaponObj) { weaponObj.position.copy(vicChest); weaponObj.rotation.y += 0.4; weaponObj.scale.setScalar(Math.max(0.01, 1 - p * 0.9)); }
+          else if (prof.type === 'fire' && p < 0.45 && now - lastFx > 45) { lastFx = now; spawnFireBreath(attChest.clone().addScaledVector(dir, 0.35), dir, 0.95, 3); }
+          else if (prof.type === 'ice' && iceCube) iceCube.scale.setScalar(p > 0.78 ? Math.max(0.01, (1 - p) * 4.5) : 1.0);
+          else if (prof.type === 'web' && webCage) { webCage.rotation.y += 0.15; webCage.scale.setScalar(p > 0.78 ? Math.max(0.01, (1 - p) * 4.5) : 1.0); }
 
           attacker.mesh.position.lerp(attBase, 0.18);
-
           const recoil = Math.sin(p * Math.PI);
-          victim.mesh.position.set(
-            vicBase.x + dir.x * recoil * 0.48,
-            vicBase.y + recoil * 0.85,
-            vicBase.z + dir.z * recoil * 0.48
-          );
+          victim.mesh.position.set(vicBase.x + dir.x * recoil * 0.48, vicBase.y + recoil * 0.85, vicBase.z + dir.z * recoil * 0.48);
           victim.mesh.rotation.y = vicYaw + p * Math.PI * 4;
           victim.mesh.rotation.z = Math.sin(p * Math.PI * 6) * 0.35 * (1 - p);
           const sq = p < 0.25 ? (1 - Math.sin((p / 0.25) * Math.PI) * 0.28) : 1;
@@ -1027,26 +925,19 @@ function animateOvertakeDuel(attacker, victim) {
         if (t < 1) requestAnimationFrame(step);
         else {
           clearGroup(duelEffectsGroup);
-          attacker.mesh.position.copy(attBase);
-          attacker.mesh.rotation.set(0, attYaw, 0);
-          attacker.mesh.scale.setScalar(attScale);
-          victim.mesh.position.copy(vicBase);
-          victim.mesh.rotation.set(0, 0, 0);
-          victim.mesh.scale.setScalar(vicScale);
+          attacker.mesh.position.copy(attBase); attacker.mesh.rotation.set(0, attYaw, 0); attacker.mesh.scale.setScalar(attScale);
+          victim.mesh.position.copy(vicBase); victim.mesh.rotation.set(0, 0, 0); victim.mesh.scale.setScalar(vicScale);
           if (dizzyRing) dizzyRing.visible = false;
           resolve();
         }
       }
       requestAnimationFrame(step);
-    } catch (err) {
-      clearGroup(duelEffectsGroup);
-      resolve();
-    }
+    } catch (err) { clearGroup(duelEffectsGroup); resolve(); }
   });
 }
 
 // =========================================================================
-// ANIMASI DADU 3D (100% AKURAT 1 DADU DI KOTAK 91–100 & 2 DADU DI 1–90)
+// ANIMASI DADU 3D (1 DADU DI 91–100 & 2 DADU DI 1–90)
 // =========================================================================
 function animateDiceRoll(results) {
   return new Promise(resolve => {
@@ -1070,17 +961,12 @@ function animateDiceRoll(results) {
         ? [new THREE.Vector3(0, safeY, 0)]
         : [new THREE.Vector3(-1.05, safeY, 0.42), new THREE.Vector3(1.05, safeY, -0.42)];
 
-      const extraSpins = [
-        new THREE.Vector3(Math.PI * 6, Math.PI * 4, Math.PI * 2),
-        new THREE.Vector3(Math.PI * 4, Math.PI * 6, -Math.PI * 2)
-      ];
+      const extraSpins = [new THREE.Vector3(Math.PI * 6, Math.PI * 4, Math.PI * 2), new THREE.Vector3(Math.PI * 4, Math.PI * 6, -Math.PI * 2)];
       const duration = 2600;
       let startTime = null, snappedLid = false, lastRattle = 0, focusedCenter = false;
       let b1Done = false, b2Done = false, b3Done = false, burstDone = false;
 
-      if (autoCamera) {
-        focusCameraOn(new THREE.Vector3(cupHome.x - 3.5, cupHome.y + 1.4, cupHome.z - 0.5), new THREE.Vector3(4.5, 8.2, 9.8));
-      }
+      if (autoCamera) focusCameraOn(new THREE.Vector3(cupHome.x - 3.5, cupHome.y + 1.4, cupHome.z - 0.5), new THREE.Vector3(4.5, 8.2, 9.8));
 
       function step(now) {
         if (startTime === null) startTime = now;
@@ -1089,12 +975,10 @@ function animateDiceRoll(results) {
         if (t < 0.14) {
           const p = t / 0.14, ease = 1 - Math.pow(1 - p, 2);
           for (let idx = 0; idx < activeCount; idx++) {
-            const d = diceMeshes[idx];
-            const ox = activeCount === 1 ? 0 : (idx === 0 ? -0.22 : 0.22);
+            const d = diceMeshes[idx], ox = activeCount === 1 ? 0 : (idx === 0 ? -0.22 : 0.22);
             const inside = new THREE.Vector3(cupHome.x + ox, cupHome.y + 0.85, cupHome.z);
             d.position.lerpVectors(startPositions[idx], inside, ease);
-            d.position.y += Math.sin(p * Math.PI) * 0.85;
-            d.rotation.x += 0.12; d.rotation.y += 0.15;
+            d.position.y += Math.sin(p * Math.PI) * 0.85; d.rotation.x += 0.12; d.rotation.y += 0.15;
           }
           if (shakerLid) { shakerLid.visible = true; shakerLid.position.y = THREE.MathUtils.lerp(4.2, 2.45, ease); }
           if (p > 0.85 && !snappedLid) { snappedLid = true; sfx.playCupSnap(); }
@@ -1110,17 +994,13 @@ function animateDiceRoll(results) {
           if (shakerLid) { shakerLid.visible = true; shakerLid.position.y = 2.45 + Math.abs(Math.sin(waveA)) * 0.08; }
           if (now - lastRattle > 165) { lastRattle = now; sfx.playDiceRattle(); }
           for (let idx = 0; idx < activeCount; idx++) {
-            const d = diceMeshes[idx];
-            const ox = activeCount === 1 ? 0 : (idx === 0 ? -0.20 : 0.20);
+            const d = diceMeshes[idx], ox = activeCount === 1 ? 0 : (idx === 0 ? -0.20 : 0.20);
             d.position.set(shakerGroup.position.x + ox, shakerGroup.position.y + 0.85, shakerGroup.position.z);
             d.rotation.x += 0.24; d.rotation.y += 0.28; d.rotation.z += 0.18;
           }
         } else if (t < 0.90) {
           const p = (t - 0.56) / 0.34, moveEase = 1 - Math.pow(1 - p, 2.1);
-          if (!focusedCenter && autoCamera) {
-            focusedCenter = true;
-            focusCameraOn(new THREE.Vector3(0, safeY, 0), new THREE.Vector3(0, 10.5, 11.2));
-          }
+          if (!focusedCenter && autoCamera) { focusedCenter = true; focusCameraOn(new THREE.Vector3(0, safeY, 0), new THREE.Vector3(0, 10.5, 11.2)); }
           const tilt = Math.sin(Math.min(1, p * 1.45) * Math.PI);
           shakerGroup.position.set(cupHome.x - 0.9 - tilt * 1.5, cupHome.y + 1.1 + tilt * 0.7, cupHome.z - tilt * 0.5);
           shakerGroup.rotation.set(0, 0, tilt * 1.32);
@@ -1138,17 +1018,12 @@ function animateDiceRoll(results) {
 
           const rotEase = 1 - Math.pow(1 - p, 2.8);
           for (let idx = 0; idx < activeCount; idx++) {
-            const d = diceMeshes[idx];
-            const oz = activeCount === 1 ? 0 : (idx === 0 ? -0.35 : 0.35);
+            const d = diceMeshes[idx], oz = activeCount === 1 ? 0 : (idx === 0 ? -0.35 : 0.35);
             const pourOrigin = new THREE.Vector3(cupHome.x - 1.8, cupHome.y + 2.4, cupHome.z - 0.2 + oz);
             d.position.lerpVectors(pourOrigin, landingPositions[idx], moveEase);
             d.position.y = THREE.MathUtils.lerp(cupHome.y + 2.4, landingPositions[idx].y, Math.min(1, p / 0.55)) + bounceY;
             const rem = 1 - rotEase;
-            d.rotation.set(
-              targetEulers[idx].x + extraSpins[idx].x * rem,
-              targetEulers[idx].y + extraSpins[idx].y * rem,
-              targetEulers[idx].z + extraSpins[idx].z * rem
-            );
+            d.rotation.set(targetEulers[idx].x + extraSpins[idx].x * rem, targetEulers[idx].y + extraSpins[idx].y * rem, targetEulers[idx].z + extraSpins[idx].z * rem);
           }
         } else {
           const p = (t - 0.90) / 0.10;
@@ -1167,9 +1042,7 @@ function animateDiceRoll(results) {
           const popScale = (activeCount === 1 ? 1.15 : 1.0) + Math.sin(p * Math.PI) * 0.16;
           for (let idx = 0; idx < activeCount; idx++) {
             const d = diceMeshes[idx];
-            d.position.copy(landingPositions[idx]);
-            d.rotation.copy(targetEulers[idx]);
-            d.scale.setScalar(popScale);
+            d.position.copy(landingPositions[idx]); d.rotation.copy(targetEulers[idx]); d.scale.setScalar(popScale);
           }
         }
 
@@ -1180,9 +1053,7 @@ function animateDiceRoll(results) {
           isShakingDice = false;
           for (let idx = 0; idx < activeCount; idx++) {
             const d = diceMeshes[idx];
-            d.position.copy(landingPositions[idx]);
-            d.rotation.copy(targetEulers[idx]);
-            d.scale.setScalar(activeCount === 1 ? 1.15 : 1.0);
+            d.position.copy(landingPositions[idx]); d.rotation.copy(targetEulers[idx]); d.scale.setScalar(activeCount === 1 ? 1.15 : 1.0);
           }
           resolve();
         }
@@ -1193,7 +1064,7 @@ function animateDiceRoll(results) {
 }
 
 // =========================================================================
-// ANIMASI JALAN, EVOLUSI, NAIK TANGGA HEROIK & TURUN ULAR KOMEDI
+// ANIMASI JALAN, EVOLUSI, MEGA TANGGA LANGIT & ULAR BOS
 // =========================================================================
 function animateHop(player, targetPos, duration = 240, stepIdx = 0, totalSteps = 1) {
   return new Promise(resolve => {
@@ -1214,15 +1085,15 @@ function animateHop(player, targetPos, duration = 240, stepIdx = 0, totalSteps =
     const isFirst = stepIdx === 0, isLast = stepIdx === totalSteps - 1;
     const baseScale = player.evoLevel >= 2 ? 1.24 : (player.evoLevel === 1 ? 1.15 : 1.0);
 
-    let actualDuration = 410;
-    if (isCar) { if (isFirst || stepIdx % 2 === 0) sfx.playCarNos(); actualDuration = 320; }
-    else if (isDragonFlyer) { if (isFirst || stepIdx % 2 === 0) sfx.playDragonFly(); actualDuration = 400; }
-    else if (player.char.id === 'ironman') { if (isFirst || stepIdx % 2 === 0) sfx.playRepulsor(); actualDuration = 350; }
-    else if (player.char.id === 'thor') { if (isFirst || stepIdx % 2 === 0) sfx.playThunder(); actualDuration = 370; }
-    else if (isSpidey) { sfx.playWebZip(); actualDuration = 380; }
-    else if (isHulk) { actualDuration = 430; }
-    else if (isGugu) { if (isFirst || stepIdx % 2 === 0) sfx.playSnowSlide(); actualDuration = 360; if (player.mesh.userData.snowboard) player.mesh.userData.snowboard.visible = true; }
-    else if (isPokemon) { sfx.playPokemonStep(); actualDuration = 380; }
+    let actualDuration = 400;
+    if (isCar) { if (isFirst || stepIdx % 2 === 0) sfx.playCarNos(); actualDuration = 310; }
+    else if (isDragonFlyer) { if (isFirst || stepIdx % 2 === 0) sfx.playDragonFly(); actualDuration = 390; }
+    else if (player.char.id === 'ironman') { if (isFirst || stepIdx % 2 === 0) sfx.playRepulsor(); actualDuration = 340; }
+    else if (player.char.id === 'thor') { if (isFirst || stepIdx % 2 === 0) sfx.playThunder(); actualDuration = 360; }
+    else if (isSpidey) { sfx.playWebZip(); actualDuration = 370; }
+    else if (isHulk) { actualDuration = 420; }
+    else if (isGugu) { if (isFirst || stepIdx % 2 === 0) sfx.playSnowSlide(); actualDuration = 350; if (player.mesh.userData.snowboard) player.mesh.userData.snowboard.visible = true; }
+    else if (isPokemon) { sfx.playPokemonStep(); actualDuration = 370; }
     else { sfx.playHop(); }
 
     let startTime = null, lastTrail = 0, smashPlayed = false;
@@ -1252,10 +1123,7 @@ function animateHop(player, targetPos, duration = 240, stepIdx = 0, totalSteps =
         const pitch = slopePitch + (isFirst ? -Math.sin(t * Math.PI) * 0.10 : (isLast ? Math.sin(t * Math.PI) * 0.08 : -0.04));
         player.mesh.rotation.set(pitch, curYaw, 0);
         player.mesh.scale.set(baseScale * 0.96, baseScale * 0.98, baseScale * (isLast ? (1 + (1 - t) * 0.08) : 1.08));
-        if (now - lastTrail > 28) {
-          lastTrail = now;
-          spawnMoveTrail(player.mesh.position.clone().add(new THREE.Vector3(0, 0.28, 0)).addScaledVector(backward, 0.52), backward, 'nos');
-        }
+        if (now - lastTrail > 28) { lastTrail = now; spawnMoveTrail(player.mesh.position.clone().add(new THREE.Vector3(0, 0.28, 0)).addScaledVector(backward, 0.52), backward, 'nos'); }
       } else if (isDragonFlyer || isHeroFlyer) {
         const cruiseH = (isFirst && isLast) ? Math.sin(t * Math.PI) * 1.45 : (isFirst ? Math.sin(t * Math.PI * 0.5) * 1.2 : (isLast ? Math.cos(t * Math.PI * 0.5) * 1.2 : 1.2));
         const bobH = Math.sin((stepIdx + moveT) * Math.PI * 2) * 0.16;
@@ -1357,7 +1225,12 @@ function animateMysteryBoxEvolution(player, boxObj) {
 function animateLadderClimb(player, ladder) {
   return new Promise(resolve => {
     sfx.playChargeUp();
-    showActionBanner(`🚀 TURBO TANGGA! ${player.name} Melesat! 🪜✨`, `Naik dari Kotak ${ladder.start} ke Kotak ${ladder.end}!`, 'from-amber-400 via-orange-500 to-pink-500');
+    const isMega = !!ladder.isMega || (ladder.end - ladder.start >= 28);
+    showActionBanner(
+      isMega ? `🌈 MEGA TANGGA LANGIT! ${player.name} TERBANG! 🚀` : `🚀 TURBO TANGGA! ${player.name} Melesat! 🪜✨`,
+      `Naik dari Kotak ${ladder.start} ke Kotak ${ladder.end}!`,
+      isMega ? 'from-yellow-400 via-pink-500 to-cyan-500' : 'from-amber-400 via-orange-500 to-pink-500'
+    );
 
     const path = ladderPaths[ladder.start];
     const startPos = path ? path.startVec.clone() : player.mesh.position.clone();
@@ -1373,11 +1246,11 @@ function animateLadderClimb(player, ladder) {
     const baseScale = player.evoLevel >= 2 ? 1.24 : (player.evoLevel === 1 ? 1.15 : 1.0);
 
     player.mesh.rotation.order = 'YXZ';
-    const duration = 2600;
+    const duration = isMega ? 2900 : 2500;
     let startTime = null, lastTrail = 0, shockDone = false;
     const ringMarks = [0.24, 0.44, 0.64, 0.80], ringHit = [false, false, false, false];
     const ringColors = [0xfacc15, 0x38bdf8, 0x4ade80, 0xf472b6];
-    spawnShockwaveRing(startPos, 0xfacc15, 2.2, 0.45);
+    spawnShockwaveRing(startPos, 0xfacc15, 2.4, 0.45);
 
     function step(now) {
       if (startTime === null) startTime = now;
@@ -1390,42 +1263,46 @@ function animateLadderClimb(player, ladder) {
         if (autoCamera) updateChaseCamera(player, flatFwd, 4);
       } else if (t < 0.84) {
         const p = (t - 0.16) / 0.68, ease = p < 0.5 ? 2*p*p : 1 - Math.pow(-2*p + 2, 2)/2;
+        const basePt = (path && path.curve)
+          ? path.curve.getPointAt(ease)
+          : new THREE.Vector3().lerpVectors(startPos, endPos, ease);
+
         ringMarks.forEach((mark, idx) => {
           if (t >= mark && !ringHit[idx]) {
             ringHit[idx] = true; sfx.playSpeedRing(idx);
-            const rPos = new THREE.Vector3().lerpVectors(startPos, endPos, ease); rPos.y += 0.75;
-            spawnSpeedRing(rPos, climbDir, ringColors[idx]); spawnBurstParticles(rPos, 'ladder', 10);
+            const rPos = basePt.clone(); rPos.y += 0.65;
+            spawnSpeedRing(rPos, climbDir, ringColors[idx]); spawnBurstParticles(rPos, 'ladder', 12);
           }
         });
-        player.mesh.position.lerpVectors(startPos, endPos, ease); player.mesh.scale.setScalar(baseScale);
+        player.mesh.position.copy(basePt); player.mesh.scale.setScalar(baseScale);
 
         if (isCar) {
           player.mesh.position.y += 0.18; player.mesh.rotation.set(-0.24, climbYaw, 0);
           if (now - lastTrail > 26) { lastTrail = now; spawnMoveTrail(player.mesh.position.clone().addScaledVector(flatFwd, -0.5), flatFwd.clone().negate(), 'nos'); }
-        } else if (isFlyer) {
-          const spiralA = p * Math.PI * 4, rad = Math.sin(p * Math.PI) * 0.55;
+        } else if (isFlyer || isMega) {
+          const spiralA = p * Math.PI * 4, rad = Math.sin(p * Math.PI) * 0.45;
           player.mesh.position.addScaledVector(rightVec, Math.cos(spiralA) * rad);
-          player.mesh.position.y += 0.65 + Math.sin(spiralA) * 0.25 + Math.sin(p * Math.PI) * 0.8;
-          player.mesh.rotation.set(0.35, climbYaw + Math.cos(spiralA) * 0.35, -Math.cos(spiralA) * 0.35);
-          if (now - lastTrail > 38) {
+          player.mesh.position.y += 0.45 + Math.sin(spiralA) * 0.22;
+          player.mesh.rotation.set(0.32, climbYaw + Math.cos(spiralA) * 0.3, -Math.cos(spiralA) * 0.3);
+          if (now - lastTrail > 36) {
             lastTrail = now;
             if (player.char.isDragon || player.char.id === 'charmander') spawnFireBreath(player.mesh.position.clone().add(new THREE.Vector3(0, 0.7, 0)), flatFwd, 0.8, 3);
-            else spawnMoveTrail(player.mesh.position.clone(), flatFwd.clone().negate(), player.char.id === 'ironman' ? 'repulsor' : 'thunder');
+            else spawnMoveTrail(player.mesh.position.clone(), flatFwd.clone().negate(), isMega ? 'star' : (player.char.id === 'ironman' ? 'repulsor' : 'thunder'));
           }
         } else {
           player.mesh.position.y += 0.15 + Math.abs(Math.sin(p * Math.PI * 7)) * 0.38;
           player.mesh.rotation.set(0.18, climbYaw, Math.sin(p * Math.PI * 7) * 0.16);
           if (now - lastTrail > 55) { lastTrail = now; spawnMoveTrail(player.mesh.position.clone(), flatFwd.clone().negate(), 'star'); }
         }
-        if (autoCamera) updateChaseCamera(player, flatFwd, 8);
+        if (autoCamera) updateChaseCamera(player, flatFwd, isMega ? 10 : 8);
       } else {
         const p = (t - 0.84) / 0.16;
         player.mesh.position.set(endPos.x, endPos.y + Math.sin(p * Math.PI) * 1.05, endPos.z);
         player.mesh.rotation.set(isCar ? 0 : p * Math.PI * 2, climbYaw, 0);
         if (p > 0.82 && !shockDone) {
           shockDone = true; sfx.playShockwave();
-          spawnShockwaveRing(endPos, 0xfacc15, 3.4, 0.62); spawnShockwaveRing(endPos, 0x38bdf8, 2.4, 0.48);
-          spawnBurstParticles(endPos, 'ladder', 28); screenShake = Math.max(screenShake, 0.16);
+          spawnShockwaveRing(endPos, 0xfacc15, isMega ? 4.2 : 3.4, 0.62); spawnShockwaveRing(endPos, 0x38bdf8, 2.6, 0.48);
+          spawnBurstParticles(endPos, 'ladder', isMega ? 36 : 26); screenShake = Math.max(screenShake, isMega ? 0.26 : 0.16);
         }
       }
 
@@ -1442,7 +1319,12 @@ function animateLadderClimb(player, ladder) {
 function animateSnakeSlide(player, snake) {
   return new Promise(resolve => {
     sfx.playStartled();
-    showActionBanner(`WADUH! ${player.name} Kena Ular! 🐍💫`, `Meluncur dari Kotak ${snake.start} ke Kotak ${snake.end}!`, 'from-purple-500 via-fuchsia-500 to-rose-500');
+    const isBoss = !!snake.isBoss || (snake.start - snake.end >= 28);
+    showActionBanner(
+      isBoss ? `👑 ULAR BOS MENYERANG! ${player.name} TERJATUH! 🐍💥` : `WADUH! ${player.name} Kena Ular! 🐍💫`,
+      `Meluncur dari Kotak ${snake.start} ke Kotak ${snake.end}!`,
+      isBoss ? 'from-red-600 via-rose-600 to-purple-700' : 'from-purple-500 via-fuchsia-500 to-rose-500'
+    );
 
     const curve = snakeCurves[snake.start], startPos = player.mesh.position.clone();
     const endPos = getPlayerSlotPosition(snake.end, currentPlayerIdx);
@@ -1450,7 +1332,7 @@ function animateSnakeSlide(player, snake) {
     const dizzyRing = player.mesh.userData.dizzyRing;
     if (dizzyRing) dizzyRing.visible = true;
 
-    const duration = 2950;
+    const duration = isBoss ? 3200 : 2850;
     let startTime = null, whistlePlayed = false, gubrakPlayed = false, lastTrail = 0;
     if (autoCamera) focusCameraOn(startPos, new THREE.Vector3(0, 5.5, 6.5));
 
@@ -1481,8 +1363,8 @@ function animateSnakeSlide(player, snake) {
       } else {
         const p = (t - 0.84) / 0.16;
         if (!gubrakPlayed) {
-          gubrakPlayed = true; sfx.playGubrak(); screenShake = Math.max(screenShake, 0.32);
-          spawnBurstParticles(endPos, 'dust', 22); spawnShockwaveRing(endPos, 0xc084fc, 2.5, 0.52);
+          gubrakPlayed = true; sfx.playGubrak(); screenShake = Math.max(screenShake, isBoss ? 0.42 : 0.30);
+          spawnBurstParticles(endPos, 'dust', isBoss ? 30 : 22); spawnShockwaveRing(endPos, isBoss ? 0xef4444 : 0xc084fc, isBoss ? 3.2 : 2.5, 0.52);
         }
         const smallBounce = p < 0.55 ? Math.sin((p / 0.55) * Math.PI) * 0.48 : 0;
         const squash = p < 0.28 ? (1 - Math.sin((p / 0.28) * Math.PI) * 0.38) : 1;
@@ -1512,6 +1394,9 @@ function rearrangeTileOccupants(tileNum) {
   });
 }
 
+// =========================================================================
+// ALUR GILIRAN LENGKAP (+ KOTAK TURBO +4 / PUSARAN -3 + DUEL + 1 DADU 91-100)
+// =========================================================================
 async function handleRollDice() {
   if (isAnimating || isGameOver) return;
   isAnimating = true;
@@ -1525,21 +1410,17 @@ async function handleRollDice() {
     let d1, d2 = 0, roll, results;
     if (singleDie) {
       d1 = Math.floor(Math.random() * 6) + 1;
-      roll = d1;
-      results = [d1];
+      roll = d1; results = [d1];
     } else {
       d1 = Math.floor(Math.random() * 6) + 1;
       d2 = Math.floor(Math.random() * 6) + 1;
-      roll = d1 + d2;
-      results = [d1, d2];
+      roll = d1 + d2; results = [d1, d2];
     }
 
     await animateDiceRoll(results);
 
     const pill = document.getElementById('dice-result-pill');
-    pill.textContent = singleDie
-      ? `🎯 ${player.name}: 1 Dadu = ${d1}!`
-      : `🎲 ${player.name}: ${d1} + ${d2} = ${roll}!`;
+    pill.textContent = singleDie ? `🎯 ${player.name}: 1 Dadu = ${d1}!` : `🎲 ${player.name}: ${d1} + ${d2} = ${roll}!`;
     pill.classList.remove('hidden');
     updateHUD(`Melangkah ${roll} kotak...`);
 
@@ -1562,19 +1443,14 @@ async function handleRollDice() {
 
     for (let i = 0; i < steps.length; i++) {
       const nextTile = steps[i];
-
       if (nextTile > 1 && duelCountThisTurn < 2) {
-        const rival = players.find(
-          other => other.id !== player.id && other.tile === nextTile && !dueledIds.has(other.id)
-        );
+        const rival = players.find(o => o.id !== player.id && o.tile === nextTile && !dueledIds.has(o.id));
         if (rival) {
-          dueledIds.add(rival.id);
-          duelCountThisTurn++;
+          dueledIds.add(rival.id); duelCountThisTurn++;
           await animateOvertakeDuel(player, rival);
-          await sleep(160);
+          await sleep(150);
         }
       }
-
       player.tile = nextTile;
       await animateHop(player, getPlayerSlotPosition(nextTile, currentPlayerIdx), 240, i, steps.length);
     }
@@ -1583,31 +1459,62 @@ async function handleRollDice() {
 
     isChaseCam = false; targetFov = 45;
     if (autoCamera) focusCameraOn(player.mesh.position, new THREE.Vector3(0, 8.5, 9.5));
-
     if (bouncedBack) showToast('Ups! Kelebihan dari 100, memantul mundur! ↩️');
+
+    // Cek Kotak Aksi (⚡ Kotak Turbo +4 atau 🌀 Kotak Pusaran -3)!
+    const act = actionTiles[player.tile];
+    if (act) {
+      await sleep(420);
+      const prevActTile = player.tile;
+      if (act.type === 'turbo') {
+        sfx.playSpeedRing(2);
+        showActionBanner(`⚡ KOTAK TURBO! ${player.name} Melesat +${act.delta}!`, `Bonus maju ${act.delta} kotak ekstra! 🚀`, 'from-sky-400 via-cyan-500 to-blue-600');
+        spawnShockwaveRing(player.mesh.position, 0x38bdf8, 2.8, 0.5);
+        const turboEnd = Math.min(100, player.tile + act.delta);
+        const tSteps = [];
+        for (let s = player.tile + 1; s <= turboEnd; s++) tSteps.push(s);
+        for (let i = 0; i < tSteps.length; i++) {
+          player.tile = tSteps[i];
+          await animateHop(player, getPlayerSlotPosition(tSteps[i], currentPlayerIdx), 200, i, tSteps.length);
+        }
+      } else {
+        sfx.playStartled();
+        showActionBanner(`🌀 KOTAK PUSARAN! ${player.name} Mundur ${act.delta}!`, `Kena angin puting beliung mundur 3 kotak! 💨`, 'from-purple-500 via-fuchsia-500 to-indigo-600');
+        spawnShockwaveRing(player.mesh.position, 0xc084fc, 2.6, 0.5);
+        const trapEnd = Math.max(1, player.tile + act.delta);
+        const bSteps = [];
+        for (let s = player.tile - 1; s >= trapEnd; s--) bSteps.push(s);
+        for (let i = 0; i < bSteps.length; i++) {
+          player.tile = bSteps[i];
+          await animateHop(player, getPlayerSlotPosition(bSteps[i], currentPlayerIdx), 220, i, bSteps.length);
+        }
+      }
+      rearrangeTileOccupants(prevActTile);
+      rearrangeTileOccupants(player.tile);
+      isChaseCam = false; targetFov = 45;
+    }
 
     const mBox = mysteryBoxes.find(b => !b.collected && b.tile === player.tile);
     if (mBox) {
       await sleep(450);
       await animateMysteryBoxEvolution(player, mBox);
-      await sleep(600);
+      await sleep(550);
     }
 
     if (LADDER_MAP[player.tile]) {
       const ladder = LADDER_MAP[player.tile];
-      await sleep(550);
+      await sleep(500);
       const prev = player.tile; player.tile = ladder.end;
       await animateLadderClimb(player, ladder);
       rearrangeTileOccupants(prev); rearrangeTileOccupants(player.tile);
     } else if (SNAKE_MAP[player.tile]) {
       const snake = SNAKE_MAP[player.tile];
-      await sleep(550);
+      await sleep(500);
       const prev = player.tile; player.tile = snake.end;
       await animateSnakeSlide(player, snake);
       rearrangeTileOccupants(prev); rearrangeTileOccupants(player.tile);
     }
 
-    // Langsung perbarui mode 1 dadu jika pemain baru masuk kotak 91–99!
     syncDiceModeUI(isSingleDieTurn(player));
 
     if (player.tile === 100) {
@@ -1692,30 +1599,18 @@ function animate() {
   orbitObjects.forEach(obj => {
     const ud = obj.userData;
     ud.angle += ud.speed * dt;
-    const x = Math.cos(ud.angle) * ud.radius;
-    const z = Math.sin(ud.angle) * ud.radius;
+    const x = Math.cos(ud.angle) * ud.radius, z = Math.sin(ud.angle) * ud.radius;
     const y = ud.height + Math.sin(elapsed * 2.5 + ud.angle) * (ud.bobAmp || 0.2);
     obj.position.set(x, y, z);
     obj.lookAt(Math.cos(ud.angle + 0.08) * ud.radius, y, Math.sin(ud.angle + 0.08) * ud.radius);
   });
 
   ambientParticles.forEach(pts => {
-    const arr = pts.geometry.attributes.position.array;
-    const mode = pts.userData.mode;
+    const arr = pts.geometry.attributes.position.array, mode = pts.userData.mode;
     for (let i = 0; i < arr.length; i += 3) {
-      if (mode === 'snow') {
-        arr[i + 1] -= 1.6 * dt;
-        if (arr[i + 1] < 0) arr[i + 1] = 17;
-      } else if (mode === 'bubbles' || mode === 'embers') {
-        arr[i + 1] += (mode === 'embers' ? 2.1 : 1.35) * dt;
-        arr[i] += Math.sin(elapsed * 2 + i) * 0.25 * dt;
-        if (arr[i + 1] > 17) arr[i + 1] = 0.2;
-      } else if (mode === 'fireflies') {
-        arr[i] += Math.sin(elapsed * 1.4 + i) * 0.4 * dt;
-        arr[i + 1] += Math.cos(elapsed * 1.8 + i) * 0.35 * dt;
-        if (arr[i + 1] < 0.5) arr[i + 1] = 8;
-        if (arr[i + 1] > 13) arr[i + 1] = 2;
-      }
+      if (mode === 'snow') { arr[i + 1] -= 1.6 * dt; if (arr[i + 1] < 0) arr[i + 1] = 17; }
+      else if (mode === 'bubbles' || mode === 'embers') { arr[i + 1] += (mode === 'embers' ? 2.1 : 1.35) * dt; arr[i] += Math.sin(elapsed * 2 + i) * 0.25 * dt; if (arr[i + 1] > 17) arr[i + 1] = 0.2; }
+      else if (mode === 'fireflies') { arr[i] += Math.sin(elapsed * 1.4 + i) * 0.4 * dt; arr[i + 1] += Math.cos(elapsed * 1.8 + i) * 0.35 * dt; if (arr[i + 1] < 0.5) arr[i + 1] = 8; if (arr[i + 1] > 13) arr[i + 1] = 2; }
     }
     pts.geometry.attributes.position.needsUpdate = true;
   });
@@ -1900,6 +1795,10 @@ function bindUIEvents() {
     btn.onclick = () => { sfx.playClick(); switchSetupTab(btn.dataset.tab); };
   });
 
+  // Event sakelar Mode Papan (Klasik 10x10 vs Petualangan 3D)
+  document.getElementById('btn-mode-klasik').onclick = () => { sfx.playClick(); setBoardMode('klasik'); };
+  document.getElementById('btn-mode-petualangan').onclick = () => { sfx.playClick(); setBoardMode('petualangan'); };
+
   document.getElementById('btn-peek-arena').onclick = enterPeekArena;
   document.getElementById('btn-peek-close').onclick = exitPeekArena;
   document.getElementById('btn-peek-prev').onclick = () => cyclePeekArena(-1);
@@ -1916,19 +1815,15 @@ function bindUIEvents() {
   document.getElementById('btn-preview-prev').onclick = () => {
     sfx.playClick();
     pickerCharIdx = (pickerCharIdx - 1 + CHARACTERS.length) % CHARACTERS.length;
-    previewEvolved = false;
-    updateCharPickerDisplay();
+    previewEvolved = false; updateCharPickerDisplay();
   };
   document.getElementById('btn-preview-next').onclick = () => {
     sfx.playClick();
     pickerCharIdx = (pickerCharIdx + 1) % CHARACTERS.length;
-    previewEvolved = false;
-    updateCharPickerDisplay();
+    previewEvolved = false; updateCharPickerDisplay();
   };
   document.getElementById('btn-preview-evo').onclick = () => {
-    sfx.playClick();
-    previewEvolved = !previewEvolved;
-    updateCharPickerDisplay();
+    sfx.playClick(); previewEvolved = !previewEvolved; updateCharPickerDisplay();
   };
   document.getElementById('btn-confirm-char').onclick = () => {
     sfx.playClick();
@@ -1938,8 +1833,7 @@ function bindUIEvents() {
     if ((cfg.name || '').trim() === oldDef || !(cfg.name || '').trim()) {
       cfg.name = CHARACTERS[pickerCharIdx].defaultName;
     }
-    closeCharPicker();
-    renderSetupUI();
+    closeCharPicker(); renderSetupUI();
     showToast(`Pemain ${pickerPlayerIdx + 1}: ${CHARACTERS[pickerCharIdx].emoji} ${CHARACTERS[pickerCharIdx].label}!`);
   };
 
