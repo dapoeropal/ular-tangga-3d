@@ -332,6 +332,20 @@
           </div>
         </div>
 
+        <!-- 4. Setting Hadiah Juara (Opsional) -->
+        <div class="bg-amber-50/90 border-2 border-amber-300 rounded-2xl p-3">
+          <label for="input-prize" class="block text-sm font-black text-amber-900 mb-1.5">
+            🎁 Hadiah untuk Juara (Opsional):
+          </label>
+          <input
+            id="input-prize"
+            type="text"
+            maxlength="80"
+            placeholder="Contoh: Dapat uang 5.000 dari Ayah Bayu"
+            class="w-full font-extrabold text-indigo-950 bg-white border-2 border-amber-200 focus:border-amber-400 px-3 py-2 rounded-xl outline-none text-sm shadow-inner"
+          />
+        </div>
+
         <!-- Tombol Mulai Raksasa Glossy -->
         <button id="btn-start-game" type="button" class="btn-juicy w-full bg-gradient-to-r from-emerald-400 via-green-400 to-lime-400 text-white font-display font-bold text-xl sm:text-2xl py-4 rounded-2xl border-4 border-white tracking-wide drop-shadow">
           <span class="drop-shadow-sm">🚀 MULAI MAIN!</span>
@@ -352,6 +366,12 @@
         <div id="win-name" class="font-display text-2xl font-bold text-indigo-900">Kilat</div>
         <div id="win-char-name" class="text-sm font-extrabold text-pink-600">Mobil Balap Merah</div>
         <p class="text-sm font-extrabold text-slate-600 mt-2">Berhasil mencapai Kotak 100 dan meraih Piala Emas! 🎉✨</p>
+      </div>
+
+      <!-- Kotak Hadiah Spesial (Otomatis muncul kalau diisi) -->
+      <div id="win-prize-box" class="hidden bg-gradient-to-r from-amber-200 via-yellow-100 to-orange-200 border-4 border-amber-400 rounded-2xl px-4 py-3 shadow-md">
+        <div class="text-xs font-black uppercase tracking-wider text-orange-600">🎁 Hadiah Spesial Juara!</div>
+        <div id="win-prize-text" class="font-display text-lg sm:text-xl font-bold text-indigo-950 mt-0.5 leading-snug"></div>
       </div>
       <div class="pt-2 flex gap-2.5">
         <button id="btn-play-again" class="btn-juicy flex-1 bg-gradient-to-r from-emerald-400 to-lime-400 text-white font-display font-bold text-lg py-3 rounded-2xl border-4 border-white">
@@ -746,6 +766,8 @@
     let cameraTargetPos = new THREE.Vector3(0, 15, 16);
     let controlsTargetPos = new THREE.Vector3(0, 0, 0);
     let isCameraLerping = false;
+    let isChaseCam = false;
+    let targetFov = 45;
 
     // =========================================================================
     // 5. KOORDINAT PAPAN 10x10 ZIG-ZAG
@@ -803,8 +825,8 @@
       controls = new THREE.OrbitControls(camera, renderer.domElement);
       controls.enableDamping = true;
       controls.dampingFactor = 0.07;
-      controls.maxPolarAngle = Math.PI / 2.15;
-      controls.minDistance = 7;
+      controls.maxPolarAngle = Math.PI / 2.04;
+      controls.minDistance = 2.0; // Biar kamera bisa sedekat POV balapan!
       controls.maxDistance = 32;
       controls.target.set(0, 0, 0);
       controls.addEventListener('start', () => { isCameraLerping = false; });
@@ -2746,13 +2768,62 @@
 
     function focusCameraOn(targetVec, offset = new THREE.Vector3(0, 7.5, 8.5)) {
       if (!autoCamera) return;
+      isChaseCam = false;
+      targetFov = 45;
       controlsTargetPos.copy(targetVec);
       cameraTargetPos.copy(targetVec).add(offset);
       isCameraLerping = true;
     }
 
+    function updateChaseCamera(player, forwardDir) {
+      if (!autoCamera) return;
+      isChaseCam = true;
+      isCameraLerping = true;
+
+      // Atur jarak, tinggi & FOV sesuai jenis karakter
+      let dist = 4.2, height = 2.2, lookAhead = 3.8, lookY = 0.65, fov = 50;
+      if (player.char.isCar) {
+        // POV rendah & ngebut ala Gran Turismo!
+        dist = 3.2; height = 1.35; lookAhead = 5.2; lookY = 0.45; fov = 60;
+      } else if (player.char.isDragon) {
+        // POV terbang megah di belakang sayap naga
+        dist = 4.5; height = 2.45; lookAhead = 5.0; lookY = 0.95; fov = 56;
+      } else if (player.char.isGugu) {
+        // POV dinamis mengikuti papan seluncur salju
+        dist = 3.7; height = 1.75; lookAhead = 4.4; lookY = 0.65; fov = 54;
+      }
+
+      // Penyesuaian nuansa tema arena
+      if (currentThemeId === 'balap') {
+        height -= 0.15;
+        fov += 3;
+      } else if (currentThemeId === 'naga' || currentThemeId === 'angkasa') {
+        dist += 0.4;
+        fov += 2;
+      }
+
+      targetFov = fov;
+      const pos = player.mesh.position;
+      const fwd = forwardDir.clone().normalize();
+
+      // Posisi kamera tepat di belakang karakter
+      cameraTargetPos.set(
+        pos.x - fwd.x * dist,
+        Math.max(1.1, pos.y + height),
+        pos.z - fwd.z * dist
+      );
+      // Arah pandang menatap jauh ke jalan di depan karakter
+      controlsTargetPos.set(
+        pos.x + fwd.x * lookAhead,
+        pos.y + lookY,
+        pos.z + fwd.z * lookAhead
+      );
+    }
+
     function resetCameraView() {
       const isPortrait = window.innerHeight > window.innerWidth;
+      isChaseCam = false;
+      targetFov = 45;
       controlsTargetPos.set(0, 0, 0);
       cameraTargetPos.set(0, isPortrait ? 18.5 : 14.5, isPortrait ? 20.5 : 15.5);
       isCameraLerping = true;
@@ -3158,6 +3229,9 @@
           const backward = forward.clone().negate();
           const right = new THREE.Vector3(Math.cos(curYaw), 0, -Math.sin(curYaw)).normalize();
 
+          // Kamera langsung ikut menelusuri jalan dari belakang karakter!
+          updateChaseCamera(player, forward);
+
           if (isCar) {
             // 🏎️ MOBIL BALAP: Meluncur ngebut mulus nempel aspal + api biru NOS
             player.mesh.position.x = THREE.MathUtils.lerp(startPos.x, targetPos.x, moveT);
@@ -3410,11 +3484,17 @@
           const nextTile = steps[i];
           player.tile = nextTile;
           const nextPos = getPlayerSlotPosition(nextTile, currentPlayerIdx);
-          focusCameraOn(nextPos, new THREE.Vector3(0, 7.5, 8.5));
           await animateHop(player, nextPos, 240, i, steps.length);
         }
         rearrangeTileOccupants(oldTile);
         rearrangeTileOccupants(player.tile);
+
+        // Selesai melangkah, kembalikan kamera halus ke sudut pandang papan
+        isChaseCam = false;
+        targetFov = 45;
+        if (autoCamera) {
+          focusCameraOn(player.mesh.position, new THREE.Vector3(0, 8.5, 9.5));
+        }
 
         if (bouncedBack) showToast('Ups! Kelebihan dari 100, memantul mundur! ↩️');
 
@@ -3447,6 +3527,17 @@
           document.getElementById('win-avatar').className = `w-20 h-20 mx-auto rounded-3xl flex items-center justify-center text-5xl border-4 border-white shadow-lg ${player.char.bg}`;
           document.getElementById('win-name').textContent = player.name;
           document.getElementById('win-char-name').textContent = player.char.label;
+
+          // Tampilkan hadiah kalau diisi di menu awal
+          const prizeVal = (document.getElementById('input-prize')?.value || '').trim();
+          const prizeBox = document.getElementById('win-prize-box');
+          if (prizeVal) {
+            document.getElementById('win-prize-text').textContent = prizeVal;
+            prizeBox.classList.remove('hidden');
+          } else {
+            prizeBox.classList.add('hidden');
+          }
+
           document.getElementById('win-modal').classList.remove('hidden');
           return;
         }
@@ -3620,9 +3711,20 @@
       });
 
       if (isCameraLerping) {
-        camera.position.lerp(cameraTargetPos, 0.038);
-        controls.target.lerp(controlsTargetPos, 0.052);
-        if (camera.position.distanceTo(cameraTargetPos) < 0.15) isCameraLerping = false;
+        // Saat POV jalan, kamera lebih sigap menempel di belakang karakter
+        const posLerp = isChaseCam ? 0.11 : 0.038;
+        const tgtLerp = isChaseCam ? 0.14 : 0.052;
+        camera.position.lerp(cameraTargetPos, posLerp);
+        controls.target.lerp(controlsTargetPos, tgtLerp);
+        if (!isChaseCam && camera.position.distanceTo(cameraTargetPos) < 0.15) {
+          isCameraLerping = false;
+        }
+      }
+
+      // Animasi halus pelebaran sudut pandang (FOV) untuk sensasi kecepatan
+      if (Math.abs(camera.fov - targetFov) > 0.05) {
+        camera.fov = THREE.MathUtils.lerp(camera.fov, targetFov, 0.08);
+        camera.updateProjectionMatrix();
       }
 
       controls.update();

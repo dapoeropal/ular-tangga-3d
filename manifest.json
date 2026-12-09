@@ -1,7 +1,8 @@
 {
   "name": "Ular Tangga 3D",
   "short_name": "Ular Tangga 3D",
-  "description": "Game Ular Tangga 3D Bahasa Indonesia lucu untuk 2-5 pemain dengan 4 tema dunia.",
+  "description": "Game Ular Tangga 3D Bahasa Indonesia seru untuk 2-5 pemain dengan 6 tema dunia dan 20 karakter 3D (Mobil Balap, Hewan Chibi, Naga 3D, dan GuGu Gaga).",
+  "scope": "./",
   "start_url": "./index.html",
   "display": "standalone",
   "background_color": "#7dd3fc",
