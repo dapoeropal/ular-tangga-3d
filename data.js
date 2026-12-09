@@ -1,5 +1,5 @@
 // =========================================================================
-// DATA 25 KARAKTER, 6 TEMA, 4 LEVEL KESULITAN, AUDIO & VARIABEL GLOBAL
+// DATA 30 KARAKTER (TERMASUK AVENGERS), 6 TEMA, 4 LEVEL & AUDIO LENGKAP
 // =========================================================================
 const CHARACTERS = [
   // 0-4: Mobil Balap
@@ -31,7 +31,13 @@ const CHARACTERS = [
   { id: 'charmander', isPokemon: true, element: 'fire', defaultName: 'Charmi', label: 'Charmander Api', evoLabel: 'Charizard Naga Api 🔥', emoji: '🔥', color: '#f97316', hex: 0xf97316, bg: 'bg-orange-200', cardClass: 'bg-orange-50 border-orange-400', turnBorder: 'border-orange-500' },
   { id: 'squirtle', isPokemon: true, element: 'water', defaultName: 'Squirty', label: 'Squirtle Air', evoLabel: 'Blastoise Meriam Air 💧', emoji: '💧', color: '#38bdf8', hex: 0x38bdf8, bg: 'bg-sky-200', cardClass: 'bg-sky-50 border-sky-400', turnBorder: 'border-sky-500' },
   { id: 'bulbasaur', isPokemon: true, element: 'grass', defaultName: 'Bulbi', label: 'Bulbasaur Daun', evoLabel: 'Venusaur Bunga Mekar 🌿', emoji: '🌿', color: '#22c55e', hex: 0x22c55e, bg: 'bg-emerald-200', cardClass: 'bg-emerald-50 border-emerald-400', turnBorder: 'border-emerald-500' },
-  { id: 'eevee', isPokemon: true, element: 'star', defaultName: 'Eevy', label: 'Eevee Lucu', evoLabel: 'Eevee Cahaya Emas ✨', emoji: '🦊', color: '#c27803', hex: 0xd97706, bg: 'bg-amber-200', cardClass: 'bg-amber-50 border-amber-400', turnBorder: 'border-amber-500' }
+  { id: 'eevee', isPokemon: true, element: 'star', defaultName: 'Eevy', label: 'Eevee Lucu', evoLabel: 'Eevee Cahaya Emas ✨', emoji: '🦊', color: '#c27803', hex: 0xd97706, bg: 'bg-amber-200', cardClass: 'bg-amber-50 border-amber-400', turnBorder: 'border-amber-500' },
+  // 25-29: Avengers 3D Heroik!
+  { id: 'ironman', isAvenger: true, heroStyle: 'fly_repulsor', defaultName: 'Iron Man', label: 'Iron Man Mark 50', evoLabel: 'Iron Man Mark 85 Nano-Wings 🚀', emoji: '🦾', color: '#b91c1c', hex: 0xb91c1c, bg: 'bg-red-200', cardClass: 'bg-red-50 border-red-400', turnBorder: 'border-red-600' },
+  { id: 'cap', isAvenger: true, heroStyle: 'hero_leap', defaultName: 'Captain', label: 'Captain America', evoLabel: 'Worthy Cap + Palu Mjolnir ⚡', emoji: '🛡️', color: '#1d4ed8', hex: 0x1d4ed8, bg: 'bg-blue-200', cardClass: 'bg-blue-50 border-blue-400', turnBorder: 'border-blue-600' },
+  { id: 'thor', isAvenger: true, heroStyle: 'fly_thunder', defaultName: 'Thor', label: 'Thor Dewa Petir', evoLabel: 'Thor Stormbreaker Petir ⚡', emoji: '🔨', color: '#334155', hex: 0x334155, bg: 'bg-slate-200', cardClass: 'bg-slate-100 border-slate-400', turnBorder: 'border-sky-500' },
+  { id: 'spiderman', isAvenger: true, heroStyle: 'web_flip', defaultName: 'Spidey', label: 'Spider-Man', evoLabel: 'Iron Spider 4 Kaki Emas 🕷️', emoji: '🕷️', color: '#dc2626', hex: 0xdc2626, bg: 'bg-rose-200', cardClass: 'bg-rose-50 border-rose-400', turnBorder: 'border-rose-600' },
+  { id: 'hulk', isAvenger: true, heroStyle: 'hulk_smash', defaultName: 'Hulk', label: 'The Incredible Hulk', evoLabel: 'Gladiator Hulk Sakaar 💚', emoji: '💚', color: '#15803d', hex: 0x15803d, bg: 'bg-emerald-200', cardClass: 'bg-emerald-50 border-emerald-500', turnBorder: 'border-emerald-600' }
 ];
 
 const DEFAULT_NAMES_SET = new Set(CHARACTERS.map(c => c.defaultName));
@@ -83,32 +89,22 @@ const THEMES = {
 
 const THEME_ORDER = ['balap', 'naga', 'taman', 'permen', 'salju', 'angkasa'];
 
-// =========================================================================
-// 4 TINGKATAN LEVEL (SUSUNAN TANGGA, ULAR & MYSTERY BOX BERBEDA-BEDA)
-// =========================================================================
 const LEVELS = {
   mudah: {
-    id: 'mudah', num: 1, name: 'Mudah', icon: '🌱',
-    desc: '9 Tangga • 4 Ular',
-    btnClass: 'from-emerald-400 to-green-500 text-white',
-    badgeClass: 'bg-emerald-100 text-emerald-800',
-    mysteryCount: 8,
+    id: 'mudah', num: 1, name: 'Mudah', icon: '🌱', desc: '9 Tangga • 4 Ular',
+    btnClass: 'from-emerald-400 to-green-500 text-white', badgeClass: 'bg-emerald-100 text-emerald-800', mysteryCount: 8,
     ladders: [
       { start: 3, end: 22 }, { start: 8, end: 26 }, { start: 14, end: 35 },
       { start: 21, end: 42 }, { start: 29, end: 51 }, { start: 45, end: 66 },
       { start: 56, end: 77 }, { start: 68, end: 88 }, { start: 76, end: 94 }
     ],
     snakes: [
-      { start: 38, end: 20 }, { start: 59, end: 41 },
-      { start: 82, end: 63 }, { start: 95, end: 75 }
+      { start: 38, end: 20 }, { start: 59, end: 41 }, { start: 82, end: 63 }, { start: 95, end: 75 }
     ]
   },
   sedang: {
-    id: 'sedang', num: 2, name: 'Sedang', icon: '⚖️',
-    desc: '7 Tangga • 7 Ular',
-    btnClass: 'from-sky-400 to-blue-500 text-white',
-    badgeClass: 'bg-sky-100 text-sky-800',
-    mysteryCount: 7,
+    id: 'sedang', num: 2, name: 'Sedang', icon: '⚖️', desc: '7 Tangga • 7 Ular',
+    btnClass: 'from-sky-400 to-blue-500 text-white', badgeClass: 'bg-sky-100 text-sky-800', mysteryCount: 7,
     ladders: [
       { start: 4, end: 25 }, { start: 13, end: 46 }, { start: 33, end: 49 },
       { start: 42, end: 63 }, { start: 50, end: 69 }, { start: 62, end: 81 }, { start: 74, end: 92 }
@@ -119,11 +115,8 @@ const LEVELS = {
     ]
   },
   susah: {
-    id: 'susah', num: 3, name: 'Susah', icon: '🔥',
-    desc: '5 Tangga • 10 Ular',
-    btnClass: 'from-amber-400 to-orange-500 text-white',
-    badgeClass: 'bg-orange-100 text-orange-800',
-    mysteryCount: 6,
+    id: 'susah', num: 3, name: 'Susah', icon: '🔥', desc: '5 Tangga • 10 Ular',
+    btnClass: 'from-amber-400 to-orange-500 text-white', badgeClass: 'bg-orange-100 text-orange-800', mysteryCount: 6,
     ladders: [
       { start: 6, end: 24 }, { start: 19, end: 41 }, { start: 37, end: 58 },
       { start: 52, end: 72 }, { start: 71, end: 89 }
@@ -135,14 +128,10 @@ const LEVELS = {
     ]
   },
   ekstrem: {
-    id: 'ekstrem', num: 4, name: 'Ekstrem', icon: '💀',
-    desc: '4 Tangga • 13 Ular!',
-    btnClass: 'from-rose-500 to-red-700 text-white',
-    badgeClass: 'bg-rose-100 text-rose-800',
-    mysteryCount: 5,
+    id: 'ekstrem', num: 4, name: 'Ekstrem', icon: '💀', desc: '4 Tangga • 13 Ular!',
+    btnClass: 'from-rose-500 to-red-700 text-white', badgeClass: 'bg-rose-100 text-rose-800', mysteryCount: 5,
     ladders: [
-      { start: 5, end: 23 }, { start: 22, end: 43 },
-      { start: 48, end: 67 }, { start: 70, end: 88 }
+      { start: 5, end: 23 }, { start: 22, end: 43 }, { start: 48, end: 67 }, { start: 70, end: 88 }
     ],
     snakes: [
       { start: 25, end: 4 }, { start: 34, end: 12 }, { start: 41, end: 17 },
@@ -156,10 +145,7 @@ const LEVELS = {
 const LEVEL_ORDER = ['mudah', 'sedang', 'susah', 'ekstrem'];
 
 let currentLevelId = 'mudah';
-let LADDERS = [];
-let SNAKES = [];
-let LADDER_MAP = {};
-let SNAKE_MAP = {};
+let LADDERS = [], SNAKES = [], LADDER_MAP = {}, SNAKE_MAP = {};
 
 function setActiveLevel(levelId) {
   const lv = LEVELS[levelId] || LEVELS.mudah;
@@ -172,7 +158,7 @@ function setActiveLevel(levelId) {
 setActiveLevel(currentLevelId);
 
 // =========================================================================
-// AUDIO PROSEDURAL (WEB AUDIO API)
+// AUDIO PROSEDURAL LENGKAP (AVENGERS + TANGGA HEROIK + ULAR KOMEDI)
 // =========================================================================
 class SoundFX {
   constructor() { this.ctx = null; this.muted = false; }
@@ -230,6 +216,49 @@ class SoundFX {
     this.playTone(480, 0.12, 'triangle', 0.13, 860);
     this.playTone(680, 0.10, 'sine', 0.09, 1020, 0.05);
   }
+  // Suara khusus Avengers
+  playRepulsor() {
+    this.playTone(320, 0.24, 'sawtooth', 0.08, 1280);
+    this.playTone(640, 0.18, 'sine', 0.09, 1520, 0.04);
+  }
+  playThunder() {
+    this.playTone(160, 0.26, 'sawtooth', 0.10, 75);
+    this.playTone(880, 0.12, 'triangle', 0.09, 320, 0.03);
+  }
+  playWebZip() {
+    this.playTone(950, 0.16, 'sine', 0.11, 380);
+    this.playTone(540, 0.12, 'triangle', 0.09, 980, 0.08);
+  }
+  playHulkSmash() {
+    this.playTone(150, 0.24, 'triangle', 0.19, 55);
+    this.playTone(95, 0.18, 'sawtooth', 0.10, 42, 0.02);
+  }
+  // Suara efek Naik Tangga Heroik
+  playChargeUp() {
+    this.playTone(220, 0.34, 'triangle', 0.14, 580);
+    this.playTone(330, 0.30, 'sine', 0.10, 880, 0.06);
+  }
+  playSpeedRing(step = 0) {
+    const base = 523.25 * Math.pow(1.12, step);
+    this.playTone(base, 0.16, 'triangle', 0.16, base * 1.18);
+  }
+  playShockwave() {
+    this.playTone(220, 0.28, 'sine', 0.18, 95);
+    this.playTone(784, 0.25, 'triangle', 0.15, 1046.5, 0.04);
+  }
+  // Suara efek Turun Ular Komedi
+  playStartled() {
+    this.playTone(280, 0.14, 'sine', 0.18, 860);
+    this.playTone(860, 0.10, 'triangle', 0.13, 620, 0.14);
+  }
+  playSlideWhistle() {
+    this.playTone(1080, 1.45, 'sine', 0.15, 190);
+    this.playTone(760, 0.90, 'triangle', 0.07, 220, 0.35);
+  }
+  playGubrak() {
+    this.playTone(145, 0.22, 'sawtooth', 0.15, 52);
+    this.playTone(210, 0.20, 'sine', 0.18, 490, 0.12); // efek boing kenyal
+  }
   playEvolution() {
     [392, 440, 493.88, 523.25, 659.25, 783.99, 1046.5].forEach((n, i) => this.playTone(n, 0.22, 'triangle', 0.17, n * 1.03, i * 0.11));
     this.playTone(1046.5, 0.55, 'sine', 0.18, 1318.5, 0.85);
@@ -238,13 +267,6 @@ class SoundFX {
     this.playTone(523.25, 0.11, 'triangle', 0.16, null, 0);
     this.playTone(659.25, 0.11, 'triangle', 0.16, null, 0.09);
     this.playTone(783.99, 0.24, 'triangle', 0.18, null, 0.18);
-  }
-  playLadderUp() {
-    [523.25, 587.33, 659.25, 783.99, 880, 1046.5].forEach((n, i) => this.playTone(n, 0.18, 'triangle', 0.16, n * 1.04, i * 0.08));
-  }
-  playSnakeDown() {
-    this.playTone(980, 0.85, 'sine', 0.18, 175, 0);
-    this.playTone(200, 0.22, 'triangle', 0.18, 440, 0.82);
   }
   playWin() {
     [[523.25,0],[659.25,0.13],[783.99,0.26],[1046.5,0.40],[783.99,0.58],[1046.5,0.74]]
@@ -268,14 +290,15 @@ let mysteryBoxGroup = new THREE.Group();
 
 let diceMeshes = [], diceLandingRings = [], shakerGroup, shakerLid, isShakingDice = false, trophyGroup;
 let floatingObjects = [], snowParticles = null, dragonsList = [], fireParticles = [];
-let mysteryBoxes = [];
+let mysteryBoxes = [], effectRings = [], screenShake = 0;
 let snakeCurves = {}, ladderPaths = {}, particles = [], confettiPieces = [];
 
 let currentThemeId = 'balap';
 let setupPlayerCount = 5;
-let setupPlayersConfig = CHARACTERS.slice(20, 25).map((c, idx) => ({
+// Default langsung 5 Avengers biar langsung bisa dicoba!
+let setupPlayersConfig = CHARACTERS.slice(25, 30).map((c, idx) => ({
   name: c.defaultName,
-  charIndex: 20 + idx
+  charIndex: 25 + idx
 }));
 
 let players = [], currentPlayerIdx = 0, isAnimating = false, isGameOver = false;
