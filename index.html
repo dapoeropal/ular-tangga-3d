@@ -86,12 +86,11 @@
       box-shadow: 0 2px 0 rgba(15, 23, 42, 0.16);
     }
 
-    /* Animasi Banner Aksi */
+    /* Animasi Banner Aksi meluncur halus di atas layar */
     @keyframes popBanner {
-      0% { transform: translate(-50%, -50%) scale(0.3) rotate(-6deg); opacity: 0; }
-      55% { transform: translate(-50%, -50%) scale(1.1) rotate(2deg); opacity: 1; }
-      78% { transform: translate(-50%, -50%) scale(0.96) rotate(-1deg); opacity: 1; }
-      100% { transform: translate(-50%, -50%) scale(1) rotate(0deg); opacity: 1; }
+      0% { transform: translate(-50%, -18px) scale(0.85); opacity: 0; }
+      65% { transform: translate(-50%, 3px) scale(1.03); opacity: 1; }
+      100% { transform: translate(-50%, 0) scale(1); opacity: 1; }
     }
 
     .banner-pop {
@@ -121,32 +120,55 @@
       }
     }
 
-    /* Tata letak ringkas saat HP dalam mode Landscape (layar pendek) */
-    @media (max-height: 520px) and (orientation: landscape) {
+    /* Tata letak super lega & ringkas khusus HP (Potret maupun Landscape) */
+    @media (max-width: 920px), (max-height: 560px) {
       #game-hud {
-        padding: 0.45rem 0.75rem;
+        padding: 0.4rem 0.55rem !important;
       }
       #hud-turn-card {
-        padding: 0.35rem 0.65rem;
-        gap: 0.5rem;
+        padding: 0.3rem 0.55rem !important;
+        gap: 0.45rem !important;
+        border-width: 3px !important;
+        border-radius: 1.15rem !important;
+        max-width: 46vw !important;
       }
       #hud-turn-avatar {
-        width: 2.3rem !important;
-        height: 2.3rem !important;
-        font-size: 1.35rem !important;
+        width: 2.1rem !important;
+        height: 2.1rem !important;
+        font-size: 1.25rem !important;
+        border-width: 2px !important;
       }
       #hud-turn-name {
-        font-size: 0.95rem !important;
+        font-size: 0.9rem !important;
+        line-height: 1.1 !important;
+      }
+      #hud-turn-status {
+        font-size: 0.68rem !important;
+      }
+      /* Perkecil tombol kanan atas biar tidak makan layar */
+      #game-hud .btn-juicy:not(#btn-roll) {
+        height: 2.15rem !important;
+        min-width: 2.15rem !important;
+        padding-left: 0.5rem !important;
+        padding-right: 0.5rem !important;
+        font-size: 0.72rem !important;
+        border-radius: 0.85rem !important;
       }
       #hud-players-list {
-        max-height: 46vh;
+        max-height: 42vh;
         overflow-y: auto;
-        padding: 0.35rem;
-        gap: 0.25rem;
+        padding: 0.35rem !important;
+        gap: 0.25rem !important;
+        border-width: 3px !important;
+        border-radius: 1.1rem !important;
       }
       #btn-roll {
-        padding: 0.55rem 1.35rem !important;
-        font-size: 1rem !important;
+        padding: 0.5rem 1.2rem !important;
+        font-size: 0.95rem !important;
+        border-width: 3px !important;
+      }
+      #btn-roll span:first-child {
+        font-size: 1.2rem !important;
       }
       #setup-modal > div {
         max-height: 96vh;
@@ -162,10 +184,10 @@
   <!-- Container 3D Canvas -->
   <div id="canvas-container"></div>
 
-  <!-- Banner Aksi Lucu (Naik Tangga / Turun Ular / Bonus 6) -->
-  <div id="action-banner" class="hidden fixed top-1/3 left-1/2 z-30 pointer-events-none px-6 py-4 rounded-3xl border-4 border-white shadow-2xl text-center max-w-[90vw]">
-    <div id="action-banner-text" class="font-display text-2xl sm:text-4xl font-bold text-white drop-shadow-md tracking-wide"></div>
-    <div id="action-banner-sub" class="text-sm sm:text-base font-extrabold text-white/95 mt-1"></div>
+  <!-- Banner Aksi Ramping di Atas (Tidak Menutupi Arena) -->
+  <div id="action-banner" class="hidden fixed top-14 sm:top-16 left-1/2 z-30 pointer-events-none px-4 py-1.5 sm:px-5 sm:py-2 rounded-full border-2 border-white shadow-xl text-center max-w-[88vw]">
+    <div id="action-banner-text" class="font-display text-sm sm:text-lg font-bold text-white drop-shadow-sm leading-tight"></div>
+    <div id="action-banner-sub" class="text-[11px] sm:text-xs font-extrabold text-white/95 leading-tight"></div>
   </div>
 
   <!-- Toast Notifikasi Ringan Cerah -->
@@ -231,9 +253,14 @@
 
     <!-- Baris Bawah: Daftar Pemain & Tombol Lempar Dadu -->
     <div class="flex items-end justify-between gap-2 mt-auto">
-      <!-- Daftar Posisi Pemain -->
-      <div id="hud-players-list" class="pointer-events-auto bg-white/95 backdrop-blur-md rounded-3xl border-4 border-sky-300 shadow-xl p-2 sm:p-2.5 flex flex-col gap-1.5 max-w-[170px] sm:max-w-[230px]">
-        <!-- Diisi dinamis -->
+      <!-- Daftar Posisi Pemain (Bisa Buka-Tutup biar lega di HP) -->
+      <div class="pointer-events-auto flex flex-col items-start gap-1.5">
+        <div id="hud-players-list" class="bg-white/92 backdrop-blur-md rounded-3xl border-4 border-sky-300 shadow-xl p-2 sm:p-2.5 flex flex-col gap-1.5 max-w-[165px] sm:max-w-[220px]">
+          <!-- Diisi dinamis -->
+        </div>
+        <button id="btn-toggle-players" type="button" class="btn-juicy bg-white/95 text-indigo-900 border-2 border-sky-300 px-3 h-9 rounded-2xl font-extrabold text-xs flex items-center gap-1.5 shadow-md">
+          <span>👥</span><span id="toggle-players-label">Sembunyikan</span>
+        </button>
       </div>
 
       <!-- Tombol Lempar Dadu -->
@@ -1716,9 +1743,10 @@
       diceMeshes = [];
       if (shakerGroup) scene.remove(shakerGroup);
 
-      // Wadah / cangkir kocok 3D di depan papan
+      // Wadah / cangkir kocok 3D di samping kanan luar papan (bebas halangan!)
       shakerGroup = new THREE.Group();
-      shakerGroup.position.set(0, 0.3, 9.6);
+      shakerGroup.position.set(10.3, 0.15, 4.8);
+      shakerGroup.scale.setScalar(0.68);
 
       const cupMat = new THREE.MeshStandardMaterial({
         color: 0xf97316,
@@ -1773,8 +1801,8 @@
           map: createDiceFaceTexture(n),
           roughness: 0.25
         }));
-        const mesh = new THREE.Mesh(new THREE.BoxGeometry(0.88, 0.88, 0.88), materials);
-        mesh.position.set(ox, 0.75, 9.6);
+        const mesh = new THREE.Mesh(new THREE.BoxGeometry(0.82, 0.82, 0.82), materials);
+        mesh.position.set(10.3 + ox * 0.65, 0.65, 4.8);
         mesh.rotation.set(idx * 0.4, idx * 0.6, 0);
         mesh.castShadow = true;
         scene.add(mesh);
@@ -2709,11 +2737,11 @@
 
     function showActionBanner(title, sub, gradientClass) {
       const banner = document.getElementById('action-banner');
-      banner.className = `fixed top-1/3 left-1/2 z-30 pointer-events-none px-6 py-4 rounded-3xl border-4 border-white shadow-2xl text-center max-w-[90vw] banner-pop bg-gradient-to-r ${gradientClass}`;
+      banner.className = `fixed top-14 sm:top-16 left-1/2 z-30 pointer-events-none px-4 py-1.5 sm:px-5 sm:py-2 rounded-full border-2 border-white shadow-xl text-center max-w-[88vw] banner-pop bg-gradient-to-r ${gradientClass}`;
       document.getElementById('action-banner-text').textContent = title;
       document.getElementById('action-banner-sub').textContent = sub;
       clearTimeout(banner._timer);
-      banner._timer = setTimeout(() => banner.classList.add('hidden'), 2200);
+      banner._timer = setTimeout(() => banner.classList.add('hidden'), 2400);
     }
 
     function focusCameraOn(targetVec, offset = new THREE.Vector3(0, 7.5, 8.5)) {
@@ -2933,7 +2961,7 @@
           isShakingDice = true;
           if (shakerLid) shakerLid.visible = true;
 
-          const cupHome = new THREE.Vector3(0, 0.3, 9.6);
+          const cupHome = new THREE.Vector3(10.3, 0.15, 4.8);
           const startPositions = diceMeshes.map(d => d.position.clone());
           const targetEulers = results.map(val => getDiceRotationForValue(val));
 
@@ -3001,10 +3029,10 @@
                 focusCameraOn(new THREE.Vector3(0, 0.5, 0), new THREE.Vector3(0, 11.5, 12.0));
               }
 
-              // Cangkir miring ke arah papan lalu kembali tegak
+              // Cangkir miring ke kiri (arah tengah papan) lalu kembali tegak
               const tilt = Math.sin(Math.min(1, p * 1.4) * Math.PI);
-              shakerGroup.position.set(0, cupHome.y + tilt * 0.9, cupHome.z - tilt * 1.1);
-              shakerGroup.rotation.set(-tilt * 1.15, 0, 0);
+              shakerGroup.position.set(cupHome.x - tilt * 1.2, cupHome.y + tilt * 0.9, cupHome.z - tilt * 0.4);
+              shakerGroup.rotation.set(0, 0, tilt * 1.15);
               if (shakerLid) shakerLid.visible = false;
 
               // Kurva 2x pantulan (lemparan tinggi -> mantul kecil)
@@ -3016,7 +3044,7 @@
               }
 
               diceMeshes.forEach((d, idx) => {
-                const startOut = new THREE.Vector3(idx === 0 ? -0.35 : 0.35, 2.2, 8.8);
+                const startOut = new THREE.Vector3(cupHome.x - 1.1, 2.0, cupHome.z + (idx === 0 ? -0.3 : 0.3));
                 d.position.lerpVectors(startOut, landingPositions[idx], ease);
                 d.position.y = THREE.MathUtils.lerp(2.2, landingPositions[idx].y, ease) + bounceY;
 
@@ -3091,17 +3119,17 @@
         const isFirst = stepIdx === 0;
         const isLast = stepIdx === totalSteps - 1;
 
-        // Pilih suara & durasi sesuai jenis karakter
-        let actualDuration = duration;
+        // Pilih suara & durasi santai biar anak-anak puas menikmati animasinya
+        let actualDuration = 410; // Hewan Chibi lompat santai
         if (isCar) {
           if (isFirst || stepIdx % 2 === 0) sfx.playCarNos();
-          actualDuration = 165; // Laju ngebut nyambung & halus
+          actualDuration = 320; // Mobil melaju mulus & jelas terlihat NOS-nya
         } else if (isDragon) {
           if (isFirst || stepIdx % 2 === 0) sfx.playDragonFly();
-          actualDuration = 230;
+          actualDuration = 400; // Naga terbang santai gagah
         } else if (isGugu) {
           if (isFirst || stepIdx % 2 === 0) sfx.playSnowSlide();
-          actualDuration = 210;
+          actualDuration = 360; // GuGu Gaga seluncur salju mulus
           if (player.mesh.userData.snowboard) player.mesh.userData.snowboard.visible = true;
         } else {
           sfx.playHop();
@@ -3232,7 +3260,7 @@
         const path = ladderPaths[ladder.start];
         const startPos = path ? path.startVec.clone() : player.mesh.position.clone();
         const endPos = getPlayerSlotPosition(ladder.end, currentPlayerIdx);
-        const duration = 1250;
+        const duration = 2150; // Naik tangga santai & meriah
         let startTime = null;
         let lastBurst = 0;
 
@@ -3284,7 +3312,7 @@
         const curve = snakeCurves[snake.start];
         const startPos = player.mesh.position.clone();
         const endPos = getPlayerSlotPosition(snake.end, currentPlayerIdx);
-        const duration = 1400;
+        const duration = 2350; // Meluncur di ular lebih seru & jelas terlihat
         let startTime = null;
         const dizzyRing = player.mesh.userData.dizzyRing;
         if (dizzyRing) dizzyRing.visible = true;
@@ -3356,12 +3384,12 @@
         pill.classList.remove('hidden');
         updateHUD(`Melangkah ${roll} kotak...`);
 
-        // Jeda 750ms biar semua pemain puas lihat hasil dadu di tengah papan
-        await sleep(750);
+        // Jeda 1.3 detik biar anak-anak sempat menghitung dadu di tengah papan
+        await sleep(1300);
 
-        // Geser rapi dadu kembali ke depan cangkir biar tidak menghalangi pion di tengah
+        // Geser rapi dadu kembali ke dalam cangkir di samping kanan
         diceMeshes.forEach((d, idx) => {
-          d.position.set(idx === 0 ? -0.52 : 0.52, 0.75, 9.6);
+          d.position.set(10.3 + (idx === 0 ? -0.28 : 0.28), 0.65, 4.8);
         });
 
         const oldTile = player.tile;
@@ -3392,7 +3420,7 @@
 
         if (LADDER_MAP[player.tile]) {
           const ladder = LADDER_MAP[player.tile];
-          await sleep(200);
+          await sleep(650); // Jeda sejenak biar anak-anak lihat pionnya mendarat di tangga
           const prev = player.tile;
           player.tile = ladder.end;
           await animateLadderClimb(player, ladder);
@@ -3400,7 +3428,7 @@
           rearrangeTileOccupants(player.tile);
         } else if (SNAKE_MAP[player.tile]) {
           const snake = SNAKE_MAP[player.tile];
-          await sleep(200);
+          await sleep(650); // Jeda sejenak biar anak-anak lihat pionnya mendarat di kepala ular
           const prev = player.tile;
           player.tile = snake.end;
           await animateSnakeSlide(player, snake);
@@ -3432,6 +3460,7 @@
           );
           updateHUD('Bonus dadu kembar! Lempar lagi!');
         } else {
+          await sleep(850); // Jeda santai sebelum kamera bergeser ke pemain berikutnya
           currentPlayerIdx = (currentPlayerIdx + 1) % players.length;
           updateHUD('Tekan Lempar Dadu!');
           if (autoCamera) {
@@ -3591,8 +3620,8 @@
       });
 
       if (isCameraLerping) {
-        camera.position.lerp(cameraTargetPos, 0.06);
-        controls.target.lerp(controlsTargetPos, 0.08);
+        camera.position.lerp(cameraTargetPos, 0.038);
+        controls.target.lerp(controlsTargetPos, 0.052);
         if (camera.position.distanceTo(cameraTargetPos) < 0.15) isCameraLerping = false;
       }
 
@@ -3630,7 +3659,29 @@
     }
 
     function bindUIEvents() {
-      document.getElementById('btn-start-game').onclick = startGame;
+      document.getElementById('btn-start-game').onclick = () => {
+        startGame();
+        // Di layar HP otomatis sembunyikan daftar skor biar arena & karakter lega!
+        const isSmallScreen = window.innerWidth <= 920 || window.innerHeight <= 560;
+        const listEl = document.getElementById('hud-players-list');
+        const lblEl = document.getElementById('toggle-players-label');
+        if (isSmallScreen) {
+          listEl.classList.add('hidden');
+          lblEl.textContent = 'Skor';
+        } else {
+          listEl.classList.remove('hidden');
+          lblEl.textContent = 'Sembunyikan';
+        }
+      };
+
+      document.getElementById('btn-toggle-players').onclick = () => {
+        sfx.playClick();
+        const listEl = document.getElementById('hud-players-list');
+        const lblEl = document.getElementById('toggle-players-label');
+        const isHidden = listEl.classList.toggle('hidden');
+        lblEl.textContent = isHidden ? 'Skor' : 'Sembunyikan';
+      };
+
       document.getElementById('btn-roll').onclick = handleRollDice;
 
       document.getElementById('btn-preset-cars').onclick = () => {
@@ -3691,7 +3742,7 @@
 
         // Kembalikan posisi dadu ke dalam cangkir
         diceMeshes.forEach((d, idx) => {
-          d.position.set(idx === 0 ? -0.46 : 0.46, 0.75, 9.6);
+          d.position.set(10.3 + (idx === 0 ? -0.28 : 0.28), 0.65, 4.8);
           d.scale.setScalar(1);
         });
 
