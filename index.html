@@ -1,4 +1,3 @@
-```html
 <!DOCTYPE html>
 <html lang="id">
 <head>
@@ -63,6 +62,7 @@
       width: 100%;
       height: 100%;
       outline: none;
+      filter: saturate(1.25) contrast(1.07); /* Warna langsung segar & pekat! */
     }
 
     /* Tombol 3D glossy ceria ala mainan */
@@ -223,8 +223,8 @@
         <button id="btn-resetcam" title="Reset Sudut Kamera" class="btn-juicy bg-gradient-to-b from-sky-400 to-blue-500 text-white px-2.5 sm:px-3.5 h-10 sm:h-11 rounded-2xl border-2 border-white flex items-center gap-1 font-extrabold text-xs sm:text-sm">
           <span>🧭</span><span class="hidden sm:inline">Reset</span>
         </button>
-        <button id="btn-restart" title="Pengaturan / Mulai Ulang" class="btn-juicy bg-gradient-to-b from-rose-400 to-pink-500 text-white w-10 h-10 sm:w-11 sm:h-11 rounded-2xl border-2 border-white flex items-center justify-center text-lg sm:text-xl">
-          ⚙️
+        <button id="btn-restart" title="Kembali ke Home / Ulang dari Awal" class="btn-juicy bg-gradient-to-b from-rose-400 to-pink-500 text-white px-2.5 sm:px-3.5 h-10 sm:h-11 rounded-2xl border-2 border-white flex items-center gap-1 font-extrabold text-xs sm:text-sm">
+          <span>🏠</span><span>Home</span>
         </button>
       </div>
     </div>
@@ -259,7 +259,7 @@
     <div class="bg-gradient-to-b from-amber-50 via-white to-sky-50 w-full max-w-2xl max-h-[95vh] rounded-[2rem] border-4 border-amber-300 shadow-2xl flex flex-col overflow-hidden">
       <!-- Header Modal Pelangi Cerah -->
       <div class="bg-gradient-to-r from-red-500 via-amber-400 to-sky-500 px-5 py-4 text-center text-white relative">
-        <h1 class="font-display text-2xl sm:text-4xl font-bold drop-shadow-md tracking-wide">🏎️🎲 Ular Tangga 3D 🪜✨</h1>
+        <h1 class="font-display text-2xl sm:text-4xl font-bold drop-shadow-md tracking-wide">🏎️ Ular Tangga 3D</h1>
         <p class="text-xs sm:text-sm font-extrabold text-white/95 mt-0.5 drop-shadow-sm">Pilih Arena Balap atau tema dunia seru, tulis namamu, dan main 2–5 orang!</p>
       </div>
 
@@ -268,7 +268,7 @@
         <!-- 1. Pilih Tema Dunia (5 Tema) -->
         <div>
           <label class="block text-sm font-black text-indigo-900 mb-2">🌍 Pilih Tema Dunia 3D:</label>
-          <div id="theme-selector" class="grid grid-cols-2 sm:grid-cols-5 gap-2">
+          <div id="theme-selector" class="grid grid-cols-2 sm:grid-cols-3 gap-2">
             <!-- Diisi dinamis -->
           </div>
         </div>
@@ -285,12 +285,18 @@
         <div>
           <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
             <label class="text-sm font-black text-indigo-900">✏️ Tulis Nama & Pilih Karakter:</label>
-            <div class="flex items-center gap-1.5">
+            <div class="flex flex-wrap items-center gap-1.5">
               <button id="btn-preset-cars" type="button" class="btn-juicy bg-gradient-to-r from-red-500 to-orange-500 text-white text-[11px] font-black px-2.5 py-1 rounded-full border-2 border-white">
                 🏎️ Mobil Balap
               </button>
               <button id="btn-preset-animals" type="button" class="btn-juicy bg-gradient-to-r from-emerald-400 to-teal-500 text-white text-[11px] font-black px-2.5 py-1 rounded-full border-2 border-white">
                 🐾 Hewan Chibi
+              </button>
+              <button id="btn-preset-dragons" type="button" class="btn-juicy bg-gradient-to-r from-rose-600 via-orange-500 to-amber-500 text-white text-[11px] font-black px-2.5 py-1 rounded-full border-2 border-white">
+                🐉 Naga 3D
+              </button>
+              <button id="btn-preset-gugu" type="button" class="btn-juicy bg-gradient-to-r from-slate-800 via-pink-500 to-sky-400 text-white text-[11px] font-black px-2.5 py-1 rounded-full border-2 border-white">
+                🐧 GuGu Gaga
               </button>
             </div>
           </div>
@@ -325,7 +331,7 @@
           🔄 Main Lagi
         </button>
         <button id="btn-open-setup" class="btn-juicy flex-1 bg-gradient-to-r from-sky-400 to-indigo-500 text-white font-display font-bold text-lg py-3 rounded-2xl border-4 border-white">
-          ⚙️ Pengaturan
+          🏠 Home
         </button>
       </div>
     </div>
@@ -363,7 +369,7 @@
     const CHARACTERS = [
       // 5 Karakter Mobil 3D Lucu ala Pixar Cars (Default 5 Pemain)
       { id: 'kilat', isCar: true, defaultName: 'Kilat', label: 'Mobil Balap Merah', emoji: '🏎️', color: '#ef4444', hex: 0xef4444, bg: 'bg-red-200', cardClass: 'bg-red-50 border-red-300', turnBorder: 'border-red-400' },
-      { id: 'trukto', isCar: true, defaultName: 'Trukto', label: 'Truk Derek Ceria', emoji: '🛻', color: '#b45309', hex: 0xb45309, bg: 'bg-amber-200', cardClass: 'bg-amber-50 border-amber-300', turnBorder: 'border-amber-500' },
+      { id: 'trukto', isCar: true, defaultName: 'Trukto', label: 'Truk Derek Ceria', emoji: '🚚', color: '#b45309', hex: 0xb45309, bg: 'bg-amber-200', cardClass: 'bg-amber-50 border-amber-300', turnBorder: 'border-amber-500' },
       { id: 'biru', isCar: true, defaultName: 'Biru', label: 'Mobil Sport Biru', emoji: '🚙', color: '#0ea5e9', hex: 0x0ea5e9, bg: 'bg-sky-200', cardClass: 'bg-sky-50 border-sky-300', turnBorder: 'border-sky-400' },
       { id: 'kuning', isCar: true, defaultName: 'Kuning', label: 'Mobil Turbo Kuning', emoji: '🚕', color: '#eab308', hex: 0xeab308, bg: 'bg-yellow-200', cardClass: 'bg-yellow-50 border-yellow-300', turnBorder: 'border-yellow-400' },
       { id: 'siren', isCar: true, defaultName: 'Siren', label: 'Mobil Polisi Lucu', emoji: '🚓', color: '#1e293b', hex: 0x1e293b, bg: 'bg-slate-200', cardClass: 'bg-slate-100 border-slate-400', turnBorder: 'border-blue-500' },
@@ -372,7 +378,19 @@
       { id: 'bobi', isCar: false, defaultName: 'Bobi', label: 'Beruang Madu', emoji: '🐻', color: '#d97706', hex: 0xd97706, bg: 'bg-amber-200', cardClass: 'bg-amber-50 border-amber-300', turnBorder: 'border-amber-400' },
       { id: 'lulu', isCar: false, defaultName: 'Lulu', label: 'Kelinci Pink', emoji: '🐰', color: '#f472b6', hex: 0xf472b6, bg: 'bg-pink-200', cardClass: 'bg-pink-50 border-pink-300', turnBorder: 'border-pink-400' },
       { id: 'dodo', isCar: false, defaultName: 'Dodo', label: 'Dino Hijau', emoji: '🦖', color: '#22c55e', hex: 0x22c55e, bg: 'bg-emerald-200', cardClass: 'bg-emerald-50 border-emerald-300', turnBorder: 'border-emerald-400' },
-      { id: 'pipo', isCar: false, defaultName: 'Pipo', label: 'Penguin Biru', emoji: '🐧', color: '#0ea5e9', hex: 0x0ea5e9, bg: 'bg-sky-200', cardClass: 'bg-sky-50 border-sky-300', turnBorder: 'border-sky-400' }
+      { id: 'pipo', isCar: false, defaultName: 'Pipo', label: 'Penguin Biru', emoji: '🐧', color: '#0ea5e9', hex: 0x0ea5e9, bg: 'bg-sky-200', cardClass: 'bg-sky-50 border-sky-300', turnBorder: 'border-sky-400' },
+      // 5 Karakter Naga 3D Keren & Lucu
+      { id: 'drako', isCar: false, isDragon: true, defaultName: 'Drako', label: 'Naga Api Merah', emoji: '🐉', color: '#dc2626', hex: 0xdc2626, wingHex: 0xf97316, bg: 'bg-red-200', cardClass: 'bg-red-50 border-red-300', turnBorder: 'border-red-500' },
+      { id: 'zephyr', isCar: false, isDragon: true, defaultName: 'Zephyr', label: 'Naga Es Biru', emoji: '🐲', color: '#0284c7', hex: 0x0284c7, wingHex: 0x38bdf8, bg: 'bg-sky-200', cardClass: 'bg-sky-50 border-sky-300', turnBorder: 'border-sky-500' },
+      { id: 'jade', isCar: false, isDragon: true, defaultName: 'Jade', label: 'Naga Rimba Hijau', emoji: '🐉', color: '#16a34a', hex: 0x16a34a, wingHex: 0x84cc16, bg: 'bg-emerald-200', cardClass: 'bg-emerald-50 border-emerald-300', turnBorder: 'border-emerald-500' },
+      { id: 'solaris', isCar: false, isDragon: true, defaultName: 'Solaris', label: 'Naga Petir Emas', emoji: '🐲', color: '#eab308', hex: 0xeab308, wingHex: 0xfde047, bg: 'bg-yellow-200', cardClass: 'bg-yellow-50 border-yellow-300', turnBorder: 'border-yellow-500' },
+      { id: 'nox', isCar: false, isDragon: true, defaultName: 'Nox', label: 'Naga Kristal Ungu', emoji: '🐉', color: '#7e22ce', hex: 0x7e22ce, wingHex: 0xc084fc, bg: 'bg-purple-200', cardClass: 'bg-purple-50 border-purple-300', turnBorder: 'border-purple-500' },
+      // 5 Karakter GuGu Gaga Pinguin 3D dengan 5 Outfit Berbeda
+      { id: 'gugu_klasik', isCar: false, isGugu: true, outfit: 'classic', defaultName: 'GuGu', label: 'GuGu Pinguin Klasik', emoji: '🐧', color: '#334155', hex: 0x27272a, bellyHex: 0xf8fafc, accentHex: 0xcbd5e1, bg: 'bg-slate-200', cardClass: 'bg-slate-100 border-slate-400', turnBorder: 'border-slate-700' },
+      { id: 'gugu_pink', isCar: false, isGugu: true, outfit: 'pink', defaultName: 'GuGu Pink', label: 'GuGu Stroberi', emoji: '🎀', color: '#ec4899', hex: 0xf472b6, bellyHex: 0xfff1f2, accentHex: 0xe11d48, bg: 'bg-pink-200', cardClass: 'bg-pink-50 border-pink-300', turnBorder: 'border-pink-500' },
+      { id: 'gugu_mint', isCar: false, isGugu: true, outfit: 'mint', defaultName: 'GuGu Mint', label: 'GuGu Pinguin Mint', emoji: '🍀', color: '#10b981', hex: 0x14b8a6, bellyHex: 0xf0fdfa, accentHex: 0xfacc15, bg: 'bg-teal-200', cardClass: 'bg-teal-50 border-teal-300', turnBorder: 'border-teal-500' },
+      { id: 'gugu_royal', isCar: false, isGugu: true, outfit: 'royal', defaultName: 'GuGu Raja', label: 'GuGu Pinguin Royal', emoji: '👑', color: '#2563eb', hex: 0x2563eb, bellyHex: 0xeff6ff, accentHex: 0xfacc15, bg: 'bg-blue-200', cardClass: 'bg-blue-50 border-blue-300', turnBorder: 'border-blue-500' },
+      { id: 'gugu_ungu', isCar: false, isGugu: true, outfit: 'purple', defaultName: 'GuGu Bintang', label: 'GuGu Pinguin Ungu', emoji: '⭐', color: '#9333ea', hex: 0x7e22ce, bellyHex: 0xfaf5ff, accentHex: 0xfde047, bg: 'bg-purple-200', cardClass: 'bg-purple-50 border-purple-300', turnBorder: 'border-purple-500' }
     ];
 
     const DEFAULT_NAMES_SET = new Set(CHARACTERS.map(c => c.defaultName));
@@ -492,10 +510,33 @@
         ambientGround: 0x6366f1,
         dirColor: 0xf5f3ff,
         dirIntensity: 0.85
+      },
+      naga: {
+        id: 'naga',
+        name: 'Kerajaan Naga',
+        icon: '🐉',
+        cardBg: 'from-red-600 via-orange-600 to-amber-500 text-white',
+        skyHex: 0x2b0a0a,
+        fogHex: 0x450a0a,
+        islandHex: 0x292524,
+        dirtHex: 0x1c1917,
+        frameHex: 0xea580c,
+        tilePalette: ['#44403c', '#57534e', '#7c2d12', '#292524'],
+        tileText: '#fef08a',
+        ladderRail: 0xf59e0b,
+        ladderRung: 0xfef08a,
+        snakePalettes: [
+          ['#ef4444', '#facc15'], ['#f97316', '#1c1917'], ['#dc2626', '#fb923c'],
+          ['#a855f7', '#facc15'], ['#22c55e', '#14532d'], ['#eab308', '#991b1b'], ['#fb7185', '#fef08a']
+        ],
+        ambientColor: 0xffedd5,
+        ambientGround: 0xea580c,
+        dirColor: 0xffedd5,
+        dirIntensity: 0.88
       }
     };
 
-    const THEME_ORDER = ['balap', 'taman', 'permen', 'salju', 'angkasa'];
+    const THEME_ORDER = ['balap', 'naga', 'taman', 'permen', 'salju', 'angkasa'];
 
     // 7 Tangga 3D
     const LADDERS = [
@@ -573,13 +614,35 @@
       }
 
       playDiceRoll() {
-        for (let i = 0; i < 6; i++) {
-          this.playTone(230 + Math.random() * 250, 0.05, 'square', 0.055, 160, i * 0.06);
+        // Suara kocokan santai berirama di dalam cangkir
+        for (let i = 0; i < 7; i++) {
+          this.playTone(210 + Math.random() * 190, 0.06, 'triangle', 0.08, 140, 0.35 + i * 0.14);
         }
+        // Suara 2x pantulan saat dadu mendarat di tengah papan
+        this.playTone(320, 0.09, 'sine', 0.16, 150, 1.78);
+        this.playTone(420, 0.07, 'sine', 0.12, 220, 2.02);
       }
 
       playHop() {
         this.playTone(340, 0.13, 'sine', 0.14, 640);
+      }
+
+      playCarNos() {
+        // Suara ngegas turbo + desis NOS
+        this.playTone(130, 0.22, 'sawtooth', 0.08, 340);
+        this.playTone(620, 0.16, 'triangle', 0.06, 980, 0.03);
+      }
+
+      playDragonFly() {
+        // Suara kepakan sayap angin
+        this.playTone(180, 0.20, 'sine', 0.13, 390);
+        this.playTone(280, 0.15, 'triangle', 0.08, 150, 0.08);
+      }
+
+      playSnowSlide() {
+        // Suara meluncur halus di atas salju
+        this.playTone(760, 0.20, 'sine', 0.07, 460);
+        this.playTone(980, 0.14, 'triangle', 0.05, 620, 0.04);
       }
 
       playBonusSix() {
@@ -626,10 +689,15 @@
     let laddersGroup = new THREE.Group();
     let snakesGroup = new THREE.Group();
 
-    let diceMesh;
+    let diceMeshes = [];
+    let shakerGroup;
+    let shakerLid;
+    let isShakingDice = false;
     let trophyGroup;
     let floatingObjects = [];
     let snowParticles = null;
+    let dragonsList = [];
+    let fireParticles = [];
     let snakeCurves = {};
     let ladderPaths = {};
     let particles = [];
@@ -701,8 +769,8 @@
       renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
       renderer.shadowMap.enabled = true;
       renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-      renderer.toneMapping = THREE.ACESFilmicToneMapping;
-      renderer.toneMappingExposure = 0.94;
+      renderer.toneMapping = THREE.NoToneMapping; // Biar warna kartun tidak luntur jadi pucat
+      renderer.toneMappingExposure = 1.0;
       container.appendChild(renderer.domElement);
 
       controls = new THREE.OrbitControls(camera, renderer.domElement);
@@ -714,15 +782,15 @@
       controls.target.set(0, 0, 0);
       controls.addEventListener('start', () => { isCameraLerping = false; });
 
-      // Pencahayaan seimbang (cerah segar tanpa silau)
-      ambientLight = new THREE.AmbientLight(0xffffff, 0.22);
+      // Pencahayaan kontras biar warna pekat & bayangan tegas
+      ambientLight = new THREE.AmbientLight(0xffffff, 0.18);
       scene.add(ambientLight);
 
-      hemiLight = new THREE.HemisphereLight(0xffffff, 0x86efac, 0.55);
+      hemiLight = new THREE.HemisphereLight(0xffffff, 0x86efac, 0.42);
       hemiLight.position.set(0, 25, 0);
       scene.add(hemiLight);
 
-      dirLight = new THREE.DirectionalLight(0xfffbeb, 0.78);
+      dirLight = new THREE.DirectionalLight(0xfffbeb, 0.82);
       dirLight.position.set(12, 22, 14);
       dirLight.castShadow = true;
       dirLight.shadow.mapSize.width = 2048;
@@ -737,7 +805,7 @@
       dirLight.shadow.bias = -0.0005;
       scene.add(dirLight);
 
-      const fillLight = new THREE.DirectionalLight(0xe0f2fe, 0.18);
+      const fillLight = new THREE.DirectionalLight(0xbae6fd, 0.42);
       fillLight.position.set(-12, 14, -10);
       scene.add(fillLight);
 
@@ -759,8 +827,9 @@
       const theme = THEMES[themeId];
 
       scene.background = new THREE.Color(theme.skyHex);
-      scene.fog = new THREE.Fog(theme.fogHex, 34, 82);
-      ambientLight.intensity = themeId === 'angkasa' ? 0.34 : 0.22;
+      scene.fog = new THREE.Fog(theme.fogHex, 48, 105);
+      ambientLight.intensity = (themeId === 'angkasa' || themeId === 'naga') ? 0.28 : 0.18;
+      hemiLight.intensity = (themeId === 'angkasa' || themeId === 'naga') ? 0.48 : 0.42;
       hemiLight.color.setHex(theme.ambientColor);
       hemiLight.groundColor.setHex(theme.ambientGround);
       dirLight.color.setHex(theme.dirColor);
@@ -808,6 +877,7 @@
     function buildEnvironment(theme) {
       clearGroup(worldGroup);
       floatingObjects = [];
+      dragonsList = [];
       snowParticles = null;
 
       // Pulau dasar
@@ -1097,6 +1167,102 @@
           planet.userData = { floatOffset: idx * 1.4, baseY: planet.position.y, spin: 0.5 };
           worldGroup.add(planet);
           floatingObjects.push(planet);
+        });
+      } else if (theme.id === 'naga') {
+        // Sungai Lava Menyala mengelilingi papan
+        const lavaRing = new THREE.Mesh(
+          new THREE.RingGeometry(10.8, 13.8, 48),
+          new THREE.MeshBasicMaterial({ color: 0xf97316, side: THREE.DoubleSide })
+        );
+        lavaRing.rotation.x = -Math.PI / 2;
+        lavaRing.position.y = -0.02;
+        worldGroup.add(lavaRing);
+
+        const lavaCore = new THREE.Mesh(
+          new THREE.RingGeometry(11.6, 12.9, 48),
+          new THREE.MeshBasicMaterial({ color: 0xfacc15, side: THREE.DoubleSide })
+        );
+        lavaCore.rotation.x = -Math.PI / 2;
+        lavaCore.position.y = -0.01;
+        worldGroup.add(lavaCore);
+
+        // 4 Naga 3D Keren di sudut arena yang siap menyemburkan api!
+        const dragonColors = [0xdc2626, 0xea580c, 0x9333ea, 0x16a34a];
+        const dragonSpots = [
+          [-10.6, -10.2], [10.6, -10.2], [-10.6, 9.6], [10.6, 9.6]
+        ];
+
+        dragonSpots.forEach(([dx, dz], idx) => {
+          const dGroup = new THREE.Group();
+          const scaleMat = new THREE.MeshStandardMaterial({ color: dragonColors[idx], roughness: 0.35 });
+          const bellyMat = new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.4 });
+          const hornMat = new THREE.MeshStandardMaterial({ color: 0xfef3c7, roughness: 0.3 });
+          const rockMat = new THREE.MeshStandardMaterial({ color: 0x1c1917, roughness: 0.85 });
+
+          // Batu vulkanik tempat naga bertengger
+          const rock = new THREE.Mesh(new THREE.CylinderGeometry(1.1, 1.6, 1.3, 7), rockMat);
+          rock.position.y = 0.65;
+          rock.castShadow = true;
+          dGroup.add(rock);
+
+          // Badan & Perut Naga
+          const body = new THREE.Mesh(new THREE.SphereGeometry(0.75, 16, 16), scaleMat);
+          body.scale.set(0.95, 1.15, 1.1);
+          body.position.set(0, 1.85, 0);
+          body.castShadow = true;
+          const belly = new THREE.Mesh(new THREE.SphereGeometry(0.58, 14, 14), bellyMat);
+          belly.position.set(0, 1.8, 0.36);
+
+          // Leher & Kepala + Moncong
+          const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.42, 0.9, 12), scaleMat);
+          neck.position.set(0, 2.65, 0.25);
+          neck.rotation.x = 0.25;
+          const head = new THREE.Mesh(new THREE.BoxGeometry(0.66, 0.56, 0.82), scaleMat);
+          head.position.set(0, 3.15, 0.52);
+          head.castShadow = true;
+          const snout = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.32, 0.52), scaleMat);
+          snout.position.set(0, 3.04, 1.05);
+
+          // Tanduk & Mata Menyala
+          [-0.22, 0.22].forEach(hx => {
+            const horn = new THREE.Mesh(new THREE.ConeGeometry(0.09, 0.52, 8), hornMat);
+            horn.position.set(hx, 3.55, 0.28);
+            horn.rotation.x = -0.45;
+            horn.rotation.z = hx < 0 ? 0.25 : -0.25;
+            const eye = new THREE.Mesh(
+              new THREE.SphereGeometry(0.085, 10, 10),
+              new THREE.MeshBasicMaterial({ color: 0xfef08a })
+            );
+            eye.position.set(hx * 1.15, 3.24, 0.92);
+            dGroup.add(horn, eye);
+          });
+
+          // Sepasang Sayap yang bisa mengepak
+          const wingGeo = new THREE.BoxGeometry(1.5, 0.08, 0.85);
+          const wingL = new THREE.Mesh(wingGeo, scaleMat);
+          wingL.position.set(-1.1, 2.35, -0.15);
+          const wingR = new THREE.Mesh(wingGeo, scaleMat);
+          wingR.position.set(1.1, 2.35, -0.15);
+
+          // Titik mulut untuk arah semburan api
+          const mouthRef = new THREE.Object3D();
+          mouthRef.position.set(0, 3.0, 1.38);
+
+          dGroup.add(body, belly, neck, head, snout, wingL, wingR, mouthRef);
+          dGroup.position.set(dx, -0.05, dz);
+          dGroup.lookAt(0, 1.2, 0);
+
+          dGroup.userData = {
+            wingL,
+            wingR,
+            mouthRef,
+            fireTimer: idx * 1.2, // Giliran nyembur biar bergantian keren
+            isBreathing: false,
+            breathDuration: 0
+          };
+
+          worldGroup.add(dGroup);
+          dragonsList.push(dGroup);
         });
       }
     }
@@ -1546,15 +1712,74 @@
     }
 
     function buildDice() {
+      diceMeshes.forEach(d => scene.remove(d));
+      diceMeshes = [];
+      if (shakerGroup) scene.remove(shakerGroup);
+
+      // Wadah / cangkir kocok 3D di depan papan
+      shakerGroup = new THREE.Group();
+      shakerGroup.position.set(0, 0.3, 9.6);
+
+      const cupMat = new THREE.MeshStandardMaterial({
+        color: 0xf97316,
+        roughness: 0.28,
+        metalness: 0.1
+      });
+      const goldTrimMat = new THREE.MeshStandardMaterial({
+        color: 0xfacc15,
+        roughness: 0.25,
+        metalness: 0.45
+      });
+
+      const cupBody = new THREE.Mesh(
+        new THREE.CylinderGeometry(1.45, 1.25, 2.2, 24, 1, true),
+        cupMat
+      );
+      cupBody.material.side = THREE.DoubleSide;
+      cupBody.position.y = 1.1;
+      cupBody.castShadow = true;
+
+      const cupBase = new THREE.Mesh(
+        new THREE.CylinderGeometry(1.25, 1.3, 0.16, 24),
+        goldTrimMat
+      );
+      cupBase.position.y = 0.08;
+      cupBase.receiveShadow = true;
+
+      const rimRing = new THREE.Mesh(
+        new THREE.TorusGeometry(1.45, 0.09, 12, 28),
+        goldTrimMat
+      );
+      rimRing.rotation.x = Math.PI / 2;
+      rimRing.position.y = 2.2;
+
+      // Tutup wadah yang naik/menutup saat mengocok
+      shakerLid = new THREE.Mesh(
+        new THREE.CylinderGeometry(1.5, 1.5, 0.2, 24),
+        goldTrimMat
+      );
+      shakerLid.position.y = 2.35;
+      shakerLid.visible = false;
+
+      shakerGroup.add(cupBody, cupBase, rimRing, shakerLid);
+      scene.add(shakerGroup);
+
+      // Buat 2 dadu 3D
       const faceNumbers = [3, 4, 1, 6, 2, 5];
-      const materials = faceNumbers.map(n => new THREE.MeshStandardMaterial({
-        map: createDiceFaceTexture(n),
-        roughness: 0.25
-      }));
-      diceMesh = new THREE.Mesh(new THREE.BoxGeometry(1.35, 1.35, 1.35), materials);
-      diceMesh.position.set(0, 1.2, 9.6);
-      diceMesh.castShadow = true;
-      scene.add(diceMesh);
+      const offsets = [-0.46, 0.46];
+
+      offsets.forEach((ox, idx) => {
+        const materials = faceNumbers.map(n => new THREE.MeshStandardMaterial({
+          map: createDiceFaceTexture(n),
+          roughness: 0.25
+        }));
+        const mesh = new THREE.Mesh(new THREE.BoxGeometry(0.88, 0.88, 0.88), materials);
+        mesh.position.set(ox, 0.75, 9.6);
+        mesh.rotation.set(idx * 0.4, idx * 0.6, 0);
+        mesh.castShadow = true;
+        scene.add(mesh);
+        diceMeshes.push(mesh);
+      });
     }
 
     function getDiceRotationForValue(val) {
@@ -1572,185 +1797,183 @@
     // =========================================================================
     // 11. 10 KARAKTER 3D (5 MOBIL ALA PIXAR CARS + 5 HEWAN CHIBI LUCU)
     // =========================================================================
+    // Helper: Bentuk siluet samping mobil mulus ber-bevel ala Pixar Cars
+    function createSmoothCarBodyGeo(isTruck) {
+      const s = new THREE.Shape();
+      if (isTruck) {
+        // Siluet Truk Derek membulat lucu
+        s.moveTo(-0.42, 0.0);
+        s.lineTo(0.40, 0.0);
+        s.quadraticCurveTo(0.47, 0.0, 0.47, 0.11);
+        s.quadraticCurveTo(0.47, 0.24, 0.34, 0.25);
+        s.lineTo(0.28, 0.26);
+        s.quadraticCurveTo(0.24, 0.50, 0.12, 0.52);
+        s.lineTo(-0.08, 0.52);
+        s.quadraticCurveTo(-0.17, 0.52, -0.18, 0.23);
+        s.lineTo(-0.40, 0.23);
+        s.quadraticCurveTo(-0.47, 0.23, -0.47, 0.10);
+        s.quadraticCurveTo(-0.47, 0.0, -0.42, 0.0);
+      } else {
+        // Siluet Mobil Balap aerodinamis mulus
+        s.moveTo(-0.44, 0.0);
+        s.lineTo(0.44, 0.0);
+        s.quadraticCurveTo(0.51, 0.02, 0.49, 0.13);
+        s.quadraticCurveTo(0.46, 0.24, 0.24, 0.26);
+        s.quadraticCurveTo(0.14, 0.44, -0.02, 0.45);
+        s.lineTo(-0.18, 0.45);
+        s.quadraticCurveTo(-0.34, 0.44, -0.42, 0.25);
+        s.quadraticCurveTo(-0.50, 0.22, -0.49, 0.10);
+        s.quadraticCurveTo(-0.49, 0.0, -0.44, 0.0);
+      }
+
+      const geo = new THREE.ExtrudeGeometry(s, {
+        depth: 0.44,
+        bevelEnabled: true,
+        bevelThickness: 0.08,
+        bevelSize: 0.06,
+        bevelSegments: 6,
+        curveSegments: 16
+      });
+      geo.center();
+      geo.rotateY(-Math.PI / 2); // Arahkan moncong mobil ke depan (+Z)
+      return geo;
+    }
+
     function createCuteCarMesh(charData) {
       const group = new THREE.Group();
 
-      const bodyMat = new THREE.MeshStandardMaterial({ color: charData.hex, roughness: 0.2, metalness: 0.16 });
-      const whiteMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.25 });
-      const darkMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.65 });
-      const silverMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, metalness: 0.5, roughness: 0.25 });
-      const yellowMat = new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.25 });
+      const bodyMat = new THREE.MeshStandardMaterial({ color: charData.hex, roughness: 0.18, metalness: 0.18 });
+      const whiteMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.22 });
+      const darkMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.55 });
+      const silverMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, metalness: 0.55, roughness: 0.2 });
+      const yellowMat = new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.2 });
       const goldMat = new THREE.MeshStandardMaterial({ color: 0xfacc15, metalness: 0.45, roughness: 0.22 });
-      const blueMat = new THREE.MeshStandardMaterial({ color: 0x2563eb, roughness: 0.25 });
-      const redMat = new THREE.MeshStandardMaterial({ color: 0xef4444, roughness: 0.25 });
-      const eyeMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.1 });
+      const redMat = new THREE.MeshStandardMaterial({ color: 0xef4444, roughness: 0.22 });
+      const eyeMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.08 });
 
       const isTruck = charData.id === 'trukto';
       const isPolice = charData.id === 'siren';
 
       // 1. Alas pion tipis berpinggiran emas
       const pedestal = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.46, 0.5, 0.08, 24),
+        new THREE.CylinderGeometry(0.46, 0.50, 0.08, 32),
         new THREE.MeshStandardMaterial({ color: charData.hex, roughness: 0.3 })
       );
       pedestal.position.y = 0.04;
       pedestal.receiveShadow = true;
       group.add(pedestal);
 
-      const rimGold = new THREE.Mesh(new THREE.TorusGeometry(0.48, 0.025, 10, 24), goldMat);
+      const rimGold = new THREE.Mesh(new THREE.TorusGeometry(0.48, 0.025, 12, 32), goldMat);
       rimGold.rotation.x = Math.PI / 2;
       rimGold.position.y = 0.075;
       group.add(rimGold);
 
-      // 2. Bodi Bawah Mobil
-      const chassis = new THREE.Mesh(
-        new THREE.BoxGeometry(0.58, 0.24, isTruck ? 0.88 : 0.92),
-        bodyMat
-      );
-      chassis.position.y = 0.30;
-      chassis.castShadow = true;
-      group.add(chassis);
+      // 2. Bodi Mobil Mulus Melengkung (1 kesatuan halus tanpa sudut tajam)
+      const carBody = new THREE.Mesh(createSmoothCarBodyGeo(isTruck), bodyMat);
+      carBody.position.set(0, isTruck ? 0.44 : 0.40, 0);
+      carBody.castShadow = true;
+      group.add(carBody);
 
-      // Pintu putih samping untuk Mobil Polisi
+      // Pintu putih membulat khusus Mobil Polisi
       if (isPolice) {
-        const whiteDoor = new THREE.Mesh(new THREE.BoxGeometry(0.60, 0.22, 0.42), whiteMat);
-        whiteDoor.position.set(0, 0.30, -0.02);
-        group.add(whiteDoor);
+        const doorOverlay = new THREE.Mesh(new THREE.SphereGeometry(0.32, 24, 18), whiteMat);
+        doorOverlay.scale.set(1.0, 0.65, 0.85);
+        doorOverlay.position.set(0, 0.43, -0.02);
+        group.add(doorOverlay);
       }
 
-      // Bumper depan membulat + senyum ceria
-      const frontBumper = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.095, 0.095, 0.58, 14),
-        isPolice ? silverMat : bodyMat
-      );
-      frontBumper.rotation.z = Math.PI / 2;
-      frontBumper.position.set(0, 0.25, 0.44);
-      group.add(frontBumper);
+      // 3. Kaca Depan Melengkung + 2 Mata Kartun Glossy ala Pixar Cars
+      const windshield = new THREE.Mesh(new THREE.SphereGeometry(0.24, 24, 18), whiteMat);
+      windshield.scale.set(1.06, 0.52, 0.48);
+      windshield.position.set(0, isTruck ? 0.55 : 0.50, isTruck ? 0.26 : 0.18);
+      windshield.rotation.x = isTruck ? -0.18 : -0.42;
+      group.add(windshield);
 
-      // Senyum ceria di bumper
-      const smile = new THREE.Mesh(
-        new THREE.TorusGeometry(0.10, 0.02, 8, 16, Math.PI),
-        whiteMat
-      );
+      [-0.105, 0.105].forEach(ex => {
+        const pupil = new THREE.Mesh(new THREE.SphereGeometry(0.056, 16, 16), eyeMat);
+        pupil.scale.set(1, 1.05, 0.45);
+        pupil.position.set(ex, isTruck ? 0.55 : 0.51, isTruck ? 0.36 : 0.27);
+        const glint = new THREE.Mesh(new THREE.SphereGeometry(0.02, 10, 10), whiteMat);
+        glint.position.set(ex + 0.02, isTruck ? 0.57 : 0.53, isTruck ? 0.385 : 0.295);
+        group.add(pupil, glint);
+      });
+
+      // Senyum ceria di bumper depan
+      const smile = new THREE.Mesh(new THREE.TorusGeometry(0.11, 0.022, 10, 20, Math.PI), whiteMat);
       smile.rotation.z = Math.PI;
-      smile.position.set(0, 0.26, 0.53);
+      smile.position.set(0, 0.25, 0.52);
       group.add(smile);
 
-      // Gigi depan kecil lucu untuk Trukto (Truk Derek)
       if (isTruck) {
         [-0.032, 0.032].forEach(tx => {
-          const tooth = new THREE.Mesh(new THREE.BoxGeometry(0.048, 0.055, 0.03), whiteMat);
-          tooth.position.set(tx, 0.22, 0.54);
+          const tooth = new THREE.Mesh(new THREE.SphereGeometry(0.032, 12, 12), whiteMat);
+          tooth.scale.set(0.9, 1.1, 0.6);
+          tooth.position.set(tx, 0.21, 0.53);
           group.add(tooth);
         });
       }
 
-      // Lampu depan berkilau & lampu belakang merah
+      // Lampu depan & belakang membulat
       [-0.20, 0.20].forEach(lx => {
-        const hl = new THREE.Mesh(
-          new THREE.SphereGeometry(charData.id === 'biru' ? 0.07 : 0.06, 12, 12),
-          yellowMat
-        );
-        hl.scale.set(1, 0.85, 0.5);
-        hl.position.set(lx, 0.33, 0.47);
-        const tl = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.055, 0.04), redMat);
-        tl.position.set(lx, 0.33, -0.46);
+        const hl = new THREE.Mesh(new THREE.SphereGeometry(0.068, 16, 16), yellowMat);
+        hl.scale.set(1, 0.82, 0.55);
+        hl.position.set(lx, 0.31, 0.49);
+        const tl = new THREE.Mesh(new THREE.SphereGeometry(0.062, 14, 14), redMat);
+        tl.scale.set(1.2, 0.72, 0.45);
+        tl.position.set(lx, 0.32, -0.49);
         group.add(hl, tl);
       });
 
-      // 3. Kabin / Atap Mobil
-      const cabin = new THREE.Mesh(
-        new THREE.BoxGeometry(0.50, isTruck ? 0.32 : 0.23, isTruck ? 0.42 : 0.48),
-        isPolice ? whiteMat : bodyMat
-      );
-      cabin.position.set(0, isTruck ? 0.56 : 0.51, isTruck ? 0.12 : -0.04);
-      cabin.castShadow = true;
-      group.add(cabin);
-
-      // 4. Kaca Depan Putih berisi 2 MATA KARTUN BESAR + KILAU PUTIH ala Pixar Cars
-      const windshield = new THREE.Mesh(
-        new THREE.BoxGeometry(0.45, isTruck ? 0.21 : 0.17, 0.05),
-        whiteMat
-      );
-      windshield.position.set(0, isTruck ? 0.58 : 0.52, isTruck ? 0.34 : 0.21);
-      windshield.rotation.x = isTruck ? -0.14 : -0.30;
-      group.add(windshield);
-
-      [-0.11, 0.11].forEach(ex => {
-        const pupil = new THREE.Mesh(new THREE.SphereGeometry(0.056, 12, 12), eyeMat);
-        pupil.scale.set(1, 1, 0.45);
-        pupil.position.set(ex, isTruck ? 0.58 : 0.52, isTruck ? 0.37 : 0.24);
-        const glint = new THREE.Mesh(new THREE.SphereGeometry(0.02, 8, 8), whiteMat);
-        glint.position.set(ex + 0.02, isTruck ? 0.60 : 0.54, isTruck ? 0.39 : 0.26);
-        group.add(pupil, glint);
-      });
-
-      // 5. Empat Roda Hitam + Velg Berwarna
-      const wheelGeo = new THREE.CylinderGeometry(0.13, 0.13, 0.10, 16);
-      const rimGeo = new THREE.CylinderGeometry(0.072, 0.072, 0.11, 12);
+      // 4. Empat Ban Donat Bulat Halus + Velg Berwarna
       const rimMat = charData.id === 'kilat' ? redMat : (charData.id === 'kuning' ? yellowMat : silverMat);
-      [[-0.29, 0.28], [0.29, 0.28], [-0.29, -0.28], [0.29, -0.28]].forEach(([wx, wz]) => {
-        const wheel = new THREE.Mesh(wheelGeo, darkMat);
-        wheel.rotation.z = Math.PI / 2;
-        wheel.position.set(wx, 0.20, wz);
-        wheel.castShadow = true;
-        const rim = new THREE.Mesh(rimGeo, rimMat);
-        rim.rotation.z = Math.PI / 2;
-        rim.position.set(wx, 0.20, wz);
-        group.add(wheel, rim);
+      [[-0.31, 0.28], [0.31, 0.28], [-0.31, -0.28], [0.31, -0.28]].forEach(([wx, wz]) => {
+        const tire = new THREE.Mesh(new THREE.TorusGeometry(0.105, 0.048, 14, 24), darkMat);
+        tire.rotation.y = Math.PI / 2;
+        tire.position.set(wx, 0.20, wz);
+        tire.castShadow = true;
+
+        const hub = new THREE.Mesh(new THREE.SphereGeometry(0.082, 16, 16), rimMat);
+        hub.scale.set(0.45, 1, 1);
+        hub.position.set(wx, 0.20, wz);
+        group.add(tire, hub);
       });
 
-      // 6. Detail Khas Masing-Masing Mobil
+      // 5. Detail Khas Masing-Masing Mobil (semua membulat)
       if (charData.id === 'kilat') {
-        // Spoiler belakang merah + garis kilat kuning di samping
-        const spL = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.15, 0.06), redMat);
-        spL.position.set(-0.20, 0.48, -0.41);
-        const spR = spL.clone();
-        spR.position.x = 0.20;
-        const spWing = new THREE.Mesh(new THREE.BoxGeometry(0.60, 0.05, 0.15), redMat);
-        spWing.position.set(0, 0.57, -0.42);
-        group.add(spL, spR, spWing);
-
-        [-0.30, 0.30].forEach(sx => {
-          const bolt = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.075, 0.40), yellowMat);
-          bolt.position.set(sx, 0.31, 0);
-          bolt.rotation.x = 0.22;
-          group.add(bolt);
+        const spWing = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 0.58, 16), redMat);
+        spWing.rotation.z = Math.PI / 2;
+        spWing.scale.set(1, 1, 1.8);
+        spWing.position.set(0, 0.58, -0.42);
+        [-0.20, 0.20].forEach(sx => {
+          const stand = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.03, 0.18, 10), redMat);
+          stand.position.set(sx, 0.48, -0.40);
+          group.add(stand);
         });
-      } else if (charData.id === 'trukto') {
-        // Derek / kait crane kecil di bak belakang
-        const boom = new THREE.Mesh(new THREE.CylinderGeometry(0.038, 0.038, 0.46, 10), darkMat);
-        boom.position.set(0, 0.55, -0.30);
-        boom.rotation.x = -0.58;
-        const hook = new THREE.Mesh(new THREE.TorusGeometry(0.06, 0.02, 8, 14, Math.PI * 1.4), yellowMat);
-        hook.position.set(0, 0.65, -0.47);
-        group.add(boom, hook);
-      } else if (charData.id === 'biru') {
-        // Spoiler kecil manis & bodi belakang sporty
-        const spWing = new THREE.Mesh(new THREE.BoxGeometry(0.52, 0.04, 0.10), bodyMat);
-        spWing.position.set(0, 0.48, -0.42);
         group.add(spWing);
+      } else if (charData.id === 'trukto') {
+        const boom = new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.042, 0.44, 14), darkMat);
+        boom.position.set(0, 0.54, -0.28);
+        boom.rotation.x = -0.58;
+        const hook = new THREE.Mesh(new THREE.TorusGeometry(0.065, 0.022, 10, 18, Math.PI * 1.4), yellowMat);
+        hook.position.set(0, 0.64, -0.45);
+        group.add(boom, hook);
       } else if (charData.id === 'kuning') {
-        // Garis balap sporty & spoiler belakang
-        const spWing = new THREE.Mesh(new THREE.BoxGeometry(0.58, 0.05, 0.13), darkMat);
+        const spWing = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 0.56, 16), darkMat);
+        spWing.rotation.z = Math.PI / 2;
+        spWing.scale.set(1, 1, 1.6);
         spWing.position.set(0, 0.56, -0.42);
-        const spStand = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.13, 0.05), darkMat);
-        spStand.position.set(0, 0.48, -0.41);
-        const stripe = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.02, 0.34), darkMat);
-        stripe.position.set(0, 0.43, 0.30);
-        group.add(spWing, spStand, stripe);
+        group.add(spWing);
       } else if (charData.id === 'siren') {
-        // Lampu sirine merah-biru kecil di atas atap
-        const sirenBar = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.05, 0.09), darkMat);
-        sirenBar.position.set(0, 0.65, -0.02);
-        const lightRed = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.08, 0.09), new THREE.MeshBasicMaterial({ color: 0xef4444 }));
-        lightRed.position.set(-0.08, 0.69, -0.02);
-        const lightBlue = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.08, 0.09), new THREE.MeshBasicMaterial({ color: 0x3b82f6 }));
-        lightBlue.position.set(0.08, 0.69, -0.02);
-        group.add(sirenBar, lightRed, lightBlue);
+        const lightRed = new THREE.Mesh(new THREE.SphereGeometry(0.068, 14, 14), new THREE.MeshBasicMaterial({ color: 0xef4444 }));
+        lightRed.scale.set(1.2, 0.8, 1);
+        lightRed.position.set(-0.08, 0.67, -0.05);
+        const lightBlue = new THREE.Mesh(new THREE.SphereGeometry(0.068, 14, 14), new THREE.MeshBasicMaterial({ color: 0x3b82f6 }));
+        lightBlue.scale.set(1.2, 0.8, 1);
+        lightBlue.position.set(0.08, 0.67, -0.05);
+        group.add(lightRed, lightBlue);
       }
 
-      // 7. Cincin Bintang Pusing 3D di atas atap saat meluncur di ular
+      // 6. Cincin Bintang Pusing saat meluncur di ular
       const dizzyRing = new THREE.Group();
       dizzyRing.position.y = 1.02;
       dizzyRing.visible = false;
@@ -1769,8 +1992,400 @@
       return group;
     }
 
+    // Helper: Sayap Naga Melengkung Bergerigi Halus
+    function createDragonWingGeo(isLeft) {
+      const s = new THREE.Shape();
+      const d = isLeft ? -1 : 1;
+      s.moveTo(0, 0.05);
+      s.quadraticCurveTo(d * 0.25, 0.26, d * 0.60, 0.16);   // Sisi depan sayap melengkung
+      s.quadraticCurveTo(d * 0.48, -0.02, d * 0.44, -0.18); // Ujung sayap
+      s.quadraticCurveTo(d * 0.32, -0.06, d * 0.22, -0.20); // Lekukan selaput 1
+      s.quadraticCurveTo(d * 0.12, -0.08, 0, -0.16);        // Lekukan selaput 2
+      s.closePath();
+
+      const geo = new THREE.ExtrudeGeometry(s, {
+        depth: 0.028,
+        bevelEnabled: true,
+        bevelThickness: 0.015,
+        bevelSize: 0.014,
+        bevelSegments: 4,
+        curveSegments: 14
+      });
+      geo.rotateX(Math.PI / 2); // Rebahkan di bidang datar XZ
+      return geo;
+    }
+
+    function createCuteDragonMesh(charData) {
+      const group = new THREE.Group();
+      const mainMat = new THREE.MeshStandardMaterial({ color: charData.hex, roughness: 0.25, metalness: 0.12 });
+      const wingMat = new THREE.MeshStandardMaterial({ color: charData.wingHex || 0xf97316, roughness: 0.3, side: THREE.DoubleSide });
+      const bellyMat = new THREE.MeshStandardMaterial({ color: 0xfef08a, roughness: 0.32 });
+      const hornMat = new THREE.MeshStandardMaterial({ color: 0xfef3c7, roughness: 0.22 });
+      const goldMat = new THREE.MeshStandardMaterial({ color: 0xfacc15, metalness: 0.45, roughness: 0.22 });
+      const whiteMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
+      const eyeMat = new THREE.MeshBasicMaterial({ color: 0xfef08a });
+      const pupilMat = new THREE.MeshBasicMaterial({ color: 0x0f172a });
+
+      // 1. Alas pion + cincin emas
+      const pedestal = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.40, 0.45, 0.10, 32),
+        new THREE.MeshStandardMaterial({ color: charData.hex, roughness: 0.3 })
+      );
+      pedestal.position.y = 0.05;
+      pedestal.receiveShadow = true;
+      group.add(pedestal);
+
+      const rim = new THREE.Mesh(new THREE.TorusGeometry(0.42, 0.028, 12, 32), goldMat);
+      rim.rotation.x = Math.PI / 2;
+      rim.position.y = 0.095;
+      group.add(rim);
+
+      // 2. Badan Bulat Halus, Perut & Kaki Imut
+      const body = new THREE.Mesh(new THREE.SphereGeometry(0.31, 28, 28), mainMat);
+      body.scale.set(0.96, 1.08, 1.12);
+      body.position.set(0, 0.42, -0.02);
+      body.castShadow = true;
+      group.add(body);
+
+      const belly = new THREE.Mesh(new THREE.SphereGeometry(0.23, 24, 24), bellyMat);
+      belly.scale.set(0.92, 0.96, 0.65);
+      belly.position.set(0, 0.40, 0.19);
+      group.add(belly);
+
+      [-0.17, 0.17].forEach(lx => {
+        const foot = new THREE.Mesh(new THREE.SphereGeometry(0.115, 18, 18), mainMat);
+        foot.scale.set(0.95, 0.72, 1.32);
+        foot.position.set(lx, 0.16, 0.15);
+        group.add(foot);
+      });
+
+      // 3. Leher & Kepala Naga Bulat Halus (Bukan Kotak!)
+      const neck = new THREE.Mesh(new THREE.SphereGeometry(0.19, 20, 20), mainMat);
+      neck.scale.set(0.85, 1.15, 0.9);
+      neck.position.set(0, 0.69, 0.06);
+      group.add(neck);
+
+      const head = new THREE.Mesh(new THREE.SphereGeometry(0.24, 28, 28), mainMat);
+      head.scale.set(1.02, 0.94, 1.12);
+      head.position.set(0, 0.93, 0.16);
+      head.castShadow = true;
+      group.add(head);
+
+      // Moncong membulat imut + pipi chubby
+      const snout = new THREE.Mesh(new THREE.SphereGeometry(0.16, 24, 24), mainMat);
+      snout.scale.set(1.05, 0.74, 1.25);
+      snout.position.set(0, 0.87, 0.37);
+      snout.castShadow = true;
+      group.add(snout);
+
+      // Lubang hidung, Mata Glossy & Tanduk Mulus
+      [-0.065, 0.065].forEach(nx => {
+        const nostril = new THREE.Mesh(new THREE.SphereGeometry(0.026, 12, 12), wingMat);
+        nostril.position.set(nx, 0.91, 0.53);
+        group.add(nostril);
+      });
+
+      [-0.12, 0.12].forEach(ex => {
+        const eye = new THREE.Mesh(new THREE.SphereGeometry(0.068, 18, 18), eyeMat);
+        eye.position.set(ex, 0.99, 0.35);
+        const pupil = new THREE.Mesh(new THREE.SphereGeometry(0.038, 14, 14), pupilMat);
+        pupil.position.set(ex, 0.99, 0.405);
+        const glint = new THREE.Mesh(new THREE.SphereGeometry(0.015, 10, 10), whiteMat);
+        glint.position.set(ex + 0.015, 1.01, 0.435);
+
+        const horn = new THREE.Mesh(new THREE.ConeGeometry(0.052, 0.28, 16), hornMat);
+        horn.position.set(ex * 1.1, 1.17, 0.06);
+        horn.rotation.x = -0.45;
+        horn.rotation.z = ex < 0 ? 0.25 : -0.25;
+        group.add(eye, pupil, glint, horn);
+      });
+
+      // 4. Sepasang Sayap Naga Melengkung Halus
+      const wingL = new THREE.Group();
+      wingL.position.set(-0.22, 0.58, -0.06);
+      const wingMeshL = new THREE.Mesh(createDragonWingGeo(true), wingMat);
+      wingMeshL.castShadow = true;
+      wingL.add(wingMeshL);
+
+      const wingR = new THREE.Group();
+      wingR.position.set(0.22, 0.58, -0.06);
+      const wingMeshR = new THREE.Mesh(createDragonWingGeo(false), wingMat);
+      wingMeshR.castShadow = true;
+      wingR.add(wingMeshR);
+      group.add(wingL, wingR);
+
+      // 5. Ekor Melengkung Halus + Ujung Runcing + Duri Punggung Bulat
+      const tailCurve = new THREE.CatmullRomCurve3([
+        new THREE.Vector3(0, 0.30, -0.22),
+        new THREE.Vector3(0, 0.24, -0.46),
+        new THREE.Vector3(0, 0.36, -0.66)
+      ]);
+      const tail = new THREE.Mesh(new THREE.TubeGeometry(tailCurve, 16, 0.075, 12, false), mainMat);
+      tail.castShadow = true;
+      const tailTip = new THREE.Mesh(new THREE.ConeGeometry(0.085, 0.16, 12), wingMat);
+      tailTip.position.set(0, 0.40, -0.71);
+      tailTip.rotation.x = -Math.PI / 2.8;
+      group.add(tail, tailTip);
+
+      [[0, 0.89, -0.06], [0, 0.68, -0.20], [0, 0.46, -0.32]].forEach(([sx, sy, sz]) => {
+        const spike = new THREE.Mesh(new THREE.SphereGeometry(0.055, 14, 14), hornMat);
+        spike.scale.set(0.6, 1.35, 1.0);
+        spike.position.set(sx, sy, sz);
+        spike.rotation.x = -0.45;
+        group.add(spike);
+      });
+
+      // 6. Cincin Bintang Pusing saat meluncur di ular
+      const dizzyRing = new THREE.Group();
+      dizzyRing.position.y = 1.44;
+      dizzyRing.visible = false;
+      for (let i = 0; i < 4; i++) {
+        const angle = (i / 4) * Math.PI * 2;
+        const star = new THREE.Mesh(
+          new THREE.OctahedronGeometry(0.085, 0),
+          new THREE.MeshBasicMaterial({ color: i % 2 === 0 ? 0xfacc15 : 0xf472b6 })
+        );
+        star.position.set(Math.cos(angle) * 0.34, 0, Math.sin(angle) * 0.34);
+        dizzyRing.add(star);
+      }
+      group.add(dizzyRing);
+
+      group.userData.dizzyRing = dizzyRing;
+      group.userData.wingL = wingL;
+      group.userData.wingR = wingR;
+
+      return group;
+    }
+
+    function createCuteGuguMesh(charData) {
+      const group = new THREE.Group();
+
+      const suitMat = new THREE.MeshStandardMaterial({ color: charData.hex, roughness: 0.48 });
+      const bellyMat = new THREE.MeshStandardMaterial({ color: charData.bellyHex || 0xffffff, roughness: 0.45 });
+      const skinMat = new THREE.MeshStandardMaterial({ color: 0xffe2cc, roughness: 0.35 });
+      const hairMat = new THREE.MeshStandardMaterial({ color: 0x1c1917, roughness: 0.28 });
+      const beakMat = new THREE.MeshStandardMaterial({ color: 0xf59e0b, roughness: 0.25 });
+      const accentMat = new THREE.MeshStandardMaterial({ color: charData.accentHex || 0xcbd5e1, metalness: 0.45, roughness: 0.22 });
+      const goldMat = new THREE.MeshStandardMaterial({ color: 0xfacc15, metalness: 0.5, roughness: 0.22 });
+      const whiteMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
+      const blackMat = new THREE.MeshBasicMaterial({ color: 0x0f172a });
+      const blushMat = new THREE.MeshBasicMaterial({ color: 0xfda4af });
+
+      // 1. Alas pion + cincin emas
+      const pedestal = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.40, 0.45, 0.10, 32),
+        new THREE.MeshStandardMaterial({ color: charData.hex, roughness: 0.35 })
+      );
+      pedestal.position.y = 0.05;
+      pedestal.receiveShadow = true;
+      group.add(pedestal);
+
+      const rim = new THREE.Mesh(new THREE.TorusGeometry(0.42, 0.028, 12, 32), goldMat);
+      rim.rotation.x = Math.PI / 2;
+      rim.position.y = 0.095;
+      group.add(rim);
+
+      // 2. Kaki pinguin bulat halus
+      [-0.14, 0.14].forEach(fx => {
+        const foot = new THREE.Mesh(new THREE.SphereGeometry(0.11, 18, 18), beakMat);
+        foot.scale.set(1.0, 0.45, 1.45);
+        foot.position.set(fx, 0.15, 0.10);
+        group.add(foot);
+      });
+
+      // 3. Badan kostum pinguin bulat mulus + perut putih + ekor bulat
+      const body = new THREE.Mesh(new THREE.SphereGeometry(0.32, 28, 28), suitMat);
+      body.scale.set(0.98, 1.08, 0.92);
+      body.position.set(0, 0.44, 0);
+      body.castShadow = true;
+      group.add(body);
+
+      const belly = new THREE.Mesh(new THREE.SphereGeometry(0.24, 24, 24), bellyMat);
+      belly.scale.set(0.92, 1.04, 0.55);
+      belly.position.set(0, 0.42, 0.19);
+      group.add(belly);
+
+      const tail = new THREE.Mesh(new THREE.SphereGeometry(0.11, 16, 16), suitMat);
+      tail.scale.set(0.85, 0.75, 1.5);
+      tail.position.set(0, 0.28, -0.32);
+      group.add(tail);
+
+      // 4. Sepasang tangan kostum bulat ceria
+      const armL = new THREE.Group();
+      armL.position.set(-0.27, 0.56, 0.04);
+      const sleeveL = new THREE.Mesh(new THREE.SphereGeometry(0.125, 20, 20), suitMat);
+      sleeveL.scale.set(0.85, 1.35, 0.85);
+      sleeveL.position.set(-0.07, 0.06, 0.04);
+      sleeveL.rotation.z = 0.55;
+      armL.add(sleeveL);
+
+      const armR = new THREE.Group();
+      armR.position.set(0.27, 0.56, 0.04);
+      const sleeveR = new THREE.Mesh(new THREE.SphereGeometry(0.125, 20, 20), suitMat);
+      sleeveR.scale.set(0.85, 1.35, 0.85);
+      sleeveR.position.set(0.07, 0.06, 0.04);
+      sleeveR.rotation.z = -0.55;
+      armR.add(sleeveR);
+      group.add(armL, armR);
+
+      // 5. Tudung Pinguin (Hoodie) + Bingkai Empuk Mengelilingi Wajah
+      const hood = new THREE.Mesh(new THREE.SphereGeometry(0.36, 32, 32), suitMat);
+      hood.scale.set(1.06, 1.08, 1.02);
+      hood.position.set(0, 0.95, -0.05);
+      hood.castShadow = true;
+      group.add(hood);
+
+      const hoodRim = new THREE.Mesh(new THREE.TorusGeometry(0.255, 0.078, 18, 32), suitMat);
+      hoodRim.position.set(0, 0.90, 0.17);
+      group.add(hoodRim);
+
+      // 6. Wajah Chibi Mulus Nongol Rapi di Dalam Tudung
+      const face = new THREE.Mesh(new THREE.SphereGeometry(0.255, 28, 28), skinMat);
+      face.scale.set(1.02, 0.96, 0.92);
+      face.position.set(0, 0.89, 0.11);
+      group.add(face);
+
+      // Mata anime besar + kilau + pipi merona + mulut ceria
+      [-0.095, 0.095].forEach(ex => {
+        const eyeBase = new THREE.Mesh(new THREE.SphereGeometry(0.056, 16, 16), blackMat);
+        eyeBase.scale.set(1.0, 1.12, 0.45);
+        eyeBase.position.set(ex, 0.89, 0.335);
+        const irisGlow = new THREE.Mesh(new THREE.SphereGeometry(0.032, 12, 12), beakMat);
+        irisGlow.scale.set(1.0, 0.72, 0.45);
+        irisGlow.position.set(ex, 0.865, 0.348);
+        const glint = new THREE.Mesh(new THREE.SphereGeometry(0.019, 10, 10), whiteMat);
+        glint.position.set(ex + 0.018, 0.915, 0.36);
+        const cheek = new THREE.Mesh(new THREE.SphereGeometry(0.042, 12, 12), blushMat);
+        cheek.scale.set(1.3, 0.58, 0.38);
+        cheek.position.set(ex * 1.52, 0.835, 0.31);
+        group.add(eyeBase, irisGlow, glint, cheek);
+      });
+
+      const mouth = new THREE.Mesh(
+        new THREE.SphereGeometry(0.042, 14, 14),
+        new THREE.MeshBasicMaterial({ color: 0xf43f5e })
+      );
+      mouth.scale.set(1.15, 0.82, 0.45);
+      mouth.position.set(0, 0.805, 0.34);
+      group.add(mouth);
+
+      // Poni & Rambut Bob Melengkung Halus (dibentuk dari helai bulat, bukan kotak!)
+      [-0.12, -0.06, 0, 0.06, 0.12].forEach((bx, idx) => {
+        const lock = new THREE.Mesh(new THREE.SphereGeometry(0.062, 16, 16), hairMat);
+        lock.scale.set(0.85, 1.35, 0.7);
+        const arcZ = 0.315 - Math.abs(bx) * 0.35;
+        lock.position.set(bx, 1.02 - (idx === 2 ? 0.01 : 0), arcZ);
+        group.add(lock);
+      });
+
+      [-0.20, 0.20].forEach(hx => {
+        const sideLock = new THREE.Mesh(new THREE.SphereGeometry(0.088, 18, 18), hairMat);
+        sideLock.scale.set(0.68, 1.65, 0.85);
+        sideLock.position.set(hx, 0.88, 0.21);
+        sideLock.rotation.z = hx < 0 ? 0.16 : -0.16;
+        group.add(sideLock);
+      });
+
+      // Mata Pinguin & Paruh Kuning Membulat Imut di Atas Tudung
+      [-0.115, 0.115].forEach(px => {
+        const pEyeW = new THREE.Mesh(new THREE.SphereGeometry(0.056, 16, 16), whiteMat);
+        pEyeW.scale.set(1, 1, 0.55);
+        pEyeW.position.set(px, 1.22, 0.19);
+        const pEyeB = new THREE.Mesh(new THREE.SphereGeometry(0.028, 12, 12), blackMat);
+        pEyeB.position.set(px, 1.22, 0.22);
+        group.add(pEyeW, pEyeB);
+      });
+
+      const hoodBeak = new THREE.Mesh(new THREE.SphereGeometry(0.095, 20, 20), beakMat);
+      hoodBeak.scale.set(1.2, 0.62, 1.25);
+      hoodBeak.position.set(0, 1.15, 0.27);
+      group.add(hoodBeak);
+
+      // 7. Aksesori Khusus Tiap Outfit (Semua Membulat Halus)
+      const collar = new THREE.Mesh(
+        new THREE.TorusGeometry(0.21, 0.042, 14, 28),
+        charData.outfit === 'mint' ? accentMat : hairMat
+      );
+      collar.rotation.x = Math.PI / 2;
+      collar.position.set(0, 0.68, 0.03);
+      group.add(collar);
+
+      if (charData.outfit === 'classic') {
+        const clasp = new THREE.Mesh(new THREE.TorusGeometry(0.075, 0.024, 12, 20), accentMat);
+        clasp.scale.set(0.65, 1.45, 0.8);
+        clasp.position.set(0.04, 0.62, 0.26);
+        clasp.rotation.z = 0.55;
+        const pin = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 0.12, 12), accentMat);
+        pin.position.set(-0.18, 1.01, 0.30);
+        pin.rotation.z = 0.55;
+        group.add(clasp, pin);
+      } else if (charData.outfit === 'pink') {
+        const bowL = new THREE.Mesh(new THREE.SphereGeometry(0.068, 14, 14), accentMat);
+        bowL.scale.set(1.2, 0.85, 0.6);
+        bowL.position.set(-0.07, 0.66, 0.26);
+        const bowR = bowL.clone();
+        bowR.position.x = 0.07;
+        const bowC = new THREE.Mesh(new THREE.SphereGeometry(0.042, 12, 12), accentMat);
+        bowC.position.set(0, 0.66, 0.275);
+        group.add(bowL, bowR, bowC);
+      } else if (charData.outfit === 'mint') {
+        const scarfTail = new THREE.Mesh(new THREE.SphereGeometry(0.07, 16, 16), accentMat);
+        scarfTail.scale.set(0.75, 1.65, 0.45);
+        scarfTail.position.set(0.11, 0.56, 0.25);
+        scarfTail.rotation.z = -0.25;
+        group.add(scarfTail);
+      } else if (charData.outfit === 'royal') {
+        const crownBase = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.11, 0.13, 18), goldMat);
+        crownBase.position.set(0, 1.37, -0.02);
+        const gem = new THREE.Mesh(new THREE.SphereGeometry(0.048, 14, 14), new THREE.MeshBasicMaterial({ color: 0xef4444 }));
+        gem.position.set(0, 1.44, -0.02);
+        group.add(crownBase, gem);
+      } else if (charData.outfit === 'purple') {
+        const starCharm = new THREE.Mesh(new THREE.OctahedronGeometry(0.08, 0), accentMat);
+        starCharm.position.set(0, 0.64, 0.27);
+        group.add(starCharm);
+      }
+
+      // 8. Cincin Bintang Pusing saat meluncur di ular
+      const dizzyRing = new THREE.Group();
+      dizzyRing.position.y = 1.50;
+      dizzyRing.visible = false;
+      for (let i = 0; i < 4; i++) {
+        const angle = (i / 4) * Math.PI * 2;
+        const star = new THREE.Mesh(
+          new THREE.OctahedronGeometry(0.085, 0),
+          new THREE.MeshBasicMaterial({ color: i % 2 === 0 ? 0xfacc15 : 0xf472b6 })
+        );
+        star.position.set(Math.cos(angle) * 0.34, 0, Math.sin(angle) * 0.34);
+        dizzyRing.add(star);
+      }
+      group.add(dizzyRing);
+
+      // 9. Papan Seluncur Salju Membulat Halus
+      const snowboard = new THREE.Group();
+      const boardMat = new THREE.MeshStandardMaterial({ color: 0x38bdf8, roughness: 0.2, metalness: 0.15 });
+      const stripeMat = new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.25 });
+      const boardDeck = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.22, 0.05, 24), boardMat);
+      boardDeck.scale.set(0.95, 1, 2.4);
+      const boardStripe = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 0.055, 18), stripeMat);
+      boardStripe.scale.set(0.8, 1, 2.2);
+      snowboard.add(boardDeck, boardStripe);
+      snowboard.position.set(0, 0.11, 0);
+      snowboard.visible = false;
+      group.add(snowboard);
+
+      group.userData.dizzyRing = dizzyRing;
+      group.userData.armL = armL;
+      group.userData.armR = armR;
+      group.userData.snowboard = snowboard;
+
+      return group;
+    }
+
     function createCuteCharacterMesh(charData) {
       if (charData.isCar) return createCuteCarMesh(charData);
+      if (charData.isDragon) return createCuteDragonMesh(charData);
+      if (charData.isGugu) return createCuteGuguMesh(charData);
 
       const group = new THREE.Group();
       const mainMat = new THREE.MeshStandardMaterial({ color: charData.hex, roughness: 0.26 });
@@ -1982,6 +2597,77 @@
           vel: new THREE.Vector3(Math.cos(angle) * speed, 2.5 + Math.random() * 2.5, Math.sin(angle) * speed),
           life: 1.0,
           decay: 0.75 + Math.random() * 0.45
+        };
+        scene.add(mesh);
+        particles.push(mesh);
+      }
+    }
+
+    function spawnFireBreath(origin, direction, scale = 1.0, count = 4) {
+      if (fireParticles.length > 220) return; // Jaga tetap 60 FPS di HP
+      const dirNorm = direction.clone().normalize();
+
+      for (let i = 0; i < count; i++) {
+        const size = (0.14 + Math.random() * 0.12) * scale;
+        const mat = new THREE.MeshBasicMaterial({
+          color: 0xfef08a, // Inti api kuning terang
+          transparent: true,
+          opacity: 0.95
+        });
+        const mesh = new THREE.Mesh(new THREE.SphereGeometry(size, 7, 7), mat);
+        mesh.position.copy(origin);
+
+        // Sebaran kerucut semburan api
+        const spread = 0.24 * scale;
+        const speed = (4.2 + Math.random() * 3.2) * scale;
+        const vel = dirNorm.clone().multiplyScalar(speed);
+        vel.x += (Math.random() - 0.5) * spread * speed;
+        vel.y += (Math.random() - 0.2) * spread * speed * 0.7;
+        vel.z += (Math.random() - 0.5) * spread * speed;
+
+        mesh.userData = {
+          vel,
+          age: 0,
+          maxAge: 0.38 + Math.random() * 0.24
+        };
+        scene.add(mesh);
+        fireParticles.push(mesh);
+      }
+    }
+
+    function spawnMoveTrail(origin, backwardDir, type) {
+      if (particles.length > 180) return;
+      const dir = backwardDir.clone().normalize();
+      const isNos = type === 'nos';
+      const colors = isNos
+        ? [0x38bdf8, 0x0ea5e9, 0xbae6fd, 0xffffff] // Api biru NOS menyala
+        : [0xffffff, 0xe0f2fe, 0xbae6fd];          // Cipratan salju berkilau
+
+      const count = isNos ? 3 : 2;
+      for (let i = 0; i < count; i++) {
+        const geo = isNos
+          ? new THREE.OctahedronGeometry(0.11 + Math.random() * 0.06, 0)
+          : new THREE.SphereGeometry(0.08 + Math.random() * 0.05, 6, 6);
+        const mat = new THREE.MeshBasicMaterial({
+          color: colors[Math.floor(Math.random() * colors.length)],
+          transparent: true,
+          opacity: 0.95
+        });
+        const mesh = new THREE.Mesh(geo, mat);
+        mesh.position.copy(origin);
+        mesh.position.x += (Math.random() - 0.5) * 0.24;
+        mesh.position.z += (Math.random() - 0.5) * 0.24;
+
+        const speed = isNos ? (3.6 + Math.random() * 2.2) : (1.4 + Math.random() * 1.4);
+        const vel = dir.clone().multiplyScalar(speed);
+        vel.x += (Math.random() - 0.5) * 1.2;
+        vel.y = isNos ? (0.4 + Math.random() * 0.5) : (1.5 + Math.random() * 1.2);
+        vel.z += (Math.random() - 0.5) * 1.2;
+
+        mesh.userData = {
+          vel,
+          life: 1.0,
+          decay: isNos ? 2.6 : 1.8
         };
         scene.add(mesh);
         particles.push(mesh);
@@ -2235,48 +2921,298 @@
     // =========================================================================
     function sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
 
-    function animateDiceRoll(result) {
+    function animateDiceRoll(results) {
       return new Promise(resolve => {
-        sfx.playDiceRoll();
-        const duration = 850;
-        let startTime = null;
-        const targetEuler = getDiceRotationForValue(result);
-
-        function step(now) {
-          if (startTime === null) startTime = now;
-          const t = Math.max(0, Math.min(1, (now - startTime) / duration));
-          const ease = 1 - Math.pow(1 - t, 3);
-          diceMesh.position.y = 1.2 + Math.abs(Math.sin(t * Math.PI * 2.5)) * (1 - t) * 3.2;
-          diceMesh.rotation.x = targetEuler.x + (1 - ease) * Math.PI * 6;
-          diceMesh.rotation.y = targetEuler.y + (1 - ease) * Math.PI * 4;
-          diceMesh.rotation.z = targetEuler.z + (1 - ease) * Math.PI * 5;
-          if (t < 1) requestAnimationFrame(step);
-          else {
-            diceMesh.position.y = 1.2;
-            diceMesh.rotation.copy(targetEuler);
+        try {
+          if (!diceMeshes.length || !shakerGroup) {
             resolve();
+            return;
           }
+
+          sfx.playDiceRoll();
+          isShakingDice = true;
+          if (shakerLid) shakerLid.visible = true;
+
+          const cupHome = new THREE.Vector3(0, 0.3, 9.6);
+          const startPositions = diceMeshes.map(d => d.position.clone());
+          const targetEulers = results.map(val => getDiceRotationForValue(val));
+
+          // Posisi mendarat di TENGAH PAPAN (agak berjarak biar jelas terlihat)
+          const landingPositions = [
+            new THREE.Vector3(-0.95, 0.72, 0.35),
+            new THREE.Vector3(0.95, 0.72, -0.35)
+          ];
+
+          const duration = 2300; // Lebih santai, dramatis, dan enak dilihat
+          let startTime = null;
+          let hasFocusedCenter = false;
+          let hasBurstLanding = false;
+
+          function step(now) {
+            if (startTime === null) startTime = now;
+            const t = Math.max(0, Math.min(1, (now - startTime) / duration));
+
+            if (t < 0.16) {
+              // FASE 1: Dadu melompat masuk ke cangkir
+              const p = t / 0.16;
+              const ease = 1 - Math.pow(1 - p, 2);
+              diceMeshes.forEach((d, idx) => {
+                const insideTarget = new THREE.Vector3(
+                  cupHome.x + (idx === 0 ? -0.32 : 0.32),
+                  cupHome.y + 1.05,
+                  cupHome.z
+                );
+                d.position.lerpVectors(startPositions[idx], insideTarget, ease);
+                d.position.y += Math.sin(p * Math.PI) * 1.1;
+                d.rotation.x += 0.14;
+                d.rotation.y += 0.16;
+              });
+            } else if (t < 0.58) {
+              // FASE 2: Cangkir terangkat & dikocok santai berirama (tidak ngebut)
+              const p = (t - 0.16) / 0.42;
+              const lift = Math.sin(Math.min(1, p * 4) * (Math.PI / 2)) * 0.85;
+              const shakeX = Math.sin(p * Math.PI * 6) * 0.45;
+              const shakeY = Math.abs(Math.sin(p * Math.PI * 6)) * 0.48;
+              const shakeZ = Math.cos(p * Math.PI * 5) * 0.25;
+
+              shakerGroup.position.set(cupHome.x + shakeX, cupHome.y + lift + shakeY, cupHome.z + shakeZ);
+              shakerGroup.rotation.z = -shakeX * 0.45;
+              shakerGroup.rotation.x = shakeZ * 0.3;
+
+              if (shakerLid) shakerLid.position.y = 2.35 + Math.sin(p * Math.PI * 6) * 0.06;
+
+              diceMeshes.forEach((d, idx) => {
+                d.position.set(
+                  shakerGroup.position.x + (idx === 0 ? -0.3 : 0.3),
+                  shakerGroup.position.y + 1.05,
+                  shakerGroup.position.z
+                );
+                d.rotation.x += 0.22;
+                d.rotation.y += 0.25;
+                d.rotation.z += 0.18;
+              });
+            } else if (t < 0.90) {
+              // FASE 3: Cangkir miring menuang & dadu dilempar melambung ke TENGAH PAPAN!
+              const p = (t - 0.58) / 0.32;
+              const ease = 1 - Math.pow(1 - p, 2.2);
+
+              if (!hasFocusedCenter && autoCamera) {
+                hasFocusedCenter = true;
+                focusCameraOn(new THREE.Vector3(0, 0.5, 0), new THREE.Vector3(0, 11.5, 12.0));
+              }
+
+              // Cangkir miring ke arah papan lalu kembali tegak
+              const tilt = Math.sin(Math.min(1, p * 1.4) * Math.PI);
+              shakerGroup.position.set(0, cupHome.y + tilt * 0.9, cupHome.z - tilt * 1.1);
+              shakerGroup.rotation.set(-tilt * 1.15, 0, 0);
+              if (shakerLid) shakerLid.visible = false;
+
+              // Kurva 2x pantulan (lemparan tinggi -> mantul kecil)
+              let bounceY = 0;
+              if (p < 0.68) {
+                bounceY = Math.sin((p / 0.68) * Math.PI) * 4.2;
+              } else {
+                bounceY = Math.sin(((p - 0.68) / 0.32) * Math.PI) * 1.05;
+              }
+
+              diceMeshes.forEach((d, idx) => {
+                const startOut = new THREE.Vector3(idx === 0 ? -0.35 : 0.35, 2.2, 8.8);
+                d.position.lerpVectors(startOut, landingPositions[idx], ease);
+                d.position.y = THREE.MathUtils.lerp(2.2, landingPositions[idx].y, ease) + bounceY;
+
+                const spinLeft = (1 - ease) * Math.PI * 4;
+                d.rotation.x = targetEulers[idx].x + spinLeft;
+                d.rotation.y = targetEulers[idx].y + spinLeft * 0.75;
+                d.rotation.z = targetEulers[idx].z + spinLeft * 0.5;
+              });
+            } else {
+              // FASE 4: Efek pop mantap & percikan bintang saat mendarat di tengah
+              const p = (t - 0.90) / 0.10;
+              if (!hasBurstLanding) {
+                hasBurstLanding = true;
+                spawnBurstParticles(new THREE.Vector3(0, 0.5, 0), 'ladder', 20);
+              }
+
+              shakerGroup.position.lerp(cupHome, 0.25);
+              shakerGroup.rotation.set(0, 0, 0);
+
+              const popScale = 1 + Math.sin(p * Math.PI) * 0.18;
+              diceMeshes.forEach((d, idx) => {
+                d.position.copy(landingPositions[idx]);
+                d.rotation.copy(targetEulers[idx]);
+                d.scale.setScalar(popScale);
+              });
+            }
+
+            if (t < 1) {
+              requestAnimationFrame(step);
+            } else {
+              shakerGroup.position.copy(cupHome);
+              shakerGroup.rotation.set(0, 0, 0);
+              if (shakerLid) shakerLid.visible = false;
+              isShakingDice = false;
+
+              diceMeshes.forEach((d, idx) => {
+                d.position.copy(landingPositions[idx]);
+                d.rotation.copy(targetEulers[idx]);
+                d.scale.setScalar(1);
+              });
+              resolve();
+            }
+          }
+
+          requestAnimationFrame(step);
+        } catch (err) {
+          isShakingDice = false;
+          if (shakerLid) shakerLid.visible = false;
+          resolve();
         }
-        requestAnimationFrame(step);
       });
     }
 
-    function animateHop(player, targetPos, duration = 240) {
+    function animateHop(player, targetPos, duration = 240, stepIdx = 0, totalSteps = 1) {
       return new Promise(resolve => {
-        sfx.playHop();
         const startPos = player.mesh.position.clone();
+        const groundY = targetPos.y;
+        const dx = targetPos.x - startPos.x;
+        const dz = targetPos.z - startPos.z;
+        const targetYaw = (Math.abs(dx) > 0.01 || Math.abs(dz) > 0.01)
+          ? Math.atan2(dx, dz)
+          : player.mesh.rotation.y;
+
+        // Belokan mulus (tidak patah saat belok di sudut papan)
+        player.mesh.rotation.order = 'YXZ';
+        const startYaw = player.mesh.rotation.y;
+        const deltaYaw = Math.atan2(Math.sin(targetYaw - startYaw), Math.cos(targetYaw - startYaw));
+
+        const isCar = !!player.char.isCar;
+        const isDragon = !!player.char.isDragon;
+        const isGugu = !!player.char.isGugu;
+        const isFirst = stepIdx === 0;
+        const isLast = stepIdx === totalSteps - 1;
+
+        // Pilih suara & durasi sesuai jenis karakter
+        let actualDuration = duration;
+        if (isCar) {
+          if (isFirst || stepIdx % 2 === 0) sfx.playCarNos();
+          actualDuration = 165; // Laju ngebut nyambung & halus
+        } else if (isDragon) {
+          if (isFirst || stepIdx % 2 === 0) sfx.playDragonFly();
+          actualDuration = 230;
+        } else if (isGugu) {
+          if (isFirst || stepIdx % 2 === 0) sfx.playSnowSlide();
+          actualDuration = 210;
+          if (player.mesh.userData.snowboard) player.mesh.userData.snowboard.visible = true;
+        } else {
+          sfx.playHop();
+        }
+
         let startTime = null;
-        const lookTarget = new THREE.Vector3(targetPos.x, startPos.y, targetPos.z);
-        if (startPos.distanceTo(lookTarget) > 0.05) player.mesh.lookAt(lookTarget);
+        let lastTrail = 0;
 
         function step(now) {
           if (startTime === null) startTime = now;
-          const t = Math.max(0, Math.min(1, (now - startTime) / duration));
-          player.mesh.position.lerpVectors(startPos, targetPos, t);
-          player.mesh.position.y = startPos.y + Math.sin(t * Math.PI) * 0.9;
-          if (t < 1) requestAnimationFrame(step);
-          else {
-            player.mesh.position.copy(targetPos);
+          const t = Math.max(0, Math.min(1, (now - startTime) / actualDuration));
+
+          // Kecepatan nyambung: akselerasi di kotak awal, mulus konstan di tengah, ngerem halus di akhir
+          let moveT = t;
+          if (isFirst && isLast) {
+            moveT = t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
+          } else if (isFirst) {
+            moveT = 1 - Math.cos(t * Math.PI * 0.5);
+          } else if (isLast) {
+            moveT = Math.sin(t * Math.PI * 0.5);
+          }
+
+          const turnT = Math.min(1, t * 2.8);
+          const curYaw = startYaw + deltaYaw * (1 - Math.pow(1 - turnT, 2));
+          const forward = new THREE.Vector3(Math.sin(curYaw), 0, Math.cos(curYaw)).normalize();
+          const backward = forward.clone().negate();
+          const right = new THREE.Vector3(Math.cos(curYaw), 0, -Math.sin(curYaw)).normalize();
+
+          if (isCar) {
+            // 🏎️ MOBIL BALAP: Meluncur ngebut mulus nempel aspal + api biru NOS
+            player.mesh.position.x = THREE.MathUtils.lerp(startPos.x, targetPos.x, moveT);
+            player.mesh.position.z = THREE.MathUtils.lerp(startPos.z, targetPos.z, moveT);
+            player.mesh.position.y = groundY;
+
+            // Efek angkat hidung pas start ngegas, agak nunduk pas ngerem di akhir
+            const pitch = isFirst ? -Math.sin(t * Math.PI) * 0.12 : (isLast ? Math.sin(t * Math.PI) * 0.08 : -0.04);
+            player.mesh.rotation.set(pitch, curYaw, 0);
+            const stretchZ = isLast ? (1 + (1 - t) * 0.08) : 1.08;
+            player.mesh.scale.set(0.96, 0.98, stretchZ);
+
+            if (now - lastTrail > 28) {
+              lastTrail = now;
+              const exhaustPos = player.mesh.position.clone()
+                .add(new THREE.Vector3(0, 0.28, 0))
+                .addScaledVector(backward, 0.52);
+              spawnMoveTrail(exhaustPos, backward, 'nos');
+            }
+          } else if (isDragon) {
+            // 🐉 NAGA 3D: Terbang melayang mulus antar kotak sambil menyemburkan api
+            player.mesh.position.x = THREE.MathUtils.lerp(startPos.x, targetPos.x, moveT);
+            player.mesh.position.z = THREE.MathUtils.lerp(startPos.z, targetPos.z, moveT);
+
+            const cruiseH = (isFirst && isLast)
+              ? Math.sin(t * Math.PI) * 1.45
+              : (isFirst ? Math.sin(t * Math.PI * 0.5) * 1.15 : (isLast ? Math.cos(t * Math.PI * 0.5) * 1.15 : 1.15));
+            const bobH = Math.sin((stepIdx + moveT) * Math.PI * 2) * 0.18;
+            player.mesh.position.y = groundY + cruiseH + (isLast ? bobH * (1 - t) : bobH);
+            player.mesh.rotation.set(0.18, curYaw, Math.sin((stepIdx + moveT) * Math.PI) * 0.14);
+
+            if (now - lastTrail > 45) {
+              lastTrail = now;
+              const mouthPos = player.mesh.position.clone()
+                .add(new THREE.Vector3(0, 0.85, 0))
+                .addScaledVector(forward, 0.58);
+              spawnFireBreath(mouthPos, forward, 0.72, 3);
+            }
+          } else if (isGugu) {
+            // 🐧 GUGU GAGA: Seluncur salju S-curve halus nyambung tanpa kedip!
+            const phase = (stepIdx + moveT) * Math.PI;
+            const carve = Math.sin(phase);
+            const boardLift = (isFirst && isLast)
+              ? Math.sin(t * Math.PI) * 0.08
+              : (isFirst ? Math.min(1, t * 3) * 0.08 : (isLast ? Math.max(0, (1 - t) * 3) * 0.08 : 0.08));
+
+            player.mesh.position.x = THREE.MathUtils.lerp(startPos.x, targetPos.x, moveT) + right.x * carve * 0.16;
+            player.mesh.position.z = THREE.MathUtils.lerp(startPos.z, targetPos.z, moveT) + right.z * carve * 0.16;
+            player.mesh.position.y = groundY + boardLift;
+            player.mesh.rotation.set(0.06, curYaw + carve * 0.22, -carve * 0.24);
+
+            if (now - lastTrail > 35) {
+              lastTrail = now;
+              const boardBack = player.mesh.position.clone()
+                .add(new THREE.Vector3(0, 0.14, 0))
+                .addScaledVector(backward, 0.45);
+              spawnMoveTrail(boardBack, backward, 'snow');
+            }
+          } else {
+            // 🐾 HEWAN CHIBI: Lompat kenyal (squash & stretch)
+            const jumpArc = Math.sin(t * Math.PI);
+            player.mesh.position.lerpVectors(startPos, targetPos, t);
+            player.mesh.position.y = groundY + jumpArc * 0.95;
+            player.mesh.rotation.set(0, curYaw, 0);
+
+            const stretchY = 1 + jumpArc * 0.22 - (t > 0.85 ? (t - 0.85) * 1.1 : 0);
+            const squashXZ = 1 / Math.sqrt(Math.max(0.75, stretchY));
+            player.mesh.scale.set(squashXZ, stretchY, squashXZ);
+          }
+
+          if (t < 1) {
+            requestAnimationFrame(step);
+          } else {
+            player.mesh.position.x = targetPos.x;
+            player.mesh.position.z = targetPos.z;
+            if (isLast || (!isCar && !isDragon && !isGugu)) {
+              player.mesh.position.y = groundY;
+              player.mesh.rotation.set(0, targetYaw, 0);
+              player.mesh.scale.set(1, 1, 1);
+              if (isGugu && player.mesh.userData.snowboard) {
+                player.mesh.userData.snowboard.visible = false;
+              }
+            }
             resolve();
           }
         }
@@ -2404,17 +3340,29 @@
     async function handleRollDice() {
       if (isAnimating || isGameOver) return;
       isAnimating = true;
-      updateHUD('Melempar dadu...');
+      updateHUD('Mengocok 2 dadu...');
 
       try {
         const player = players[currentPlayerIdx];
-        const roll = Math.floor(Math.random() * 6) + 1;
-        await animateDiceRoll(roll);
+        const d1 = Math.floor(Math.random() * 6) + 1;
+        const d2 = Math.floor(Math.random() * 6) + 1;
+        const roll = d1 + d2;
+        const isDoubleSix = d1 === 6 && d2 === 6;
+
+        await animateDiceRoll([d1, d2]);
 
         const pill = document.getElementById('dice-result-pill');
-        pill.textContent = `🎲 ${player.name} dapat angka ${roll}!`;
+        pill.textContent = `🎲 ${player.name}: ${d1} + ${d2} = ${roll}!`;
         pill.classList.remove('hidden');
         updateHUD(`Melangkah ${roll} kotak...`);
+
+        // Jeda 750ms biar semua pemain puas lihat hasil dadu di tengah papan
+        await sleep(750);
+
+        // Geser rapi dadu kembali ke depan cangkir biar tidak menghalangi pion di tengah
+        diceMeshes.forEach((d, idx) => {
+          d.position.set(idx === 0 ? -0.52 : 0.52, 0.75, 9.6);
+        });
 
         const oldTile = player.tile;
         let targetTile = player.tile + roll;
@@ -2430,11 +3378,12 @@
           for (let s = 99; s >= 100 - overflow; s--) steps.push(s);
         }
 
-        for (const nextTile of steps) {
+        for (let i = 0; i < steps.length; i++) {
+          const nextTile = steps[i];
           player.tile = nextTile;
           const nextPos = getPlayerSlotPosition(nextTile, currentPlayerIdx);
           focusCameraOn(nextPos, new THREE.Vector3(0, 7.5, 8.5));
-          await animateHop(player, nextPos);
+          await animateHop(player, nextPos, 240, i, steps.length);
         }
         rearrangeTileOccupants(oldTile);
         rearrangeTileOccupants(player.tile);
@@ -2474,14 +3423,14 @@
           return;
         }
 
-        if (roll === 6) {
+        if (d1 === d2) {
           sfx.playBonusSix();
           showActionBanner(
-            'Dapat 6! Main lagi ya! 🌟🎲',
+            isDoubleSix ? 'DOUBLE SIX (6+6)! Main lagi! 🌟🎲' : `Dadu Kembar (${d1}+${d2})! Main lagi! 🌟🎲`,
             `${player.name} mendapat bonus giliran!`,
             'from-emerald-400 to-cyan-500'
           );
-          updateHUD('Bonus angka 6! Lempar lagi!');
+          updateHUD('Bonus dadu kembar! Lempar lagi!');
         } else {
           currentPlayerIdx = (currentPlayerIdx + 1) % players.length;
           updateHUD('Tekan Lempar Dadu!');
@@ -2509,12 +3458,92 @@
       players.forEach((p, idx) => {
         if (!isAnimating || idx !== currentPlayerIdx) {
           const isWinner = isGameOver && p.tile === 100;
-          const speed = isWinner ? 8 : 3.2;
-          const height = isWinner ? 0.45 : (p.char.isCar ? 0.035 : 0.06);
+          const speed = isWinner ? 8 : (p.char.isDragon ? 4.5 : 3.2);
+          const height = isWinner ? 0.45 : (p.char.isCar ? 0.035 : (p.char.isDragon ? 0.14 : 0.06));
           p.mesh.position.y = 0.25 + Math.abs(Math.sin(elapsed * speed + p.bobOffset)) * height;
           if (isWinner) p.mesh.rotation.y += dt * 4;
         }
+
+        // Kepakkan sayap kalau karakternya Naga 3D!
+        if (p.mesh.userData.wingL && p.mesh.userData.wingR) {
+          const flapSpeed = (isAnimating && idx === currentPlayerIdx) ? 14 : 6.5;
+          const flapAngle = Math.sin(elapsed * flapSpeed + p.bobOffset) * 0.52;
+          p.mesh.userData.wingL.rotation.z = flapAngle;
+          p.mesh.userData.wingR.rotation.z = -flapAngle;
+        }
+
+        // Lambaikan tangan ceria kalau karakternya GuGu Gaga 3D!
+        if (p.mesh.userData.armL && p.mesh.userData.armR) {
+          const waveSpeed = (isAnimating && idx === currentPlayerIdx) ? 12 : 5.5;
+          const waveAngle = Math.sin(elapsed * waveSpeed + p.bobOffset) * 0.35;
+          p.mesh.userData.armL.rotation.z = waveAngle;
+          p.mesh.userData.armR.rotation.z = -waveAngle;
+        }
+
+        // Khusus karakter NAGA 3D yang menyemburkan api berkala!
+        if (p.char.isDragon) {
+          if (p.fireTimer === undefined) p.fireTimer = 1.0 + idx * 0.9;
+          p.fireTimer -= dt;
+          if (p.fireTimer <= 0) {
+            p.fireBurstLeft = 0.55;
+            p.fireTimer = 2.6 + Math.random() * 1.8;
+          }
+          if (p.fireBurstLeft > 0) {
+            p.fireBurstLeft -= dt;
+            const fwd = new THREE.Vector3(0, 0, 1).applyQuaternion(p.mesh.quaternion).normalize();
+            const mouthPos = p.mesh.position.clone()
+              .add(new THREE.Vector3(0, 0.86, 0))
+              .addScaledVector(fwd, 0.60);
+            spawnFireBreath(mouthPos, fwd, 0.78, 3);
+          }
+        }
       });
+
+      // Animasi 4 Naga 3D (Kepak Sayap & Semburan Api Besar!)
+      dragonsList.forEach((dr, idx) => {
+        const ud = dr.userData;
+        const flap = Math.sin(elapsed * 5.2 + idx * 1.5) * 0.42;
+        ud.wingL.rotation.z = flap;
+        ud.wingR.rotation.z = -flap;
+
+        ud.fireTimer -= dt;
+        if (ud.fireTimer <= 0) {
+          ud.breathDuration = 1.05; // Sembur api 1 detik penuh
+          ud.fireTimer = 3.2 + Math.random() * 1.5;
+        }
+        if (ud.breathDuration > 0) {
+          ud.breathDuration -= dt;
+          const mouthWorld = new THREE.Vector3();
+          ud.mouthRef.getWorldPosition(mouthWorld);
+          const dir = new THREE.Vector3(0, -0.18, 1).applyQuaternion(dr.quaternion).normalize();
+          spawnFireBreath(mouthWorld, dir, 1.35, 3);
+        }
+      });
+
+      // Update semua partikel api (Kuning -> Oranye -> Merah -> Asap)
+      for (let i = fireParticles.length - 1; i >= 0; i--) {
+        const fp = fireParticles[i];
+        fp.userData.age += dt;
+        const ratio = fp.userData.age / fp.userData.maxAge;
+
+        if (ratio >= 1) {
+          scene.remove(fp);
+          fireParticles.splice(i, 1);
+          continue;
+        }
+
+        fp.position.addScaledVector(fp.userData.vel, dt);
+        fp.userData.vel.y += 2.2 * dt; // Api naik tipis ke atas
+        const sc = ratio < 0.35 ? 1 + ratio * 1.6 : Math.max(0.1, (1 - ratio) * 2.2);
+        fp.scale.setScalar(sc);
+
+        if (ratio < 0.25) fp.material.color.setHex(0xfef08a);      // Kuning terang
+        else if (ratio < 0.55) fp.material.color.setHex(0xf97316); // Oranye api
+        else if (ratio < 0.82) fp.material.color.setHex(0xdc2626); // Merah menyala
+        else fp.material.color.setHex(0x44403c);                   // Ujung asap gelap
+
+        fp.material.opacity = Math.max(0, 1 - ratio);
+      }
 
       if (trophyGroup) {
         trophyGroup.rotation.y = elapsed * 1.2;
@@ -2616,6 +3645,18 @@
         showToast('Karakter diganti: 🐾 5 Hewan Chibi!');
       };
 
+      document.getElementById('btn-preset-dragons').onclick = () => {
+        sfx.playClick();
+        applyCharacterPreset(10);
+        showToast('Karakter diganti: 🐉 5 Naga 3D!');
+      };
+
+      document.getElementById('btn-preset-gugu').onclick = () => {
+        sfx.playClick();
+        applyCharacterPreset(15);
+        showToast('Karakter diganti: 🐧 5 GuGu Gaga 3D!');
+      };
+
       document.getElementById('btn-landscape').onclick = () => {
         sfx.playClick();
         toggleLandscapeMode(false);
@@ -2636,18 +3677,36 @@
         startGame();
       };
 
-      document.getElementById('btn-open-setup').onclick = () => {
+      function returnToHome() {
         sfx.playClick();
+        clearConfetti();
+        isAnimating = false;
+        isGameOver = false;
+        isShakingDice = false;
+        if (shakerLid) shakerLid.visible = false;
+
+        // Hapus pion lama dari papan biar bersih saat ulang dari awal
+        players.forEach(p => { if (p.mesh) scene.remove(p.mesh); });
+        players = [];
+
+        // Kembalikan posisi dadu ke dalam cangkir
+        diceMeshes.forEach((d, idx) => {
+          d.position.set(idx === 0 ? -0.46 : 0.46, 0.75, 9.6);
+          d.scale.setScalar(1);
+        });
+
+        document.getElementById('action-banner').classList.add('hidden');
+        document.getElementById('dice-result-pill').classList.add('hidden');
         document.getElementById('win-modal').classList.add('hidden');
         document.getElementById('game-hud').classList.add('hidden');
         document.getElementById('setup-modal').classList.remove('hidden');
-      };
 
-      document.getElementById('btn-restart').onclick = () => {
-        sfx.playClick();
-        document.getElementById('game-hud').classList.add('hidden');
-        document.getElementById('setup-modal').classList.remove('hidden');
-      };
+        resetCameraView();
+        showToast('Kembali ke Home! 🏠');
+      }
+
+      document.getElementById('btn-open-setup').onclick = returnToHome;
+      document.getElementById('btn-restart').onclick = returnToHome;
 
       document.getElementById('btn-theme-quick').onclick = () => {
         sfx.playClick();
@@ -2695,4 +3754,3 @@
   </script>
 </body>
 </html>
-```
