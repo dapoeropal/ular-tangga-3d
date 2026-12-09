@@ -1,5 +1,5 @@
 // =========================================================================
-// AUTO-UPDATE ANTI-LOOP + 10 ARENA + INTIP 3D + AVENGERS + TANGGA/ULAR PRO
+// AUTO-UPDATE + 10 LINTASAN 3D BERKELOK + OTOMATIS 1 DADU (91–100) + POV
 // =========================================================================
 (function setupAutoUpdate() {
   const isWeb = location.protocol === 'https:' || location.protocol === 'http:';
@@ -196,7 +196,7 @@ function closeCharPicker() {
 }
 
 // =========================================================================
-// MODE INTIP ARENA 3D FULL SCREEN (BEBAS PUTAR, ZOOM & GANTI 10 ARENA!)
+// MODE INTIP ARENA 3D FULL SCREEN
 // =========================================================================
 function updatePeekBar() {
   const th = THEMES[currentThemeId] || THEMES.balap;
@@ -211,10 +211,9 @@ function enterPeekArena() {
   document.getElementById('setup-modal').classList.add('hidden');
   document.getElementById('peek-arena-bar').classList.remove('hidden');
   updatePeekBar();
-  // Arahkan kamera sudut sinematik rendah biar detail arena 3D terlihat megah
   isChaseCam = false; targetFov = 46;
   controlsTargetPos.set(0, 0.8, 0);
-  cameraTargetPos.set(11.5, 11.5, 16.5);
+  cameraTargetPos.set(14.5, 13.5, 19.5);
   isCameraLerping = true;
   showToast('Geser layar untuk putar 3D & cubit untuk zoom! 🌍');
 }
@@ -258,7 +257,7 @@ function updateSetupSummary() {
 function showToast(msg) {
   const box = document.getElementById('toast-box');
   box.textContent = msg; box.classList.remove('hidden');
-  clearTimeout(box._timer); box._timer = setTimeout(() => box.classList.add('hidden'), 2500);
+  clearTimeout(box._timer); box._timer = setTimeout(() => box.classList.add('hidden'), 2600);
 }
 
 function showActionBanner(title, sub, gradientClass) {
@@ -290,15 +289,15 @@ function updateChaseCamera(player, forwardDir, extraFov = 0) {
 
   targetFov = fov + extraFov;
   const pos = player.mesh.position, fwd = forwardDir.clone().normalize();
-  cameraTargetPos.set(pos.x - fwd.x * dist, Math.max(1.1, pos.y + height), pos.z - fwd.z * dist);
+  cameraTargetPos.set(pos.x - fwd.x * dist, Math.max(pos.y + 1.0, pos.y + height), pos.z - fwd.z * dist);
   controlsTargetPos.set(pos.x + fwd.x * lookAhead, pos.y + lookY, pos.z + fwd.z * lookAhead);
 }
 
 function resetCameraView() {
   const isPortrait = window.innerHeight > window.innerWidth;
   isChaseCam = false; targetFov = 45;
-  controlsTargetPos.set(0, 0, 0);
-  cameraTargetPos.set(0, isPortrait ? 18.5 : 14.5, isPortrait ? 20.5 : 15.5);
+  controlsTargetPos.set(0, 0.4, 0);
+  cameraTargetPos.set(0, isPortrait ? 23.0 : 17.8, isPortrait ? 25.0 : 19.2);
   isCameraLerping = true;
 }
 
@@ -315,7 +314,6 @@ function applyCharacterPreset(startOffset) {
 function renderSetupUI() {
   const curTh = THEMES[currentThemeId] || THEMES.balap;
 
-  // 0. Update Kartu Sorotan Arena Terpilih
   const heroCard = document.getElementById('arena-hero-card');
   if (heroCard) {
     heroCard.className = `relative overflow-hidden rounded-2xl border-3 border-white shadow-lg p-3 text-white bg-gradient-to-r ${curTh.cardBg}`;
@@ -326,7 +324,6 @@ function renderSetupUI() {
     tagBox.innerHTML = (curTh.tags || []).map(tg => `<span class="bg-black/20 backdrop-blur-sm border border-white/35 text-[10px] font-black px-2 py-0.5 rounded-full">${tg}</span>`).join('');
   }
 
-  // 1. Render 4 Tingkatan Level
   const curLv = LEVELS[currentLevelId] || LEVELS.mudah;
   const lvBadge = document.getElementById('selected-level-badge');
   if (lvBadge) {
@@ -349,7 +346,6 @@ function renderSetupUI() {
     });
   }
 
-  // 2. Render Grid 10 Arena 3D
   const badge = document.getElementById('selected-arena-badge');
   if (badge) badge.textContent = `${curTh.icon} ${curTh.name}`;
 
@@ -373,7 +369,6 @@ function renderSetupUI() {
     themeBox.appendChild(btn);
   });
 
-  // 3. Jumlah Pemain
   const countBox = document.getElementById('player-count-btns'); countBox.innerHTML = '';
   [2, 3, 4, 5].forEach(num => {
     const active = setupPlayerCount === num, btn = document.createElement('button'); btn.type = 'button';
@@ -383,7 +378,6 @@ function renderSetupUI() {
     countBox.appendChild(btn);
   });
 
-  // 4. Input Nama & Tombol Ganti 3D
   const inputsBox = document.getElementById('player-inputs-container'); inputsBox.innerHTML = '';
   for (let i = 0; i < setupPlayerCount; i++) {
     const cfg = setupPlayersConfig[i], char = CHARACTERS[cfg.charIndex];
@@ -415,6 +409,23 @@ function renderSetupUI() {
   updateSetupSummary();
 }
 
+// =========================================================================
+// ATURAN OTOMATIS 1 DADU DI KOTAK 91–100
+// =========================================================================
+function isSingleDieTurn(player) {
+  return !!(player && player.tile >= 91);
+}
+
+function resetDiceToCup(singleDie = false) {
+  diceLandingRings.forEach(r => { r.visible = false; });
+  diceMeshes.forEach((d, idx) => {
+    d.visible = singleDie ? idx === 0 : true;
+    const offsetX = singleDie ? 0 : (idx === 0 ? -0.28 : 0.28);
+    d.position.set(CUP_HOME.x + offsetX, CUP_HOME.y + 0.52, CUP_HOME.z);
+    d.scale.setScalar(1);
+  });
+}
+
 function startGame() {
   sfx.playClick();
   isPeekingArena = false;
@@ -425,7 +436,7 @@ function startGame() {
   if (isMobile) toggleLandscapeMode(true);
 
   clearConfetti();
-  diceLandingRings.forEach(r => { r.visible = false; });
+  resetDiceToCup(false);
   players.forEach(p => { if (p.mesh) scene.remove(p.mesh); });
   players = [];
 
@@ -467,6 +478,8 @@ function startGame() {
 
 function updateHUD(statusText = '') {
   const p = players[currentPlayerIdx]; if (!p) return;
+  const singleDie = isSingleDieTurn(p);
+
   document.getElementById('hud-turn-card').className = `pointer-events-auto bg-white/95 backdrop-blur-md rounded-3xl border-4 ${p.char.turnBorder} shadow-xl px-3.5 py-2.5 sm:px-4 sm:py-3 flex items-center gap-3 max-w-[62vw] sm:max-w-sm transition-colors`;
   const av = document.getElementById('hud-turn-avatar');
   av.textContent = p.char.emoji;
@@ -474,38 +487,68 @@ function updateHUD(statusText = '') {
   document.getElementById('hud-turn-name').textContent = p.evoLevel > 0 ? `${p.name} ⭐` : p.name;
   if (statusText) document.getElementById('hud-turn-status').textContent = statusText;
 
+  // Ubah teks & warna tombol dadu secara otomatis jika pemain berada di kotak 91–100!
+  const rollBtn = document.getElementById('btn-roll');
+  const rollText = document.getElementById('btn-roll-text');
+  if (rollText) rollText.textContent = singleDie ? 'LEMPAR 1 DADU!' : 'LEMPAR 2 DADU!';
+  if (rollBtn) {
+    rollBtn.className = `btn-juicy ${
+      singleDie
+        ? 'bg-gradient-to-b from-rose-400 via-orange-500 to-red-600'
+        : 'bg-gradient-to-b from-yellow-400 via-amber-400 to-orange-500'
+    } text-white font-display font-bold text-lg sm:text-2xl px-7 sm:px-10 py-3.5 sm:py-4 rounded-full border-4 border-white flex items-center gap-2.5 tracking-wide drop-shadow`;
+    rollBtn.disabled = isAnimating || isGameOver;
+  }
+
+  // Sinkronkan jumlah dadu 3D di dalam cangkir saat idle
+  if (!isShakingDice && !isAnimating) {
+    resetDiceToCup(singleDie);
+  }
+
   const listEl = document.getElementById('hud-players-list'); listEl.innerHTML = '';
   players.forEach((pl, idx) => {
     const cur = idx === currentPlayerIdx, item = document.createElement('div');
+    const in1DieZone = pl.tile >= 91;
     item.className = `flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-xl text-xs font-extrabold border-2 transition ${cur ? 'bg-gradient-to-r from-sky-400 to-blue-500 text-white border-white shadow-md scale-[1.03]' : `${pl.char.cardClass} text-indigo-900`}`;
-    item.innerHTML = `<div class="flex items-center gap-1.5 min-w-0"><span class="text-base">${pl.char.emoji}</span><span class="truncate">${pl.name}${pl.evoLevel > 0 ? ' ⭐' : ''}</span></div><span class="px-2 py-0.5 rounded-lg font-black ${cur ? 'bg-white/25 text-white' : 'bg-white text-sky-600 shadow-sm'} shrink-0">${pl.tile}</span>`;
+    item.innerHTML = `<div class="flex items-center gap-1.5 min-w-0"><span class="text-base">${pl.char.emoji}</span><span class="truncate">${pl.name}${pl.evoLevel > 0 ? ' ⭐' : ''}</span></div><span class="px-2 py-0.5 rounded-lg font-black ${cur ? 'bg-white/25 text-white' : (in1DieZone ? 'bg-amber-200 text-amber-950' : 'bg-white text-sky-600 shadow-sm')} shrink-0">${pl.tile}${in1DieZone ? '🎯' : ''}</span>`;
     listEl.appendChild(item);
   });
-  document.getElementById('btn-roll').disabled = isAnimating || isGameOver;
 }
 
 function sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
 
 // =========================================================================
-// ANIMASI DADU, JALAN, EVOLUSI, NAIK TANGGA HEROIK & TURUN ULAR KOMEDI
+// ANIMASI DADU 3D (OTOMATIS MENDUKUNG 1 DADU ATAU 2 DADU!)
 // =========================================================================
 function animateDiceRoll(results) {
   return new Promise(resolve => {
     try {
       if (!diceMeshes.length || !shakerGroup) { resolve(); return; }
       isShakingDice = true;
-      diceLandingRings.forEach(r => { r.visible = false; });
+      const activeCount = results.length;
+      const cupHome = CUP_HOME.clone();
+      const safeY = getCenterSafeDiceY();
 
-      const cupHome = new THREE.Vector3(10.3, 0.15, 4.8);
+      diceLandingRings.forEach(r => { r.visible = false; });
+      diceMeshes.forEach((d, idx) => { d.visible = idx < activeCount; });
+
       const startPositions = diceMeshes.map(d => d.position.clone());
       const targetEulers = results.map(val => getDiceRotationForValue(val));
-      const landingPositions = [new THREE.Vector3(-1.05, 0.70, 0.42), new THREE.Vector3(1.05, 0.70, -0.42)];
-      const extraSpins = [new THREE.Vector3(Math.PI * 6, Math.PI * 4, Math.PI * 2), new THREE.Vector3(Math.PI * 4, Math.PI * 6, -Math.PI * 2)];
-      const duration = 2650;
+      const landingPositions = activeCount === 1
+        ? [new THREE.Vector3(0, safeY, 0)]
+        : [new THREE.Vector3(-1.05, safeY, 0.42), new THREE.Vector3(1.05, safeY, -0.42)];
+
+      const extraSpins = [
+        new THREE.Vector3(Math.PI * 6, Math.PI * 4, Math.PI * 2),
+        new THREE.Vector3(Math.PI * 4, Math.PI * 6, -Math.PI * 2)
+      ];
+      const duration = 2600;
       let startTime = null, snappedLid = false, lastRattle = 0, focusedCenter = false;
       let b1Done = false, b2Done = false, b3Done = false, burstDone = false;
 
-      if (autoCamera) focusCameraOn(new THREE.Vector3(6.8, 1.5, 4.4), new THREE.Vector3(4.0, 7.8, 9.2));
+      if (autoCamera) {
+        focusCameraOn(new THREE.Vector3(cupHome.x - 3.5, cupHome.y + 1.4, cupHome.z - 0.5), new THREE.Vector3(4.5, 8.2, 9.8));
+      }
 
       function step(now) {
         if (startTime === null) startTime = now;
@@ -513,41 +556,48 @@ function animateDiceRoll(results) {
 
         if (t < 0.14) {
           const p = t / 0.14, ease = 1 - Math.pow(1 - p, 2);
-          diceMeshes.forEach((d, idx) => {
-            const inside = new THREE.Vector3(cupHome.x + (idx === 0 ? -0.22 : 0.22), cupHome.y + 0.85, cupHome.z);
+          for (let idx = 0; idx < activeCount; idx++) {
+            const d = diceMeshes[idx];
+            const ox = activeCount === 1 ? 0 : (idx === 0 ? -0.22 : 0.22);
+            const inside = new THREE.Vector3(cupHome.x + ox, cupHome.y + 0.85, cupHome.z);
             d.position.lerpVectors(startPositions[idx], inside, ease);
             d.position.y += Math.sin(p * Math.PI) * 0.85;
             d.rotation.x += 0.12; d.rotation.y += 0.15;
-          });
+          }
           if (shakerLid) { shakerLid.visible = true; shakerLid.position.y = THREE.MathUtils.lerp(4.2, 2.45, ease); }
           if (p > 0.85 && !snappedLid) { snappedLid = true; sfx.playCupSnap(); }
         } else if (t < 0.56) {
           const p = (t - 0.14) / 0.42;
-          const lift = Math.sin(Math.min(1, p * 3.5) * (Math.PI / 2)) * 1.35;
+          const lift = Math.sin(Math.min(1, p * 3.5) * (Math.PI / 2)) * 1.4;
           const env = Math.sin(p * Math.PI), waveA = p * Math.PI * 5.0;
           const sx = Math.sin(waveA) * 0.55 * (0.45 + env * 0.55);
           const sy = Math.abs(Math.cos(waveA)) * 0.52 * (0.45 + env * 0.55);
           const sz = Math.sin(waveA * 2) * 0.24 * env;
-          shakerGroup.position.set(cupHome.x - 0.65 * lift + sx, cupHome.y + lift + sy, cupHome.z + sz);
+          shakerGroup.position.set(cupHome.x - 0.7 * lift + sx, cupHome.y + lift + sy, cupHome.z + sz);
           shakerGroup.rotation.set(sz * 0.6, 0, -sx * 0.55);
           if (shakerLid) { shakerLid.visible = true; shakerLid.position.y = 2.45 + Math.abs(Math.sin(waveA)) * 0.08; }
           if (now - lastRattle > 165) { lastRattle = now; sfx.playDiceRattle(); }
-          diceMeshes.forEach((d, idx) => {
-            d.position.set(shakerGroup.position.x + (idx === 0 ? -0.20 : 0.20), shakerGroup.position.y + 0.85, shakerGroup.position.z);
+          for (let idx = 0; idx < activeCount; idx++) {
+            const d = diceMeshes[idx];
+            const ox = activeCount === 1 ? 0 : (idx === 0 ? -0.20 : 0.20);
+            d.position.set(shakerGroup.position.x + ox, shakerGroup.position.y + 0.85, shakerGroup.position.z);
             d.rotation.x += 0.24; d.rotation.y += 0.28; d.rotation.z += 0.18;
-          });
+          }
         } else if (t < 0.90) {
           const p = (t - 0.56) / 0.34, moveEase = 1 - Math.pow(1 - p, 2.1);
-          if (!focusedCenter && autoCamera) { focusedCenter = true; focusCameraOn(new THREE.Vector3(0, 0.5, 0), new THREE.Vector3(0, 11.2, 11.5)); }
+          if (!focusedCenter && autoCamera) {
+            focusedCenter = true;
+            focusCameraOn(new THREE.Vector3(0, safeY, 0), new THREE.Vector3(0, 10.5, 11.2));
+          }
           const tilt = Math.sin(Math.min(1, p * 1.45) * Math.PI);
-          shakerGroup.position.set(cupHome.x - 0.8 - tilt * 1.4, cupHome.y + 1.0 + tilt * 0.7, cupHome.z - tilt * 0.5);
+          shakerGroup.position.set(cupHome.x - 0.9 - tilt * 1.5, cupHome.y + 1.1 + tilt * 0.7, cupHome.z - tilt * 0.5);
           shakerGroup.rotation.set(0, 0, tilt * 1.32);
           if (shakerLid) { shakerLid.visible = p < 0.18; shakerLid.position.y = 2.45 + p * 14; }
 
           let bounceY = 0;
           if (p < 0.55) bounceY = Math.sin((p / 0.55) * Math.PI) * 4.4;
           else if (p < 0.80) {
-            if (!b1Done) { b1Done = true; sfx.playDiceBounce(1.0); spawnBurstParticles(new THREE.Vector3(0, 0.4, 0), 'dust', 8); }
+            if (!b1Done) { b1Done = true; sfx.playDiceBounce(1.0); spawnBurstParticles(new THREE.Vector3(0, safeY, 0), 'dust', 8); }
             bounceY = Math.sin(((p - 0.55) / 0.25) * Math.PI) * 1.35;
           } else {
             if (!b2Done) { b2Done = true; sfx.playDiceBounce(0.55); }
@@ -555,25 +605,40 @@ function animateDiceRoll(results) {
           }
 
           const rotEase = 1 - Math.pow(1 - p, 2.8);
-          diceMeshes.forEach((d, idx) => {
-            const pourOrigin = new THREE.Vector3(cupHome.x - 1.6, 2.4, cupHome.z - 0.2 + (idx === 0 ? -0.35 : 0.35));
+          for (let idx = 0; idx < activeCount; idx++) {
+            const d = diceMeshes[idx];
+            const oz = activeCount === 1 ? 0 : (idx === 0 ? -0.35 : 0.35);
+            const pourOrigin = new THREE.Vector3(cupHome.x - 1.8, cupHome.y + 2.4, cupHome.z - 0.2 + oz);
             d.position.lerpVectors(pourOrigin, landingPositions[idx], moveEase);
-            d.position.y = THREE.MathUtils.lerp(2.4, landingPositions[idx].y, Math.min(1, p / 0.55)) + bounceY;
+            d.position.y = THREE.MathUtils.lerp(cupHome.y + 2.4, landingPositions[idx].y, Math.min(1, p / 0.55)) + bounceY;
             const rem = 1 - rotEase;
-            d.rotation.set(targetEulers[idx].x + extraSpins[idx].x * rem, targetEulers[idx].y + extraSpins[idx].y * rem, targetEulers[idx].z + extraSpins[idx].z * rem);
-          });
+            d.rotation.set(
+              targetEulers[idx].x + extraSpins[idx].x * rem,
+              targetEulers[idx].y + extraSpins[idx].y * rem,
+              targetEulers[idx].z + extraSpins[idx].z * rem
+            );
+          }
         } else {
           const p = (t - 0.90) / 0.10;
           if (!b3Done) { b3Done = true; sfx.playDiceBounce(0.3); }
           if (!burstDone) {
             burstDone = true;
-            spawnBurstParticles(new THREE.Vector3(0, 0.5, 0), 'ladder', 22);
-            diceLandingRings.forEach((ring, idx) => { ring.position.set(landingPositions[idx].x, 0.28, landingPositions[idx].z); ring.visible = true; });
+            spawnBurstParticles(new THREE.Vector3(0, safeY, 0), 'ladder', 22);
+            for (let idx = 0; idx < activeCount; idx++) {
+              const ring = diceLandingRings[idx];
+              ring.position.set(landingPositions[idx].x, safeY - 0.42, landingPositions[idx].z);
+              ring.visible = true;
+            }
           }
           shakerGroup.position.lerp(cupHome, 0.22); shakerGroup.rotation.set(0, 0, 0);
           if (shakerLid) shakerLid.visible = false;
-          const popScale = 1 + Math.sin(p * Math.PI) * 0.16;
-          diceMeshes.forEach((d, idx) => { d.position.copy(landingPositions[idx]); d.rotation.copy(targetEulers[idx]); d.scale.setScalar(popScale); });
+          const popScale = (activeCount === 1 ? 1.12 : 1.0) + Math.sin(p * Math.PI) * 0.16;
+          for (let idx = 0; idx < activeCount; idx++) {
+            const d = diceMeshes[idx];
+            d.position.copy(landingPositions[idx]);
+            d.rotation.copy(targetEulers[idx]);
+            d.scale.setScalar(popScale);
+          }
         }
 
         if (t < 1) requestAnimationFrame(step);
@@ -581,7 +646,12 @@ function animateDiceRoll(results) {
           shakerGroup.position.copy(cupHome); shakerGroup.rotation.set(0, 0, 0);
           if (shakerLid) { shakerLid.visible = false; shakerLid.position.y = 2.45; }
           isShakingDice = false;
-          diceMeshes.forEach((d, idx) => { d.position.copy(landingPositions[idx]); d.rotation.copy(targetEulers[idx]); d.scale.setScalar(1); });
+          for (let idx = 0; idx < activeCount; idx++) {
+            const d = diceMeshes[idx];
+            d.position.copy(landingPositions[idx]);
+            d.rotation.copy(targetEulers[idx]);
+            d.scale.setScalar(activeCount === 1 ? 1.12 : 1.0);
+          }
           resolve();
         }
       }
@@ -590,9 +660,12 @@ function animateDiceRoll(results) {
   });
 }
 
+// =========================================================================
+// ANIMASI JALAN MENGIKUTI TANJAKAN, TURUNAN & BELOKAN LINTASAN 3D
+// =========================================================================
 function animateHop(player, targetPos, duration = 240, stepIdx = 0, totalSteps = 1) {
   return new Promise(resolve => {
-    const startPos = player.mesh.position.clone(), groundY = targetPos.y;
+    const startPos = player.mesh.position.clone();
     const dx = targetPos.x - startPos.x, dz = targetPos.z - startPos.z;
     const targetYaw = (Math.abs(dx) > 0.01 || Math.abs(dz) > 0.01) ? Math.atan2(dx, dz) : player.mesh.rotation.y;
     player.mesh.rotation.order = 'YXZ';
@@ -631,6 +704,10 @@ function animateHop(player, targetPos, duration = 240, stepIdx = 0, totalSteps =
       else if (isFirst) moveT = 1 - Math.cos(t * Math.PI * 0.5);
       else if (isLast) moveT = Math.sin(t * Math.PI * 0.5);
 
+      // Ketinggian jalan 3D yang dinamis (mengikuti jembatan / bukit / spiral!)
+      const curGroundY = THREE.MathUtils.lerp(startPos.y, targetPos.y, moveT);
+      const slopePitch = Math.atan2(startPos.y - targetPos.y, Math.hypot(dx, dz) || 1) * 0.7;
+
       const turnT = Math.min(1, t * 2.8);
       const curYaw = startYaw + deltaYaw * (1 - Math.pow(1 - turnT, 2));
       const forward = new THREE.Vector3(Math.sin(curYaw), 0, Math.cos(curYaw)).normalize();
@@ -640,8 +717,8 @@ function animateHop(player, targetPos, duration = 240, stepIdx = 0, totalSteps =
       updateChaseCamera(player, forward);
 
       if (isCar) {
-        player.mesh.position.set(THREE.MathUtils.lerp(startPos.x, targetPos.x, moveT), groundY, THREE.MathUtils.lerp(startPos.z, targetPos.z, moveT));
-        const pitch = isFirst ? -Math.sin(t * Math.PI) * 0.12 : (isLast ? Math.sin(t * Math.PI) * 0.08 : -0.04);
+        player.mesh.position.set(THREE.MathUtils.lerp(startPos.x, targetPos.x, moveT), curGroundY, THREE.MathUtils.lerp(startPos.z, targetPos.z, moveT));
+        const pitch = slopePitch + (isFirst ? -Math.sin(t * Math.PI) * 0.10 : (isLast ? Math.sin(t * Math.PI) * 0.08 : -0.04));
         player.mesh.rotation.set(pitch, curYaw, 0);
         player.mesh.scale.set(baseScale * 0.96, baseScale * 0.98, baseScale * (isLast ? (1 + (1 - t) * 0.08) : 1.08));
         if (now - lastTrail > 28) {
@@ -651,7 +728,7 @@ function animateHop(player, targetPos, duration = 240, stepIdx = 0, totalSteps =
       } else if (isDragonFlyer || isHeroFlyer) {
         const cruiseH = (isFirst && isLast) ? Math.sin(t * Math.PI) * 1.45 : (isFirst ? Math.sin(t * Math.PI * 0.5) * 1.2 : (isLast ? Math.cos(t * Math.PI * 0.5) * 1.2 : 1.2));
         const bobH = Math.sin((stepIdx + moveT) * Math.PI * 2) * 0.16;
-        player.mesh.position.set(THREE.MathUtils.lerp(startPos.x, targetPos.x, moveT), groundY + cruiseH + (isLast ? bobH * (1 - t) : bobH), THREE.MathUtils.lerp(startPos.z, targetPos.z, moveT));
+        player.mesh.position.set(THREE.MathUtils.lerp(startPos.x, targetPos.x, moveT), curGroundY + cruiseH + (isLast ? bobH * (1 - t) : bobH), THREE.MathUtils.lerp(startPos.z, targetPos.z, moveT));
         player.mesh.rotation.set(isHeroFlyer ? 0.52 : 0.18, curYaw, Math.sin((stepIdx + moveT) * Math.PI) * 0.14);
         if (now - lastTrail > 38) {
           lastTrail = now;
@@ -661,13 +738,13 @@ function animateHop(player, targetPos, duration = 240, stepIdx = 0, totalSteps =
       } else if (isSpidey) {
         const jumpArc = Math.sin(t * Math.PI);
         player.mesh.position.lerpVectors(startPos, targetPos, t);
-        player.mesh.position.y = groundY + jumpArc * 1.35;
+        player.mesh.position.y = THREE.MathUtils.lerp(startPos.y, targetPos.y, t) + jumpArc * 1.35;
         player.mesh.rotation.set(t * Math.PI * 2, curYaw, 0);
         if (now - lastTrail > 40) { lastTrail = now; spawnMoveTrail(player.mesh.position.clone().add(new THREE.Vector3(0, 0.5, 0)), backward, 'web'); }
       } else if (isHulk) {
         const jumpArc = Math.sin(t * Math.PI);
         player.mesh.position.lerpVectors(startPos, targetPos, t);
-        player.mesh.position.y = groundY + jumpArc * 1.25;
+        player.mesh.position.y = THREE.MathUtils.lerp(startPos.y, targetPos.y, t) + jumpArc * 1.25;
         player.mesh.rotation.set(jumpArc * 0.18, curYaw, 0);
         if (t > 0.88 && !smashPlayed) {
           smashPlayed = true; sfx.playHulkSmash(); screenShake = Math.max(screenShake, 0.18);
@@ -676,13 +753,13 @@ function animateHop(player, targetPos, duration = 240, stepIdx = 0, totalSteps =
       } else if (isGugu) {
         const phase = (stepIdx + moveT) * Math.PI, carve = Math.sin(phase);
         const lift = (isFirst && isLast) ? Math.sin(t * Math.PI) * 0.08 : (isFirst ? Math.min(1, t * 3) * 0.08 : (isLast ? Math.max(0, (1 - t) * 3) * 0.08 : 0.08));
-        player.mesh.position.set(THREE.MathUtils.lerp(startPos.x, targetPos.x, moveT) + right.x * carve * 0.16, groundY + lift, THREE.MathUtils.lerp(startPos.z, targetPos.z, moveT) + right.z * carve * 0.16);
-        player.mesh.rotation.set(0.06, curYaw + carve * 0.22, -carve * 0.24);
+        player.mesh.position.set(THREE.MathUtils.lerp(startPos.x, targetPos.x, moveT) + right.x * carve * 0.16, curGroundY + lift, THREE.MathUtils.lerp(startPos.z, targetPos.z, moveT) + right.z * carve * 0.16);
+        player.mesh.rotation.set(0.06 + slopePitch, curYaw + carve * 0.22, -carve * 0.24);
         if (now - lastTrail > 35) { lastTrail = now; spawnMoveTrail(player.mesh.position.clone().add(new THREE.Vector3(0, 0.14, 0)).addScaledVector(backward, 0.45), backward, 'snow'); }
       } else {
         const jumpArc = Math.sin(t * Math.PI);
         player.mesh.position.lerpVectors(startPos, targetPos, t);
-        player.mesh.position.y = groundY + jumpArc * 0.95;
+        player.mesh.position.y = THREE.MathUtils.lerp(startPos.y, targetPos.y, t) + jumpArc * 0.95;
         player.mesh.rotation.set(0, curYaw, 0);
         const sy = 1 + jumpArc * 0.22 - (t > 0.85 ? (t - 0.85) * 1.1 : 0);
         const sxz = 1 / Math.sqrt(Math.max(0.75, sy));
@@ -694,7 +771,7 @@ function animateHop(player, targetPos, duration = 240, stepIdx = 0, totalSteps =
       else {
         player.mesh.position.x = targetPos.x; player.mesh.position.z = targetPos.z;
         if (isLast || (!isCar && !isDragonFlyer && !isHeroFlyer && !isGugu)) {
-          player.mesh.position.y = groundY; player.mesh.rotation.set(0, targetYaw, 0); player.mesh.scale.setScalar(baseScale);
+          player.mesh.position.y = targetPos.y; player.mesh.rotation.set(0, targetYaw, 0); player.mesh.scale.setScalar(baseScale);
           if (isGugu && player.mesh.userData.snowboard) player.mesh.userData.snowboard.visible = false;
         }
         resolve();
@@ -755,7 +832,8 @@ function animateLadderClimb(player, ladder) {
     const startPos = path ? path.startVec.clone() : player.mesh.position.clone();
     const endPos = getPlayerSlotPosition(ladder.end, currentPlayerIdx);
     const climbDir = new THREE.Vector3().subVectors(endPos, startPos).normalize();
-    const flatFwd = new THREE.Vector3(climbDir.x, 0, climbDir.z).normalize();
+    const flatFwd = new THREE.Vector3(climbDir.x, 0, climbDir.z);
+    if (flatFwd.lengthSq() < 0.001) flatFwd.set(0, 0, 1); else flatFwd.normalize();
     const rightVec = new THREE.Vector3(-flatFwd.z, 0, flatFwd.x).normalize();
     const climbYaw = Math.atan2(flatFwd.x, flatFwd.z);
 
@@ -898,7 +976,7 @@ function rearrangeTileOccupants(tileNum) {
   players.forEach((p, idx) => {
     if (p.tile === tileNum) {
       const t = getPlayerSlotPosition(tileNum, idx);
-      p.mesh.position.x = t.x; p.mesh.position.z = t.z;
+      p.mesh.position.copy(t);
     }
   });
 }
@@ -906,24 +984,35 @@ function rearrangeTileOccupants(tileNum) {
 async function handleRollDice() {
   if (isAnimating || isGameOver) return;
   isAnimating = true;
-  updateHUD('Mengocok 2 dadu...');
 
   try {
     const player = players[currentPlayerIdx];
-    const d1 = Math.floor(Math.random() * 6) + 1;
-    const d2 = Math.floor(Math.random() * 6) + 1;
-    const roll = d1 + d2;
+    const singleDie = isSingleDieTurn(player);
+    updateHUD(singleDie ? 'Mengocok 1 dadu (Zona 91–100)...' : 'Mengocok 2 dadu...');
 
-    await animateDiceRoll([d1, d2]);
+    let d1, d2 = 0, roll, results;
+    if (singleDie) {
+      d1 = Math.floor(Math.random() * 6) + 1;
+      roll = d1;
+      results = [d1];
+    } else {
+      d1 = Math.floor(Math.random() * 6) + 1;
+      d2 = Math.floor(Math.random() * 6) + 1;
+      roll = d1 + d2;
+      results = [d1, d2];
+    }
+
+    await animateDiceRoll(results);
 
     const pill = document.getElementById('dice-result-pill');
-    pill.textContent = `🎲 ${player.name}: ${d1} + ${d2} = ${roll}!`;
+    pill.textContent = singleDie
+      ? `🎯 ${player.name}: 1 Dadu = ${d1}!`
+      : `🎲 ${player.name}: ${d1} + ${d2} = ${roll}!`;
     pill.classList.remove('hidden');
     updateHUD(`Melangkah ${roll} kotak...`);
 
-    await sleep(1350);
-    diceLandingRings.forEach(r => { r.visible = false; });
-    diceMeshes.forEach((d, idx) => d.position.set(10.3 + (idx === 0 ? -0.28 : 0.28), 0.68, 4.8));
+    await sleep(1300);
+    resetDiceToCup(singleDie);
 
     const oldTile = player.tile, targetTile = player.tile + roll;
     let bouncedBack = false;
@@ -986,25 +1075,42 @@ async function handleRollDice() {
       return;
     }
 
-    if (d1 === d2) {
+    // Beri info seru saat pemain baru masuk Zona 91–100!
+    if (oldTile < 91 && player.tile >= 91) {
+      showToast(`🎯 ${player.name} masuk Zona 91–100! Otomatis pakai 1 Dadu!`);
+    }
+
+    // Aturan bonus giliran: 2 dadu -> kembar (d1 === d2); 1 dadu -> dapat angka 6!
+    const gotBonus = singleDie ? (d1 === 6) : (d1 === d2);
+    if (gotBonus) {
       sfx.playBonusSix();
-      showActionBanner(d1 === 6 ? 'DOUBLE SIX (6+6)! Main lagi! 🌟🎲' : `Dadu Kembar (${d1}+${d2})! Main lagi! 🌟🎲`, `${player.name} mendapat bonus giliran!`, 'from-emerald-400 to-cyan-500');
-      updateHUD('Bonus dadu kembar! Lempar lagi!');
+      const bonusTitle = singleDie
+        ? 'ANGKA 6! Bonus Lempar 1 Dadu! 🌟🎲'
+        : (d1 === 6 ? 'DOUBLE SIX (6+6)! Main lagi! 🌟🎲' : `Dadu Kembar (${d1}+${d2})! Main lagi! 🌟🎲`);
+      showActionBanner(bonusTitle, `${player.name} mendapat bonus giliran!`, 'from-emerald-400 to-cyan-500');
+      isAnimating = false;
+      updateHUD(isSingleDieTurn(player) ? 'Bonus! Lempar 1 Dadu lagi!' : 'Bonus dadu kembar! Lempar lagi!');
     } else {
       await sleep(850);
       currentPlayerIdx = (currentPlayerIdx + 1) % players.length;
-      updateHUD('Tekan Lempar Dadu!');
-      if (autoCamera) focusCameraOn(players[currentPlayerIdx].mesh.position, new THREE.Vector3(0, 9.5, 11));
+      const nextP = players[currentPlayerIdx];
+      isAnimating = false;
+      updateHUD(isSingleDieTurn(nextP) ? 'Zona 91–100: Lempar 1 Dadu! 🎯' : 'Tekan Lempar Dadu!');
+      if (autoCamera) focusCameraOn(nextP.mesh.position, new THREE.Vector3(0, 9.5, 11));
     }
   } catch (err) {
-    console.error(err); updateHUD('Tekan Lempar Dadu!');
+    console.error(err);
+    isAnimating = false;
+    updateHUD('Tekan Lempar Dadu!');
   } finally {
-    isAnimating = false; document.getElementById('btn-roll').disabled = isGameOver;
+    isAnimating = false;
+    const rb = document.getElementById('btn-roll');
+    if (rb) rb.disabled = isGameOver;
   }
 }
 
 // =========================================================================
-// LOOP ANIMASI UTAMA (60 FPS + OBJEK ORBIT 10 ARENA + PARTIKEL ALAM)
+// LOOP ANIMASI UTAMA (60 FPS + KETINGGIAN 3D DINAMIS + ORBIT + PARTIKEL)
 // =========================================================================
 function animate() {
   requestAnimationFrame(animate);
@@ -1032,7 +1138,6 @@ function animate() {
     if (ring.visible) ring.scale.setScalar(1 + Math.sin(elapsed * 6 + i) * 0.12);
   });
 
-  // Animasi Drone Kota, Ikan Laut, Kapal Bajak Laut & UFO Angkasa!
   orbitObjects.forEach(obj => {
     const ud = obj.userData;
     ud.angle += ud.speed * dt;
@@ -1040,28 +1145,25 @@ function animate() {
     const z = Math.sin(ud.angle) * ud.radius;
     const y = ud.height + Math.sin(elapsed * 2.5 + ud.angle) * (ud.bobAmp || 0.2);
     obj.position.set(x, y, z);
-    const nx = Math.cos(ud.angle + 0.08) * ud.radius;
-    const nz = Math.sin(ud.angle + 0.08) * ud.radius;
-    obj.lookAt(nx, y, nz);
+    obj.lookAt(Math.cos(ud.angle + 0.08) * ud.radius, y, Math.sin(ud.angle + 0.08) * ud.radius);
   });
 
-  // Update Partikel Alam (Salju turun, Gelembung & Bara naik, Kunang-kunang melayang)
   ambientParticles.forEach(pts => {
     const arr = pts.geometry.attributes.position.array;
     const mode = pts.userData.mode;
     for (let i = 0; i < arr.length; i += 3) {
       if (mode === 'snow') {
         arr[i + 1] -= 1.6 * dt;
-        if (arr[i + 1] < 0) arr[i + 1] = 16;
+        if (arr[i + 1] < 0) arr[i + 1] = 17;
       } else if (mode === 'bubbles' || mode === 'embers') {
         arr[i + 1] += (mode === 'embers' ? 2.1 : 1.35) * dt;
         arr[i] += Math.sin(elapsed * 2 + i) * 0.25 * dt;
-        if (arr[i + 1] > 16) arr[i + 1] = 0.2;
+        if (arr[i + 1] > 17) arr[i + 1] = 0.2;
       } else if (mode === 'fireflies') {
         arr[i] += Math.sin(elapsed * 1.4 + i) * 0.4 * dt;
         arr[i + 1] += Math.cos(elapsed * 1.8 + i) * 0.35 * dt;
         if (arr[i + 1] < 0.5) arr[i + 1] = 8;
-        if (arr[i + 1] > 12) arr[i + 1] = 2;
+        if (arr[i + 1] > 13) arr[i + 1] = 2;
       }
     }
     pts.geometry.attributes.position.needsUpdate = true;
@@ -1075,14 +1177,16 @@ function animate() {
     er.material.opacity = Math.max(0, 1 - ratio);
   }
 
+  // Idle bobbing karakter mengikuti ketinggian tile masing-masing di lintasan 3D!
   players.forEach((p, idx) => {
     const isDragonFlyer = !!p.char.isDragon || (p.char.id === 'charmander' && p.evoLevel > 0);
     const isHoverHero = p.char.id === 'ironman' || p.char.id === 'thor';
     if (!isAnimating || idx !== currentPlayerIdx) {
       const isWinner = isGameOver && p.tile === 100;
+      const baseY = getTilePosition(p.tile).y;
       const speed = isWinner ? 8 : ((isDragonFlyer || isHoverHero) ? 4.2 : 3.2);
       const height = isWinner ? 0.45 : (p.char.isCar ? 0.03 : ((isDragonFlyer || isHoverHero) ? 0.14 : 0.055));
-      p.mesh.position.y = 0.25 + Math.abs(Math.sin(elapsed * speed + p.bobOffset)) * height;
+      p.mesh.position.y = baseY + Math.abs(Math.sin(elapsed * speed + p.bobOffset)) * height;
       if (isWinner) p.mesh.rotation.y += dt * 4;
     }
 
@@ -1147,13 +1251,15 @@ function animate() {
     fp.material.opacity = Math.max(0, 1 - ratio);
   }
 
+  // Piala Emas otomatis melayang tepat di ketinggian Kotak 100 lintasan aktif!
   if (trophyGroup) {
+    const pos100 = getTilePosition(100);
     trophyGroup.rotation.y = elapsed * 1.2;
-    trophyGroup.position.y = 0.32 + Math.sin(elapsed * 2.5) * 0.06;
+    trophyGroup.position.set(pos100.x, pos100.y + 0.08 + Math.sin(elapsed * 2.5) * 0.06, pos100.z);
   }
 
   floatingObjects.forEach(obj => {
-    if (obj.userData.speed) { obj.position.x += obj.userData.speed * dt; if (obj.position.x > 26) obj.position.x = -26; }
+    if (obj.userData.speed) { obj.position.x += obj.userData.speed * dt; if (obj.position.x > 28) obj.position.x = -28; }
     else if (obj.userData.spin) { obj.rotation.y += obj.userData.spin * dt; obj.position.y = obj.userData.baseY + Math.sin(elapsed * 1.5 + obj.userData.floatOffset) * 0.35; }
   });
 
@@ -1223,11 +1329,10 @@ function returnToHome() {
   document.body.classList.add('in-setup');
   closeCharPicker();
   clearConfetti(); clearGroup(mysteryBoxGroup); mysteryBoxes = [];
-  diceLandingRings.forEach(r => { r.visible = false; });
   isAnimating = false; isGameOver = false; isShakingDice = false; screenShake = 0;
   if (shakerLid) { shakerLid.visible = false; shakerLid.position.y = 2.45; }
   players.forEach(p => { if (p.mesh) scene.remove(p.mesh); }); players = [];
-  diceMeshes.forEach((d, idx) => { d.position.set(10.3 + (idx === 0 ? -0.28 : 0.28), 0.68, 4.8); d.scale.setScalar(1); });
+  resetDiceToCup(false);
 
   document.getElementById('action-banner').classList.add('hidden');
   document.getElementById('dice-result-pill').classList.add('hidden');
@@ -1243,7 +1348,6 @@ function bindUIEvents() {
     btn.onclick = () => { sfx.playClick(); switchSetupTab(btn.dataset.tab); };
   });
 
-  // Event Mode Intip Arena 3D
   document.getElementById('btn-peek-arena').onclick = enterPeekArena;
   document.getElementById('btn-peek-close').onclick = exitPeekArena;
   document.getElementById('btn-peek-prev').onclick = () => cyclePeekArena(-1);
