@@ -1,5 +1,5 @@
 // =========================================================================
-// AUTO-UPDATE ALA FILEMTIME (ANTI-LOOP) + UI HOME TAB + 3D CHARACTER PICKER
+// AUTO-UPDATE ANTI-LOOP + 4 LEVEL + 3D PICKER + KOCOK DADU SINEMATIK + POV
 // =========================================================================
 (function setupAutoUpdate() {
   const isWeb = location.protocol === 'https:' || location.protocol === 'http:';
@@ -115,8 +115,7 @@ function initCharPreview3D() {
   previewRenderer.toneMapping = THREE.NoToneMapping;
 
   previewScene.add(new THREE.AmbientLight(0xffffff, 0.55));
-  const pHemi = new THREE.HemisphereLight(0xffffff, 0xbae6fd, 0.55);
-  previewScene.add(pHemi);
+  previewScene.add(new THREE.HemisphereLight(0xffffff, 0xbae6fd, 0.55));
   const pDir = new THREE.DirectionalLight(0xfffbeb, 0.85);
   pDir.position.set(3, 6, 5);
   previewScene.add(pDir);
@@ -156,7 +155,6 @@ function updateCharPickerDisplay() {
     previewEvolved ? 'bg-gradient-to-r from-indigo-500 to-purple-500' : 'bg-gradient-to-r from-amber-400 to-orange-500'
   }`;
 
-  // Highlight tab kategori aktif
   const activeCat = CHAR_CATEGORIES.find(c => pickerCharIdx >= c.start && pickerCharIdx <= c.end) || CHAR_CATEGORIES[0];
   const catBox = document.getElementById('picker-cat-tabs');
   catBox.innerHTML = '';
@@ -168,16 +166,10 @@ function updateCharPickerDisplay() {
       isAct ? 'bg-sky-500 text-white border-white shadow' : 'bg-white text-indigo-900 border-sky-200'
     }`;
     b.textContent = cat.label;
-    b.onclick = () => {
-      sfx.playClick();
-      pickerCharIdx = cat.start;
-      previewEvolved = false;
-      updateCharPickerDisplay();
-    };
+    b.onclick = () => { sfx.playClick(); pickerCharIdx = cat.start; previewEvolved = false; updateCharPickerDisplay(); };
     catBox.appendChild(b);
   });
 
-  // Render 5 thumbnail cepat dalam kategori aktif
   const thumbBox = document.getElementById('picker-thumbs');
   thumbBox.innerHTML = '';
   for (let i = activeCat.start; i <= activeCat.end; i++) {
@@ -189,12 +181,7 @@ function updateCharPickerDisplay() {
       isSel ? 'bg-amber-100 border-amber-500 ring-2 ring-amber-300 scale-105' : 'bg-white border-sky-200'
     }`;
     tb.innerHTML = `<span class="text-xl leading-none">${c.emoji}</span><span class="text-[10px] font-black text-indigo-950 truncate w-full text-center">${c.defaultName}</span>`;
-    tb.onclick = () => {
-      sfx.playClick();
-      pickerCharIdx = i;
-      previewEvolved = false;
-      updateCharPickerDisplay();
-    };
+    tb.onclick = () => { sfx.playClick(); pickerCharIdx = i; previewEvolved = false; updateCharPickerDisplay(); };
     thumbBox.appendChild(tb);
   }
 }
@@ -226,12 +213,14 @@ function switchSetupTab(tabName) {
 
 function updateSetupSummary() {
   const th = THEMES[currentThemeId];
+  const lv = LEVELS[currentLevelId] || LEVELS.mudah;
   const names = setupPlayersConfig.slice(0, setupPlayerCount).map((cfg, i) => {
     const c = CHARACTERS[cfg.charIndex];
     return `${c.emoji} ${(cfg.name || '').trim() || ('Pemain ' + (i + 1))}`;
   }).join(' • ');
   document.getElementById('setup-summary-box').innerHTML = `
     <div class="text-sky-700 font-black uppercase text-[11px]">📋 Ringkasan Permainan:</div>
+    <div>🎯 Level: <span class="text-indigo-950">${lv.icon} Lv.${lv.num} ${lv.name} (${lv.desc})</span></div>
     <div>🌍 Arena: <span class="text-indigo-950">${th.icon} ${th.name}</span></div>
     <div>👥 Pemain (${setupPlayerCount}): <span class="text-indigo-950">${names}</span></div>
   `;
@@ -293,6 +282,44 @@ function applyCharacterPreset(startOffset) {
 }
 
 function renderSetupUI() {
+  // 1. Render 4 Tingkatan Level
+  const curLv = LEVELS[currentLevelId] || LEVELS.mudah;
+  const lvBadge = document.getElementById('selected-level-badge');
+  if (lvBadge) {
+    lvBadge.textContent = `${curLv.icon} Lv.${curLv.num} ${curLv.name}`;
+    lvBadge.className = `text-[11px] font-black px-2.5 py-0.5 rounded-full ${curLv.badgeClass}`;
+  }
+
+  const lvBox = document.getElementById('level-selector');
+  if (lvBox) {
+    lvBox.innerHTML = '';
+    LEVEL_ORDER.forEach(lid => {
+      const lv = LEVELS[lid], active = currentLevelId === lid;
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = `btn-juicy relative p-2 rounded-2xl border-2 text-left flex flex-col gap-0.5 transition ${
+        active
+          ? `bg-gradient-to-br ${lv.btnClass} border-white ring-2 ring-amber-300 scale-[1.03]`
+          : 'bg-slate-50 text-indigo-950 border-slate-200 hover:bg-white'
+      }`;
+      btn.innerHTML = `
+        <div class="flex items-center justify-between gap-1">
+          <span class="font-display font-bold text-xs sm:text-sm leading-tight">${lv.icon} Lv.${lv.num} ${lv.name}</span>
+          ${active ? '<span class="text-[11px] font-black">✓</span>' : ''}
+        </div>
+        <div class="text-[10px] font-extrabold ${active ? 'text-white/95' : 'text-slate-500'}">${lv.desc}</div>
+      `;
+      btn.onclick = () => {
+        sfx.playClick();
+        applyLevel(lid);
+        renderSetupUI();
+        showToast(`Level dipilih: ${lv.icon} Lv.${lv.num} ${lv.name} (${lv.desc})`);
+      };
+      lvBox.appendChild(btn);
+    });
+  }
+
+  // 2. Render 6 Tema Arena
   const curTh = THEMES[currentThemeId];
   const badge = document.getElementById('selected-arena-badge');
   if (badge) badge.textContent = `${curTh.icon} ${curTh.name}`;
@@ -316,6 +343,7 @@ function renderSetupUI() {
     themeBox.appendChild(btn);
   });
 
+  // 3. Jumlah Pemain
   const countBox = document.getElementById('player-count-btns'); countBox.innerHTML = '';
   [2, 3, 4, 5].forEach(num => {
     const active = setupPlayerCount === num, btn = document.createElement('button'); btn.type = 'button';
@@ -325,6 +353,7 @@ function renderSetupUI() {
     countBox.appendChild(btn);
   });
 
+  // 4. Input Nama & Tombol Pilih Karakter 3D
   const inputsBox = document.getElementById('player-inputs-container'); inputsBox.innerHTML = '';
   for (let i = 0; i < setupPlayerCount; i++) {
     const cfg = setupPlayersConfig[i], char = CHARACTERS[cfg.charIndex];
@@ -365,9 +394,19 @@ function startGame() {
   if (isMobile) toggleLandscapeMode(true);
 
   clearConfetti();
+  diceLandingRings.forEach(r => { r.visible = false; });
   players.forEach(p => { if (p.mesh) scene.remove(p.mesh); });
   players = [];
+
+  applyLevel(currentLevelId);
   buildMysteryBoxes();
+
+  const curLv = LEVELS[currentLevelId] || LEVELS.mudah;
+  const lvPill = document.getElementById('hud-level-pill');
+  if (lvPill) {
+    lvPill.textContent = `${curLv.icon} Lv.${curLv.num} ${curLv.name}`;
+    lvPill.className = `text-[10px] font-black px-1.5 py-0.5 rounded-full ${curLv.badgeClass}`;
+  }
 
   for (let i = 0; i < setupPlayerCount; i++) {
     const cfg = setupPlayersConfig[i], charData = CHARACTERS[cfg.charIndex];
@@ -416,78 +455,180 @@ function updateHUD(statusText = '') {
 
 function sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
 
+// =========================================================================
+// ANIMASI KOCOKAN DADU 3D SINEMATIK (TUTUP KUNCI + KOCOK ANGKA-8 + 3 PANTULAN)
+// =========================================================================
 function animateDiceRoll(results) {
   return new Promise(resolve => {
     try {
       if (!diceMeshes.length || !shakerGroup) { resolve(); return; }
-      sfx.playDiceRoll(); isShakingDice = true; if (shakerLid) shakerLid.visible = true;
+      isShakingDice = true;
+      diceLandingRings.forEach(r => { r.visible = false; });
 
       const cupHome = new THREE.Vector3(10.3, 0.15, 4.8);
       const startPositions = diceMeshes.map(d => d.position.clone());
       const targetEulers = results.map(val => getDiceRotationForValue(val));
-      const landingPositions = [new THREE.Vector3(-0.95, 0.72, 0.35), new THREE.Vector3(0.95, 0.72, -0.35)];
-      const duration = 2300;
-      let startTime = null, hasFocusedCenter = false, hasBurstLanding = false;
+      const landingPositions = [
+        new THREE.Vector3(-1.05, 0.70, 0.42),
+        new THREE.Vector3(1.05, 0.70, -0.42)
+      ];
+      // Arah putaran acak saat dilempar biar tiap lemparan terlihat natural
+      const extraSpins = [
+        new THREE.Vector3(Math.PI * 6, Math.PI * 4, Math.PI * 2),
+        new THREE.Vector3(Math.PI * 4, Math.PI * 6, -Math.PI * 2)
+      ];
+
+      const duration = 2650; // Tempo pas, dramatis & enak dilihat anak-anak
+      let startTime = null;
+      let snappedLid = false, lastRattle = 0, focusedCenter = false;
+      let b1Done = false, b2Done = false, b3Done = false, burstDone = false;
+
+      if (autoCamera) {
+        focusCameraOn(new THREE.Vector3(6.8, 1.5, 4.4), new THREE.Vector3(4.0, 7.8, 9.2));
+      }
 
       function step(now) {
         if (startTime === null) startTime = now;
         const t = Math.max(0, Math.min(1, (now - startTime) / duration));
 
-        if (t < 0.16) {
-          const p = t / 0.16, ease = 1 - Math.pow(1 - p, 2);
+        if (t < 0.14) {
+          // FASE 1: Dadu melompat masuk & tutup emas turun menutup cangkir
+          const p = t / 0.14;
+          const ease = 1 - Math.pow(1 - p, 2);
           diceMeshes.forEach((d, idx) => {
-            const inside = new THREE.Vector3(cupHome.x + (idx === 0 ? -0.25 : 0.25), cupHome.y + 0.9, cupHome.z);
+            const inside = new THREE.Vector3(cupHome.x + (idx === 0 ? -0.22 : 0.22), cupHome.y + 0.85, cupHome.z);
             d.position.lerpVectors(startPositions[idx], inside, ease);
-            d.position.y += Math.sin(p * Math.PI) * 0.9;
-            d.rotation.x += 0.14; d.rotation.y += 0.16;
+            d.position.y += Math.sin(p * Math.PI) * 0.85;
+            d.rotation.x += 0.12; d.rotation.y += 0.15;
           });
-        } else if (t < 0.58) {
-          const p = (t - 0.16) / 0.42;
-          const lift = Math.sin(Math.min(1, p * 4) * (Math.PI / 2)) * 0.85;
-          const sx = Math.sin(p * Math.PI * 6) * 0.42, sy = Math.abs(Math.sin(p * Math.PI * 6)) * 0.45, sz = Math.cos(p * Math.PI * 5) * 0.24;
-          shakerGroup.position.set(cupHome.x + sx, cupHome.y + lift + sy, cupHome.z + sz);
-          shakerGroup.rotation.z = -sx * 0.45; shakerGroup.rotation.x = sz * 0.3;
-          if (shakerLid) shakerLid.position.y = 2.35 + Math.sin(p * Math.PI * 6) * 0.06;
+          if (shakerLid) {
+            shakerLid.visible = true;
+            shakerLid.position.y = THREE.MathUtils.lerp(4.2, 2.45, ease);
+          }
+          if (p > 0.85 && !snappedLid) {
+            snappedLid = true;
+            sfx.playCupSnap();
+          }
+        } else if (t < 0.56) {
+          // FASE 2: Cangkir terangkat & dikocok santai berirama angka-8
+          const p = (t - 0.14) / 0.42;
+          const lift = Math.sin(Math.min(1, p * 3.5) * (Math.PI / 2)) * 1.35;
+          const env = Math.sin(p * Math.PI); // Halus mulai & halus berhenti
+          const waveA = p * Math.PI * 5.0;   // Tidak ngebut, terasa berat & mantap
+          const sx = Math.sin(waveA) * 0.55 * (0.45 + env * 0.55);
+          const sy = Math.abs(Math.cos(waveA)) * 0.52 * (0.45 + env * 0.55);
+          const sz = Math.sin(waveA * 2) * 0.24 * env;
+
+          shakerGroup.position.set(cupHome.x - 0.65 * lift + sx, cupHome.y + lift + sy, cupHome.z + sz);
+          shakerGroup.rotation.set(sz * 0.6, 0, -sx * 0.55);
+
+          if (shakerLid) {
+            shakerLid.visible = true;
+            shakerLid.position.y = 2.45 + Math.abs(Math.sin(waveA)) * 0.08;
+          }
+
+          if (now - lastRattle > 165) {
+            lastRattle = now;
+            sfx.playDiceRattle();
+          }
+
           diceMeshes.forEach((d, idx) => {
-            d.position.set(shakerGroup.position.x + (idx === 0 ? -0.22 : 0.22), shakerGroup.position.y + 0.85, shakerGroup.position.z);
-            d.rotation.x += 0.22; d.rotation.y += 0.25; d.rotation.z += 0.18;
+            d.position.set(
+              shakerGroup.position.x + (idx === 0 ? -0.20 : 0.20),
+              shakerGroup.position.y + 0.85,
+              shakerGroup.position.z
+            );
+            d.rotation.x += 0.24; d.rotation.y += 0.28; d.rotation.z += 0.18;
           });
         } else if (t < 0.90) {
-          const p = (t - 0.58) / 0.32, ease = 1 - Math.pow(1 - p, 2.2);
-          if (!hasFocusedCenter && autoCamera) {
-            hasFocusedCenter = true; focusCameraOn(new THREE.Vector3(0, 0.5, 0), new THREE.Vector3(0, 11.5, 12.0));
-          }
-          const tilt = Math.sin(Math.min(1, p * 1.4) * Math.PI);
-          shakerGroup.position.set(cupHome.x - tilt * 1.2, cupHome.y + tilt * 0.9, cupHome.z - tilt * 0.4);
-          shakerGroup.rotation.set(0, 0, tilt * 1.15);
-          if (shakerLid) shakerLid.visible = false;
+          // FASE 3: Tutup terbuka, cangkir menuang ke tengah papan, 3x pantulan fisik!
+          const p = (t - 0.56) / 0.34;
+          const moveEase = 1 - Math.pow(1 - p, 2.1);
 
-          const bounceY = p < 0.68 ? Math.sin((p / 0.68) * Math.PI) * 4.2 : Math.sin(((p - 0.68) / 0.32) * Math.PI) * 1.05;
+          if (!focusedCenter && autoCamera) {
+            focusedCenter = true;
+            focusCameraOn(new THREE.Vector3(0, 0.5, 0), new THREE.Vector3(0, 11.2, 11.5));
+          }
+
+          // Tutup melayang naik menghilang + cangkir miring menuang ke kiri
+          const tilt = Math.sin(Math.min(1, p * 1.45) * Math.PI);
+          shakerGroup.position.set(cupHome.x - 0.8 - tilt * 1.4, cupHome.y + 1.0 + tilt * 0.7, cupHome.z - tilt * 0.5);
+          shakerGroup.rotation.set(0, 0, tilt * 1.32);
+          if (shakerLid) {
+            shakerLid.visible = p < 0.18;
+            shakerLid.position.y = 2.45 + p * 14;
+          }
+
+          // Kurva 3 pantulan realistis (lemparan tinggi -> pantul 2 -> pantul kecil 3)
+          let bounceY = 0;
+          if (p < 0.55) {
+            bounceY = Math.sin((p / 0.55) * Math.PI) * 4.4;
+          } else if (p < 0.80) {
+            if (!b1Done) { b1Done = true; sfx.playDiceBounce(1.0); spawnBurstParticles(new THREE.Vector3(0, 0.4, 0), 'snake', 8); }
+            bounceY = Math.sin(((p - 0.55) / 0.25) * Math.PI) * 1.35;
+          } else {
+            if (!b2Done) { b2Done = true; sfx.playDiceBounce(0.55); }
+            bounceY = Math.sin(((p - 0.80) / 0.20) * Math.PI) * 0.42;
+          }
+
+          const rotEase = 1 - Math.pow(1 - p, 2.8);
           diceMeshes.forEach((d, idx) => {
-            const startOut = new THREE.Vector3(cupHome.x - 1.1, 2.0, cupHome.z + (idx === 0 ? -0.3 : 0.3));
-            d.position.lerpVectors(startOut, landingPositions[idx], ease);
-            d.position.y = THREE.MathUtils.lerp(2.0, landingPositions[idx].y, ease) + bounceY;
-            const spinLeft = (1 - ease) * Math.PI * 4;
-            d.rotation.set(targetEulers[idx].x + spinLeft, targetEulers[idx].y + spinLeft * 0.75, targetEulers[idx].z + spinLeft * 0.5);
+            const pourOrigin = new THREE.Vector3(cupHome.x - 1.6, 2.4, cupHome.z - 0.2 + (idx === 0 ? -0.35 : 0.35));
+            d.position.lerpVectors(pourOrigin, landingPositions[idx], moveEase);
+            d.position.y = THREE.MathUtils.lerp(2.4, landingPositions[idx].y, Math.min(1, p / 0.55)) + bounceY;
+
+            const rem = 1 - rotEase;
+            d.rotation.set(
+              targetEulers[idx].x + extraSpins[idx].x * rem,
+              targetEulers[idx].y + extraSpins[idx].y * rem,
+              targetEulers[idx].z + extraSpins[idx].z * rem
+            );
           });
         } else {
+          // FASE 4: Pendaratan mantap + cincin sorot emas + percikan bintang
           const p = (t - 0.90) / 0.10;
-          if (!hasBurstLanding) { hasBurstLanding = true; spawnBurstParticles(new THREE.Vector3(0, 0.5, 0), 'ladder', 20); }
-          shakerGroup.position.lerp(cupHome, 0.25); shakerGroup.rotation.set(0, 0, 0);
-          const popScale = 1 + Math.sin(p * Math.PI) * 0.18;
-          diceMeshes.forEach((d, idx) => { d.position.copy(landingPositions[idx]); d.rotation.copy(targetEulers[idx]); d.scale.setScalar(popScale); });
+          if (!b3Done) { b3Done = true; sfx.playDiceBounce(0.3); }
+          if (!burstDone) {
+            burstDone = true;
+            spawnBurstParticles(new THREE.Vector3(0, 0.5, 0), 'ladder', 22);
+            diceLandingRings.forEach((ring, idx) => {
+              ring.position.set(landingPositions[idx].x, 0.28, landingPositions[idx].z);
+              ring.visible = true;
+            });
+          }
+
+          shakerGroup.position.lerp(cupHome, 0.22);
+          shakerGroup.rotation.set(0, 0, 0);
+          if (shakerLid) shakerLid.visible = false;
+
+          const popScale = 1 + Math.sin(p * Math.PI) * 0.16;
+          diceMeshes.forEach((d, idx) => {
+            d.position.copy(landingPositions[idx]);
+            d.rotation.copy(targetEulers[idx]);
+            d.scale.setScalar(popScale);
+          });
         }
 
         if (t < 1) requestAnimationFrame(step);
         else {
-          shakerGroup.position.copy(cupHome); shakerGroup.rotation.set(0, 0, 0);
-          if (shakerLid) shakerLid.visible = false; isShakingDice = false;
-          diceMeshes.forEach((d, idx) => { d.position.copy(landingPositions[idx]); d.rotation.copy(targetEulers[idx]); d.scale.setScalar(1); });
+          shakerGroup.position.copy(cupHome);
+          shakerGroup.rotation.set(0, 0, 0);
+          if (shakerLid) { shakerLid.visible = false; shakerLid.position.y = 2.45; }
+          isShakingDice = false;
+          diceMeshes.forEach((d, idx) => {
+            d.position.copy(landingPositions[idx]);
+            d.rotation.copy(targetEulers[idx]);
+            d.scale.setScalar(1);
+          });
           resolve();
         }
       }
       requestAnimationFrame(step);
-    } catch (err) { isShakingDice = false; if (shakerLid) shakerLid.visible = false; resolve(); }
+    } catch (err) {
+      isShakingDice = false;
+      if (shakerLid) shakerLid.visible = false;
+      resolve();
+    }
   });
 }
 
@@ -731,8 +872,9 @@ async function handleRollDice() {
     pill.classList.remove('hidden');
     updateHUD(`Melangkah ${roll} kotak...`);
 
-    await sleep(1300);
-    diceMeshes.forEach((d, idx) => d.position.set(10.3 + (idx === 0 ? -0.28 : 0.28), 0.65, 4.8));
+    await sleep(1350);
+    diceLandingRings.forEach(r => { r.visible = false; });
+    diceMeshes.forEach((d, idx) => d.position.set(10.3 + (idx === 0 ? -0.28 : 0.28), 0.68, 4.8));
 
     const oldTile = player.tile, targetTile = player.tile + roll;
     let bouncedBack = false;
@@ -817,7 +959,7 @@ function animate() {
   const dt = Math.min(clock.getDelta(), 0.05);
   const elapsed = clock.getElapsedTime();
 
-  // Render preview 3D karakter kalau modal picker sedang terbuka
+  // Render preview 3D karakter di modal picker
   if (isCharPickerOpen && previewRenderer && previewScene && previewCamera) {
     if (previewMesh) {
       previewMesh.rotation.y += dt * 1.25;
@@ -833,6 +975,13 @@ function animate() {
     }
     previewRenderer.render(previewScene, previewCamera);
   }
+
+  // Denyut cincin sorot emas di bawah dadu saat mendarat
+  diceLandingRings.forEach((ring, i) => {
+    if (ring.visible) {
+      ring.scale.setScalar(1 + Math.sin(elapsed * 6 + i) * 0.12);
+    }
+  });
 
   players.forEach((p, idx) => {
     const isFlyer = !!p.char.isDragon || (p.char.id === 'charmander' && p.evoLevel > 0);
@@ -972,10 +1121,11 @@ function returnToHome() {
   document.body.classList.add('in-setup');
   closeCharPicker();
   clearConfetti(); clearGroup(mysteryBoxGroup); mysteryBoxes = [];
+  diceLandingRings.forEach(r => { r.visible = false; });
   isAnimating = false; isGameOver = false; isShakingDice = false;
-  if (shakerLid) shakerLid.visible = false;
+  if (shakerLid) { shakerLid.visible = false; shakerLid.position.y = 2.45; }
   players.forEach(p => { if (p.mesh) scene.remove(p.mesh); }); players = [];
-  diceMeshes.forEach((d, idx) => { d.position.set(10.3 + (idx === 0 ? -0.28 : 0.28), 0.65, 4.8); d.scale.setScalar(1); });
+  diceMeshes.forEach((d, idx) => { d.position.set(10.3 + (idx === 0 ? -0.28 : 0.28), 0.68, 4.8); d.scale.setScalar(1); });
 
   document.getElementById('action-banner').classList.add('hidden');
   document.getElementById('dice-result-pill').classList.add('hidden');
@@ -998,7 +1148,6 @@ function bindUIEvents() {
   document.getElementById('btn-restart').onclick = returnToHome;
   document.getElementById('btn-play-again').onclick = () => { sfx.playClick(); startGame(); };
 
-  // Event Character Picker 3D
   document.getElementById('btn-close-picker').onclick = () => { sfx.playClick(); closeCharPicker(); };
   document.getElementById('btn-preview-prev').onclick = () => {
     sfx.playClick();
