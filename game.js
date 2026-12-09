@@ -1,5 +1,5 @@
 // =========================================================================
-// AUTO-UPDATE + 10 LINTASAN 3D BERKELOK + OTOMATIS 1 DADU (91–100) + POV
+// AUTO-UPDATE + 10 LINTASAN BERKELOK + 1 DADU (91–100) + DUEL SALIP 3D
 // =========================================================================
 (function setupAutoUpdate() {
   const isWeb = location.protocol === 'https:' || location.protocol === 'http:';
@@ -75,29 +75,30 @@ const CHAR_CATEGORIES = [
 
 function getCharSkillDesc(char) {
   if (char.isAvenger) {
-    if (char.id === 'ironman') return '🚀 Gaya Jalan: Terbang Jet Repulsor Biru';
-    if (char.id === 'thor') return '⚡ Gaya Jalan: Terbang Palu Mjolnir + Petir Asgard';
-    if (char.id === 'spiderman') return '🕷️ Gaya Jalan: Ayunan Salto Akrobatik + Jaring';
-    if (char.id === 'hulk') return '💥 Gaya Jalan: Lompatan HULK SMASH + Getar Tanah!';
-    return '🛡️ Gaya Jalan: Lompatan Heroik Perisai Vibranium';
+    if (char.id === 'ironman') return '🚀 Jalan: Terbang Jet • Duel: Laser Unibeam!';
+    if (char.id === 'thor') return '⚡ Jalan: Terbang Mjolnir • Duel: Petir Langit!';
+    if (char.id === 'spiderman') return '🕷️ Jalan: Salto Akrobatik • Duel: Kurungan Jaring!';
+    if (char.id === 'hulk') return '💥 Jalan & Duel: HULK SMASH Getar Tanah!';
+    return '🛡️ Jalan: Lompat Heroik • Duel: Perisai Bumerang!';
   }
-  if (char.isCar) return '🏎️ Gaya Jalan: Ngebut nempel aspal + Api NOS Biru';
-  if (char.isDragon) return '🐉 Gaya Jalan: Terbang mengepak sayap + Sembur Api';
-  if (char.isGugu) return '🏂 Gaya Jalan: Seluncur salju (Snowboard) + Cipratan Salju';
+  if (char.isCar) return '🏎️ Jalan: Ngebut NOS • Duel: Turbo Drift NOS!';
+  if (char.isDragon) return '🐉 Jalan: Terbang Sayap • Duel: Semburan Api Naga!';
+  if (char.isGugu) return '🏂 Jalan: Snowboard • Duel: Bola Salju Pembeku!';
   if (char.isPokemon) {
-    if (char.id === 'charmander') return '🔥 Gaya Jalan: Lompat Api (Evolusi jadi Charizard Terbang!)';
-    if (char.id === 'pikachu') return '⚡ Gaya Jalan: Lompat cepat + Percikan Petir';
-    if (char.id === 'squirtle') return '💧 Gaya Jalan: Lompat ceria + Percikan Air';
-    if (char.id === 'bulbasaur') return '🌿 Gaya Jalan: Lompat ceria + Daun & Bunga';
-    return '✨ Gaya Jalan: Lompat ceria + Bintang Cahaya';
+    if (char.id === 'charmander') return '🔥 Jalan: Lompat Api • Duel: Semburan Api!';
+    if (char.id === 'pikachu') return '⚡ Jalan: Lompat Petir • Duel: Sengatan Petir!';
+    if (char.id === 'squirtle') return '💧 Jalan: Lompat Air • Duel: Meriam Air!';
+    if (char.id === 'bulbasaur') return '🌿 Jalan: Lompat Daun • Duel: Badai Daun Tajam!';
+    return '✨ Jalan: Lompat Cahaya • Duel: Hujan Bintang!';
   }
-  return '🐾 Gaya Jalan: Lompat kenyal ceria ala kartun';
+  return '🐾 Jalan: Lompat Ceria • Duel: Terjangan Bintang!';
 }
 
-// State Preview 3D Character Picker & Mode Intip Arena
+// State Preview 3D Character Picker, Mode Intip Arena & Grup Efek Duel
 let isCharPickerOpen = false, pickerPlayerIdx = 0, pickerCharIdx = 25, previewEvolved = false;
 let previewScene = null, previewCamera = null, previewRenderer = null, previewMesh = null;
 let isPeekingArena = false;
+let duelEffectsGroup = new THREE.Group();
 
 function initCharPreview3D() {
   if (previewRenderer) return;
@@ -436,6 +437,7 @@ function startGame() {
   if (isMobile) toggleLandscapeMode(true);
 
   clearConfetti();
+  clearGroup(duelEffectsGroup);
   resetDiceToCup(false);
   players.forEach(p => { if (p.mesh) scene.remove(p.mesh); });
   players = [];
@@ -487,7 +489,6 @@ function updateHUD(statusText = '') {
   document.getElementById('hud-turn-name').textContent = p.evoLevel > 0 ? `${p.name} ⭐` : p.name;
   if (statusText) document.getElementById('hud-turn-status').textContent = statusText;
 
-  // Ubah teks & warna tombol dadu secara otomatis jika pemain berada di kotak 91–100!
   const rollBtn = document.getElementById('btn-roll');
   const rollText = document.getElementById('btn-roll-text');
   if (rollText) rollText.textContent = singleDie ? 'LEMPAR 1 DADU!' : 'LEMPAR 2 DADU!';
@@ -500,7 +501,6 @@ function updateHUD(statusText = '') {
     rollBtn.disabled = isAnimating || isGameOver;
   }
 
-  // Sinkronkan jumlah dadu 3D di dalam cangkir saat idle
   if (!isShakingDice && !isAnimating) {
     resetDiceToCup(singleDie);
   }
@@ -516,6 +516,327 @@ function updateHUD(statusText = '') {
 }
 
 function sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
+
+// =========================================================================
+// DUEL SALIP 3D! EFEK BERTEMPUR SESUAI JURUS KHAS 30 KARAKTER
+// =========================================================================
+function getDuelProfile(char) {
+  if (char.id === 'ironman') return { type: 'beam', name: 'LASER UNIBEAM!', color: 0x38bdf8, grad: 'from-red-600 via-amber-500 to-cyan-500', shake: 0.24 };
+  if (char.id === 'cap') return { type: 'shield', name: 'PERISAI BUMERANG!', color: 0x2563eb, grad: 'from-blue-600 via-red-500 to-sky-400', shake: 0.22 };
+  if (char.id === 'thor') return { type: 'lightning', name: 'PETIR MJOLNIR!', color: 0x38bdf8, grad: 'from-slate-700 via-sky-500 to-yellow-400', shake: 0.30 };
+  if (char.id === 'spiderman') return { type: 'web', name: 'JARING LABA-LABA!', color: 0xffffff, grad: 'from-red-600 via-rose-500 to-blue-600', shake: 0.16 };
+  if (char.id === 'hulk') return { type: 'smash', name: 'HULK SMASH!!', color: 0x22c55e, grad: 'from-emerald-600 via-green-500 to-lime-500', shake: 0.38 };
+  if (char.id === 'pikachu') return { type: 'lightning', name: 'SENGATAN PETIR!', color: 0xfacc15, grad: 'from-yellow-400 via-amber-500 to-orange-500', shake: 0.26 };
+  if (char.id === 'charmander' || char.isDragon) return { type: 'fire', name: char.isDragon ? 'SEMBURAN API NAGA!' : 'SEMBURAN API!', color: 0xf97316, grad: 'from-red-600 via-orange-500 to-yellow-400', shake: 0.24 };
+  if (char.id === 'squirtle') return { type: 'water', name: 'MERIAM AIR!', color: 0x38bdf8, grad: 'from-sky-500 via-cyan-400 to-blue-600', shake: 0.20 };
+  if (char.id === 'bulbasaur') return { type: 'leaf', name: 'BADAI DAUN TAJAM!', color: 0x22c55e, grad: 'from-emerald-500 via-green-400 to-lime-400', shake: 0.18 };
+  if (char.id === 'eevee') return { type: 'stars', name: 'HUJAN BINTANG!', color: 0xfacc15, grad: 'from-amber-400 via-pink-400 to-yellow-400', shake: 0.18 };
+  if (char.isCar) return { type: 'nos', name: 'TURBO DRIFT NOS!', color: 0x38bdf8, grad: 'from-red-500 via-orange-500 to-sky-500', shake: 0.22 };
+  if (char.isGugu) return { type: 'ice', name: 'BOLA SALJU PEMBEKU!', color: 0x7dd3fc, grad: 'from-cyan-400 via-sky-500 to-indigo-500', shake: 0.20 };
+  return { type: 'bonk', name: 'TERJANGAN BINTANG!', color: 0xfacc15, grad: 'from-amber-400 via-pink-500 to-purple-500', shake: 0.20 };
+}
+
+function createLightningBoltMesh(topPos, botPos, colorHex) {
+  const g = new THREE.Group();
+  const pts = [];
+  const segs = 7;
+  for (let i = 0; i <= segs; i++) {
+    const t = i / segs;
+    const p = new THREE.Vector3().lerpVectors(topPos, botPos, t);
+    if (i > 0 && i < segs) {
+      p.x += (Math.random() - 0.5) * 0.72;
+      p.z += (Math.random() - 0.5) * 0.72;
+    }
+    pts.push(p);
+  }
+  const curve = new THREE.CatmullRomCurve3(pts);
+  const bolt = new THREE.Mesh(
+    new THREE.TubeGeometry(curve, 18, 0.085, 8, false),
+    new THREE.MeshBasicMaterial({ color: colorHex })
+  );
+  const core = new THREE.Mesh(
+    new THREE.TubeGeometry(curve, 18, 0.04, 6, false),
+    new THREE.MeshBasicMaterial({ color: 0xffffff })
+  );
+  g.add(bolt, core);
+  return g;
+}
+
+function animateOvertakeDuel(attacker, victim) {
+  return new Promise(resolve => {
+    try {
+      clearGroup(duelEffectsGroup);
+      const prof = getDuelProfile(attacker.char);
+      const attBase = attacker.mesh.position.clone();
+      const vicBase = victim.mesh.position.clone();
+      const attScale = attacker.evoLevel >= 2 ? 1.24 : (attacker.evoLevel === 1 ? 1.15 : 1.0);
+      const vicScale = victim.evoLevel >= 2 ? 1.24 : (victim.evoLevel === 1 ? 1.15 : 1.0);
+
+      const dir = new THREE.Vector3().subVectors(vicBase, attBase);
+      dir.y = 0;
+      const dist = Math.max(0.9, dir.length());
+      if (dir.lengthSq() < 0.001) dir.set(0, 0, 1); else dir.normalize();
+      const attYaw = Math.atan2(dir.x, dir.z);
+      const vicYaw = Math.atan2(-dir.x, -dir.z);
+      const right = new THREE.Vector3(-dir.z, 0, dir.x);
+      const midPt = new THREE.Vector3().addVectors(attBase, vicBase).multiplyScalar(0.5);
+
+      attacker.mesh.rotation.order = 'YXZ';
+      victim.mesh.rotation.order = 'YXZ';
+      attacker.mesh.rotation.set(0, attYaw, 0);
+      victim.mesh.rotation.set(0, vicYaw, 0);
+
+      showActionBanner(
+        `⚔️ ${attacker.name}: ${prof.name}`,
+        `Menyalip ${victim.name} dengan jurus spesial! 💥`,
+        prof.grad
+      );
+      updateHUD(`⚔️ ${attacker.name} menyalip ${victim.name}!`);
+
+      if (autoCamera) {
+        const camOffset = right.clone().multiplyScalar(5.2).add(new THREE.Vector3(0, 4.4, 0)).addScaledVector(dir, -2.0);
+        focusCameraOn(midPt.clone().add(new THREE.Vector3(0, 0.7, 0)), camOffset);
+      }
+
+      // Siapkan objek 3D jurus sesuai jenis serangan
+      const up = new THREE.Vector3(0, 1, 0);
+      let weaponObj = null, iceCube = null, webCage = null, boltMesh = null;
+      const attChest = attBase.clone().add(new THREE.Vector3(0, 0.78, 0));
+      const vicChest = vicBase.clone().add(new THREE.Vector3(0, 0.75, 0));
+
+      if (prof.type === 'beam' || prof.type === 'water') {
+        const isWater = prof.type === 'water';
+        const beamG = new THREE.Group();
+        const outer = new THREE.Mesh(
+          new THREE.CylinderGeometry(isWater ? 0.17 : 0.14, isWater ? 0.12 : 0.10, dist, 14),
+          new THREE.MeshBasicMaterial({ color: prof.color, transparent: true, opacity: 0.85 })
+        );
+        const inner = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.06, 0.05, dist, 10),
+          new THREE.MeshBasicMaterial({ color: 0xffffff })
+        );
+        beamG.add(outer, inner);
+        const span = new THREE.Vector3().subVectors(vicChest, attChest);
+        beamG.position.copy(attChest).addScaledVector(span, 0.5);
+        beamG.quaternion.setFromUnitVectors(up, span.clone().normalize());
+        beamG.visible = false;
+        duelEffectsGroup.add(beamG);
+        weaponObj = beamG;
+      } else if (prof.type === 'shield') {
+        const shield = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.38, 0.38, 0.06, 28),
+          [
+            new THREE.MeshStandardMaterial({ color: 0xdc2626, metalness: 0.6, roughness: 0.2 }),
+            new THREE.MeshStandardMaterial({ map: createCapShieldTexture(), metalness: 0.5, roughness: 0.22 }),
+            new THREE.MeshStandardMaterial({ color: 0x94a3b8, metalness: 0.7, roughness: 0.25 })
+          ]
+        );
+        shield.position.copy(attChest);
+        duelEffectsGroup.add(shield);
+        weaponObj = shield;
+      } else if (prof.type === 'web') {
+        const webG = new THREE.Group();
+        const lineMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
+        for (let i = 0; i < 4; i++) {
+          const r = new THREE.Mesh(new THREE.TorusGeometry(0.42, 0.025, 8, 20), lineMat);
+          r.rotation.set(i * 0.75, i * 0.9, 0);
+          webG.add(r);
+        }
+        webG.position.copy(vicChest);
+        webG.visible = false;
+        duelEffectsGroup.add(webG);
+        webCage = webG;
+
+        const strand = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, dist, 8), lineMat);
+        const span = new THREE.Vector3().subVectors(vicChest, attChest);
+        strand.position.copy(attChest).addScaledVector(span, 0.5);
+        strand.quaternion.setFromUnitVectors(up, span.clone().normalize());
+        strand.visible = false;
+        duelEffectsGroup.add(strand);
+        weaponObj = strand;
+      } else if (prof.type === 'ice') {
+        const ball = new THREE.Mesh(
+          new THREE.SphereGeometry(0.24, 16, 16),
+          new THREE.MeshStandardMaterial({ color: 0xe0f2fe, roughness: 0.2 })
+        );
+        ball.position.copy(attChest);
+        duelEffectsGroup.add(ball);
+        weaponObj = ball;
+
+        const cube = new THREE.Mesh(
+          new THREE.BoxGeometry(0.95, 1.35, 0.95),
+          new THREE.MeshStandardMaterial({ color: 0x7dd3fc, transparent: true, opacity: 0.58, roughness: 0.1, metalness: 0.2 })
+        );
+        cube.position.copy(vicBase).add(new THREE.Vector3(0, 0.72, 0));
+        cube.visible = false;
+        duelEffectsGroup.add(cube);
+        iceCube = cube;
+      } else if (prof.type === 'leaf' || prof.type === 'stars') {
+        const swarm = new THREE.Group();
+        const isLeaf = prof.type === 'leaf';
+        const mat = new THREE.MeshBasicMaterial({ color: isLeaf ? 0x22c55e : 0xfacc15 });
+        for (let i = 0; i < 6; i++) {
+          const piece = new THREE.Mesh(
+            isLeaf ? new THREE.SphereGeometry(0.14, 8, 8) : new THREE.OctahedronGeometry(0.14, 0),
+            mat
+          );
+          if (isLeaf) piece.scale.set(1.5, 0.25, 0.7);
+          const a = (i / 6) * Math.PI * 2;
+          piece.position.set(Math.cos(a) * 0.48, (i % 2 - 0.5) * 0.28, Math.sin(a) * 0.48);
+          swarm.add(piece);
+        }
+        swarm.position.copy(attChest);
+        duelEffectsGroup.add(swarm);
+        weaponObj = swarm;
+      }
+
+      // Mainkan suara awalan jurus
+      if (prof.type === 'beam') sfx.playRepulsor();
+      else if (prof.type === 'lightning') sfx.playChargeUp();
+      else if (prof.type === 'web') sfx.playWebZip();
+      else if (prof.type === 'fire') sfx.playDragonFly();
+      else if (prof.type === 'nos') sfx.playCarNos();
+      else if (prof.type === 'ice') sfx.playSnowSlide();
+      else if (prof.type === 'smash') sfx.playChargeUp();
+      else sfx.playPokemonStep();
+
+      const dizzyRing = victim.mesh.userData.dizzyRing;
+      const duration = 1350;
+      let startTime = null, hitDone = false, lastFx = 0;
+
+      function step(now) {
+        if (startTime === null) startTime = now;
+        const t = Math.max(0, Math.min(1, (now - startTime) / duration));
+
+        if (t < 0.42) {
+          // FASE 1: Persiapan & Peluncuran Jurus!
+          const p = t / 0.42;
+
+          if (prof.type === 'beam' || prof.type === 'water') {
+            if (weaponObj) { weaponObj.visible = p > 0.25; weaponObj.scale.set(1 + Math.sin(p * 20) * 0.15, Math.min(1, p * 2.2), 1 + Math.sin(p * 20) * 0.15); }
+            attacker.mesh.position.copy(attBase).addScaledVector(dir, -Math.sin(p * Math.PI) * 0.15);
+          } else if (prof.type === 'shield' || prof.type === 'ice' || prof.type === 'leaf' || prof.type === 'stars') {
+            if (weaponObj) {
+              weaponObj.position.lerpVectors(attChest, vicChest, p);
+              weaponObj.position.y += Math.sin(p * Math.PI) * 0.45;
+              weaponObj.rotation.y += 0.45;
+            }
+          } else if (prof.type === 'web') {
+            if (weaponObj) weaponObj.visible = p > 0.2;
+            attacker.mesh.position.set(attBase.x, attBase.y + Math.sin(p * Math.PI) * 0.8, attBase.z);
+          } else if (prof.type === 'fire') {
+            attacker.mesh.position.set(attBase.x, attBase.y + Math.sin(p * Math.PI) * 0.55, attBase.z);
+            if (now - lastFx > 40) {
+              lastFx = now;
+              spawnFireBreath(attChest.clone().addScaledVector(dir, 0.35), dir, 0.95, 4);
+            }
+          } else if (prof.type === 'smash') {
+            // Hulk lompat tinggi menukik ke depan lawan!
+            const jumpTarget = vicBase.clone().addScaledVector(dir, -0.75);
+            attacker.mesh.position.lerpVectors(attBase, jumpTarget, p);
+            attacker.mesh.position.y = Math.max(attBase.y, vicBase.y) + Math.sin(p * Math.PI) * 1.95;
+          } else if (prof.type === 'nos') {
+            // Mobil balap nge-drift muter & sembur NOS biru!
+            attacker.mesh.rotation.y = attYaw + p * Math.PI * 2;
+            if (now - lastFx > 30) {
+              lastFx = now;
+              spawnMoveTrail(attBase.clone().add(new THREE.Vector3(0, 0.28, 0)), dir, 'nos');
+            }
+          } else if (prof.type === 'bonk') {
+            attacker.mesh.position.lerpVectors(attBase, vicBase.clone().addScaledVector(dir, -0.55), p);
+            attacker.mesh.position.y = THREE.MathUtils.lerp(attBase.y, vicBase.y, p) + Math.sin(p * Math.PI) * 0.7;
+          } else if (prof.type === 'lightning') {
+            attacker.mesh.position.set(attBase.x, attBase.y + Math.sin(p * Math.PI * 0.5) * 0.75, attBase.z);
+          }
+        } else {
+          // FASE 2: BENTURAN ("DUAR!") + LAWAN TERPENTAL PUSING!
+          const p = (t - 0.42) / 0.58;
+
+          if (!hitDone) {
+            hitDone = true;
+            if (dizzyRing) dizzyRing.visible = true;
+            screenShake = Math.max(screenShake, prof.shake);
+
+            if (prof.type === 'lightning') {
+              sfx.playThunder();
+              boltMesh = createLightningBoltMesh(vicBase.clone().add(new THREE.Vector3(0, 7.5, 0)), vicChest, prof.color);
+              duelEffectsGroup.add(boltMesh);
+            } else if (prof.type === 'smash') {
+              sfx.playHulkSmash();
+            } else if (prof.type === 'bonk' || prof.type === 'shield') {
+              sfx.playGubrak();
+            } else {
+              sfx.playShockwave();
+            }
+
+            if (iceCube) { iceCube.visible = true; if (weaponObj) weaponObj.visible = false; }
+            if (webCage) { webCage.visible = true; if (weaponObj) weaponObj.visible = false; }
+
+            spawnShockwaveRing(vicBase, prof.color, prof.type === 'smash' ? 3.5 : 2.5, 0.52);
+            spawnBurstParticles(vicBase, prof.type === 'smash' ? 'gamma' : (prof.type === 'ice' ? 'dust' : 'ladder'), 24);
+          }
+
+          // Efek lanjutan jurus saat fase benturan
+          if (prof.type === 'shield' && weaponObj) {
+            // Perisai bumerang memantul balik ke Captain America!
+            weaponObj.position.lerpVectors(vicChest, attChest, Math.min(1, p * 1.35));
+            weaponObj.position.addScaledVector(right, Math.sin(p * Math.PI) * 0.85);
+            weaponObj.rotation.y += 0.55;
+          } else if ((prof.type === 'beam' || prof.type === 'water') && weaponObj) {
+            weaponObj.visible = p < 0.55;
+          } else if (prof.type === 'lightning' && boltMesh) {
+            boltMesh.visible = p < 0.42 && Math.floor(p * 30) % 2 === 0;
+          } else if ((prof.type === 'leaf' || prof.type === 'stars') && weaponObj) {
+            weaponObj.position.copy(vicChest);
+            weaponObj.rotation.y += 0.4;
+            weaponObj.scale.setScalar(Math.max(0.01, 1 - p * 0.9));
+          } else if (prof.type === 'fire' && p < 0.45 && now - lastFx > 45) {
+            lastFx = now;
+            spawnFireBreath(attChest.clone().addScaledVector(dir, 0.35), dir, 0.95, 3);
+          } else if (prof.type === 'ice' && iceCube) {
+            iceCube.scale.setScalar(p > 0.78 ? Math.max(0.01, (1 - p) * 4.5) : 1.0);
+          } else if (prof.type === 'web' && webCage) {
+            webCage.rotation.y += 0.15;
+            webCage.scale.setScalar(p > 0.78 ? Math.max(0.01, (1 - p) * 4.5) : 1.0);
+          }
+
+          // Kembalikan penyerang ke posisi semula dengan halus
+          attacker.mesh.position.lerp(attBase, 0.18);
+
+          // Animasi LAWAN terpental & berputar pusing!
+          const recoil = Math.sin(p * Math.PI);
+          victim.mesh.position.set(
+            vicBase.x + dir.x * recoil * 0.48,
+            vicBase.y + recoil * 0.85,
+            vicBase.z + dir.z * recoil * 0.48
+          );
+          victim.mesh.rotation.y = vicYaw + p * Math.PI * 4;
+          victim.mesh.rotation.z = Math.sin(p * Math.PI * 6) * 0.35 * (1 - p);
+          const sq = p < 0.25 ? (1 - Math.sin((p / 0.25) * Math.PI) * 0.28) : 1;
+          victim.mesh.scale.set(vicScale / Math.sqrt(sq), vicScale * sq, vicScale / Math.sqrt(sq));
+          if (dizzyRing) dizzyRing.rotation.y += 0.35;
+        }
+
+        if (t < 1) requestAnimationFrame(step);
+        else {
+          clearGroup(duelEffectsGroup);
+          attacker.mesh.position.copy(attBase);
+          attacker.mesh.rotation.set(0, attYaw, 0);
+          attacker.mesh.scale.setScalar(attScale);
+          victim.mesh.position.copy(vicBase);
+          victim.mesh.rotation.set(0, 0, 0);
+          victim.mesh.scale.setScalar(vicScale);
+          if (dizzyRing) dizzyRing.visible = false;
+          resolve();
+        }
+      }
+      requestAnimationFrame(step);
+    } catch (err) {
+      clearGroup(duelEffectsGroup);
+      resolve();
+    }
+  });
+}
 
 // =========================================================================
 // ANIMASI DADU 3D (OTOMATIS MENDUKUNG 1 DADU ATAU 2 DADU!)
@@ -704,7 +1025,6 @@ function animateHop(player, targetPos, duration = 240, stepIdx = 0, totalSteps =
       else if (isFirst) moveT = 1 - Math.cos(t * Math.PI * 0.5);
       else if (isLast) moveT = Math.sin(t * Math.PI * 0.5);
 
-      // Ketinggian jalan 3D yang dinamis (mengikuti jembatan / bukit / spiral!)
       const curGroundY = THREE.MathUtils.lerp(startPos.y, targetPos.y, moveT);
       const slopePitch = Math.atan2(startPos.y - targetPos.y, Math.hypot(dx, dz) || 1) * 0.7;
 
@@ -1025,9 +1345,27 @@ async function handleRollDice() {
       for (let s = 99; s >= 100 - (targetTile - 100); s--) steps.push(s);
     }
 
+    const dueledIds = new Set();
+    let duelCountThisTurn = 0;
+
     for (let i = 0; i < steps.length; i++) {
-      player.tile = steps[i];
-      await animateHop(player, getPlayerSlotPosition(steps[i], currentPlayerIdx), 240, i, steps.length);
+      const nextTile = steps[i];
+
+      // Cek apakah karakter sedang menyalip lawan di kotak depan (di luar Kotak 1 Start)!
+      if (nextTile > 1 && duelCountThisTurn < 2) {
+        const rival = players.find(
+          other => other.id !== player.id && other.tile === nextTile && !dueledIds.has(other.id)
+        );
+        if (rival) {
+          dueledIds.add(rival.id);
+          duelCountThisTurn++;
+          await animateOvertakeDuel(player, rival);
+          await sleep(160);
+        }
+      }
+
+      player.tile = nextTile;
+      await animateHop(player, getPlayerSlotPosition(nextTile, currentPlayerIdx), 240, i, steps.length);
     }
     rearrangeTileOccupants(oldTile);
     rearrangeTileOccupants(player.tile);
@@ -1075,12 +1413,10 @@ async function handleRollDice() {
       return;
     }
 
-    // Beri info seru saat pemain baru masuk Zona 91–100!
     if (oldTile < 91 && player.tile >= 91) {
       showToast(`🎯 ${player.name} masuk Zona 91–100! Otomatis pakai 1 Dadu!`);
     }
 
-    // Aturan bonus giliran: 2 dadu -> kembar (d1 === d2); 1 dadu -> dapat angka 6!
     const gotBonus = singleDie ? (d1 === 6) : (d1 === d2);
     if (gotBonus) {
       sfx.playBonusSix();
@@ -1110,7 +1446,7 @@ async function handleRollDice() {
 }
 
 // =========================================================================
-// LOOP ANIMASI UTAMA (60 FPS + KETINGGIAN 3D DINAMIS + ORBIT + PARTIKEL)
+// LOOP ANIMASI UTAMA (60 FPS)
 // =========================================================================
 function animate() {
   requestAnimationFrame(animate);
@@ -1177,17 +1513,20 @@ function animate() {
     er.material.opacity = Math.max(0, 1 - ratio);
   }
 
-  // Idle bobbing karakter mengikuti ketinggian tile masing-masing di lintasan 3D!
   players.forEach((p, idx) => {
     const isDragonFlyer = !!p.char.isDragon || (p.char.id === 'charmander' && p.evoLevel > 0);
     const isHoverHero = p.char.id === 'ironman' || p.char.id === 'thor';
     if (!isAnimating || idx !== currentPlayerIdx) {
-      const isWinner = isGameOver && p.tile === 100;
-      const baseY = getTilePosition(p.tile).y;
-      const speed = isWinner ? 8 : ((isDragonFlyer || isHoverHero) ? 4.2 : 3.2);
-      const height = isWinner ? 0.45 : (p.char.isCar ? 0.03 : ((isDragonFlyer || isHoverHero) ? 0.14 : 0.055));
-      p.mesh.position.y = baseY + Math.abs(Math.sin(elapsed * speed + p.bobOffset)) * height;
-      if (isWinner) p.mesh.rotation.y += dt * 4;
+      // Jangan timpa posisi korban yang sedang terpental saat duel
+      const isVictimInDuel = duelEffectsGroup.children.length > 0 && p.mesh.userData.dizzyRing && p.mesh.userData.dizzyRing.visible;
+      if (!isVictimInDuel) {
+        const isWinner = isGameOver && p.tile === 100;
+        const baseY = getTilePosition(p.tile).y;
+        const speed = isWinner ? 8 : ((isDragonFlyer || isHoverHero) ? 4.2 : 3.2);
+        const height = isWinner ? 0.45 : (p.char.isCar ? 0.03 : ((isDragonFlyer || isHoverHero) ? 0.14 : 0.055));
+        p.mesh.position.y = baseY + Math.abs(Math.sin(elapsed * speed + p.bobOffset)) * height;
+        if (isWinner) p.mesh.rotation.y += dt * 4;
+      }
     }
 
     if (p.mesh.userData.wingL && p.mesh.userData.wingR) {
@@ -1251,7 +1590,6 @@ function animate() {
     fp.material.opacity = Math.max(0, 1 - ratio);
   }
 
-  // Piala Emas otomatis melayang tepat di ketinggian Kotak 100 lintasan aktif!
   if (trophyGroup) {
     const pos100 = getTilePosition(100);
     trophyGroup.rotation.y = elapsed * 1.2;
@@ -1328,7 +1666,7 @@ function returnToHome() {
   document.getElementById('peek-arena-bar').classList.add('hidden');
   document.body.classList.add('in-setup');
   closeCharPicker();
-  clearConfetti(); clearGroup(mysteryBoxGroup); mysteryBoxes = [];
+  clearConfetti(); clearGroup(mysteryBoxGroup); clearGroup(duelEffectsGroup); mysteryBoxes = [];
   isAnimating = false; isGameOver = false; isShakingDice = false; screenShake = 0;
   if (shakerLid) { shakerLid.visible = false; shakerLid.position.y = 2.45; }
   players.forEach(p => { if (p.mesh) scene.remove(p.mesh); }); players = [];
@@ -1441,6 +1779,7 @@ function bindUIEvents() {
 
 window.onload = function () {
   initThree();
+  scene.add(duelEffectsGroup);
   renderSetupUI();
   bindUIEvents();
   animate();
