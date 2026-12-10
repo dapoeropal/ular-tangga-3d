@@ -87,44 +87,75 @@ function segmentsIntersect2D(a, b, c, d) {
   return (ccw2D(a, c, d) !== ccw2D(b, c, d)) && (ccw2D(a, b, c) !== ccw2D(a, b, d));
 }
 
+let boardSeed = String(Date.now());
+
 function generateExcitingBoardLayout(themeId, levelId) {
   const lv = LEVELS[levelId] || LEVELS.mudah;
   const wantLadders = lv.ladderCount || 6;
   const wantSnakes = lv.snakeCount || 5;
-  const rng = seededRand(`${currentBoardMode}_${themeId}_${levelId}_v14`);
+  const rng = seededRand(`${currentBoardMode}_${themeId}_${levelId}_${boardSeed}`);
 
   const chosenLadders = [];
   const chosenSnakes = [];
   const usedSegments = [];
-  const usedTiles = new Set([1, 2, 25, 50, 75, 91, 99, 100]);
+  // Kotak 2 dan 99 dibuka agar bisa dipakai Ular Bos Panjang
+  const usedTiles = new Set([1, 25, 50, 75, 91, 100]);
   actionTiles = {};
 
   if (!tilePositions || tilePositions.length !== 100) return;
 
-  // 1. Pasang 1-2 MEGA TANGGA LANGIT (Lompat 30–44 kotak! Melengkung tinggi di udara)
+  // 1. Pasang ULAR BOS terlebih dahulu agar dijamin selalu muncul & acak tiap game baru
+  if (levelId === 'ekstrem') {
+    // Ular Bos Ekstrem: dari angka teratas (96–99) langsung jatuh ke barisan bawah Start (2–10)!
+    const stLong = 96 + Math.floor(rng() * 4);
+    const enLong = 2 + Math.floor(rng() * 9);
+    usedTiles.add(stLong); usedTiles.add(enLong);
+    chosenSnakes.push({ start: stLong, end: enLong, isBoss: true });
+
+    // Ular Bos ke-2 di zona 92–95 turun ke tengah (45–58)
+    const st2 = 92 + Math.floor(rng() * 4);
+    const en2 = 45 + Math.floor(rng() * 14);
+    if (!usedTiles.has(st2) && !usedTiles.has(en2)) {
+      usedTiles.add(st2); usedTiles.add(en2);
+      chosenSnakes.push({ start: st2, end: en2, isBoss: true });
+    }
+  } else if (levelId === 'susah') {
+    // Ular Bos Susah: dari angka teratas (95–99) langsung jatuh ke barisan 11–20!
+    const stLong = 95 + Math.floor(rng() * 5);
+    const enLong = 11 + Math.floor(rng() * 10);
+    usedTiles.add(stLong); usedTiles.add(enLong);
+    chosenSnakes.push({ start: stLong, end: enLong, isBoss: true });
+
+    // Ular Bos ke-2 di zona 92–94 turun ke tengah (48–60)
+    const st2 = 92 + Math.floor(rng() * 3);
+    const en2 = 48 + Math.floor(rng() * 13);
+    if (!usedTiles.has(st2) && !usedTiles.has(en2)) {
+      usedTiles.add(st2); usedTiles.add(en2);
+      chosenSnakes.push({ start: st2, end: en2, isBoss: true });
+    }
+  } else {
+    // Mode Mudah & Sedang: 1 Ular Bos standar di 95–98
+    const st = 95 + Math.floor(rng() * 4);
+    const en = Math.max(46, st - (32 + Math.floor(rng() * 12)));
+    if (!usedTiles.has(st) && !usedTiles.has(en)) {
+      usedTiles.add(st); usedTiles.add(en);
+      chosenSnakes.push({ start: st, end: en, isBoss: true });
+    }
+  }
+
+  // 2. Pasang 1–2 MEGA TANGGA LANGIT (Lompat 30–44 kotak, melengkung di udara)
   const megaCount = (levelId === 'mudah' || levelId === 'sedang') ? 2 : 1;
   const megaPresets = [
     { start: 7 + Math.floor(rng() * 7), jump: 32 + Math.floor(rng() * 10) },
     { start: 34 + Math.floor(rng() * 10), jump: 32 + Math.floor(rng() * 12) }
   ];
   for (let m = 0; m < megaCount; m++) {
-    const st = megaPresets[m].start;
+    let st = megaPresets[m].start;
+    while (usedTiles.has(st) && st < 22) st++;
     const en = Math.min(89, st + megaPresets[m].jump);
     if (!usedTiles.has(st) && !usedTiles.has(en)) {
       usedTiles.add(st); usedTiles.add(en);
       chosenLadders.push({ start: st, end: en, isMega: true });
-    }
-  }
-
-  // 2. Pasang 1-2 ULAR BOS di Zona Kritis 93–98 (Turun 30–45 kotak!)
-  const bossCount = (levelId === 'susah' || levelId === 'ekstrem') ? 2 : 1;
-  const bossStarts = [97 - Math.floor(rng() * 2), 94 - Math.floor(rng() * 2)];
-  for (let b = 0; b < bossCount; b++) {
-    const st = bossStarts[b];
-    const en = Math.max(46, st - (32 + Math.floor(rng() * 12)));
-    if (!usedTiles.has(st) && !usedTiles.has(en)) {
-      usedTiles.add(st); usedTiles.add(en);
-      chosenSnakes.push({ start: st, end: en, isBoss: true });
     }
   }
 
@@ -688,6 +719,7 @@ function startGame(mabarData = null) {
   players = [];
 
   if (mabarData && mabarData.playersConfig) {
+    boardSeed = mabarData.boardSeed || String(Date.now());
     currentBoardMode = mabarData.boardMode || 'petualangan';
     setActiveLevel(mabarData.levelId || 'mudah');
     applyTheme(mabarData.themeId || 'kota');
@@ -697,6 +729,8 @@ function startGame(mabarData = null) {
     setupPlayersConfig = mabarData.playersConfig.map(p => ({ name: p.name, charIndex: p.charIndex }));
     buildMysteryBoxes(mabarData.mysteryTiles);
   } else {
+    // Acak seed baru setiap klik Mulai Main / Main Lagi!
+    boardSeed = String(Date.now() + Math.floor(Math.random() * 99999));
     applyLevel(currentLevelId);
     buildMysteryBoxes();
   }

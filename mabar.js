@@ -3,6 +3,16 @@
 // =========================================================================
 (function () {
   const PEER_PREFIX = 'ut3d-mabar-';
+  const PEER_CONFIG = {
+    config: {
+      iceServers: [
+        { urls: 'stun:stun.l.google.com:19302' },
+        { urls: 'stun:stun1.l.google.com:19302' },
+        { urls: 'stun:stun2.l.google.com:19302' },
+        { urls: 'stun:stun.cloudflare.com:3478' }
+      ]
+    }
+  };
   const state = {
     mode: 'offline', // 'offline' | 'host' | 'guest'
     peer: null,
@@ -147,11 +157,21 @@
     }];
 
     showToast('Membuat room mabar... ⏳');
-    state.peer = new Peer(PEER_PREFIX + code);
+    state.peer = new Peer(PEER_PREFIX + code, PEER_CONFIG);
 
     state.peer.on('open', () => {
       showToast(`Room ${code} siap! Bagikan kodenya ke teman! 🎉`);
       renderMabarUI();
+    });
+
+    state.peer.on('disconnected', () => {
+      if (state.mode === 'host' && state.peer && !state.peer.destroyed) {
+        setTimeout(() => {
+          if (state.peer && state.peer.disconnected && !state.peer.destroyed) {
+            state.peer.reconnect();
+          }
+        }, 1000);
+      }
     });
 
     state.peer.on('connection', (conn) => {
@@ -235,9 +255,17 @@
     state.mode = 'guest';
     showToast(`Menyambung ke room ${code}... ⏳`);
 
-    state.peer = new Peer();
+    let joinedOk = false;
+    const connectTimeout = setTimeout(() => {
+      if (!joinedOk && state.mode === 'guest') {
+        showToast('⏱️ Waktu habis! Pastikan HP Host buka tab game & jaringan tidak memblokir P2P.');
+        leaveRoom(true);
+      }
+    }, 12000);
+
+    state.peer = new Peer(PEER_CONFIG);
     state.peer.on('open', () => {
-      const conn = state.peer.connect(PEER_PREFIX + code, { reliable: true });
+      const conn = state.peer.connect(PEER_PREFIX + code);
       state.hostConn = conn;
 
       conn.on('open', () => {
@@ -248,9 +276,16 @@
         });
       });
 
-      conn.on('data', (msg) => handleGuestData(msg));
+      conn.on('data', (msg) => {
+        if (msg && msg.type === 'join_ok') {
+          joinedOk = true;
+          clearTimeout(connectTimeout);
+        }
+        handleGuestData(msg);
+      });
 
       conn.on('close', () => {
+        clearTimeout(connectTimeout);
         if (state.mode === 'guest') {
           showToast('🔌 Koneksi ke Host terputus / Room ditutup!');
           leaveRoom(true);
@@ -261,13 +296,18 @@
       });
 
       conn.on('error', () => {
-        showToast('Gagal terhubung ke room. Cek lagi kode room-nya! ❌');
+        clearTimeout(connectTimeout);
+        showToast('Gagal terhubung ke Host. Coba pakai jaringan yang sama! ❌');
         leaveRoom(true);
       });
     });
 
-    state.peer.on('error', () => {
-      showToast('Room tidak ditemukan atau Host sudah tutup! ❌');
+    state.peer.on('error', (err) => {
+      clearTimeout(connectTimeout);
+      const msg = err && err.type === 'peer-unavailable'
+        ? 'Room tidak ditemukan! Pastikan HP Host sedang membuka tab game. ❌'
+        : `Koneksi gagal (${err?.type || 'jaringan'}). Coba lagi ya! ❌`;
+      showToast(msg);
       leaveRoom(true);
     });
   }
@@ -302,9 +342,15 @@
       return;
     }
 
+    // Buat seed acak sekali di Host lalu bagikan ke semua HP agar letak ular & tangga sama persis
+    const newSeed = String(Date.now() + Math.floor(Math.random() * 99999));
+    boardSeed = newSeed;
+    applyLevel(currentLevelId);
     const mysteryTiles = buildMysteryBoxes();
+
     const payload = {
       type: 'start_game',
+      boardSeed: newSeed,
       themeId: currentThemeId,
       boardMode: currentBoardMode,
       levelId: currentLevelId,
@@ -467,6 +513,12 @@
   }
 
   window.addEventListener('load', bindMabarUI);
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible' && state.peer && state.peer.disconnected && !state.peer.destroyed) {
+      state.peer.reconnect();
+      showToast('🔄 Menyambungkan ulang room mabar...');
+    }
+  });
 
   window.Mabar = {
     isActive,
