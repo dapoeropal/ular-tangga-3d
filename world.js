@@ -1051,7 +1051,10 @@ function createTileTexture(num, theme, isSquare = false) {
   else if (num === 100) { ctx.fillStyle = '#78350f'; ctx.fillText('FINISH!', 128, 194); }
   else if (act && act.type === 'turbo') { ctx.fillStyle = '#fef08a'; ctx.fillText(`⚡+${act.delta}`, 128, 194); }
   else if (act && act.type === 'trap') { ctx.fillStyle = '#fbcfe8'; ctx.fillText(`🌀${act.delta}`, 128, 194); }
-  else if (LADDER_MAP[num]) { ctx.fillText(LADDER_MAP[num].isMega ? '🌈🪜' : '🪜', 128, 196); }
+  else if (LADDER_MAP[num]) {
+    const ld = LADDER_MAP[num];
+    ctx.fillText(ld.isMega ? '🌈🪜' : (ld.oneTime ? '💎🪜' : '🪜'), 128, 196);
+  }
   else if (SNAKE_MAP[num]) { ctx.fillText(SNAKE_MAP[num].isBoss ? '👑🐍' : '🐍', 128, 196); }
   else if (isZone1Die) { ctx.font = 'bold 26px Nunito, sans-serif'; ctx.fillStyle = '#facc15'; ctx.fillText('1 DADU', 128, 192); }
 
@@ -1177,53 +1180,66 @@ function buildLadders(theme) {
   const rungMat = new THREE.MeshStandardMaterial({ color: theme.ladderRung, roughness: 0.3 });
   const megaRailMat = new THREE.MeshStandardMaterial({ color: 0xfacc15, emissive: 0xd97706, emissiveIntensity: 0.35, metalness: 0.65, roughness: 0.2 });
   const megaRungMat = new THREE.MeshBasicMaterial({ color: 0x38bdf8 });
+  const oneTimeRailMat = new THREE.MeshStandardMaterial({ color: 0xf472b6, emissive: 0xdb2777, emissiveIntensity: 0.42, metalness: 0.45, roughness: 0.2 });
+  const oneTimeRungMat = new THREE.MeshBasicMaterial({ color: 0xfef08a });
   const up = new THREE.Vector3(0, 1, 0);
 
   LADDERS.forEach(ladder => {
     const start = getTilePosition(ladder.start), end = getTilePosition(ladder.end);
     start.y += 0.06; end.y += 0.10;
-    const isMega = !!ladder.isMega || (ladder.end - ladder.start >= 28);
+    const isMega = !!ladder.isMega;
+    const isOneTime = !!ladder.oneTime;
+    const arcH = isMega ? Math.max(3.2, ladder.arcHeight || 3.2) : (ladder.arcHeight || 0);
     const dir = new THREE.Vector3().subVectors(end, start), length = dir.length();
     if (length < 0.2) return;
     const right = new THREE.Vector3().crossVectors(dir.clone().normalize(), up);
     if (right.lengthSq() < 0.001) right.set(1, 0, 0); else right.normalize();
 
-    if (isMega) {
-      // MEGA TANGGA / JEMBATAN LANGIT melengkung tinggi di udara biar tidak menutupi jalan!
-      const mid = new THREE.Vector3().addVectors(start, end).multiplyScalar(0.5);
-      mid.y += 3.2;
-      const curve = new THREE.QuadraticBezierCurve3(start, mid, end);
-      ladderPaths[ladder.start] = { startVec: start.clone(), endVec: end.clone(), curve, isMega: true };
+    const useRail = isMega ? megaRailMat : (isOneTime ? oneTimeRailMat : railMat);
+    const useRung = isMega ? megaRungMat : (isOneTime ? oneTimeRungMat : rungMat);
 
+    // Tangga Mega, Overpass, atau Jembatan Gantung Melengkung
+    if (isMega || arcH > 0.35) {
+      const mid = new THREE.Vector3().addVectors(start, end).multiplyScalar(0.5);
+      mid.y += arcH;
+      const curve = new THREE.QuadraticBezierCurve3(start, mid, end);
+      ladderPaths[ladder.start] = { startVec: start.clone(), endVec: end.clone(), curve, isMega, oneTime: isOneTime };
+
+      const halfW = isMega ? 0.32 : 0.27;
       const leftPts = [], rightPts = [];
       for (let i = 0; i <= 24; i++) {
         const pt = curve.getPointAt(i / 24);
-        leftPts.push(pt.clone().addScaledVector(right, -0.32));
-        rightPts.push(pt.clone().addScaledVector(right, 0.32));
+        leftPts.push(pt.clone().addScaledVector(right, -halfW));
+        rightPts.push(pt.clone().addScaledVector(right, halfW));
       }
       const lCurve = new THREE.CatmullRomCurve3(leftPts), rCurve = new THREE.CatmullRomCurve3(rightPts);
+      const railRad = isMega ? 0.075 : 0.058;
       laddersGroup.add(
-        new THREE.Mesh(new THREE.TubeGeometry(lCurve, 28, 0.075, 10, false), megaRailMat),
-        new THREE.Mesh(new THREE.TubeGeometry(rCurve, 28, 0.075, 10, false), megaRailMat)
+        new THREE.Mesh(new THREE.TubeGeometry(lCurve, 28, railRad, 10, false), useRail),
+        new THREE.Mesh(new THREE.TubeGeometry(rCurve, 28, railRad, 10, false), useRail)
       );
-      const steps = Math.max(8, Math.floor(length / 0.85));
+      const steps = Math.max(6, Math.floor(length / (isMega ? 0.85 : 0.72)));
       for (let i = 1; i < steps; i++) {
         const t = i / steps;
         const pA = lCurve.getPointAt(t), pB = rCurve.getPointAt(t);
         const v = new THREE.Vector3().subVectors(pB, pA);
-        const rung = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, v.length(), 8), megaRungMat);
+        const rung = new THREE.Mesh(new THREE.CylinderGeometry(isMega ? 0.05 : 0.042, isMega ? 0.05 : 0.042, v.length(), 8), useRung);
         rung.position.copy(pA).addScaledVector(v, 0.5);
         rung.quaternion.setFromUnitVectors(up, v.clone().normalize());
         laddersGroup.add(rung);
       }
-      // Portal cincin emas di pangkal Mega Tangga
-      const portal = new THREE.Mesh(new THREE.TorusGeometry(0.65, 0.05, 10, 24), new THREE.MeshBasicMaterial({ color: 0xfacc15 }));
-      portal.rotation.x = Math.PI / 2; portal.position.set(start.x, start.y + 0.05, start.z);
-      laddersGroup.add(portal);
+      if (isMega || isOneTime) {
+        const portal = new THREE.Mesh(
+          new THREE.TorusGeometry(0.65, 0.05, 10, 24),
+          new THREE.MeshBasicMaterial({ color: isMega ? 0xfacc15 : 0xf472b6 })
+        );
+        portal.rotation.x = Math.PI / 2; portal.position.set(start.x, start.y + 0.05, start.z);
+        laddersGroup.add(portal);
+      }
       return;
     }
 
-    ladderPaths[ladder.start] = { startVec: start.clone(), endVec: end.clone(), isMega: false };
+    ladderPaths[ladder.start] = { startVec: start.clone(), endVec: end.clone(), isMega: false, oneTime: isOneTime };
     const lS = start.clone().addScaledVector(right, -0.26), lE = end.clone().addScaledVector(right, -0.26);
     const rS = start.clone().addScaledVector(right, 0.26), rE = end.clone().addScaledVector(right, 0.26);
 
@@ -1234,11 +1250,16 @@ function buildLadders(theme) {
       cyl.quaternion.setFromUnitVectors(up, v.clone().normalize()); cyl.castShadow = true;
       return cyl;
     }
-    laddersGroup.add(cylBetween(lS, lE, 0.055, railMat), cylBetween(rS, rE, 0.055, railMat));
+    laddersGroup.add(cylBetween(lS, lE, 0.055, useRail), cylBetween(rS, rE, 0.055, useRail));
     const rungCount = Math.max(4, Math.floor(length / 0.65));
     for (let i = 1; i < rungCount; i++) {
       const t = i / rungCount;
-      laddersGroup.add(cylBetween(new THREE.Vector3().lerpVectors(lS, lE, t), new THREE.Vector3().lerpVectors(rS, rE, t), 0.04, rungMat));
+      laddersGroup.add(cylBetween(new THREE.Vector3().lerpVectors(lS, lE, t), new THREE.Vector3().lerpVectors(rS, rE, t), 0.04, useRung));
+    }
+    if (isOneTime) {
+      const portal = new THREE.Mesh(new THREE.TorusGeometry(0.60, 0.045, 10, 24), new THREE.MeshBasicMaterial({ color: 0xf472b6 }));
+      portal.rotation.x = Math.PI / 2; portal.position.set(start.x, start.y + 0.05, start.z);
+      laddersGroup.add(portal);
     }
   });
 }
@@ -1246,14 +1267,50 @@ function buildLadders(theme) {
 // =========================================================================
 // ULAR GRADASI HALUS + 👑 ULAR BOS (BESAR, BERMAHKOTA & MATA MENYALA!)
 // =========================================================================
-function createSnakeGradientTexture(colorA, colorB) {
-  const c = document.createElement('canvas'); c.width = 256; c.height = 64;
+function createSnakeGradientTexture(colorA, colorB, isBoss = false) {
+  const c = document.createElement('canvas'); c.width = 256; c.height = 128;
   const ctx = c.getContext('2d');
-  const g = ctx.createLinearGradient(0, 0, 256, 0);
-  g.addColorStop(0, colorA); g.addColorStop(0.5, colorB); g.addColorStop(1, colorA);
-  ctx.fillStyle = g; ctx.fillRect(0, 0, 256, 64);
-  ctx.fillStyle = 'rgba(255,255,255,0.28)'; ctx.fillRect(0, 24, 256, 16);
-  return new THREE.CanvasTexture(c);
+
+  // Gradasi dasar badan ular
+  const g = ctx.createLinearGradient(0, 0, 0, 128);
+  g.addColorStop(0, colorA);
+  g.addColorStop(0.5, colorB);
+  g.addColorStop(1, colorA);
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, 256, 128);
+
+  // Motif belah ketupat (diamond) lembut di punggung ular biar tidak polos!
+  ctx.fillStyle = isBoss ? 'rgba(250, 204, 21, 0.52)' : 'rgba(255, 255, 255, 0.34)';
+  for (let x = 16; x < 256; x += 42) {
+    ctx.beginPath();
+    ctx.moveTo(x, 38);
+    ctx.lineTo(x + 15, 64);
+    ctx.lineTo(x, 90);
+    ctx.lineTo(x - 15, 64);
+    ctx.closePath();
+    ctx.fill();
+
+    // Titik tengah kecil di dalam motif diamond
+    ctx.fillStyle = isBoss ? 'rgba(127, 29, 29, 0.55)' : 'rgba(15, 23, 42, 0.22)';
+    ctx.beginPath();
+    ctx.arc(x, 64, 5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = isBoss ? 'rgba(250, 204, 21, 0.52)' : 'rgba(255, 255, 255, 0.34)';
+  }
+
+  // Bintik sisik halus di sisi kiri-kanan perut
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.18)';
+  for (let x = 36; x < 256; x += 42) {
+    ctx.beginPath(); ctx.arc(x, 22, 6, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.arc(x, 106, 6, 0, Math.PI * 2); ctx.fill();
+  }
+
+  const tex = new THREE.CanvasTexture(c);
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(3, 1);
+  tex.anisotropy = 4;
+  return tex;
 }
 
 function createTaperedSnakeGeometry(curve, tubularSegments = 48, radialSegments = 14, baseRadius = 0.17) {
@@ -1281,24 +1338,33 @@ function createTaperedSnakeGeometry(curve, tubularSegments = 48, radialSegments 
 function buildSnakes(theme) {
   clearGroup(snakesGroup); snakeCurves = {};
   SNAKES.forEach((snake, idx) => {
-    const isBoss = !!snake.isBoss || (snake.start - snake.end >= 28);
+    const isBoss = !!snake.isBoss;
     const [colorA, colorB] = isBoss ? ['#dc2626', '#7f1d1d'] : theme.snakePalettes[idx % theme.snakePalettes.length];
     const start = getTilePosition(snake.start), end = getTilePosition(snake.end);
     start.y += isBoss ? 0.28 : 0.18; end.y += 0.06;
     const dir = new THREE.Vector3().subVectors(end, start);
+    const len = dir.length();
     const perp = new THREE.Vector3(-dir.z, 0, dir.x);
     if (perp.lengthSq() < 0.001) perp.set(1, 0, 0); else perp.normalize();
-    const sway = (idx % 2 === 0 ? 1 : -1) * (isBoss ? 1.15 : 0.78), points = [];
-    for (let i = 0; i <= 8; i++) {
-      const t = i / 8, pt = new THREE.Vector3().lerpVectors(start, end, t);
-      pt.addScaledVector(perp, Math.sin(t * Math.PI * 2) * sway * Math.sin(t * Math.PI));
-      pt.y += Math.sin(t * Math.PI) * (isBoss ? 1.55 : 0.42);
+
+    // Kelokan S ganda acak (2 sampai 3.5 liukan) + ketinggian overpass
+    const swayDir = snake.swayDir || (idx % 2 === 0 ? 1 : -1);
+    const waves = snake.waves || (isBoss ? 3.0 : (2.0 + (idx % 3) * 0.5));
+    const swayAmp = swayDir * Math.min(1.45, Math.max(0.72, len * 0.16));
+    const arcY = snake.arcHeight || (isBoss ? 1.85 : 0.52);
+
+    const points = [];
+    const segCount = 12;
+    for (let i = 0; i <= segCount; i++) {
+      const t = i / segCount, pt = new THREE.Vector3().lerpVectors(start, end, t);
+      pt.addScaledVector(perp, Math.sin(t * Math.PI * waves) * swayAmp * Math.sin(t * Math.PI));
+      pt.y += Math.sin(t * Math.PI) * arcY;
       points.push(pt);
     }
     const curve = new THREE.CatmullRomCurve3(points); snakeCurves[snake.start] = curve;
     const bodyMesh = new THREE.Mesh(
-      createTaperedSnakeGeometry(curve, 48, 14, isBoss ? 0.24 : 0.165),
-      new THREE.MeshStandardMaterial({ map: createSnakeGradientTexture(colorA, colorB), roughness: 0.24, metalness: isBoss ? 0.2 : 0.05 })
+      createTaperedSnakeGeometry(curve, 56, 14, isBoss ? 0.24 : 0.165),
+      new THREE.MeshStandardMaterial({ map: createSnakeGradientTexture(colorA, colorB, isBoss), roughness: 0.24, metalness: isBoss ? 0.22 : 0.06 })
     );
     bodyMesh.castShadow = true; snakesGroup.add(bodyMesh);
 
@@ -1433,6 +1499,10 @@ function createSurpriseBoxTexture() {
 }
 
 function rollRandomSurpriseEffect() {
+  // 20% peluang memicu event dramatis: GEMPA PAPAN (acak ulang semua ular & tangga!)
+  if (Math.random() < 0.20) {
+    return { effect: 'quake', value: 1 };
+  }
   const isGood = Math.random() < 0.5;
   if (isGood) {
     // Kategori 1 (Untung): Maju 2-5 langkah ATAU Kocok Dadu Lagi

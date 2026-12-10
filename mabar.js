@@ -18,7 +18,10 @@
     peer: null,
     roomCode: '',
     mySlot: 0,
-    myName: localStorage.getItem('ut3d_mabar_name') || 'Pemain',
+    myName: (() => {
+      const saved = localStorage.getItem('ut3d_mabar_name');
+      return (!saved || saved === 'Pemain') ? '' : saved;
+    })(),
     myCharIndex: Number(localStorage.getItem('ut3d_mabar_char') || 30),
     connections: [], // Khusus Host
     hostConn: null,  // Khusus Tamu

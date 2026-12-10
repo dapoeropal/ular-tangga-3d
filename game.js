@@ -98,118 +98,177 @@ function generateExcitingBoardLayout(themeId, levelId) {
   const chosenLadders = [];
   const chosenSnakes = [];
   const usedSegments = [];
-  // Kotak 2 dan 99 dibuka agar bisa dipakai Ular Bos Panjang
   const usedTiles = new Set([1, 25, 50, 75, 91, 100]);
   actionTiles = {};
 
   if (!tilePositions || tilePositions.length !== 100) return;
 
-  // 1. Pasang ULAR BOS terlebih dahulu agar dijamin selalu muncul & acak tiap game baru
+  function registerSegment(aTile, bTile, isHighArc = false) {
+    usedTiles.add(aTile); usedTiles.add(bTile);
+    usedSegments.push({
+      a: tilePositions[aTile - 1],
+      b: tilePositions[bTile - 1],
+      isHighArc
+    });
+  }
+
+  // 1. Pasang ULAR BOS di zona kritis
   if (levelId === 'ekstrem') {
-    // Ular Bos Ekstrem: dari angka teratas (96–99) langsung jatuh ke barisan bawah Start (2–10)!
     const stLong = 96 + Math.floor(rng() * 4);
     const enLong = 2 + Math.floor(rng() * 9);
-    usedTiles.add(stLong); usedTiles.add(enLong);
-    chosenSnakes.push({ start: stLong, end: enLong, isBoss: true });
+    registerSegment(enLong, stLong, true);
+    chosenSnakes.push({ start: stLong, end: enLong, isBoss: true, waves: 3.5, swayDir: rng() < 0.5 ? 1 : -1, arcHeight: 2.1 });
 
-    // Ular Bos ke-2 di zona 92–95 turun ke tengah (45–58)
     const st2 = 92 + Math.floor(rng() * 4);
     const en2 = 45 + Math.floor(rng() * 14);
     if (!usedTiles.has(st2) && !usedTiles.has(en2)) {
-      usedTiles.add(st2); usedTiles.add(en2);
-      chosenSnakes.push({ start: st2, end: en2, isBoss: true });
+      registerSegment(en2, st2, true);
+      chosenSnakes.push({ start: st2, end: en2, isBoss: true, waves: 3.0, swayDir: rng() < 0.5 ? 1 : -1, arcHeight: 1.7 });
     }
   } else if (levelId === 'susah') {
-    // Ular Bos Susah: dari angka teratas (95–99) langsung jatuh ke barisan 11–20!
     const stLong = 95 + Math.floor(rng() * 5);
     const enLong = 11 + Math.floor(rng() * 10);
-    usedTiles.add(stLong); usedTiles.add(enLong);
-    chosenSnakes.push({ start: stLong, end: enLong, isBoss: true });
+    registerSegment(enLong, stLong, true);
+    chosenSnakes.push({ start: stLong, end: enLong, isBoss: true, waves: 3.5, swayDir: rng() < 0.5 ? 1 : -1, arcHeight: 2.0 });
 
-    // Ular Bos ke-2 di zona 92–94 turun ke tengah (48–60)
     const st2 = 92 + Math.floor(rng() * 3);
     const en2 = 48 + Math.floor(rng() * 13);
     if (!usedTiles.has(st2) && !usedTiles.has(en2)) {
-      usedTiles.add(st2); usedTiles.add(en2);
-      chosenSnakes.push({ start: st2, end: en2, isBoss: true });
+      registerSegment(en2, st2, true);
+      chosenSnakes.push({ start: st2, end: en2, isBoss: true, waves: 3.0, swayDir: rng() < 0.5 ? 1 : -1, arcHeight: 1.65 });
     }
   } else {
-    // Mode Mudah & Sedang: 1 Ular Bos standar di 95–98
     const st = 95 + Math.floor(rng() * 4);
     const en = Math.max(46, st - (32 + Math.floor(rng() * 12)));
     if (!usedTiles.has(st) && !usedTiles.has(en)) {
-      usedTiles.add(st); usedTiles.add(en);
-      chosenSnakes.push({ start: st, end: en, isBoss: true });
+      registerSegment(en, st, true);
+      chosenSnakes.push({ start: st, end: en, isBoss: true, waves: 3.0, swayDir: rng() < 0.5 ? 1 : -1, arcHeight: 1.8 });
     }
   }
 
-  // 2. Pasang 1–2 MEGA TANGGA LANGIT (Lompat 30–44 kotak, melengkung di udara)
+  // 2. Pasang 1–2 MEGA TANGGA LANGIT (melengkung tinggi di udara)
   const megaCount = (levelId === 'mudah' || levelId === 'sedang') ? 2 : 1;
   const megaPresets = [
-    { start: 7 + Math.floor(rng() * 7), jump: 32 + Math.floor(rng() * 10) },
-    { start: 34 + Math.floor(rng() * 10), jump: 32 + Math.floor(rng() * 12) }
+    { start: 6 + Math.floor(rng() * 9), jump: 32 + Math.floor(rng() * 13) },
+    { start: 32 + Math.floor(rng() * 12), jump: 32 + Math.floor(rng() * 14) }
   ];
   for (let m = 0; m < megaCount; m++) {
     let st = megaPresets[m].start;
-    while (usedTiles.has(st) && st < 22) st++;
+    while (usedTiles.has(st) && st < 24) st++;
     const en = Math.min(89, st + megaPresets[m].jump);
     if (!usedTiles.has(st) && !usedTiles.has(en)) {
-      usedTiles.add(st); usedTiles.add(en);
-      chosenLadders.push({ start: st, end: en, isMega: true });
+      registerSegment(st, en, true);
+      chosenLadders.push({ start: st, end: en, isMega: true, arcHeight: 3.3 });
     }
   }
 
-  // 3. Isi sisa Tangga & Ular Normal yang rapi & tidak saling silang
-  function canPlaceNormal(a, b, minGap) {
-    if (a < 4 || b > 92 || a >= b) return false;
+  // 3. Pasang 1 Ular Jebakan di zona 78–90 biar menjelang finish makin tegang!
+  if (chosenSnakes.length < wantSnakes) {
+    for (let tries = 0; tries < 25; tries++) {
+      const st = 78 + Math.floor(rng() * 12);
+      const en = st - (18 + Math.floor(rng() * 15));
+      if (!usedTiles.has(st) && !usedTiles.has(en) && en >= 42) {
+        registerSegment(en, st, false);
+        chosenSnakes.push({ start: st, end: en, isBoss: false, waves: 2.5 + Math.floor(rng() * 2) * 0.5, swayDir: rng() < 0.5 ? 1 : -1, arcHeight: 0.95 });
+        break;
+      }
+    }
+  }
+
+  // 4. Generator Variatif: Diagonal Serong Kiri/Kanan + 3 Kelas Jarak + Overpass Ketinggian Beda!
+  function evaluatePlacement(a, b, minGap, allowCross) {
+    if (a < 4 || b > 90 || a >= b) return null;
     for (const ut of usedTiles) {
-      if (Math.abs(ut - a) < minGap || Math.abs(ut - b) < minGap) return false;
+      if (Math.abs(ut - a) < minGap || Math.abs(ut - b) < minGap) return null;
     }
     const pA = tilePositions[a - 1], pB = tilePositions[b - 1];
+    let crossCount = 0;
     for (const seg of usedSegments) {
-      if (segmentsIntersect2D(pA, pB, seg.a, seg.b)) return false;
-      if (distXZ(pA, seg.a) < 1.5 || distXZ(pB, seg.b) < 1.5) return false;
+      if (distXZ(pA, seg.a) < 1.35 || distXZ(pB, seg.b) < 1.35) return null;
+      if (segmentsIntersect2D(pA, pB, seg.a, seg.b)) {
+        crossCount++;
+        if (!allowCross || crossCount > 1) return null;
+      }
     }
-    return true;
+    return { crossCount };
   }
 
+  // Kumpulkan pasangan acak yang beragam (pendek-serong, menengah-diagonal, jauh-melengkung)
   const cands = [];
   for (let a = 4; a <= 76; a++) {
     const pA = tilePositions[a - 1];
-    let bestB = -1, bestScore = 999;
-    const minJ = currentBoardMode === 'klasik' ? 14 : 12;
-    const maxJ = currentBoardMode === 'klasik' ? 28 : 24;
-    for (let b = a + minJ; b <= Math.min(90, a + maxJ); b++) {
-      const d = distXZ(pA, tilePositions[b - 1]);
-      if (d >= 2.0 && d <= 6.2) {
-        const sc = Math.abs(d - 3.6);
-        if (sc < bestScore) { bestScore = sc; bestB = b; }
+    const jumps = [
+      11 + Math.floor(rng() * 8),  // Pendek-serong (11–18)
+      19 + Math.floor(rng() * 14), // Menengah-diagonal (19–32)
+      28 + Math.floor(rng() * 14)  // Jauh-melengkung (28–41)
+    ];
+    jumps.forEach(j => {
+      const b = a + j;
+      if (b > 90) return;
+      const pB = tilePositions[b - 1];
+      const d = distXZ(pA, pB);
+      const dx = Math.abs(pB.x - pA.x), dz = Math.abs(pB.z - pA.z);
+      const isDiagonal = dx > 1.3 && dz > 1.3;
+      // Prioritaskan jalur diagonal serong biar tidak tegak lurus terus!
+      if (d >= 2.3 && d <= 10.8 && (isDiagonal || rng() < 0.25)) {
+        cands.push({ low: a, high: b, dist: d, isDiagonal });
       }
-    }
-    if (bestB !== -1) cands.push({ low: a, high: bestB });
+    });
   }
+
   for (let i = cands.length - 1; i > 0; i--) {
     const j = Math.floor(rng() * (i + 1));
     [cands[i], cands[j]] = [cands[j], cands[i]];
   }
 
   let toggle = 0;
-  for (const passGap of [3, 2, 1]) {
+  const passes = [
+    { gap: 3, allowCross: false },
+    { gap: 2, allowCross: true },
+    { gap: 1, allowCross: true }
+  ];
+
+  for (const pass of passes) {
     for (const c of cands) {
       if (chosenLadders.length >= wantLadders && chosenSnakes.length >= wantSnakes) break;
-      if (!canPlaceNormal(c.low, c.high, passGap)) continue;
+      const check = evaluatePlacement(c.low, c.high, pass.gap, pass.allowCross);
+      if (!check) continue;
+
       const needL = chosenLadders.length < wantLadders;
       const needS = chosenSnakes.length < wantSnakes;
       let asLadder = needL && (!needS || toggle % 2 === 0);
-      if (!asLadder && c.high < 22 && needL) asLadder = true;
-      if (!asLadder && c.high < 22) continue;
+      if (!asLadder && c.high < 24 && needL) asLadder = true;
+      if (!asLadder && c.high < 24) continue;
 
-      usedTiles.add(c.low); usedTiles.add(c.high);
-      usedSegments.push({ a: tilePositions[c.low - 1], b: tilePositions[c.high - 1] });
-      if (asLadder) chosenLadders.push({ start: c.low, end: c.high, isMega: false });
-      else chosenSnakes.push({ start: c.high, end: c.low, isBoss: false });
+      const needsOverpass = check.crossCount > 0 || c.dist > 6.4;
+      registerSegment(c.low, c.high, needsOverpass);
+
+      if (asLadder) {
+        const arcH = needsOverpass ? (1.55 + rng() * 0.85) : (c.dist > 4.6 ? 0.55 + rng() * 0.45 : 0);
+        chosenLadders.push({ start: c.low, end: c.high, isMega: false, oneTime: false, arcHeight: arcH });
+      } else {
+        const arcH = needsOverpass ? (1.45 + rng() * 0.75) : (0.45 + rng() * 0.45);
+        chosenSnakes.push({
+          start: c.high,
+          end: c.low,
+          isBoss: false,
+          waves: 2.0 + Math.floor(rng() * 3) * 0.5, // 2.0, 2.5, atau 3.0 kelokan S
+          swayDir: rng() < 0.5 ? 1 : -1,
+          arcHeight: arcH
+        });
+      }
       toggle++;
     }
+  }
+
+  // 5. Tandai 1–2 Tangga Normal terpanjang sebagai 💎 TANGGA SEKALI PAKAI (Rebutan!)
+  const normalLadders = chosenLadders
+    .filter(l => !l.isMega)
+    .sort((a, b) => (b.end - b.start) - (a.end - a.start));
+  const oneTimeTarget = normalLadders.length >= 4 ? 2 : (normalLadders.length >= 2 ? 1 : 0);
+  for (let i = 0; i < oneTimeTarget; i++) {
+    normalLadders[i].oneTime = true;
+    normalLadders[i].arcHeight = Math.max(normalLadders[i].arcHeight || 0, 0.85);
   }
 
   LADDERS = chosenLadders;
@@ -217,7 +276,7 @@ function generateExcitingBoardLayout(themeId, levelId) {
   LADDER_MAP = Object.fromEntries(LADDERS.map(l => [l.start, l]));
   SNAKE_MAP = Object.fromEntries(SNAKES.map(s => [s.start, s]));
 
-  // 4. Khusus Mode Petualangan: Tambah 4 Kotak Turbo (+4) & 3 Kotak Pusaran (-3)!
+  // 6. Khusus Mode Petualangan: 4 Kotak Turbo (+4) & 3 Kotak Pusaran (-3)
   if (currentBoardMode === 'petualangan') {
     const freeTiles = [];
     for (let t = 6; t <= 88; t++) {
@@ -1566,6 +1625,29 @@ async function animateSurpriseBox(player, boxObj) {
   const effect = boxObj.effect || 'forward';
   const val = boxObj.value || 2;
 
+  if (effect === 'quake') {
+    sfx.playHulkSmash();
+    sfx.playStartled();
+    screenShake = Math.max(screenShake, 0.55);
+    spawnShockwaveRing(pos, 0xf97316, 4.5, 0.75);
+    spawnBurstParticles(pos, 'dust', 34);
+    showActionBanner(
+      `🌋 GEMPA PAPAN! Ular & Tangga Berubah!`,
+      `Semua posisi ular & tangga diacak ulang secara otomatis! 🔀`,
+      'from-orange-500 via-red-600 to-purple-700'
+    );
+    updateHUD('🌋 Gempa! Posisi ular & tangga diacak ulang!');
+    await sleep(650);
+
+    // Deterministik agar Mabar P2P tetap 100% sinkron antar-HP!
+    boardSeed = `${boardSeed}_q${player.tile}`;
+    applyLevel(currentLevelId);
+    sfx.playShockwave();
+    screenShake = Math.max(screenShake, 0.35);
+    await sleep(950);
+    return { extraTurn: false, gotSkip: false };
+  }
+
   if (effect === 'forward') {
     sfx.playSpeedRing(2);
     spawnShockwaveRing(pos, 0x38bdf8, 3.0, 0.55);
@@ -1650,11 +1732,20 @@ async function animateSurpriseBox(player, boxObj) {
 function animateLadderClimb(player, ladder) {
   return new Promise(resolve => {
     sfx.playChargeUp();
-    const isMega = !!ladder.isMega || (ladder.end - ladder.start >= 28);
+    const isMega = !!ladder.isMega;
+    const isOneTime = !!ladder.oneTime;
     showActionBanner(
-      isMega ? `🌈 MEGA TANGGA LANGIT! ${player.name} TERBANG! 🚀` : `🚀 TURBO TANGGA! ${player.name} Melesat! 🪜✨`,
-      `Naik dari Kotak ${ladder.start} ke Kotak ${ladder.end}!`,
-      isMega ? 'from-yellow-400 via-pink-500 to-cyan-500' : 'from-amber-400 via-orange-500 to-pink-500'
+      isMega
+        ? `🌈 MEGA TANGGA LANGIT! ${player.name} TERBANG! 🚀`
+        : (isOneTime
+          ? `💎 TANGGA SEKALI PAKAI! ${player.name} Dapat duluan! 🚀`
+          : `🚀 TURBO TANGGA! ${player.name} Melesat! 🪜✨`),
+      isOneTime
+        ? `Naik ${ladder.start} → ${ladder.end}, lalu tangganya langsung hancur! 💥`
+        : `Naik dari Kotak ${ladder.start} ke Kotak ${ladder.end}!`,
+      isMega
+        ? 'from-yellow-400 via-pink-500 to-cyan-500'
+        : (isOneTime ? 'from-pink-500 via-fuchsia-500 to-amber-400' : 'from-amber-400 via-orange-500 to-pink-500')
     );
 
     const path = ladderPaths[ladder.start];
@@ -1744,7 +1835,7 @@ function animateLadderClimb(player, ladder) {
 function animateSnakeSlide(player, snake) {
   return new Promise(resolve => {
     sfx.playStartled();
-    const isBoss = !!snake.isBoss || (snake.start - snake.end >= 28);
+    const isBoss = !!snake.isBoss;
     showActionBanner(
       isBoss ? `👑 ULAR BOS MENYERANG! ${player.name} TERJATUH! 🐍💥` : `WADUH! ${player.name} Kena Ular! 🐍💫`,
       `Meluncur dari Kotak ${snake.start} ke Kotak ${snake.end}!`,
@@ -2072,6 +2163,19 @@ async function handleRollDice(forcedRoll = null) {
       const prev = player.tile; player.tile = ladder.end;
       await animateLadderClimb(player, ladder);
       rearrangeTileOccupants(prev); rearrangeTileOccupants(player.tile);
+
+      // Jika Tangga Sekali Pakai, langsung hancurkan setelah dinaiki!
+      if (ladder.oneTime) {
+        LADDERS = LADDERS.filter(l => l.start !== ladder.start);
+        delete LADDER_MAP[ladder.start];
+        const th = THEMES[currentThemeId] || THEMES.balap;
+        buildBoard(th);
+        buildLadders(th);
+        sfx.playGubrak();
+        spawnBurstParticles(getTilePosition(ladder.start), 'dust', 20);
+        spawnBurstParticles(getTilePosition(ladder.end), 'ladder', 18);
+        showToast(`💥 Tangga Sekali Pakai di kotak ${ladder.start} hancur!`);
+      }
     } else if (SNAKE_MAP[player.tile]) {
       player.stats.snakes++;
       if (player.isBot) spawnPlayerEmote(currentPlayerIdx, '😱');
