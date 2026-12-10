@@ -454,11 +454,16 @@
       handleRollDice({ d1: msg.d1, d2: msg.d2 });
     } else if (msg.type === 'emote') {
       if (typeof spawnPlayerEmote === 'function') spawnPlayerEmote(msg.slot, msg.emoji);
+    } else if (msg.type === 'back_to_lobby') {
+      if (typeof returnToHome === 'function') returnToHome(true);
+      renderMabarUI();
+      showToast('🏠 Host kembali ke Lobby Room! Siap atur ronde berikutnya!');
     }
   }
 
   function startMabarMatch() {
     if (state.mode !== 'host') return;
+    state.roomPlayers = state.roomPlayers.filter((p, idx) => idx === 0 || p.connected !== false);
     if (state.roomPlayers.length < 2) {
       showToast('Minimal 2 pemain untuk mulai mabar! 👥');
       return;
@@ -532,11 +537,16 @@
     }
   }
 
-  function playAgain() {
+  function backToLobby() {
     if (state.mode === 'host') {
-      startMabarMatch();
+      // Kosongkan slot pemain yang terputus supaya pemain baru bisa masuk
+      state.roomPlayers = state.roomPlayers.filter((p, idx) => idx === 0 || p.connected !== false);
+      broadcast({ type: 'back_to_lobby' });
+      if (typeof returnToHome === 'function') returnToHome(true);
+      broadcastLobby();
     } else {
-      showToast('⏳ Menunggu Host menekan Main Lagi...');
+      leaveRoom(false);
+      if (typeof returnToHome === 'function') returnToHome(false);
     }
   }
 
@@ -685,6 +695,7 @@
     requestRoll,
     sendEmote,
     playAgain,
+    backToLobby,
     leaveRoom,
     broadcastLobby,
     updateMyProfile,
