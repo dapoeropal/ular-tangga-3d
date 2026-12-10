@@ -260,8 +260,11 @@
             playersState: players.map(p => ({
               tile: p.tile,
               evoLevel: p.evoLevel || 0,
-              skipTurns: p.skipTurns || 0
+              skipTurns: p.skipTurns || 0,
+              finishedRank: p.finishedRank || 0,
+              stats: p.stats || { ladders: 0, snakes: 0, duels: 0, boxes: 0, rolls: 0 }
             })),
+            finishOrder: [...finishOrder],
             currentPlayerIdx,
             isGameOver,
             mysteryTiles: mysteryBoxes.map(b => ({
@@ -302,6 +305,13 @@
       if (isAnimating || isGameOver) return;
       if (msg.slot !== currentPlayerIdx) return;
       executeHostRoll();
+    } else if (msg.type === 'emote') {
+      state.connections.forEach(c => {
+        if (c !== conn && c.open) {
+          try { c.send(msg); } catch (e) {}
+        }
+      });
+      if (typeof spawnPlayerEmote === 'function') spawnPlayerEmote(msg.slot, msg.emoji);
     }
   }
 
@@ -406,6 +416,8 @@
       showToast(`🔄 ${msg.name} kembali bergabung ke permainan!`);
     } else if (msg.type === 'roll_exec') {
       handleRollDice({ d1: msg.d1, d2: msg.d2 });
+    } else if (msg.type === 'emote') {
+      if (typeof spawnPlayerEmote === 'function') spawnPlayerEmote(msg.slot, msg.emoji);
     }
   }
 
@@ -470,6 +482,17 @@
           executeHostRoll();
         }
       }, 1200);
+    }
+  }
+
+  function sendEmote(emoji) {
+    if (!isActive()) return;
+    const payload = { type: 'emote', slot: state.mySlot, emoji };
+    if (typeof spawnPlayerEmote === 'function') spawnPlayerEmote(state.mySlot, emoji);
+    if (state.mode === 'host') {
+      broadcast(payload);
+    } else if (state.mode === 'guest' && state.hostConn && state.hostConn.open) {
+      state.hostConn.send(payload);
     }
   }
 
@@ -604,6 +627,7 @@
     get mySlot() { return state.mySlot; },
     get mode() { return state.mode; },
     requestRoll,
+    sendEmote,
     playAgain,
     leaveRoom,
     broadcastLobby,

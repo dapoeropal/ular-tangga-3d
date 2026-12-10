@@ -312,6 +312,46 @@ let isCharPickerOpen = false, pickerPlayerIdx = 0, pickerCharIdx = 25, previewEv
 let previewScene = null, previewCamera = null, previewRenderer = null, previewMesh = null;
 let isPeekingArena = false;
 let duelEffectsGroup = new THREE.Group();
+let finishOrder = [];
+let floatingEmotes = [];
+let botTurnTimer = null;
+
+function createEmoteTexture(emoji) {
+  const c = document.createElement('canvas'); c.width = 192; c.height = 192;
+  const ctx = c.getContext('2d');
+  // Balon chat putih cerah
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.96)';
+  ctx.beginPath(); ctx.arc(96, 84, 68, 0, Math.PI * 2); ctx.fill();
+  ctx.beginPath(); ctx.moveTo(76, 144); ctx.lineTo(96, 180); ctx.lineTo(116, 144); ctx.closePath(); ctx.fill();
+  ctx.strokeStyle = '#38bdf8'; ctx.lineWidth = 8;
+  ctx.beginPath(); ctx.arc(96, 84, 68, 0, Math.PI * 2); ctx.stroke();
+  ctx.font = '86px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.fillText(emoji, 96, 88);
+  return new THREE.CanvasTexture(c);
+}
+
+function spawnPlayerEmote(playerIdx, emoji) {
+  const pl = players[playerIdx];
+  if (!pl || !pl.mesh || !scene) return;
+  const tex = createEmoteTexture(emoji);
+  const mat = new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false });
+  const sprite = new THREE.Sprite(mat);
+  sprite.position.set(pl.mesh.position.x, pl.mesh.position.y + 1.85, pl.mesh.position.z);
+  sprite.scale.set(0.1, 0.1, 1);
+  sprite.renderOrder = 999;
+  scene.add(sprite);
+  floatingEmotes.push({ sprite, player: pl, age: 0, maxAge: 2.1 });
+  sfx.playTone(620, 0.08, 'sine', 0.10, 920);
+}
+
+function clearFloatingEmotes() {
+  floatingEmotes.forEach(em => {
+    scene.remove(em.sprite);
+    if (em.sprite.material.map) em.sprite.material.map.dispose();
+    em.sprite.material.dispose();
+  });
+  floatingEmotes = [];
+}
 
 function getCupHomeVec() {
   return (typeof CUP_HOME !== 'undefined' && CUP_HOME) ? CUP_HOME.clone() : new THREE.Vector3(13.6, 0.22, 5.6);
@@ -638,12 +678,29 @@ function renderSetupUI() {
     lbl.textContent = `✨ ${char.label}`;
     wrap.append(inp, lbl);
 
+    const actCol = document.createElement('div');
+    actCol.className = 'flex flex-col gap-1 shrink-0';
+
     const pickBtn = document.createElement('button'); pickBtn.type = 'button';
-    pickBtn.className = 'btn-juicy bg-white text-indigo-900 border-2 border-sky-300 px-2.5 py-1.5 rounded-xl font-black text-[11px] shrink-0';
+    pickBtn.className = 'btn-juicy bg-white text-indigo-900 border-2 border-sky-300 px-2 py-1 rounded-xl font-black text-[10px]';
     pickBtn.textContent = 'Ganti 3D';
     pickBtn.onclick = () => openCharPicker(i);
 
-    row.append(charBtn, wrap, pickBtn);
+    const botBtn = document.createElement('button'); botBtn.type = 'button';
+    botBtn.className = `btn-juicy px-2 py-1 rounded-xl font-black text-[10px] border-2 ${
+      cfg.isBot
+        ? 'bg-indigo-600 text-white border-indigo-300'
+        : 'bg-emerald-50 text-emerald-800 border-emerald-300'
+    }`;
+    botBtn.textContent = cfg.isBot ? '🤖 Bot AI' : '👤 Orang';
+    botBtn.onclick = () => {
+      sfx.playClick();
+      cfg.isBot = !cfg.isBot;
+      renderSetupUI();
+    };
+
+    actCol.append(pickBtn, botBtn);
+    row.append(charBtn, wrap, actCol);
     inputsBox.appendChild(row);
   }
   updateSetupSummary();
@@ -681,26 +738,45 @@ function syncDiceModeUI(singleDie) {
   const rollText = document.getElementById('btn-roll-text');
   const rollIcon = document.getElementById('btn-roll-icon');
   const isMabarWait = !!(window.Mabar && window.Mabar.isActive() && currentPlayerIdx !== window.Mabar.mySlot);
+  const isBotTurn = !!(players[currentPlayerIdx]?.isBot && !(window.Mabar && window.Mabar.isActive()));
   const activeName = (players[currentPlayerIdx]?.name || 'Lawan').toUpperCase();
 
   if (rollText) {
     rollText.textContent = isMabarWait
       ? `GILIRAN ${activeName}...`
-      : (singleDie ? 'LEMPAR 1 DADU!' : 'LEMPAR 2 DADU!');
+      : (isBotTurn
+        ? `🤖 BOT ${activeName}...`
+        : (singleDie ? 'LEMPAR 1 DADU!' : 'LEMPAR 2 DADU!'));
   }
-  if (rollIcon) rollIcon.textContent = isMabarWait ? '⏳' : (singleDie ? '🎯' : '🎲');
+  if (rollIcon) rollIcon.textContent = isMabarWait ? '⏳' : (isBotTurn ? '🤖' : (singleDie ? '🎯' : '🎲'));
   if (rollBtn) {
     rollBtn.className = `btn-juicy ${
-      isMabarWait
+      (isMabarWait || isBotTurn)
         ? 'bg-gradient-to-b from-slate-400 to-slate-500'
         : (singleDie
           ? 'bg-gradient-to-b from-rose-500 via-orange-500 to-red-600'
           : 'bg-gradient-to-b from-yellow-400 via-amber-400 to-orange-500')
     } text-white font-display font-bold text-lg sm:text-2xl px-7 sm:px-10 py-3.5 sm:py-4 rounded-full border-4 border-white flex items-center gap-2.5 tracking-wide drop-shadow`;
-    rollBtn.disabled = isAnimating || isGameOver || isMabarWait;
+    rollBtn.disabled = isAnimating || isGameOver || isMabarWait || isBotTurn;
   }
 
   if (!isShakingDice) resetDiceToCup(singleDie);
+}
+
+function scheduleBotTurnIfNeeded() {
+  clearTimeout(botTurnTimer);
+  if (isGameOver || isAnimating) return;
+  if (window.Mabar && window.Mabar.isActive()) return;
+  if (document.getElementById('game-hud').classList.contains('hidden')) return;
+  const p = players[currentPlayerIdx];
+  if (p && p.isBot && !p.finishedRank) {
+    updateHUD(`🤖 Bot ${p.name} bersiap melempar...`);
+    botTurnTimer = setTimeout(() => {
+      if (!isAnimating && !isGameOver && players[currentPlayerIdx]?.isBot && !document.getElementById('game-hud').classList.contains('hidden')) {
+        handleRollDice();
+      }
+    }, 950);
+  }
 }
 
 function startGame(mabarData = null) {
@@ -714,6 +790,9 @@ function startGame(mabarData = null) {
 
   clearConfetti();
   clearGroup(duelEffectsGroup);
+  clearTimeout(botTurnTimer);
+  clearFloatingEmotes();
+  finishOrder = Array.isArray(mabarData?.finishOrder) ? [...mabarData.finishOrder] : [];
   resetDiceToCup(false);
   players.forEach(p => { if (p.mesh) scene.remove(p.mesh); });
   players = [];
@@ -749,16 +828,22 @@ function startGame(mabarData = null) {
     const mesh = createCuteCharacterMesh(charData, evoLv > 0);
     if (evoLv > 0) mesh.scale.setScalar(evoLv >= 2 ? 1.24 : 1.15);
     scene.add(mesh);
-    players.push({
-      id: i,
-      name: (cfg.name || '').trim() || `Pemain ${i + 1}`,
-      char: charData,
-      tile: saved ? saved.tile : 1,
-      mesh,
-      bobOffset: i * 1.3,
-      evoLevel: evoLv,
-      skipTurns: saved ? (saved.skipTurns || 0) : 0
-    });
+    const isMabarSession = !!(mabarData && mabarData.playersConfig);
+players.push({
+  id: i,
+  name: (cfg.name || '').trim() || `Pemain ${i + 1}`,
+  char: charData,
+  tile: saved ? saved.tile : 1,
+  mesh,
+  bobOffset: i * 1.3,
+  evoLevel: evoLv,
+  skipTurns: saved ? (saved.skipTurns || 0) : 0,
+  isBot: isMabarSession ? false : !!cfg.isBot,
+  finishedRank: saved ? (saved.finishedRank || 0) : 0,
+  stats: saved && saved.stats
+    ? { ...saved.stats }
+    : { ladders: 0, snakes: 0, duels: 0, boxes: 0, rolls: 0 }
+});
   }
   players.forEach((p, idx) => p.mesh.position.copy(getPlayerSlotPosition(p.tile, idx)));
 
@@ -788,6 +873,7 @@ function startGame(mabarData = null) {
 
   updateHUD('Tekan Lempar Dadu!');
   resetCameraView();
+  scheduleBotTurnIfNeeded();
 }
 
 function updateHUD(statusText = '') {
@@ -808,8 +894,11 @@ function updateHUD(statusText = '') {
     const cur = idx === currentPlayerIdx, item = document.createElement('div');
     const in1DieZone = Number(pl.tile) >= 91;
     item.className = `flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-xl text-xs font-extrabold border-2 transition ${cur ? 'bg-gradient-to-r from-sky-400 to-blue-500 text-white border-white shadow-md scale-[1.03]' : `${pl.char.cardClass} text-indigo-900`}`;
-    const skipTag = pl.skipTurns > 0 ? ` 💤${pl.skipTurns}x` : '';
-    item.innerHTML = `<div class="flex items-center gap-1.5 min-w-0"><span class="text-base">${pl.char.emoji}</span><span class="truncate">${pl.name}${pl.evoLevel > 0 ? ' ⭐' : ''}${skipTag}</span></div><span class="px-2 py-0.5 rounded-lg font-black ${cur ? 'bg-white/25 text-white' : (in1DieZone ? 'bg-amber-200 text-amber-950' : 'bg-white text-sky-600 shadow-sm')} shrink-0">${pl.tile}${in1DieZone ? '🎯' : ''}</span>`;
+    const medals = ['', '🥇', '🥈', '🥉', '4️⃣', '5️⃣'];
+ const rankTag = pl.finishedRank > 0 ? ` ${medals[pl.finishedRank] || ''}` : '';
+ const botTag = pl.isBot ? '🤖 ' : '';
+ const skipTag = pl.skipTurns > 0 && !pl.finishedRank ? ` 💤${pl.skipTurns}x` : '';
+ item.innerHTML = `<div class="flex items-center gap-1.5 min-w-0"><span class="text-base">${pl.char.emoji}</span><span class="truncate">${botTag}${pl.name}${pl.evoLevel > 0 ? ' ⭐' : ''}${skipTag}${rankTag}</span></div><span class="px-2 py-0.5 rounded-lg font-black ${cur ? 'bg-white/25 text-white' : (pl.finishedRank ? 'bg-amber-300 text-amber-950' : (in1DieZone ? 'bg-amber-200 text-amber-950' : 'bg-white text-sky-600 shadow-sm'))} shrink-0">${pl.finishedRank ? 'FIN' : pl.tile}${!pl.finishedRank && in1DieZone ? '🎯' : ''}</span>`;
     listEl.appendChild(item);
   });
 }
@@ -1716,6 +1805,114 @@ function rearrangeTileOccupants(tileNum) {
   });
 }
 
+async function advanceToNextActivePlayer() {
+  let safety = 0;
+  do {
+    currentPlayerIdx = (currentPlayerIdx + 1) % players.length;
+    const cand = players[currentPlayerIdx];
+    if (cand.finishedRank > 0) {
+      safety++;
+      continue;
+    }
+    if (cand.skipTurns > 0) {
+      cand.skipTurns--;
+      sfx.playStartled();
+      showActionBanner(
+        `💤 ${cand.name} DI-SKIP!`,
+        cand.skipTurns > 0 ? `Masih kena skip ${cand.skipTurns}x putaran lagi!` : `Putaran berikutnya sudah bisa main lagi!`,
+        'from-slate-600 via-indigo-600 to-purple-600'
+      );
+      updateHUD(`💤 ${cand.name} di-skip!`);
+      await sleep(1200);
+      safety++;
+    } else {
+      break;
+    }
+  } while (safety < players.length * 4);
+}
+
+function showPodiumModal() {
+  // Urutkan pemain: yang sudah finish sesuai finishOrder, sisanya urut petak tertinggi
+  const ranked = [];
+  finishOrder.forEach(id => {
+    const p = players.find(pl => pl.id === id);
+    if (p && !ranked.includes(p)) ranked.push(p);
+  });
+  players
+    .filter(p => !ranked.includes(p))
+    .sort((a, b) => b.tile - a.tile)
+    .forEach(p => ranked.push(p));
+
+  const podiumBox = document.getElementById('win-podium');
+  if (podiumBox) {
+    // Susunan podium: Juara 2 (kiri), Juara 1 (tengah), Juara 3 (kanan)
+    const slots = ranked.length >= 3
+      ? [{ pl: ranked[1], rank: 2, h: 'h-20', medal: '🥈', grad: 'from-slate-300 to-slate-400 text-slate-900' },
+         { pl: ranked[0], rank: 1, h: 'h-28', medal: '🥇', grad: 'from-yellow-300 via-amber-400 to-orange-400 text-amber-950' },
+         { pl: ranked[2], rank: 3, h: 'h-16', medal: '🥉', grad: 'from-amber-600 to-orange-700 text-white' }]
+      : [{ pl: ranked[1], rank: 2, h: 'h-20', medal: '🥈', grad: 'from-slate-300 to-slate-400 text-slate-900' },
+         { pl: ranked[0], rank: 1, h: 'h-28', medal: '🥇', grad: 'from-yellow-300 via-amber-400 to-orange-400 text-amber-950' }];
+
+    podiumBox.innerHTML = slots.filter(s => s.pl).map(s => `
+      <div class="flex flex-col items-center w-24 sm:w-28">
+        <div class="text-2xl mb-0.5">${s.medal}</div>
+        <div class="${s.pl.char.bg} w-14 h-14 sm:w-16 sm:h-16 rounded-2xl border-3 border-white shadow-md flex items-center justify-center text-3xl sm:text-4xl">${s.pl.char.emoji}</div>
+        <div class="font-display font-bold text-xs sm:text-sm text-indigo-950 truncate w-full mt-1">${s.pl.isBot ? '🤖 ' : ''}${s.pl.name}</div>
+        <div class="w-full ${s.h} mt-1 rounded-t-2xl bg-gradient-to-b ${s.grad} border-t-4 border-white/70 shadow-inner flex flex-col items-center justify-center">
+          <span class="font-display font-black text-xl sm:text-2xl">#${s.rank}</span>
+          <span class="text-[10px] font-extrabold opacity-90">${s.pl.finishedRank ? 'FINISH' : 'Kotak ' + s.pl.tile}</span>
+        </div>
+      </div>
+    `).join('');
+  }
+
+  // Peringkat 4 & 5 jika ada
+  const othersBox = document.getElementById('win-others-list');
+  if (othersBox) {
+    if (ranked.length > 3) {
+      othersBox.innerHTML = ranked.slice(3).map((p, i) =>
+        `<span class="bg-slate-100 border border-slate-200 px-2.5 py-1 rounded-full">#${i + 4} ${p.char.emoji} ${p.name} (Kotak ${p.tile})</span>`
+      ).join('');
+      othersBox.classList.remove('hidden');
+    } else {
+      othersBox.classList.add('hidden');
+    }
+  }
+
+  // Hadiah untuk Juara 1
+  const prizeVal = (document.getElementById('input-prize')?.value || '').trim();
+  const prizeBox = document.getElementById('win-prize-box');
+  if (prizeVal && ranked[0]) {
+    document.getElementById('win-prize-text').textContent = `${ranked[0].name}: ${prizeVal}`;
+    prizeBox.classList.remove('hidden');
+  } else {
+    prizeBox.classList.add('hidden');
+  }
+
+  // Statistik & Gelar Kocak
+  const topLadder = [...players].sort((a, b) => (b.stats?.ladders || 0) - (a.stats?.ladders || 0))[0];
+  const topSnake = [...players].sort((a, b) => (b.stats?.snakes || 0) - (a.stats?.snakes || 0))[0];
+  const topDuel = [...players].sort((a, b) => (b.stats?.duels || 0) - (a.stats?.duels || 0))[0];
+  const topBox = [...players].sort((a, b) => (b.stats?.boxes || 0) - (a.stats?.boxes || 0))[0];
+
+  const statsBox = document.getElementById('win-stats-box');
+  if (statsBox) {
+    const awards = [
+      topLadder && topLadder.stats.ladders > 0 ? `🪜 <b>Raja Tangga:</b> ${topLadder.char.emoji} ${topLadder.name} (${topLadder.stats.ladders}x naik)` : null,
+      topSnake && topSnake.stats.snakes > 0 ? `🐍 <b>Korban Ular:</b> ${topSnake.char.emoji} ${topSnake.name} (${topSnake.stats.snakes}x meluncur)` : null,
+      topDuel && topDuel.stats.duels > 0 ? `⚔️ <b>Jagoan Duel:</b> ${topDuel.char.emoji} ${topDuel.name} (${topDuel.stats.duels}x duel)` : null,
+      topBox && topBox.stats.boxes > 0 ? `🎁 <b>Pemburu Mystery Box:</b> ${topBox.char.emoji} ${topBox.name} (${topBox.stats.boxes}x)` : null
+    ].filter(Boolean);
+
+    statsBox.innerHTML = `
+      <div class="text-[11px] font-black uppercase tracking-wider text-sky-700">📊 Statistik & Gelar Pertandingan</div>
+      ${awards.length ? awards.map(a => `<div class="text-xs font-bold text-indigo-950">${a}</div>`).join('') : '<div class="text-xs font-bold text-slate-500">Balapan bersih tanpa banyak drama! 🏁</div>'}
+    `;
+  }
+
+  document.getElementById('win-modal').classList.remove('hidden');
+}
+
 // =========================================================================
 // ALUR GILIRAN LENGKAP (+ KOTAK TURBO +4 / PUSARAN -3 + DUEL + 1 DADU 91-100)
 // =========================================================================
@@ -1730,6 +1927,7 @@ async function handleRollDice(forcedRoll = null) {
 
   try {
     const player = players[currentPlayerIdx];
+    player.stats.rolls++;
     const singleDie = isSingleDieTurn(player);
     syncDiceModeUI(singleDie);
     updateHUD(singleDie ? '🎯 Mengocok 1 Dadu (Zona 91–100)...' : 'Mengocok 2 dadu...');
@@ -1779,6 +1977,7 @@ async function handleRollDice(forcedRoll = null) {
         const rival = players.find(o => o.id !== player.id && o.tile === nextTile && !dueledIds.has(o.id));
         if (rival) {
           dueledIds.add(rival.id); duelCountThisTurn++;
+          player.stats.duels++;
           await animateOvertakeDuel(player, rival);
           await sleep(150);
         }
@@ -1830,6 +2029,7 @@ async function handleRollDice(forcedRoll = null) {
     let gotSkipFromBox = false;
     const mBox = mysteryBoxes.find(b => !b.collected && b.tile === player.tile);
     if (mBox) {
+      player.stats.boxes++;
       await sleep(450);
       if (mBox.kind === 'surprise') {
         const res = await animateSurpriseBox(player, mBox);
@@ -1842,12 +2042,16 @@ async function handleRollDice(forcedRoll = null) {
     }
 
     if (LADDER_MAP[player.tile]) {
+      player.stats.ladders++;
+      if (player.isBot) spawnPlayerEmote(currentPlayerIdx, '🔥');
       const ladder = LADDER_MAP[player.tile];
       await sleep(500);
       const prev = player.tile; player.tile = ladder.end;
       await animateLadderClimb(player, ladder);
       rearrangeTileOccupants(prev); rearrangeTileOccupants(player.tile);
     } else if (SNAKE_MAP[player.tile]) {
+      player.stats.snakes++;
+      if (player.isBot) spawnPlayerEmote(currentPlayerIdx, '😱');
       const snake = SNAKE_MAP[player.tile];
       await sleep(500);
       const prev = player.tile; player.tile = snake.end;
@@ -1857,20 +2061,37 @@ async function handleRollDice(forcedRoll = null) {
 
     syncDiceModeUI(isSingleDieTurn(player));
 
-    if (player.tile === 100) {
-      isGameOver = true; updateHUD('MENANG! 🏆'); sfx.playWin(); spawnWinConfetti();
-      focusCameraOn(player.mesh.position, new THREE.Vector3(0, 5.5, 6.5));
-      document.getElementById('win-avatar').textContent = player.char.emoji;
-      document.getElementById('win-avatar').className = `w-20 h-20 mx-auto rounded-3xl flex items-center justify-center text-5xl border-4 border-white shadow-lg ${player.char.bg}`;
-      document.getElementById('win-name').textContent = player.name;
-      document.getElementById('win-char-name').textContent = player.evoLevel > 0 ? (player.char.evoLabel || player.char.label) : player.char.label;
+    if (player.tile === 100 && !player.finishedRank) {
+      finishOrder.push(player.id);
+      player.finishedRank = finishOrder.length;
+      sfx.playWin();
+      spawnBurstParticles(player.mesh.position, 'ladder', 36);
+      spawnPlayerEmote(currentPlayerIdx, '🏆');
 
-      const prizeVal = (document.getElementById('input-prize')?.value || '').trim();
-      const prizeBox = document.getElementById('win-prize-box');
-      if (prizeVal) { document.getElementById('win-prize-text').textContent = prizeVal; prizeBox.classList.remove('hidden'); }
-      else prizeBox.classList.add('hidden');
+      const remaining = players.filter(p => !p.finishedRank);
+      if (remaining.length <= 1) {
+        isGameOver = true;
+        updateHUD('PERTANDINGAN SELESAI! 🏆');
+        spawnWinConfetti();
+        focusCameraOn(player.mesh.position, new THREE.Vector3(0, 5.5, 6.5));
+        showPodiumModal();
+        return;
+      }
 
-      document.getElementById('win-modal').classList.remove('hidden');
+      const medals = ['', '🥇', '🥈', '🥉'];
+      showActionBanner(
+        `${medals[player.finishedRank] || '🏆'} JUARA ${player.finishedRank}: ${player.name}!`,
+        remaining.length === 2
+          ? `🔥 FINAL VS! Tinggal 2 pemain terakhir berebut posisi!`
+          : `Lanjut! Masih ada ${remaining.length} pemain bertarung!`,
+        'from-amber-400 via-orange-500 to-pink-500'
+      );
+      await sleep(1600);
+      await advanceToNextActivePlayer();
+      const nextP = players[currentPlayerIdx];
+      isAnimating = false;
+      updateHUD(isSingleDieTurn(nextP) ? '🎯 Zona 91–100: Lempar 1 Dadu!' : 'Tekan Lempar Dadu!');
+      if (autoCamera) focusCameraOn(nextP.mesh.position, new THREE.Vector3(0, 9.5, 11));
       return;
     }
 
@@ -1893,26 +2114,7 @@ async function handleRollDice(forcedRoll = null) {
       updateHUD(nowSingle ? '🎯 Bonus! Lempar 1 Dadu lagi!' : 'Bonus giliran! Lempar dadu lagi!');
     } else {
       await sleep(850);
-      let safety = 0;
-      do {
-        currentPlayerIdx = (currentPlayerIdx + 1) % players.length;
-        const cand = players[currentPlayerIdx];
-        if (cand.skipTurns > 0) {
-          cand.skipTurns--;
-          sfx.playStartled();
-          showActionBanner(
-            `💤 ${cand.name} DI-SKIP!`,
-            cand.skipTurns > 0 ? `Masih kena skip ${cand.skipTurns}x putaran lagi!` : `Putaran berikutnya sudah bisa main lagi!`,
-            'from-slate-600 via-indigo-600 to-purple-600'
-          );
-          updateHUD(`💤 ${cand.name} di-skip!`);
-          await sleep(1300);
-          safety++;
-        } else {
-          break;
-        }
-      } while (safety < players.length * 3);
-
+      await advanceToNextActivePlayer();
       const nextP = players[currentPlayerIdx];
       isAnimating = false;
       updateHUD(isSingleDieTurn(nextP) ? '🎯 Zona 91–100: Lempar 1 Dadu!' : 'Tekan Lempar Dadu!');
@@ -1926,6 +2128,7 @@ async function handleRollDice(forcedRoll = null) {
     isAnimating = false;
     syncDiceModeUI(isSingleDieTurn(players[currentPlayerIdx]));
     if (window.Mabar && window.Mabar.isActive()) window.Mabar.checkDisconnectedTurn();
+    else scheduleBotTurnIfNeeded();
   }
 }
 
@@ -2121,6 +2324,24 @@ function animate() {
     controls.target.set(0, 0.8, 0);
   }
 
+  for (let i = floatingEmotes.length - 1; i >= 0; i--) {
+    const em = floatingEmotes[i];
+    em.age += dt;
+    const r = em.age / em.maxAge;
+    if (r >= 1 || !em.player || !em.player.mesh) {
+      scene.remove(em.sprite);
+      if (em.sprite.material.map) em.sprite.material.map.dispose();
+      em.sprite.material.dispose();
+      floatingEmotes.splice(i, 1);
+      continue;
+    }
+    const base = em.player.mesh.position;
+    em.sprite.position.set(base.x, base.y + 1.85 + r * 0.95, base.z);
+    const pop = r < 0.14 ? (r / 0.14) * 1.15 : (r < 0.25 ? 1.15 - ((r - 0.14) / 0.11) * 0.15 : 1.0);
+    em.sprite.scale.set(1.25 * pop, 1.25 * pop, 1);
+    em.sprite.material.opacity = r > 0.72 ? Math.max(0, (1 - r) / 0.28) : 1;
+  }
+
   controls.update();
 
   if (screenShake > 0.004) {
@@ -2162,7 +2383,7 @@ function returnToHome() {
   document.getElementById('peek-arena-bar').classList.add('hidden');
   document.body.classList.add('in-setup');
   closeCharPicker();
-  clearConfetti(); clearGroup(mysteryBoxGroup); clearGroup(duelEffectsGroup); mysteryBoxes = [];
+  clearConfetti(); clearGroup(mysteryBoxGroup); clearGroup(duelEffectsGroup); clearTimeout(botTurnTimer); clearFloatingEmotes(); finishOrder = []; mysteryBoxes = [];
   isAnimating = false; isGameOver = false; isShakingDice = false; screenShake = 0;
   if (shakerLid) { shakerLid.visible = false; shakerLid.position.y = 2.45; }
   players.forEach(p => { if (p.mesh) scene.remove(p.mesh); }); players = [];
@@ -2277,13 +2498,28 @@ function bindUIEvents() {
     if (!sfx.muted) sfx.playClick();
   };
 
+  document.querySelectorAll('.btn-emote').forEach(btn => {
+    btn.onclick = () => {
+      const emoji = btn.dataset.emote;
+      if (!emoji || !players.length) return;
+      if (window.Mabar && window.Mabar.isActive()) {
+        window.Mabar.sendEmote(emoji);
+      } else {
+        spawnPlayerEmote(currentPlayerIdx, emoji);
+      }
+    };
+  });
+
   window.addEventListener('resize', () => {
     if (isCharPickerOpen) resizeCharPreview();
   });
 
   window.addEventListener('keydown', e => {
     if (e.code === 'Space' && !document.getElementById('game-hud').classList.contains('hidden')) {
-      e.preventDefault(); handleRollDice();
+      e.preventDefault();
+      if (!(players[currentPlayerIdx]?.isBot && !(window.Mabar && window.Mabar.isActive()))) {
+        handleRollDice();
+      }
     }
   });
 }
