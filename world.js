@@ -80,6 +80,10 @@ function buildPathLayout(themeId) {
 
   let curve;
   switch (themeId) {
+    case 'bikinibottom':
+      // Jalan berliku berpasir khas kota Bikini Bottom!
+      curve = makeSerpentineCurve(5, 10.2, 9.4, 0.78, 2.0, (u) => 0.28 + Math.sin(u * Math.PI * 3) * 0.24 + 0.15);
+      break;
     case 'konoha':
       // Jalur Desa Konoha melingkar mulus menanjak ke Tebing Patung Hokage!
       curve = makeSerpentineCurve(5, 10.0, 9.4, 0.70, 2.0, (u) => 0.28 + u * 1.15);
@@ -244,6 +248,7 @@ function createSkyGradientTexture(topHex, midHex, botHex) {
 
 function updateSkyDome(themeId) {
   const palettes = {
+    bikinibottom: ['#06b6d4', '#2dd4bf', '#fef08a'], // Langit bawah laut toska cerah khas Bikini Bottom
     konoha:  ['#1d4ed8', '#60a5fa', '#fef3c7'], // Langit anime cerah + cakrawala hangat
     balap:   ['#0369a1', '#38bdf8', '#fde68a'], // Langit sirkuit cerah keemasan
     kota:    ['#020617', '#1e1b4b', '#0c4a6e'], // Langit malam metropolis neon
@@ -367,6 +372,7 @@ function createRoadRibbonTexture(theme) {
   const c = document.createElement('canvas'); c.width = 128; c.height = 128;
   const ctx = c.getContext('2d');
   const roadColors = {
+    bikinibottom: ['#94a3b8', '#f97316'],
     konoha: ['#d6d3d1', '#b91c1c'],
     balap: ['#334155', '#ef4444'], kota: ['#1e293b', '#38bdf8'], laut: ['#0369a1', '#fde68a'],
     pantai: ['#d97706', '#78350f'], purba: ['#44403c', '#65a30d'], naga: ['#292524', '#f97316'],
@@ -550,7 +556,117 @@ function buildEnvironment(theme) {
 
   const spots = [[-11.8,-10.8],[11.6,-10.6],[-14.4,-2.5],[14.2,-3.5],[-11.2,10.8],[4.5,-14.2],[-4.8,-14.2],[-14.2,4.8]];
 
-  if (theme.id === 'konoha') {
+  if (theme.id === 'bikinibottom') {
+    // 1. Papan Pelampung Oranye "BIKINI BOTTOM" di pojok kanan-depan (sesuai gambar!)
+    const signG = new THREE.Group();
+    const poleMat = new THREE.MeshStandardMaterial({ color: 0xd6c79c, roughness: 0.7 });
+    const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.18, 4.6, 12), poleMat); pole.position.y = 2.3;
+    const buoy = new THREE.Mesh(new THREE.TorusGeometry(1.15, 0.34, 16, 32), new THREE.MeshStandardMaterial({ color: 0xf97316, roughness: 0.35 }));
+    buoy.position.y = 3.55;
+    const signTexC = document.createElement('canvas'); signTexC.width = 256; signTexC.height = 128;
+    const sCtx = signTexC.getContext('2d');
+    sCtx.fillStyle = '#f97316'; sCtx.fillRect(0, 0, 256, 128);
+    sCtx.strokeStyle = '#ffffff'; sCtx.lineWidth = 8; sCtx.strokeRect(4, 4, 248, 120);
+    sCtx.fillStyle = '#0f172a'; sCtx.font = 'bold 42px sans-serif'; sCtx.textAlign = 'center'; sCtx.fillText('BIKINI', 128, 54); sCtx.fillText('BOTTOM', 128, 102);
+    const plaque = new THREE.Mesh(new THREE.BoxGeometry(2.1, 0.95, 0.14), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(signTexC) }));
+    plaque.position.set(0, 3.55, 0.35);
+    signG.add(pole, buoy, plaque);
+    signG.position.set(11.6, -0.05, 10.6); signG.rotation.y = -0.65; signG.rotation.z = -0.14;
+    worldGroup.add(signG);
+
+    // 2. Rumah Nanas SpongeBob + Rumah Moai Squidward + Batu Patrick di sisi belakang!
+    const pineapple = new THREE.Group();
+    const pBody = new THREE.Mesh(new THREE.SphereGeometry(1.65, 22, 22), new THREE.MeshStandardMaterial({ color: 0xf97316, roughness: 0.45 }));
+    pBody.scale.set(0.95, 1.38, 0.95); pBody.position.y = 2.05; pBody.castShadow = true;
+    const leafMat = new THREE.MeshStandardMaterial({ color: 0x16a34a, roughness: 0.5 });
+    for (let k = 0; k < 7; k++) {
+      const a = (k / 7) * Math.PI * 2;
+      const lf = new THREE.Mesh(new THREE.ConeGeometry(0.45, 1.85, 8), leafMat);
+      lf.position.set(Math.cos(a) * 0.55, 4.45, Math.sin(a) * 0.55); lf.rotation.z = -Math.cos(a) * 0.5; lf.rotation.x = Math.sin(a) * 0.5;
+      pineapple.add(lf);
+    }
+    const pDoor = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.55, 0.25, 16), new THREE.MeshStandardMaterial({ color: 0x38bdf8, metalness: 0.5 }));
+    pDoor.rotation.x = Math.PI / 2; pDoor.position.set(0, 0.9, 1.52);
+    pineapple.add(pBody, pDoor);
+    pineapple.position.set(4.8, -0.05, -14.2); worldGroup.add(pineapple);
+
+    const moai = new THREE.Group();
+    const mMat = new THREE.MeshStandardMaterial({ color: 0x1e3a5f, roughness: 0.7 });
+    const mHead = new THREE.Mesh(new THREE.CylinderGeometry(1.05, 1.35, 3.8, 16), mMat); mHead.position.y = 1.9; mHead.castShadow = true;
+    const mNose = new THREE.Mesh(new THREE.BoxGeometry(0.45, 1.35, 0.65), mMat); mNose.position.set(0, 2.0, 1.2);
+    const mBrow = new THREE.Mesh(new THREE.BoxGeometry(1.75, 0.35, 0.55), mMat); mBrow.position.set(0, 2.75, 1.05);
+    moai.add(mHead, mNose, mBrow); moai.position.set(0, -0.05, -14.5); worldGroup.add(moai);
+
+    const pRock = new THREE.Mesh(new THREE.SphereGeometry(1.65, 18, 14, 0, Math.PI * 2, 0, Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0x7c2d12, roughness: 0.85 }));
+    pRock.position.set(-4.8, -0.05, -14.2); worldGroup.add(pRock);
+
+    // 3. Rumah Kaleng/Pipa Knalpot (Muffler Houses), Mercusuar & Jangkar Raksasa (sesuai gambar!)
+    const metalCols = [0x94a3b8, 0x60a5fa, 0x818cf8, 0xc084fc];
+    [[-12.2,-10.2,2.6],[11.8,-10.2,3.1],[-14.2,-2.2,2.4],[14.0,-3.2,2.8],[-11.6,10.2,2.5]].forEach(([mx, mz, mh], idx) => {
+      const mhG = new THREE.Group();
+      const mMat = new THREE.MeshStandardMaterial({ color: metalCols[idx % metalCols.length], metalness: 0.55, roughness: 0.32 });
+      const cyl = new THREE.Mesh(new THREE.CylinderGeometry(0.95, 0.85, mh, 16), mMat); cyl.position.y = mh / 2; cyl.castShadow = true;
+      const pipe = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.24, 1.25, 12), mMat); pipe.position.set(0.35, mh + 0.45, 0); pipe.rotation.z = -0.35;
+      const win = new THREE.Mesh(new THREE.TorusGeometry(0.32, 0.08, 8, 16), new THREE.MeshBasicMaterial({ color: 0x38bdf8 })); win.position.set(0, mh * 0.58, 0.92);
+      mhG.add(cyl, pipe, win); mhG.position.set(mx, -0.05, mz); mhG.lookAt(0, 0, 0);
+      worldGroup.add(mhG);
+    });
+
+    // Mercusuar Merah-Putih + Jangkar Raksasa
+    const lh = new THREE.Group();
+    for (let s = 0; s < 4; s++) {
+      const seg = new THREE.Mesh(new THREE.CylinderGeometry(0.65 - s * 0.08, 0.73 - s * 0.08, 0.95, 16), new THREE.MeshStandardMaterial({ color: s % 2 === 0 ? 0xef4444 : 0xffffff }));
+      seg.position.y = 0.48 + s * 0.95; lh.add(seg);
+    }
+    const lhTop = new THREE.Mesh(new THREE.SphereGeometry(0.45, 12, 12), new THREE.MeshBasicMaterial({ color: 0xfef08a })); lhTop.position.y = 4.1;
+    lh.add(lhTop); lh.position.set(-9.4, -0.05, -12.6); worldGroup.add(lh);
+
+    const anchor = new THREE.Group(), ancMat = new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.65, roughness: 0.35 });
+    const shank = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.22, 4.8, 12), ancMat); shank.position.y = 2.4;
+    const cross = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.14, 2.2, 12), ancMat); cross.rotation.z = Math.PI / 2; cross.position.y = 3.9;
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(0.42, 0.10, 10, 20), ancMat); ring.position.y = 5.0;
+    anchor.add(shank, cross, ring); anchor.position.set(9.4, -0.05, -12.4); anchor.rotation.z = 0.22; worldGroup.add(anchor);
+
+    // 4. Karang Merah, Batu Karang Ungu-Biru & Rumput Laut Hijau (Kelp)
+    const purpleRockMat = new THREE.MeshStandardMaterial({ color: 0x6d28d9, roughness: 0.8 });
+    const redCoralMat = new THREE.MeshStandardMaterial({ color: 0xe11d48, roughness: 0.45 });
+    const kelpMat = new THREE.MeshStandardMaterial({ color: 0x65a30d, roughness: 0.55 });
+    [[-14.0, 5.2], [-14.2, -7.2], [14.2, -7.8], [-6.8, 13.6]].forEach(([rx, rz], idx) => {
+      const mound = new THREE.Mesh(new THREE.SphereGeometry(1.75, 14, 12), purpleRockMat);
+      mound.scale.set(1.2, 0.55, 1.1); mound.position.set(rx, 0.25, rz); worldGroup.add(mound);
+      const coral = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.32, 3.2, 10), idx % 2 === 0 ? redCoralMat : kelpMat);
+      coral.position.set(rx, 1.8, rz); coral.rotation.z = idx % 2 === 0 ? 0.22 : -0.18; worldGroup.add(coral);
+    });
+
+    // 5. Awan Bunga Khas Langit Bikini Bottom!
+    const flowerCols = [0xf472b6, 0x38bdf8, 0xa3e635, 0xfacc15, 0xc084fc];
+    for (let i = 0; i < 7; i++) {
+      const fc = new THREE.Group(), fMat = new THREE.MeshBasicMaterial({ color: flowerCols[i % flowerCols.length], transparent: true, opacity: 0.65 });
+      for (let p = 0; p < 5; p++) {
+        const a = (p / 5) * Math.PI * 2;
+        const pet = new THREE.Mesh(new THREE.SphereGeometry(0.95, 10, 10), fMat);
+        pet.scale.set(1, 1, 0.28); pet.position.set(Math.cos(a) * 1.15, Math.sin(a) * 1.15, 0); fc.add(pet);
+      }
+      fc.position.set((i - 3) * 8.5, 12.6 + (i % 3) * 1.5, -18 - (i % 2) * 4);
+      fc.userData = { speed: 0.30 + (i % 3) * 0.14 };
+      worldGroup.add(fc); floatingObjects.push(fc);
+    }
+
+    // 6. Ubur-ubur Pink Mengorbit + Gelembung Air!
+    const jfMat = new THREE.MeshStandardMaterial({ color: 0xf472b6, emissive: 0xdb2777, emissiveIntensity: 0.3, roughness: 0.25 });
+    for (let i = 0; i < 5; i++) {
+      const jf = new THREE.Group();
+      const dome = new THREE.Mesh(new THREE.SphereGeometry(0.45, 16, 12, 0, Math.PI * 2, 0, Math.PI / 2), jfMat);
+      jf.add(dome);
+      for (let t = -1; t <= 1; t++) {
+        const tent = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.02, 0.72, 6), jfMat);
+        tent.position.set(t * 0.16, -0.35, 0); jf.add(tent);
+      }
+      jf.userData = { radius: 13.8 + (i % 3) * 1.1, height: 2.8 + i * 0.85, speed: 0.42 + i * 0.08, angle: i * 1.25, bobAmp: 0.48 };
+      worldGroup.add(jf); orbitObjects.push(jf);
+    }
+    addAmbientParticleField('bubbles', 240, 0xe0f2fe, 0.28);
+  } else if (theme.id === 'konoha') {
     // 1. TEBING 7 PATUNG HOKAGE MEGAH (SESUAI GAMBAR REFERENSI!)
     const rockMat = new THREE.MeshStandardMaterial({ color: 0xa69076, roughness: 0.92 });
     const rockDarkMat = new THREE.MeshStandardMaterial({ color: 0x7c6954, roughness: 0.95 });

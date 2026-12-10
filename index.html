@@ -20,7 +20,7 @@
   <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
   <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
 
-  <link rel="stylesheet" href="./style.css?v=24" />
+  <link rel="stylesheet" href="./style.css?v=25" />
 </head>
 <body class="in-setup">
   <div id="canvas-container"></div>
@@ -139,7 +139,7 @@
           <div class="w-11 h-11 rounded-2xl bg-gradient-to-br from-amber-400 to-orange-500 flex items-center justify-center text-2xl shadow-lg border border-white/30 shrink-0">🎲</div>
           <div class="min-w-0">
             <h1 class="font-display text-xl sm:text-2xl font-extrabold tracking-tight leading-tight text-white">Ular Tangga 3D</h1>
-            <p class="text-xs font-semibold text-sky-200 truncate">Klasik 10×10 & Petualangan 3D • 35 Karakter • 11 Arena</p>
+            <p class="text-xs font-semibold text-sky-200 truncate">Klasik 10×10 & Petualangan 3D • 40 Karakter • 12 Arena</p>
           </div>
         </div>
         <button id="btn-setup-rotate" type="button" class="btn-juicy bg-white/15 hover:bg-white/25 text-white border border-white/25 px-3 py-1.5 rounded-xl font-bold text-xs flex items-center gap-1.5 shrink-0">
@@ -221,7 +221,7 @@
 
           <div class="space-y-2">
             <div class="flex items-center justify-between">
-              <span class="text-xs sm:text-sm font-black text-indigo-900">🌍 Pilih 10 Dunia 3D:</span>
+              <span class="text-xs sm:text-sm font-black text-indigo-900">🌍 Pilih 12 Dunia 3D:</span>
               <span id="selected-arena-badge" class="text-[11px] font-black bg-amber-200 text-amber-950 px-2.5 py-0.5 rounded-full">🏙️ Kota Pahlawan</span>
             </div>
             <div id="theme-selector" class="grid grid-cols-2 sm:grid-cols-3 gap-2.5"></div>
@@ -241,6 +241,7 @@
               <span class="text-[11px] font-extrabold text-sky-600">Tap karakter untuk lihat 3D!</span>
             </div>
             <div class="flex flex-wrap items-center gap-1.5 mb-2.5">
+              <button id="btn-preset-spongebob" type="button" class="btn-juicy bg-gradient-to-r from-yellow-400 via-cyan-500 to-pink-500 text-white text-[11px] font-black px-2.5 py-1 rounded-full border-2 border-white">🧽 SpongeBob</button>
               <button id="btn-preset-naruto" type="button" class="btn-juicy bg-gradient-to-r from-orange-500 via-amber-500 to-yellow-500 text-white text-[11px] font-black px-2.5 py-1 rounded-full border-2 border-white">🍥 Naruto</button>
               <button id="btn-preset-avengers" type="button" class="btn-juicy bg-gradient-to-r from-red-600 via-blue-600 to-indigo-700 text-white text-[11px] font-black px-2.5 py-1 rounded-full border-2 border-white">🛡️ Avengers</button>
               <button id="btn-preset-pokemon" type="button" class="btn-juicy bg-gradient-to-r from-yellow-400 via-amber-500 to-red-500 text-white text-[11px] font-black px-2.5 py-1 rounded-full border-2 border-white">⚡ Pokémon</button>
@@ -412,10 +413,10 @@
     </div>
   </div>
 
-  <script src="./data.js?v=24"></script>
-  <script src="./world.js?v=24"></script>
-  <script src="./characters.js?v=24"></script>
-  <script src="./game.js?v=24"></script>
-  <script src="./mabar.js?v=24"></script>
+  <script src="./data.js?v=25"></script>
+  <script src="./world.js?v=25"></script>
+  <script src="./characters.js?v=25"></script>
+  <script src="./game.js?v=25"></script>
+  <script src="./mabar.js?v=25"></script>
 </body>
 </html>

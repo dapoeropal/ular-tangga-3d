@@ -271,6 +271,7 @@ function setBoardMode(mode) {
 // KATEGORI KARAKTER, PREVIEW 3D & MODE INTIP ARENA
 // =========================================================================
 const CHAR_CATEGORIES = [
+  { id: 'spongebob', label: '🧽 SpongeBob', start: 35, end: 39 },
   { id: 'naruto', label: '🍥 Naruto', start: 30, end: 34 },
   { id: 'avengers', label: '🛡️ Avengers', start: 25, end: 29 },
   { id: 'pokemon', label: '⚡ Pokémon', start: 20, end: 24 },
@@ -281,6 +282,13 @@ const CHAR_CATEGORIES = [
 ];
 
 function getCharSkillDesc(char) {
+  if (char.isSpongebob) {
+    if (char.id === 'spongebob') return '🧽 Jalan: Lompat Gelembung • Duel: BADAI GELEMBUNG!';
+    if (char.id === 'patrick') return '⭐ Jalan: Lompat Bintang • Duel: HANTAMAN BINTANG!';
+    if (char.id === 'squidward') return '🐙 Jalan: Langkah Santai • Duel: GELOMBANG KLARINET!';
+    if (char.id === 'mrkrabs') return '🦀 Jalan: Langkah Cepat • Duel: CAPIT RAKSASA!';
+    return '🐿️ Jalan: Lompat Astronot • Duel: TENDANGAN KARATE!';
+  }
   if (char.isNaruto) {
     if (char.id === 'naruto') return '🍥 Jalan: Lari Ninja • Duel: RASENGAN / Kurama!';
     if (char.id === 'sasuke') return '⚡ Jalan: Lari Cepat (Evolusi Terbang!) • Duel: CHIDORI!';
@@ -909,6 +917,11 @@ function sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
 // DUEL SALIP 3D! EFEK BERTEMPUR SESUAI JURUS KHAS 30 KARAKTER
 // =========================================================================
 function getDuelProfile(char) {
+  if (char.id === 'spongebob') return { type: 'water', name: 'BADAI GELEMBUNG!! 🫧', color: 0x38bdf8, grad: 'from-yellow-400 via-cyan-400 to-sky-500', shake: 0.24 };
+  if (char.id === 'patrick') return { type: 'smash', name: 'HANTAMAN BINTANG!! ⭐', color: 0xf472b6, grad: 'from-pink-500 via-rose-400 to-lime-400', shake: 0.34 };
+  if (char.id === 'squidward') return { type: 'beam', name: 'GELOMBANG KLARINET!! 🎷', color: 0x5eead4, grad: 'from-teal-500 via-cyan-500 to-indigo-500', shake: 0.24 };
+  if (char.id === 'mrkrabs') return { type: 'bonk', name: 'CAPIT RAKSASA!! 🦀', color: 0xef4444, grad: 'from-red-600 via-orange-500 to-amber-400', shake: 0.28 };
+  if (char.id === 'sandy') return { type: 'smash', name: 'KARATE CHOP!! 🥋', color: 0xf59e0b, grad: 'from-amber-500 via-pink-500 to-sky-500', shake: 0.32 };
   if (char.id === 'naruto') return { type: 'rasengan', name: 'RASENGAN!! 🍥', color: 0x38bdf8, grad: 'from-orange-500 via-amber-400 to-cyan-500', shake: 0.34 };
   if (char.id === 'sasuke') return { type: 'lightning', name: 'CHIDORI!! ⚡', color: 0x60a5fa, grad: 'from-indigo-700 via-purple-600 to-cyan-400', shake: 0.30 };
   if (char.id === 'sakura') return { type: 'smash', name: 'SHANNARO SMASH!! 🌸', color: 0xf472b6, grad: 'from-pink-500 via-rose-500 to-amber-400', shake: 0.36 };
@@ -1478,6 +1491,7 @@ function animateHop(player, targetPos, duration = 240, stepIdx = 0, totalSteps =
         const sxz = 1 / Math.sqrt(Math.max(0.75, sy));
         player.mesh.scale.set(baseScale * sxz, baseScale * sy, baseScale * sxz);
         if (isPokemon && now - lastTrail > 45) { lastTrail = now; spawnMoveTrail(player.mesh.position.clone().add(new THREE.Vector3(0, 0.35, 0)), backward, player.char.element || 'star'); }
+        else if (player.char.isSpongebob && now - lastTrail > 45) { lastTrail = now; spawnMoveTrail(player.mesh.position.clone().add(new THREE.Vector3(0, 0.45, 0)), backward, 'bubble'); }
       }
 
       if (t < 1) requestAnimationFrame(step);
@@ -2463,6 +2477,7 @@ function bindUIEvents() {
   document.getElementById('btn-preset-pokemon').onclick = () => { sfx.playClick(); applyCharacterPreset(20); showToast('Karakter: ⚡ 5 Pokémon 3D!'); };
   document.getElementById('btn-preset-avengers').onclick = () => { sfx.playClick(); applyCharacterPreset(25); showToast('Karakter: 🛡️ 5 Avengers 3D!'); };
   document.getElementById('btn-preset-naruto').onclick = () => { sfx.playClick(); applyCharacterPreset(30); showToast('Karakter: 🍥 5 Ninja Konoha 3D!'); };
+  document.getElementById('btn-preset-spongebob').onclick = () => { sfx.playClick(); applyCharacterPreset(35); showToast('Karakter: 🧽 5 Karakter Bikini Bottom 3D!'); };
 
   document.getElementById('btn-toggle-players').onclick = () => {
     sfx.playClick();

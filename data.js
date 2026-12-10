@@ -43,7 +43,13 @@ const CHARACTERS = [
   { id: 'sasuke', isNaruto: true, defaultName: 'Sasuke', label: 'Sasuke Uchiha', evoLabel: 'Sasuke Susanoo Ungu 🦅', emoji: '⚡', color: '#312e81', hex: 0x312e81, bg: 'bg-indigo-200', cardClass: 'bg-indigo-50 border-indigo-400', turnBorder: 'border-indigo-600' },
   { id: 'sakura', isNaruto: true, defaultName: 'Sakura', label: 'Sakura Haruno', evoLabel: 'Sakura Segel Byakugou 🌸', emoji: '🌸', color: '#ec4899', hex: 0xec4899, bg: 'bg-pink-200', cardClass: 'bg-pink-50 border-pink-400', turnBorder: 'border-pink-500' },
   { id: 'kakashi', isNaruto: true, defaultName: 'Kakashi', label: 'Kakashi Hatake', evoLabel: 'Kakashi Susanoo Raikiri ⚡', emoji: '🥷', color: '#15803d', hex: 0x15803d, bg: 'bg-emerald-200', cardClass: 'bg-emerald-50 border-emerald-400', turnBorder: 'border-emerald-600' },
-  { id: 'hinata', isNaruto: true, defaultName: 'Hinata', label: 'Hinata Hyuga', evoLabel: 'Hinata Tinju Singa Biru 🦁', emoji: '🔮', color: '#7c3aed', hex: 0x7c3aed, bg: 'bg-purple-200', cardClass: 'bg-purple-50 border-purple-400', turnBorder: 'border-purple-600' }
+  { id: 'hinata', isNaruto: true, defaultName: 'Hinata', label: 'Hinata Hyuga', evoLabel: 'Hinata Tinju Singa Biru 🦁', emoji: '🔮', color: '#7c3aed', hex: 0x7c3aed, bg: 'bg-purple-200', cardClass: 'bg-purple-50 border-purple-400', turnBorder: 'border-purple-600' },
+  // 35-39: Bikini Bottom (SpongeBob 3D)
+  { id: 'spongebob', isSpongebob: true, defaultName: 'SpongeBob', label: 'SpongeBob SquarePants', evoLabel: 'Raja SpongeBob Spatula Emas 👑', emoji: '🧽', color: '#facc15', hex: 0xfacc15, bg: 'bg-yellow-200', cardClass: 'bg-yellow-50 border-yellow-400', turnBorder: 'border-yellow-500' },
+  { id: 'patrick', isSpongebob: true, defaultName: 'Patrick', label: 'Patrick Star', evoLabel: 'Patrick Pemburu Ubur-Ubur 🪼', emoji: '⭐', color: '#f472b6', hex: 0xf472b6, bg: 'bg-pink-200', cardClass: 'bg-pink-50 border-pink-400', turnBorder: 'border-pink-500' },
+  { id: 'squidward', isSpongebob: true, defaultName: 'Squidward', label: 'Squidward Tentacles', evoLabel: 'Squidward Klarinet Emas 🎷', emoji: '🐙', color: '#5eead4', hex: 0x5eead4, bg: 'bg-teal-200', cardClass: 'bg-teal-50 border-teal-400', turnBorder: 'border-teal-500' },
+  { id: 'mrkrabs', isSpongebob: true, defaultName: 'Mr. Krabs', label: 'Tuan Krabs', evoLabel: 'Raja Dolar Tuan Krabs 💰', emoji: '🦀', color: '#ef4444', hex: 0xef4444, bg: 'bg-red-200', cardClass: 'bg-red-50 border-red-400', turnBorder: 'border-red-500' },
+  { id: 'sandy', isSpongebob: true, defaultName: 'Sandy', label: 'Sandy Cheeks', evoLabel: 'Sandy Master Karate 🥋', emoji: '🐿️', color: '#92400e', hex: 0xd97706, bg: 'bg-amber-200', cardClass: 'bg-amber-50 border-amber-400', turnBorder: 'border-amber-500' }
 ];
 
 const DEFAULT_NAMES_SET = new Set(CHARACTERS.map(c => c.defaultName));
@@ -52,6 +58,16 @@ const DEFAULT_NAMES_SET = new Set(CHARACTERS.map(c => c.defaultName));
 // 10 ARENA 3D — PALET LEBIH BERSIH, NYAMAN DI MATA & ELEGAN
 // =========================================================================
 const THEMES = {
+  bikinibottom: {
+    id: 'bikinibottom', name: 'Bikini Bottom', icon: '🧽', isNew: true,
+    desc: 'Kota bawah laut SpongeBob, Pelampung Bikini Bottom, Rumah Nanas & Ubur-ubur',
+    tags: ['🍍 Rumah Nanas', '🛟 Tanda Bikini Bottom', '🪼 Ubur-Ubur'],
+    cardBg: 'from-cyan-400 via-teal-400 to-amber-400 text-white',
+    skyHex: 0x2dd4bf, fogHex: 0x5eead4, islandHex: 0xfef3c7, dirtHex: 0x4c1d95, frameHex: 0xf97316,
+    tilePalette: ['#fef3c7', '#ccfbf1'], tileText: '#0f766e', ladderRail: 0xf97316, ladderRung: 0xfef08a,
+    snakePalettes: [['#ec4899','#fbcfe8'],['#ef4444','#fca5a5'],['#8b5cf6','#ddd6fe'],['#10b981','#a7f3d0'],['#f59e0b','#fef08a']],
+    ambientColor: 0xe0f2fe, ambientGround: 0xfde68a, dirColor: 0xfffbeb, dirIntensity: 0.84
+  },
   konoha: {
     id: 'konoha', name: 'Desa Konoha', icon: '🍃', isNew: true,
     desc: 'Desa Ninja Konohagakure, Tebing Patung Hokage, Gerbang & Hujan Sakura',
@@ -164,7 +180,7 @@ const THEMES = {
   }
 };
 
-const THEME_ORDER = ['konoha', 'balap', 'kota', 'laut', 'pantai', 'purba', 'naga', 'taman', 'permen', 'salju', 'angkasa'];
+const THEME_ORDER = ['bikinibottom', 'konoha', 'balap', 'kota', 'laut', 'pantai', 'purba', 'naga', 'taman', 'permen', 'salju', 'angkasa'];
 
 // =========================================================================
 // 4 TINGKATAN LEVEL (JUMLAH TANGGA & ULAR RAPI ANTI-SILANG PER LINTASAN)
