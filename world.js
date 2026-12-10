@@ -223,12 +223,62 @@ function updateTrophyPosition() {
   trophyGroup.position.set(pos.x, pos.y + 0.06, pos.z);
 }
 
+
+
+let skyDomeMesh = null;
+
+function createSkyGradientTexture(topHex, midHex, botHex) {
+  const c = document.createElement('canvas'); c.width = 32; c.height = 256;
+  const ctx = c.getContext('2d');
+  const g = ctx.createLinearGradient(0, 0, 0, 256);
+  g.addColorStop(0.0, topHex);
+  g.addColorStop(0.48, midHex);
+  g.addColorStop(0.76, botHex);
+  g.addColorStop(1.0, botHex);
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, 32, 256);
+  const tex = new THREE.CanvasTexture(c);
+  tex.needsUpdate = true;
+  return tex;
+}
+
+function updateSkyDome(themeId) {
+  const palettes = {
+    konoha:  ['#1d4ed8', '#60a5fa', '#fef3c7'], // Langit anime cerah + cakrawala hangat
+    balap:   ['#0369a1', '#38bdf8', '#fde68a'], // Langit sirkuit cerah keemasan
+    kota:    ['#020617', '#1e1b4b', '#0c4a6e'], // Langit malam metropolis neon
+    laut:    ['#082f49', '#0369a1', '#0e7490'], // Kedalaman laut biru-toska
+    pantai:  ['#0284c7', '#38bdf8', '#ffedd5'], // Langit tropis pantai
+    purba:   ['#052e16', '#14532d', '#713f12'], // Atmosfer rimba purba berkabut
+    naga:    ['#1c0707', '#450a0a', '#9a3412'], // Langit merah bara gunung api
+    taman:   ['#0284c7', '#7dd3fc', '#ecfccb'], // Langit pagi segar
+    permen:  ['#f472b6', '#fbcfe8', '#fef3c7'], // Langit pastel permen
+    salju:   ['#38bdf8', '#bae6fd', '#f8fafc'], // Langit musim dingin jernih
+    angkasa: ['#020617', '#1e1b4b', '#3b0764']  // Luar angkasa galaksi
+  };
+  const [topC, midC, botC] = palettes[themeId] || palettes.konoha;
+  const tex = createSkyGradientTexture(topC, midC, botC);
+
+  if (!skyDomeMesh) {
+    skyDomeMesh = new THREE.Mesh(
+      new THREE.SphereGeometry(120, 28, 20),
+      new THREE.MeshBasicMaterial({ map: tex, side: THREE.BackSide, fog: false, depthWrite: false })
+    );
+    scene.add(skyDomeMesh);
+  } else {
+    if (skyDomeMesh.material.map) skyDomeMesh.material.map.dispose();
+    skyDomeMesh.material.map = tex;
+    skyDomeMesh.material.needsUpdate = true;
+  }
+}
+
 function applyTheme(themeId) {
   currentThemeId = themeId;
   const theme = THEMES[themeId] || THEMES.balap;
   const isDark = ['angkasa', 'naga', 'kota', 'purba', 'laut'].includes(themeId);
   scene.background = new THREE.Color(theme.skyHex);
-  scene.fog = new THREE.Fog(theme.fogHex, 52, 118);
+  updateSkyDome(themeId);
+  scene.fog = new THREE.Fog(theme.fogHex, 56, 128);
   ambientLight.intensity = isDark ? 0.30 : 0.20;
   hemiLight.intensity = isDark ? 0.50 : 0.44;
   hemiLight.color.setHex(theme.ambientColor);

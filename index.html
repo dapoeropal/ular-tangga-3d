@@ -13,13 +13,13 @@
 
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@600;700;800;900&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@600;700;800;900&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet" />
 
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
 
-  <link rel="stylesheet" href="./style.css?v=16" />
+  <link rel="stylesheet" href="./style.css?v=17" />
 </head>
 <body class="in-setup">
   <div id="canvas-container"></div>
@@ -123,28 +123,35 @@
   </div>
 
   <!-- MODAL HOME / PENGATURAN AWAL -->
-  <div id="setup-modal" class="fixed inset-0 z-40 flex items-center justify-center p-2 sm:p-4 bg-sky-900/25 backdrop-blur-[2px]">
-    <div class="bg-gradient-to-b from-amber-50 via-white to-sky-50 w-full max-w-2xl max-h-[94vh] rounded-[1.8rem] border-4 border-amber-300 shadow-2xl flex flex-col overflow-hidden">
-      <div class="px-4 py-3 text-white flex items-center justify-between gap-2 shrink-0" style="background: linear-gradient(to right, #ef4444, #fbbf24, #0ea5e9);">
-        <div class="min-w-0">
-          <h1 class="font-display text-xl sm:text-3xl font-bold drop-shadow-md leading-tight">🎲 Ular Tangga 3D</h1>
-          <p class="text-[11px] sm:text-xs font-extrabold text-white/95 truncate">Klasik 10×10 & Petualangan 3D • Mega Tangga & Ular Bos! ⚡</p>
+  <div id="setup-modal" class="setup-backdrop fixed inset-0 z-40 flex items-center justify-center p-2.5 sm:p-4">
+    <div class="glass-panel w-full max-w-2xl max-h-[94vh] rounded-[1.75rem] border border-white/80 flex flex-col overflow-hidden">
+      <!-- Header Modern Deep Slate + Aksen Emas/Biru -->
+      <div class="px-4 sm:px-5 py-3.5 text-white flex items-center justify-between gap-3 shrink-0 bg-gradient-to-r from-slate-900 via-indigo-950 to-sky-900 border-b border-white/10">
+        <div class="flex items-center gap-3 min-w-0">
+          <div class="w-11 h-11 rounded-2xl bg-gradient-to-br from-amber-400 to-orange-500 flex items-center justify-center text-2xl shadow-lg border border-white/30 shrink-0">🎲</div>
+          <div class="min-w-0">
+            <h1 class="font-display text-xl sm:text-2xl font-extrabold tracking-tight leading-tight text-white">Ular Tangga 3D</h1>
+            <p class="text-xs font-semibold text-sky-200 truncate">Klasik 10×10 & Petualangan 3D • 35 Karakter • 11 Arena</p>
+          </div>
         </div>
-        <button id="btn-setup-rotate" type="button" class="btn-juicy bg-white/25 hover:bg-white/35 text-white border-2 border-white px-2.5 py-1.5 rounded-xl font-black text-xs flex items-center gap-1 shrink-0">
+        <button id="btn-setup-rotate" type="button" class="btn-juicy bg-white/15 hover:bg-white/25 text-white border border-white/25 px-3 py-1.5 rounded-xl font-bold text-xs flex items-center gap-1.5 shrink-0">
           <span>📱↻</span><span>Putar</span>
         </button>
       </div>
 
-      <div class="grid grid-cols-3 gap-1.5 px-3 pt-2.5 pb-2 bg-amber-50/70 border-b-2 border-amber-200/80 shrink-0">
-        <button type="button" data-tab="arena" class="setup-tab-btn tab-active py-2 rounded-2xl font-display font-bold text-xs sm:text-sm border-2 transition">
-          🌍 1. Arena
-        </button>
-        <button type="button" data-tab="pemain" class="setup-tab-btn py-2 rounded-2xl font-display font-bold text-xs sm:text-sm border-2 transition">
-          👥 2. Pemain
-        </button>
-        <button type="button" data-tab="hadiah" class="setup-tab-btn py-2 rounded-2xl font-display font-bold text-xs sm:text-sm border-2 transition">
-          🎁 3. Hadiah
-        </button>
+      <!-- Segmented Tab Bar Modern -->
+      <div class="px-3.5 pt-3 pb-2 bg-slate-50/90 border-b border-slate-200/80 shrink-0">
+        <div class="grid grid-cols-3 gap-1.5 p-1 bg-slate-200/75 rounded-2xl">
+          <button type="button" data-tab="arena" class="setup-tab-btn tab-active py-2 rounded-xl font-display font-bold text-xs sm:text-sm border transition">
+            🌍 1. Arena
+          </button>
+          <button type="button" data-tab="pemain" class="setup-tab-btn py-2 rounded-xl font-display font-bold text-xs sm:text-sm border transition">
+            👥 2. Pemain
+          </button>
+          <button type="button" data-tab="hadiah" class="setup-tab-btn py-2 rounded-xl font-display font-bold text-xs sm:text-sm border transition">
+            🎁 3. Hadiah
+          </button>
+        </div>
       </div>
 
       <div class="p-3 sm:p-4 overflow-y-auto custom-scroll flex-1">
@@ -246,9 +253,9 @@
         </div>
       </div>
 
-      <div class="px-3.5 py-2.5 bg-white/95 border-t-2 border-sky-100 shrink-0">
-        <button id="btn-start-game" type="button" class="btn-juicy w-full bg-gradient-to-r from-emerald-400 via-green-400 to-lime-400 text-white font-display font-bold text-lg sm:text-2xl py-3 sm:py-3.5 rounded-2xl border-4 border-white tracking-wide drop-shadow">
-          <span class="drop-shadow-sm">🚀 MULAI MAIN!</span>
+      <div class="px-4 py-3 bg-white border-t border-slate-200/80 shrink-0">
+        <button id="btn-start-game" type="button" class="btn-juicy w-full bg-gradient-to-r from-emerald-500 via-green-500 to-teal-500 text-white font-display font-extrabold text-lg sm:text-xl py-3.5 rounded-2xl border border-emerald-300/60 tracking-wide shadow-lg">
+          🚀 MULAI MAIN!
         </button>
       </div>
     </div>
@@ -317,9 +324,9 @@
     </div>
   </div>
 
-  <script src="./data.js?v=16"></script>
-  <script src="./world.js?v=16"></script>
-  <script src="./characters.js?v=16"></script>
-  <script src="./game.js?v=16"></script>
+  <script src="./data.js?v=17"></script>
+  <script src="./world.js?v=17"></script>
+  <script src="./characters.js?v=17"></script>
+  <script src="./game.js?v=17"></script>
 </body>
 </html>

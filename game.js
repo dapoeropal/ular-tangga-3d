@@ -521,12 +521,12 @@ function renderSetupUI() {
 
   const heroCard = document.getElementById('arena-hero-card');
   if (heroCard) {
-    heroCard.className = `relative overflow-hidden rounded-2xl border-3 border-white shadow-lg p-3 text-white bg-gradient-to-r ${curTh.cardBg}`;
+    heroCard.className = `card-scrim relative overflow-hidden rounded-2xl border border-white/60 shadow-lg p-3.5 text-white bg-gradient-to-r ${curTh.cardBg}`;
     document.getElementById('arena-hero-icon').textContent = curTh.icon;
     document.getElementById('arena-hero-title').textContent = curTh.name;
     document.getElementById('arena-hero-desc').textContent = curTh.desc;
     const tagBox = document.getElementById('arena-hero-tags');
-    tagBox.innerHTML = (curTh.tags || []).map(tg => `<span class="bg-black/20 backdrop-blur-sm border border-white/35 text-[10px] font-black px-2 py-0.5 rounded-full">${tg}</span>`).join('');
+    tagBox.innerHTML = (curTh.tags || []).map(tg => `<span class="bg-slate-950/35 backdrop-blur-sm border border-white/30 text-[11px] font-bold px-2.5 py-0.5 rounded-full text-white">${tg}</span>`).join('');
   }
 
   const curLv = LEVELS[currentLevelId] || LEVELS.mudah;
@@ -545,7 +545,7 @@ function renderSetupUI() {
       btn.className = `btn-juicy relative p-2 rounded-2xl border-2 text-left flex flex-col gap-0.5 transition ${
         active ? `bg-gradient-to-br ${lv.btnClass} border-white ring-2 ring-amber-300 scale-[1.03]` : 'bg-slate-50 text-indigo-950 border-slate-200 hover:bg-white'
       }`;
-      btn.innerHTML = `<div class="flex items-center justify-between gap-1"><span class="font-display font-bold text-xs sm:text-sm leading-tight">${lv.icon} Lv.${lv.num} ${lv.name}</span>${active ? '<span class="text-[11px] font-black">✓</span>' : ''}</div><div class="text-[10px] font-extrabold ${active ? 'text-white/95' : 'text-slate-500'}">${lv.desc}</div>`;
+      btn.innerHTML = `<div class="flex items-center justify-between gap-1"><span class="font-display font-bold text-xs sm:text-sm leading-tight">${lv.icon} Lv.${lv.num} ${lv.name}</span>${active ? '<span class="text-xs font-extrabold">✓</span>' : ''}</div><div class="text-[11px] font-bold mt-0.5 ${active ? 'text-white/95' : 'text-slate-600'}">${lv.desc}</div>`;
       btn.onclick = () => { sfx.playClick(); applyLevel(lid); renderSetupUI(); showToast(`Level: ${lv.icon} Lv.${lv.num} ${lv.name} (${lv.desc})`); };
       lvBox.appendChild(btn);
     });
@@ -558,17 +558,17 @@ function renderSetupUI() {
   THEME_ORDER.forEach(tid => {
     const th = THEMES[tid], active = currentThemeId === tid;
     const btn = document.createElement('button'); btn.type = 'button';
-    btn.className = `btn-juicy relative p-2.5 rounded-2xl bg-gradient-to-br ${th.cardBg} border-4 text-left flex flex-col gap-1 ${
-      active ? 'border-yellow-300 scale-[1.03] ring-4 ring-amber-300/80' : 'border-white opacity-92 hover:opacity-100'
+    btn.className = `card-scrim btn-juicy relative p-3 rounded-2xl bg-gradient-to-br ${th.cardBg} border-2 text-left flex flex-col gap-1 ${
+      active ? 'border-amber-300 ring-2 ring-amber-400 shadow-lg scale-[1.02]' : 'border-white/70 opacity-95 hover:opacity-100'
     }`;
     btn.innerHTML = `
-      ${active ? '<span class="absolute -top-2 -right-2 w-6 h-6 rounded-full bg-amber-400 text-white border-2 border-white flex items-center justify-center text-xs font-black shadow">✓</span>' : ''}
-      ${!active && th.isNew ? '<span class="absolute -top-2 -right-1 bg-yellow-300 text-indigo-950 border-2 border-white text-[9px] font-black px-1.5 py-0.2 rounded-full shadow">BARU</span>' : ''}
-      <div class="flex items-center gap-1.5">
-        <span class="text-2xl drop-shadow-sm shrink-0">${th.icon}</span>
-        <span class="font-display font-bold text-xs sm:text-sm drop-shadow-sm leading-tight">${th.name}</span>
+      ${active ? '<span class="absolute top-1.5 right-1.5 w-5 h-5 rounded-full bg-amber-400 text-slate-950 flex items-center justify-center text-[11px] font-black shadow">✓</span>' : ''}
+      ${!active && th.isNew ? '<span class="absolute top-1.5 right-1.5 bg-amber-300 text-slate-950 text-[10px] font-extrabold px-1.5 py-0.5 rounded-full shadow">BARU</span>' : ''}
+      <div class="flex items-center gap-2 pr-5">
+        <span class="text-2xl shrink-0">${th.icon}</span>
+        <span class="font-display font-bold text-sm text-white leading-tight">${th.name}</span>
       </div>
-      <div class="text-[10px] font-extrabold text-white/90 leading-snug line-clamp-2">${th.desc}</div>
+      <div class="text-[11px] font-semibold text-white/95 leading-snug line-clamp-2">${th.desc}</div>
     `;
     btn.onclick = () => { sfx.playClick(); applyTheme(tid); renderSetupUI(); };
     themeBox.appendChild(btn);
@@ -1852,6 +1852,13 @@ function animate() {
   if (Math.abs(camera.fov - targetFov) > 0.05) {
     camera.fov = THREE.MathUtils.lerp(camera.fov, targetFov, 0.08);
     camera.updateProjectionMatrix();
+  }
+
+  // Saat berada di Menu Home, kamera perlahan mengelilingi pulau 3D biar sinematik!
+  if (document.body.classList.contains('in-setup') && !isPeekingArena && !isCharPickerOpen) {
+    const idleA = elapsed * 0.12;
+    camera.position.set(Math.sin(idleA) * 21, 14.5, Math.cos(idleA) * 21);
+    controls.target.set(0, 0.8, 0);
   }
 
   controls.update();
