@@ -748,7 +748,7 @@ function startGame(mabarData = null) {
     scene.add(mesh);
     players.push({
       id: i, name: (cfg.name || '').trim() || `Pemain ${i + 1}`,
-      char: charData, tile: 1, mesh, bobOffset: i * 1.3, evoLevel: 0
+      char: charData, tile: 1, mesh, bobOffset: i * 1.3, evoLevel: 0, skipTurns: 0
     });
   }
   players.forEach((p, idx) => p.mesh.position.copy(getPlayerSlotPosition(1, idx)));
@@ -786,7 +786,8 @@ function updateHUD(statusText = '') {
     const cur = idx === currentPlayerIdx, item = document.createElement('div');
     const in1DieZone = Number(pl.tile) >= 91;
     item.className = `flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-xl text-xs font-extrabold border-2 transition ${cur ? 'bg-gradient-to-r from-sky-400 to-blue-500 text-white border-white shadow-md scale-[1.03]' : `${pl.char.cardClass} text-indigo-900`}`;
-    item.innerHTML = `<div class="flex items-center gap-1.5 min-w-0"><span class="text-base">${pl.char.emoji}</span><span class="truncate">${pl.name}${pl.evoLevel > 0 ? ' ⭐' : ''}</span></div><span class="px-2 py-0.5 rounded-lg font-black ${cur ? 'bg-white/25 text-white' : (in1DieZone ? 'bg-amber-200 text-amber-950' : 'bg-white text-sky-600 shadow-sm')} shrink-0">${pl.tile}${in1DieZone ? '🎯' : ''}</span>`;
+    const skipTag = pl.skipTurns > 0 ? ` 💤${pl.skipTurns}x` : '';
+    item.innerHTML = `<div class="flex items-center gap-1.5 min-w-0"><span class="text-base">${pl.char.emoji}</span><span class="truncate">${pl.name}${pl.evoLevel > 0 ? ' ⭐' : ''}${skipTag}</span></div><span class="px-2 py-0.5 rounded-lg font-black ${cur ? 'bg-white/25 text-white' : (in1DieZone ? 'bg-amber-200 text-amber-950' : 'bg-white text-sky-600 shadow-sm')} shrink-0">${pl.tile}${in1DieZone ? '🎯' : ''}</span>`;
     listEl.appendChild(item);
   });
 }
@@ -1432,6 +1433,95 @@ function animateMysteryBoxEvolution(player, boxObj) {
   });
 }
 
+async function animateSurpriseBox(player, boxObj) {
+  boxObj.collected = true;
+  mysteryBoxGroup.remove(boxObj.mesh);
+
+  const pos = player.mesh.position.clone();
+  const effect = boxObj.effect || 'forward';
+  const val = boxObj.value || 2;
+
+  if (effect === 'forward') {
+    sfx.playSpeedRing(2);
+    spawnShockwaveRing(pos, 0x38bdf8, 3.0, 0.55);
+    spawnBurstParticles(pos, 'ladder', 26);
+    showActionBanner(
+      `🎁 KOTAK KEJUTAN! ${player.name} Maju +${val}! 🚀`,
+      `Hoki! Bonus melangkah ${val} kotak ke depan!`,
+      'from-cyan-400 via-sky-500 to-indigo-500'
+    );
+    updateHUD(`🎁 Maju +${val} langkah!`);
+    await sleep(450);
+
+    const prevTile = player.tile;
+    const endTile = Math.min(100, player.tile + val);
+    const fSteps = [];
+    for (let s = player.tile + 1; s <= endTile; s++) fSteps.push(s);
+    for (let i = 0; i < fSteps.length; i++) {
+      player.tile = fSteps[i];
+      await animateHop(player, getPlayerSlotPosition(fSteps[i], currentPlayerIdx), 210, i, fSteps.length);
+    }
+    rearrangeTileOccupants(prevTile);
+    rearrangeTileOccupants(player.tile);
+    isChaseCam = false; targetFov = 45;
+    return { extraTurn: false, gotSkip: false };
+  }
+
+  if (effect === 'reroll') {
+    sfx.playBonusSix();
+    spawnShockwaveRing(pos, 0x22c55e, 3.0, 0.55);
+    spawnBurstParticles(pos, 'ladder', 28);
+    showActionBanner(
+      `🎁 KOTAK KEJUTAN! Kocok Dadu Lagi! 🎲✨`,
+      `${player.name} dapat bonus 1x lempar dadu ekstra!`,
+      'from-emerald-400 via-teal-500 to-cyan-500'
+    );
+    updateHUD('🎁 Bonus kocok dadu lagi!');
+    await sleep(550);
+    return { extraTurn: true, gotSkip: false };
+  }
+
+  if (effect === 'backward') {
+    sfx.playStartled();
+    spawnShockwaveRing(pos, 0xc084fc, 2.8, 0.55);
+    spawnBurstParticles(pos, 'snake', 24);
+    showActionBanner(
+      `🎁 ZONK! ${player.name} Mundur -${val} Langkah! 🌀`,
+      `Aduh! Terpaksa mundur ${val} kotak ke belakang!`,
+      'from-purple-500 via-fuchsia-500 to-rose-500'
+    );
+    updateHUD(`🌀 Mundur ${val} langkah!`);
+    await sleep(450);
+
+    const prevTile = player.tile;
+    const endTile = Math.max(1, player.tile - val);
+    const bSteps = [];
+    for (let s = player.tile - 1; s >= endTile; s--) bSteps.push(s);
+    for (let i = 0; i < bSteps.length; i++) {
+      player.tile = bSteps[i];
+      await animateHop(player, getPlayerSlotPosition(bSteps[i], currentPlayerIdx), 220, i, bSteps.length);
+    }
+    rearrangeTileOccupants(prevTile);
+    rearrangeTileOccupants(player.tile);
+    isChaseCam = false; targetFov = 45;
+    return { extraTurn: false, gotSkip: false };
+  }
+
+  // effect === 'skip' (maksimal 2x putaran)
+  sfx.playGubrak();
+  player.skipTurns = Math.min(2, (player.skipTurns || 0) + val);
+  spawnShockwaveRing(pos, 0xf43f5e, 2.8, 0.55);
+  spawnBurstParticles(pos, 'dust', 22);
+  showActionBanner(
+    `🎁 ZONK! ${player.name} Di-Skip ${val}x Putaran! 💤`,
+    `Istirahat dulu ya, maksimal 2x putaran!`,
+    'from-rose-500 via-red-500 to-purple-600'
+  );
+  updateHUD(`💤 Kena skip ${player.skipTurns}x putaran!`);
+  await sleep(600);
+  return { extraTurn: false, gotSkip: true };
+}
+
 function animateLadderClimb(player, ladder) {
   return new Promise(resolve => {
     sfx.playChargeUp();
@@ -1714,10 +1804,18 @@ async function handleRollDice(forcedRoll = null) {
       isChaseCam = false; targetFov = 45;
     }
 
+    let extraTurnFromBox = false;
+    let gotSkipFromBox = false;
     const mBox = mysteryBoxes.find(b => !b.collected && b.tile === player.tile);
     if (mBox) {
       await sleep(450);
-      await animateMysteryBoxEvolution(player, mBox);
+      if (mBox.kind === 'surprise') {
+        const res = await animateSurpriseBox(player, mBox);
+        extraTurnFromBox = !!res.extraTurn;
+        gotSkipFromBox = !!res.gotSkip;
+      } else {
+        await animateMysteryBoxEvolution(player, mBox);
+      }
       await sleep(550);
     }
 
@@ -1758,19 +1856,41 @@ async function handleRollDice(forcedRoll = null) {
       showToast(`🎯 ${player.name} masuk Zona 91–100! Otomatis pakai 1 Dadu!`);
     }
 
-    const gotBonus = singleDie ? (d1 === 6) : (d1 === d2);
+    const diceBonus = singleDie ? (d1 === 6) : (d1 === d2);
+    const gotBonus = !gotSkipFromBox && (extraTurnFromBox || diceBonus);
     if (gotBonus) {
       sfx.playBonusSix();
       const nowSingle = isSingleDieTurn(player);
-      const bonusTitle = singleDie
-        ? 'ANGKA 6! Bonus Lempar 1 Dadu! 🌟🎲'
-        : (d1 === 6 ? 'DOUBLE SIX (6+6)! Main lagi! 🌟🎲' : `Dadu Kembar (${d1}+${d2})! Main lagi! 🌟🎲`);
+      const bonusTitle = extraTurnFromBox && !diceBonus
+        ? '🎁 BONUS KOTAK KEJUTAN! Kocok Lagi! 🎲✨'
+        : (singleDie
+          ? 'ANGKA 6! Bonus Lempar 1 Dadu! 🌟🎲'
+          : (d1 === 6 ? 'DOUBLE SIX (6+6)! Main lagi! 🌟🎲' : `Dadu Kembar (${d1}+${d2})! Main lagi! 🌟🎲`));
       showActionBanner(bonusTitle, `${player.name} mendapat bonus giliran!`, 'from-emerald-400 to-cyan-500');
       isAnimating = false;
-      updateHUD(nowSingle ? '🎯 Bonus! Lempar 1 Dadu lagi!' : 'Bonus dadu kembar! Lempar lagi!');
+      updateHUD(nowSingle ? '🎯 Bonus! Lempar 1 Dadu lagi!' : 'Bonus giliran! Lempar dadu lagi!');
     } else {
       await sleep(850);
-      currentPlayerIdx = (currentPlayerIdx + 1) % players.length;
+      let safety = 0;
+      do {
+        currentPlayerIdx = (currentPlayerIdx + 1) % players.length;
+        const cand = players[currentPlayerIdx];
+        if (cand.skipTurns > 0) {
+          cand.skipTurns--;
+          sfx.playStartled();
+          showActionBanner(
+            `💤 ${cand.name} DI-SKIP!`,
+            cand.skipTurns > 0 ? `Masih kena skip ${cand.skipTurns}x putaran lagi!` : `Putaran berikutnya sudah bisa main lagi!`,
+            'from-slate-600 via-indigo-600 to-purple-600'
+          );
+          updateHUD(`💤 ${cand.name} di-skip!`);
+          await sleep(1300);
+          safety++;
+        } else {
+          break;
+        }
+      } while (safety < players.length * 3);
+
       const nextP = players[currentPlayerIdx];
       isAnimating = false;
       updateHUD(isSingleDieTurn(nextP) ? '🎯 Zona 91–100: Lempar 1 Dadu!' : 'Tekan Lempar Dadu!');

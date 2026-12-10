@@ -1303,11 +1303,43 @@ function createMysteryBoxTexture() {
   return new THREE.CanvasTexture(c);
 }
 
-function buildMysteryBoxes(presetTiles = null) {
+function createSurpriseBoxTexture() {
+  const c = document.createElement('canvas'); c.width = 256; c.height = 256;
+  const ctx = c.getContext('2d');
+  const grad = ctx.createLinearGradient(0, 0, 256, 256);
+  grad.addColorStop(0, '#06b6d4'); grad.addColorStop(0.5, '#6366f1'); grad.addColorStop(1, '#c026d3');
+  ctx.fillStyle = grad; ctx.fillRect(0, 0, 256, 256);
+  ctx.strokeStyle = '#fef08a'; ctx.lineWidth = 18; ctx.strokeRect(10, 10, 236, 236);
+  ctx.font = 'bold 138px Fredoka, Nunito, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.fillStyle = 'rgba(15,23,42,0.4)'; ctx.fillText('?!', 134, 140);
+  ctx.fillStyle = '#ffffff'; ctx.fillText('?!', 128, 134);
+  return new THREE.CanvasTexture(c);
+}
+
+function rollRandomSurpriseEffect() {
+  const isGood = Math.random() < 0.5;
+  if (isGood) {
+    // Kategori 1 (Untung): Maju 2-5 langkah ATAU Kocok Dadu Lagi
+    if (Math.random() < 0.55) {
+      return { effect: 'forward', value: 2 + Math.floor(Math.random() * 4) };
+    }
+    return { effect: 'reroll', value: 1 };
+  }
+  // Kategori 2 (Zonk): Mundur 2-5 langkah ATAU Skip 1-2x putaran
+  if (Math.random() < 0.55) {
+    return { effect: 'backward', value: 2 + Math.floor(Math.random() * 4) };
+  }
+  return { effect: 'skip', value: Math.random() < 0.5 ? 1 : 2 };
+}
+
+function buildMysteryBoxes(presetItems = null) {
   clearGroup(mysteryBoxGroup); mysteryBoxes = [];
-  let chosen;
-  if (Array.isArray(presetTiles) && presetTiles.length > 0) {
-    chosen = presetTiles;
+  let chosenItems = [];
+
+  if (Array.isArray(presetItems) && presetItems.length > 0) {
+    chosenItems = presetItems.map(it =>
+      typeof it === 'number' ? { tile: it, kind: 'evo' } : it
+    );
   } else {
     const blocked = new Set([1, 100]);
     LADDERS.forEach(l => { blocked.add(l.start); blocked.add(l.end); });
@@ -1321,22 +1353,44 @@ function buildMysteryBoxes(presetTiles = null) {
       [candidates[i], candidates[j]] = [candidates[j], candidates[i]];
     }
 
-    const count = (LEVELS[currentLevelId] && LEVELS[currentLevelId].mysteryCount) || 7;
-    chosen = candidates.slice(0, count);
+    const evoCount = (LEVELS[currentLevelId] && LEVELS[currentLevelId].mysteryCount) || 7;
+    const surpriseCount = 6; // 6 Kotak Kejutan Ungu-Biru Neon acak
+
+    candidates.slice(0, evoCount).forEach(tile => {
+      chosenItems.push({ tile, kind: 'evo' });
+    });
+    candidates.slice(evoCount, evoCount + surpriseCount).forEach(tile => {
+      const fx = rollRandomSurpriseEffect();
+      chosenItems.push({ tile, kind: 'surprise', effect: fx.effect, value: fx.value });
+    });
   }
-  const boxTex = createMysteryBoxTexture();
-  const boxMat = new THREE.MeshStandardMaterial({ map: boxTex, roughness: 0.22, metalness: 0.2 });
-  const haloMat = new THREE.MeshBasicMaterial({ color: 0xfef08a, transparent: true, opacity: 0.85 });
+
+  const evoMat = new THREE.MeshStandardMaterial({ map: createMysteryBoxTexture(), roughness: 0.22, metalness: 0.2 });
+  const surpriseMat = new THREE.MeshStandardMaterial({ map: createSurpriseBoxTexture(), roughness: 0.2, metalness: 0.28 });
+  const evoHaloMat = new THREE.MeshBasicMaterial({ color: 0xfef08a, transparent: true, opacity: 0.85 });
+  const surpriseHaloMat = new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.9 });
   const boxGeo = createRoundedCubeGeometry(0.64, 0.10, 4);
 
-  chosen.forEach((tileNum, idx) => {
-    const pos = getTilePosition(tileNum);
+  chosenItems.forEach((item, idx) => {
+    const isSurprise = item.kind === 'surprise';
+    const pos = getTilePosition(item.tile);
     const grp = new THREE.Group();
-    const cube = new THREE.Mesh(boxGeo, boxMat); cube.position.y = 0.68; cube.castShadow = true;
-    const halo = new THREE.Mesh(new THREE.TorusGeometry(0.44, 0.04, 10, 24), haloMat); halo.rotation.x = Math.PI / 2; halo.position.y = 0.10;
+    const cube = new THREE.Mesh(boxGeo, isSurprise ? surpriseMat : evoMat);
+    cube.position.y = 0.68; cube.castShadow = true;
+    const halo = new THREE.Mesh(new THREE.TorusGeometry(0.44, 0.04, 10, 24), isSurprise ? surpriseHaloMat : evoHaloMat);
+    halo.rotation.x = Math.PI / 2; halo.position.y = 0.10;
     grp.add(cube, halo); grp.position.set(pos.x, pos.y, pos.z);
     grp.userData = { cube, halo, offset: idx * 0.9 };
-    mysteryBoxGroup.add(grp); mysteryBoxes.push({ tile: tileNum, mesh: grp, collected: false });
+    mysteryBoxGroup.add(grp);
+    mysteryBoxes.push({
+      tile: item.tile,
+      kind: item.kind || 'evo',
+      effect: item.effect || null,
+      value: item.value || 0,
+      mesh: grp,
+      collected: false
+    });
   });
-return chosen;
+
+  return chosenItems;
 }
