@@ -651,6 +651,14 @@
     }
   }
 
+  function playAgain() {
+    if (state.mode === 'host') {
+      startMabarMatch();
+    } else {
+      showToast('⏳ Menunggu Host menekan Main Lagi...');
+    }
+  }
+
   function backToLobby() {
     if (state.mode === 'host') {
       // Kosongkan slot pemain yang terputus supaya pemain baru bisa masuk
@@ -691,6 +699,8 @@
     state.connections = [];
     if (state.hostConn) { try { state.hostConn.close(); } catch (e) {} state.hostConn = null; }
     if (state.peer) { try { state.peer.destroy(); } catch (e) {} state.peer = null; }
+    state.pendingRollSlot = null;
+    clearTimeout(state.rollRetryTimer);
     state.mode = 'offline';
     state.roomCode = '';
     state.roomPlayers = [];
