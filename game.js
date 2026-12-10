@@ -379,6 +379,7 @@ function openCharPicker(playerIdx) {
 
 function closeCharPicker() {
   isCharPickerOpen = false;
+  window.isPickingMabarChar = false;
   document.getElementById('char-picker-modal').classList.add('hidden');
 }
 
@@ -420,7 +421,10 @@ function cyclePeekArena(dir) {
 }
 
 function switchSetupTab(tabName) {
-  ['arena', 'pemain', 'hadiah'].forEach(t => document.getElementById(`tab-${t}`).classList.toggle('hidden', t !== tabName));
+  ['arena', 'pemain', 'hadiah', 'mabar'].forEach(t => {
+    const el = document.getElementById(`tab-${t}`);
+    if (el) el.classList.toggle('hidden', t !== tabName);
+  });
   document.querySelectorAll('.setup-tab-btn').forEach(btn => btn.classList.toggle('tab-active', btn.dataset.tab === tabName));
   if (tabName === 'hadiah') updateSetupSummary();
 }
@@ -612,6 +616,7 @@ function renderSetupUI() {
     inputsBox.appendChild(row);
   }
   updateSetupSummary();
+  if (window.Mabar && window.Mabar.mode === 'host') window.Mabar.broadcastLobby();
 }
 
 // =========================================================================
@@ -644,21 +649,30 @@ function syncDiceModeUI(singleDie) {
   const rollBtn = document.getElementById('btn-roll');
   const rollText = document.getElementById('btn-roll-text');
   const rollIcon = document.getElementById('btn-roll-icon');
-  if (rollText) rollText.textContent = singleDie ? 'LEMPAR 1 DADU!' : 'LEMPAR 2 DADU!';
-  if (rollIcon) rollIcon.textContent = singleDie ? '🎯' : '🎲';
+  const isMabarWait = !!(window.Mabar && window.Mabar.isActive() && currentPlayerIdx !== window.Mabar.mySlot);
+  const activeName = (players[currentPlayerIdx]?.name || 'Lawan').toUpperCase();
+
+  if (rollText) {
+    rollText.textContent = isMabarWait
+      ? `GILIRAN ${activeName}...`
+      : (singleDie ? 'LEMPAR 1 DADU!' : 'LEMPAR 2 DADU!');
+  }
+  if (rollIcon) rollIcon.textContent = isMabarWait ? '⏳' : (singleDie ? '🎯' : '🎲');
   if (rollBtn) {
     rollBtn.className = `btn-juicy ${
-      singleDie
-        ? 'bg-gradient-to-b from-rose-500 via-orange-500 to-red-600'
-        : 'bg-gradient-to-b from-yellow-400 via-amber-400 to-orange-500'
+      isMabarWait
+        ? 'bg-gradient-to-b from-slate-400 to-slate-500'
+        : (singleDie
+          ? 'bg-gradient-to-b from-rose-500 via-orange-500 to-red-600'
+          : 'bg-gradient-to-b from-yellow-400 via-amber-400 to-orange-500')
     } text-white font-display font-bold text-lg sm:text-2xl px-7 sm:px-10 py-3.5 sm:py-4 rounded-full border-4 border-white flex items-center gap-2.5 tracking-wide drop-shadow`;
-    rollBtn.disabled = isAnimating || isGameOver;
+    rollBtn.disabled = isAnimating || isGameOver || isMabarWait;
   }
 
   if (!isShakingDice) resetDiceToCup(singleDie);
 }
 
-function startGame() {
+function startGame(mabarData = null) {
   sfx.playClick();
   isPeekingArena = false;
   document.getElementById('peek-arena-bar').classList.add('hidden');
@@ -673,8 +687,19 @@ function startGame() {
   players.forEach(p => { if (p.mesh) scene.remove(p.mesh); });
   players = [];
 
-  applyLevel(currentLevelId);
-  buildMysteryBoxes();
+  if (mabarData && mabarData.playersConfig) {
+    currentBoardMode = mabarData.boardMode || 'petualangan';
+    setActiveLevel(mabarData.levelId || 'mudah');
+    applyTheme(mabarData.themeId || 'kota');
+    const prizeInp = document.getElementById('input-prize');
+    if (prizeInp) prizeInp.value = mabarData.prize || '';
+    setupPlayerCount = mabarData.playersConfig.length;
+    setupPlayersConfig = mabarData.playersConfig.map(p => ({ name: p.name, charIndex: p.charIndex }));
+    buildMysteryBoxes(mabarData.mysteryTiles);
+  } else {
+    applyLevel(currentLevelId);
+    buildMysteryBoxes();
+  }
 
   const curLv = LEVELS[currentLevelId] || LEVELS.mudah;
   const lvPill = document.getElementById('hud-level-pill');
@@ -1548,8 +1573,13 @@ function rearrangeTileOccupants(tileNum) {
 // =========================================================================
 // ALUR GILIRAN LENGKAP (+ KOTAK TURBO +4 / PUSARAN -3 + DUEL + 1 DADU 91-100)
 // =========================================================================
-async function handleRollDice() {
+async function handleRollDice(forcedRoll = null) {
+  const validForced = forcedRoll && typeof forcedRoll.d1 === 'number' ? forcedRoll : null;
   if (isAnimating || isGameOver) return;
+  if (window.Mabar && window.Mabar.isActive() && !validForced) {
+    window.Mabar.requestRoll();
+    return;
+  }
   isAnimating = true;
 
   try {
@@ -1559,7 +1589,12 @@ async function handleRollDice() {
     updateHUD(singleDie ? '🎯 Mengocok 1 Dadu (Zona 91–100)...' : 'Mengocok 2 dadu...');
 
     let d1, d2 = 0, roll, results;
-    if (singleDie) {
+    if (validForced) {
+      d1 = validForced.d1;
+      d2 = singleDie ? 0 : validForced.d2;
+      roll = singleDie ? d1 : (d1 + d2);
+      results = singleDie ? [d1] : [d1, d2];
+    } else if (singleDie) {
       d1 = Math.floor(Math.random() * 6) + 1;
       roll = d1; results = [d1];
     } else {
@@ -1713,8 +1748,8 @@ async function handleRollDice() {
     updateHUD('Tekan Lempar Dadu!');
   } finally {
     isAnimating = false;
-    const rb = document.getElementById('btn-roll');
-    if (rb) rb.disabled = isGameOver;
+    syncDiceModeUI(isSingleDieTurn(players[currentPlayerIdx]));
+    if (window.Mabar && window.Mabar.isActive()) window.Mabar.checkDisconnectedTurn();
   }
 }
 
@@ -1946,6 +1981,7 @@ async function toggleLandscapeMode(forceEnter = false) {
 
 function returnToHome() {
   sfx.playClick();
+  if (window.Mabar && window.Mabar.isActive()) window.Mabar.leaveRoom(true);
   isPeekingArena = false;
   document.getElementById('peek-arena-bar').classList.add('hidden');
   document.body.classList.add('in-setup');
@@ -1980,11 +2016,15 @@ function bindUIEvents() {
   document.getElementById('btn-peek-next').onclick = () => cyclePeekArena(1);
 
   document.getElementById('btn-setup-rotate').onclick = () => { sfx.playClick(); toggleLandscapeMode(false); };
-  document.getElementById('btn-start-game').onclick = startGame;
-  document.getElementById('btn-roll').onclick = handleRollDice;
+  document.getElementById('btn-start-game').onclick = () => startGame();
+  document.getElementById('btn-roll').onclick = () => handleRollDice();
   document.getElementById('btn-open-setup').onclick = returnToHome;
   document.getElementById('btn-restart').onclick = returnToHome;
-  document.getElementById('btn-play-again').onclick = () => { sfx.playClick(); startGame(); };
+  document.getElementById('btn-play-again').onclick = () => {
+    sfx.playClick();
+    if (window.Mabar && window.Mabar.isActive()) window.Mabar.playAgain();
+    else startGame();
+  };
 
   document.getElementById('btn-close-picker').onclick = () => { sfx.playClick(); closeCharPicker(); };
   document.getElementById('btn-preview-prev').onclick = () => {
@@ -2002,6 +2042,13 @@ function bindUIEvents() {
   };
   document.getElementById('btn-confirm-char').onclick = () => {
     sfx.playClick();
+    if (window.isPickingMabarChar && window.Mabar) {
+      window.isPickingMabarChar = false;
+      window.Mabar.updateMyProfile(null, pickerCharIdx);
+      closeCharPicker();
+      showToast(`Karakter Mabar: ${CHARACTERS[pickerCharIdx].emoji} ${CHARACTERS[pickerCharIdx].label}!`);
+      return;
+    }
     const cfg = setupPlayersConfig[pickerPlayerIdx];
     const oldDef = CHARACTERS[cfg.charIndex].defaultName;
     cfg.charIndex = pickerCharIdx;
@@ -2033,6 +2080,10 @@ function bindUIEvents() {
 
   document.getElementById('btn-theme-quick').onclick = () => {
     sfx.playClick();
+    if (window.Mabar && window.Mabar.isActive()) {
+      showToast('Ganti arena hanya bisa di Lobby sebelum mulai mabar! 🌍');
+      return;
+    }
     const nextId = THEME_ORDER[(THEME_ORDER.indexOf(currentThemeId) + 1) % THEME_ORDER.length];
     applyTheme(nextId); renderSetupUI();
     showToast(`Arena diganti: ${THEMES[nextId].icon} ${THEMES[nextId].name}`);

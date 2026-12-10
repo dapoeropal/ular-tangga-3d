@@ -18,8 +18,9 @@
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+  <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
 
-  <link rel="stylesheet" href="./style.css?v=18" />
+  <link rel="stylesheet" href="./style.css?v=19" />
 </head>
 <body class="in-setup">
   <div id="canvas-container"></div>
@@ -141,15 +142,18 @@
 
       <!-- Segmented Tab Bar Modern -->
       <div class="px-3.5 pt-3 pb-2 bg-slate-50/90 border-b border-slate-200/80 shrink-0">
-        <div class="grid grid-cols-3 gap-1.5 p-1 bg-slate-200/75 rounded-2xl">
-          <button type="button" data-tab="arena" class="setup-tab-btn tab-active py-2 rounded-xl font-display font-bold text-xs sm:text-sm border transition">
-            🌍 1. Arena
+        <div class="grid grid-cols-4 gap-1.5 p-1 bg-slate-200/75 rounded-2xl">
+          <button type="button" data-tab="arena" class="setup-tab-btn tab-active py-2 rounded-xl font-display font-bold text-[11px] sm:text-sm border transition">
+            🌍 Arena
           </button>
-          <button type="button" data-tab="pemain" class="setup-tab-btn py-2 rounded-xl font-display font-bold text-xs sm:text-sm border transition">
-            👥 2. Pemain
+          <button type="button" data-tab="pemain" class="setup-tab-btn py-2 rounded-xl font-display font-bold text-[11px] sm:text-sm border transition">
+            👥 Pemain
           </button>
-          <button type="button" data-tab="hadiah" class="setup-tab-btn py-2 rounded-xl font-display font-bold text-xs sm:text-sm border transition">
-            🎁 3. Hadiah
+          <button type="button" data-tab="hadiah" class="setup-tab-btn py-2 rounded-xl font-display font-bold text-[11px] sm:text-sm border transition">
+            🎁 Hadiah
+          </button>
+          <button type="button" data-tab="mabar" class="setup-tab-btn py-2 rounded-xl font-display font-bold text-[11px] sm:text-sm border transition">
+            🌐 Mabar
           </button>
         </div>
       </div>
@@ -251,6 +255,75 @@
           </div>
           <div id="setup-summary-box" class="bg-sky-50 border-2 border-sky-200 rounded-2xl p-3.5 space-y-1.5 text-xs font-extrabold text-indigo-900"></div>
         </div>
+
+        <!-- TAB 4: MABAR ONLINE ANTAR-HP (PEERJS) -->
+        <div id="tab-mabar" class="hidden space-y-3">
+          <!-- Profil Pemain di HP Ini -->
+          <div class="bg-white border-2 border-sky-200 rounded-2xl p-3 space-y-2 shadow-sm">
+            <div class="text-xs font-black text-indigo-900">👤 Profil & Karakter Kamu:</div>
+            <div class="flex items-center gap-2.5">
+              <button id="mabar-my-avatar" type="button" class="btn-juicy bg-orange-200 w-12 h-12 rounded-2xl flex items-center justify-center text-3xl border-2 border-white shrink-0">🍥</button>
+              <div class="flex-1 min-w-0">
+                <input id="mabar-my-name" type="text" maxlength="16" placeholder="Tulis namamu..." class="w-full font-extrabold text-indigo-950 bg-sky-50 focus:bg-white border-2 border-sky-200 focus:border-sky-400 px-2.5 py-1.5 rounded-xl outline-none text-sm" />
+                <div id="mabar-my-char-label" class="text-[11px] font-extrabold text-slate-500 mt-0.5 truncate">✨ Naruto Uzumaki</div>
+              </div>
+              <button id="btn-mabar-pick-char" type="button" class="btn-juicy bg-white text-indigo-900 border-2 border-sky-300 px-2.5 py-1.5 rounded-xl font-black text-[11px] shrink-0">Ganti 3D</button>
+            </div>
+          </div>
+
+          <!-- Pilihan Buat Room / Gabung Room -->
+          <div id="mabar-menu-box" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            <div class="bg-gradient-to-br from-amber-50 to-orange-50 border-2 border-amber-300 rounded-2xl p-3.5 space-y-2">
+              <div class="font-display font-bold text-sm text-amber-950">👑 Buat Room (Host)</div>
+              <p class="text-[11px] font-bold text-amber-900/80 leading-snug">Pilih Arena & Level di Tab 1, lalu buat room dan bagikan kodenya ke HP teman.</p>
+              <button id="btn-mabar-host" type="button" class="btn-juicy w-full bg-gradient-to-r from-amber-400 to-orange-500 text-white font-display font-bold text-sm py-2.5 rounded-xl border-2 border-white">
+                ➕ Buat Room Baru
+              </button>
+            </div>
+
+            <div class="bg-gradient-to-br from-sky-50 to-indigo-50 border-2 border-sky-300 rounded-2xl p-3.5 space-y-2">
+              <div class="font-display font-bold text-sm text-indigo-950">🎮 Gabung Room (Tamu)</div>
+              <input id="mabar-join-code" type="text" maxlength="5" placeholder="KODE 5 HURUF" class="w-full text-center tracking-widest uppercase font-display font-black text-lg text-indigo-950 bg-white border-2 border-sky-300 focus:border-indigo-500 px-3 py-1.5 rounded-xl outline-none" />
+              <button id="btn-mabar-join" type="button" class="btn-juicy w-full bg-gradient-to-r from-sky-500 to-indigo-600 text-white font-display font-bold text-sm py-2.5 rounded-xl border-2 border-white">
+                🔗 Masuk Room
+              </button>
+            </div>
+          </div>
+
+          <!-- Ruang Tunggu Lobby Aktif -->
+          <div id="mabar-lobby-box" class="hidden bg-sky-50 border-2 border-sky-300 rounded-2xl p-3.5 space-y-3">
+            <div class="flex items-center justify-between gap-2">
+              <span id="mabar-role-badge" class="text-[11px] font-black bg-amber-200 text-amber-950 px-2.5 py-0.5 rounded-full">👑 HOST ROOM</span>
+              <button id="btn-mabar-leave" type="button" class="text-xs font-black text-rose-600 hover:underline">✕ Keluar Room</button>
+            </div>
+
+            <div class="bg-white border-2 border-dashed border-sky-400 rounded-2xl p-3 flex items-center justify-between gap-2">
+              <div class="min-w-0">
+                <div class="text-[10px] font-black uppercase text-slate-400">Kode Room Mabar</div>
+                <div id="mabar-room-code-display" class="font-display text-2xl sm:text-3xl font-black tracking-widest text-indigo-950">-----</div>
+              </div>
+              <div class="flex items-center gap-1.5 shrink-0">
+                <button id="btn-mabar-copy" type="button" class="btn-juicy bg-sky-100 hover:bg-sky-200 text-sky-900 font-black text-xs px-2.5 py-2 rounded-xl border border-sky-300">
+                  📋 Salin
+                </button>
+                <button id="btn-mabar-wa" type="button" class="btn-juicy bg-gradient-to-r from-emerald-500 to-green-500 text-white font-black text-xs px-2.5 py-2 rounded-xl border border-emerald-400">
+                  💬 Kirim WA
+                </button>
+              </div>
+            </div>
+
+            <div id="mabar-lobby-info" class="text-[11px] font-extrabold text-indigo-900 bg-white/80 px-3 py-1.5 rounded-xl border border-sky-200"></div>
+            <div id="mabar-players-list" class="space-y-1.5"></div>
+
+            <button id="btn-mabar-start" type="button" class="btn-juicy w-full bg-gradient-to-r from-emerald-500 to-teal-500 text-white font-display font-bold text-base py-3 rounded-2xl border-2 border-white">
+              🚀 MULAI MABAR!
+            </button>
+            <div id="mabar-wait-text" class="hidden text-center text-xs font-extrabold text-indigo-700 animate-pulse py-1">
+              ⏳ Menunggu Host memulai permainan...
+            </div>
+            <p class="text-[10px] font-bold text-slate-500 text-center">💡 HP Host harus tetap membuka tab game selama sesi mabar berlangsung.</p>
+          </div>
+        </div>
       </div>
 
       <div class="px-4 py-3 bg-white border-t border-slate-200/80 shrink-0">
@@ -324,9 +397,10 @@
     </div>
   </div>
 
-  <script src="./data.js?v=18"></script>
-  <script src="./world.js?v=18"></script>
-  <script src="./characters.js?v=18"></script>
-  <script src="./game.js?v=18"></script>
+  <script src="./data.js?v=19"></script>
+  <script src="./world.js?v=19"></script>
+  <script src="./characters.js?v=19"></script>
+  <script src="./game.js?v=19"></script>
+  <script src="./mabar.js?v=19"></script>
 </body>
 </html>

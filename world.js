@@ -1303,22 +1303,27 @@ function createMysteryBoxTexture() {
   return new THREE.CanvasTexture(c);
 }
 
-function buildMysteryBoxes() {
+function buildMysteryBoxes(presetTiles = null) {
   clearGroup(mysteryBoxGroup); mysteryBoxes = [];
-  const blocked = new Set([1, 100]);
-  LADDERS.forEach(l => { blocked.add(l.start); blocked.add(l.end); });
-  SNAKES.forEach(s => { blocked.add(s.start); blocked.add(s.end); });
-  Object.keys(actionTiles).forEach(k => blocked.add(Number(k)));
+  let chosen;
+  if (Array.isArray(presetTiles) && presetTiles.length > 0) {
+    chosen = presetTiles;
+  } else {
+    const blocked = new Set([1, 100]);
+    LADDERS.forEach(l => { blocked.add(l.start); blocked.add(l.end); });
+    SNAKES.forEach(s => { blocked.add(s.start); blocked.add(s.end); });
+    Object.keys(actionTiles).forEach(k => blocked.add(Number(k)));
 
-  const candidates = [];
-  for (let t = 5; t <= 90; t++) if (!blocked.has(t)) candidates.push(t);
-  for (let i = candidates.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
-    [candidates[i], candidates[j]] = [candidates[j], candidates[i]];
+    const candidates = [];
+    for (let t = 5; t <= 90; t++) if (!blocked.has(t)) candidates.push(t);
+    for (let i = candidates.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [candidates[i], candidates[j]] = [candidates[j], candidates[i]];
+    }
+
+    const count = (LEVELS[currentLevelId] && LEVELS[currentLevelId].mysteryCount) || 7;
+    chosen = candidates.slice(0, count);
   }
-
-  const count = (LEVELS[currentLevelId] && LEVELS[currentLevelId].mysteryCount) || 7;
-  const chosen = candidates.slice(0, count);
   const boxTex = createMysteryBoxTexture();
   const boxMat = new THREE.MeshStandardMaterial({ map: boxTex, roughness: 0.22, metalness: 0.2 });
   const haloMat = new THREE.MeshBasicMaterial({ color: 0xfef08a, transparent: true, opacity: 0.85 });
@@ -1333,4 +1338,5 @@ function buildMysteryBoxes() {
     grp.userData = { cube, halo, offset: idx * 0.9 };
     mysteryBoxGroup.add(grp); mysteryBoxes.push({ tile: tileNum, mesh: grp, collected: false });
   });
+return chosen;
 }

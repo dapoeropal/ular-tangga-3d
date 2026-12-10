@@ -1,0 +1,482 @@
+// =========================================================================
+// MABAR ONLINE ANTAR-HP TANPA SERVER (PEERJS P2P)
+// =========================================================================
+(function () {
+  const PEER_PREFIX = 'ut3d-mabar-';
+  const state = {
+    mode: 'offline', // 'offline' | 'host' | 'guest'
+    peer: null,
+    roomCode: '',
+    mySlot: 0,
+    myName: 'Pemain',
+    myCharIndex: 30, // Default Naruto
+    connections: [], // Khusus Host
+    hostConn: null,  // Khusus Tamu
+    roomPlayers: []  // [{ peerId, name, charIndex, connected }]
+  };
+
+  window.isPickingMabarChar = false;
+
+  function genRoomCode() {
+    const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+    let out = '';
+    for (let i = 0; i < 5; i++) out += chars[Math.floor(Math.random() * chars.length)];
+    return out;
+  }
+
+  function isActive() {
+    return state.mode === 'host' || state.mode === 'guest';
+  }
+
+  function broadcast(payload) {
+    state.connections.forEach(c => {
+      if (c && c.open) {
+        try { c.send(payload); } catch (e) {}
+      }
+    });
+  }
+
+  function broadcastLobby() {
+    if (state.mode !== 'host') return;
+    const th = THEMES[currentThemeId] || THEMES.balap;
+    const lv = LEVELS[currentLevelId] || LEVELS.mudah;
+    broadcast({
+      type: 'lobby_state',
+      roomCode: state.roomCode,
+      players: state.roomPlayers.map(p => ({ name: p.name, charIndex: p.charIndex, connected: p.connected })),
+      info: `${currentBoardMode === 'klasik' ? '🟩 Klasik' : '🎢 Petualangan'} • ${th.icon} ${th.name} • ${lv.icon} Lv.${lv.num}`
+    });
+    renderMabarUI();
+  }
+
+  function renderMabarUI() {
+    const myChar = CHARACTERS[state.myCharIndex] || CHARACTERS[0];
+    const av = document.getElementById('mabar-my-avatar');
+    const lbl = document.getElementById('mabar-my-char-label');
+    const inp = document.getElementById('mabar-my-name');
+    if (av) {
+      av.textContent = myChar.emoji;
+      av.className = `btn-juicy ${myChar.bg} w-12 h-12 rounded-2xl flex items-center justify-center text-3xl border-2 border-white shrink-0`;
+    }
+    if (lbl) lbl.textContent = `✨ ${myChar.label}`;
+    if (inp && document.activeElement !== inp) inp.value = state.myName;
+
+    const menuBox = document.getElementById('mabar-menu-box');
+    const lobbyBox = document.getElementById('mabar-lobby-box');
+    const codeDisplay = document.getElementById('mabar-room-code-display');
+    const roleBadge = document.getElementById('mabar-role-badge');
+    const infoEl = document.getElementById('mabar-lobby-info');
+    const listEl = document.getElementById('mabar-players-list');
+    const btnStartMabar = document.getElementById('btn-mabar-start');
+    const waitText = document.getElementById('mabar-wait-text');
+    const mainStartBtn = document.getElementById('btn-start-game');
+
+    const active = isActive();
+    if (menuBox) menuBox.classList.toggle('hidden', active);
+    if (lobbyBox) lobbyBox.classList.toggle('hidden', !active);
+    if (mainStartBtn) mainStartBtn.classList.toggle('hidden', active);
+
+    if (!active) return;
+
+    if (codeDisplay) codeDisplay.textContent = state.roomCode || '-----';
+    if (roleBadge) {
+      roleBadge.textContent = state.mode === 'host' ? '👑 HOST ROOM' : '🎮 TAMU';
+      roleBadge.className = `text-[11px] font-black px-2.5 py-0.5 rounded-full ${
+        state.mode === 'host' ? 'bg-amber-200 text-amber-950' : 'bg-sky-200 text-sky-950'
+      }`;
+    }
+
+    if (state.mode === 'host' && infoEl) {
+      const th = THEMES[currentThemeId] || THEMES.balap;
+      const lv = LEVELS[currentLevelId] || LEVELS.mudah;
+      infoEl.textContent = `${currentBoardMode === 'klasik' ? '🟩 Klasik' : '🎢 Petualangan'} • ${th.icon} ${th.name} • ${lv.icon} Lv.${lv.num}`;
+    }
+
+    if (listEl) {
+      listEl.innerHTML = '';
+      state.roomPlayers.forEach((p, idx) => {
+        const c = CHARACTERS[p.charIndex] || CHARACTERS[0];
+        const isMe = idx === state.mySlot;
+        const row = document.createElement('div');
+        row.className = `flex items-center justify-between gap-2 px-3 py-2 rounded-xl border-2 text-xs font-extrabold ${
+          isMe ? 'bg-sky-100 border-sky-400 text-indigo-950' : 'bg-white border-slate-200 text-slate-800'
+        }`;
+        row.innerHTML = `
+          <div class="flex items-center gap-2 min-w-0">
+            <span class="text-xl">${c.emoji}</span>
+            <span class="truncate">${p.name} ${idx === 0 ? '👑' : ''} ${isMe ? '(Kamu)' : ''}</span>
+          </div>
+          <span class="text-[10px] font-black px-2 py-0.5 rounded-full ${p.connected !== false ? 'bg-emerald-100 text-emerald-800' : 'bg-rose-100 text-rose-700'}">
+            ${p.connected !== false ? 'Siap' : 'Terputus'}
+          </span>
+        `;
+        listEl.appendChild(row);
+      });
+    }
+
+    if (btnStartMabar && waitText) {
+      if (state.mode === 'host') {
+        btnStartMabar.classList.remove('hidden');
+        btnStartMabar.disabled = state.roomPlayers.length < 2;
+        btnStartMabar.textContent = state.roomPlayers.length < 2
+          ? '⏳ Menunggu Minimal 2 Pemain...'
+          : `🚀 MULAI MABAR (${state.roomPlayers.length} Orang)!`;
+        waitText.classList.add('hidden');
+      } else {
+        btnStartMabar.classList.add('hidden');
+        waitText.classList.remove('hidden');
+      }
+    }
+  }
+
+  function createRoom() {
+    if (typeof Peer === 'undefined') {
+      showToast('Library PeerJS belum termuat, cek koneksi internet! 🌐');
+      return;
+    }
+    leaveRoom(true);
+    const code = genRoomCode();
+    state.roomCode = code;
+    state.mode = 'host';
+    state.mySlot = 0;
+    state.roomPlayers = [{
+      peerId: 'HOST',
+      name: (state.myName || '').trim() || 'Host',
+      charIndex: state.myCharIndex,
+      connected: true
+    }];
+
+    showToast('Membuat room mabar... ⏳');
+    state.peer = new Peer(PEER_PREFIX + code);
+
+    state.peer.on('open', () => {
+      showToast(`Room ${code} siap! Bagikan kodenya ke teman! 🎉`);
+      renderMabarUI();
+    });
+
+    state.peer.on('connection', (conn) => {
+      if (state.roomPlayers.length >= 5) {
+        conn.on('open', () => {
+          conn.send({ type: 'room_full' });
+          setTimeout(() => conn.close(), 300);
+        });
+        return;
+      }
+
+      conn.on('data', (msg) => handleHostData(conn, msg));
+      conn.on('close', () => {
+        state.connections = state.connections.filter(c => c !== conn);
+        const idx = state.roomPlayers.findIndex(p => p.peerId === conn.peer);
+        if (idx > 0) {
+          const leftName = state.roomPlayers[idx].name;
+          if (!document.getElementById('game-hud').classList.contains('hidden')) {
+            state.roomPlayers[idx].connected = false;
+            showToast(`⚠️ ${leftName} keluar dari room (diambil alih Bot)`);
+            checkDisconnectedTurn();
+          } else {
+            state.roomPlayers.splice(idx, 1);
+            showToast(`${leftName} keluar dari lobby.`);
+            broadcastLobby();
+          }
+        }
+      });
+    });
+
+    state.peer.on('error', (err) => {
+      console.error('PeerJS Host error:', err);
+      showToast('Gagal membuat room, coba lagi ya! ⚠️');
+      leaveRoom(true);
+    });
+  }
+
+  function handleHostData(conn, msg) {
+    if (!msg || !msg.type) return;
+
+    if (msg.type === 'join_req') {
+      if (!state.connections.includes(conn)) state.connections.push(conn);
+      const slot = state.roomPlayers.length;
+      state.roomPlayers.push({
+        peerId: conn.peer,
+        name: (msg.name || '').trim() || `Pemain ${slot + 1}`,
+        charIndex: Number.isInteger(msg.charIndex) ? msg.charIndex : (slot % CHARACTERS.length),
+        connected: true
+      });
+      conn.send({ type: 'join_ok', slot });
+      showToast(`🎉 ${state.roomPlayers[slot].name} bergabung ke room!`);
+      sfx.playClick();
+      broadcastLobby();
+    } else if (msg.type === 'update_profile') {
+      const p = state.roomPlayers.find(pl => pl.peerId === conn.peer);
+      if (p) {
+        p.name = (msg.name || '').trim() || p.name;
+        if (Number.isInteger(msg.charIndex)) p.charIndex = msg.charIndex;
+        broadcastLobby();
+      }
+    } else if (msg.type === 'roll_req') {
+      if (isAnimating || isGameOver) return;
+      if (msg.slot !== currentPlayerIdx) return;
+      executeHostRoll();
+    }
+  }
+
+  function joinRoom(rawCode) {
+    if (typeof Peer === 'undefined') {
+      showToast('Library PeerJS belum termuat, cek koneksi internet! 🌐');
+      return;
+    }
+    const code = (rawCode || '').trim().toUpperCase();
+    if (code.length < 4) {
+      showToast('Masukkan 5 huruf kode room dulu ya! 🔑');
+      return;
+    }
+
+    leaveRoom(true);
+    state.roomCode = code;
+    state.mode = 'guest';
+    showToast(`Menyambung ke room ${code}... ⏳`);
+
+    state.peer = new Peer();
+    state.peer.on('open', () => {
+      const conn = state.peer.connect(PEER_PREFIX + code, { reliable: true });
+      state.hostConn = conn;
+
+      conn.on('open', () => {
+        conn.send({
+          type: 'join_req',
+          name: (state.myName || '').trim() || 'Tamu',
+          charIndex: state.myCharIndex
+        });
+      });
+
+      conn.on('data', (msg) => handleGuestData(msg));
+
+      conn.on('close', () => {
+        if (state.mode === 'guest') {
+          showToast('🔌 Koneksi ke Host terputus / Room ditutup!');
+          leaveRoom(true);
+          if (!document.getElementById('game-hud').classList.contains('hidden')) {
+            returnToHome();
+          }
+        }
+      });
+
+      conn.on('error', () => {
+        showToast('Gagal terhubung ke room. Cek lagi kode room-nya! ❌');
+        leaveRoom(true);
+      });
+    });
+
+    state.peer.on('error', () => {
+      showToast('Room tidak ditemukan atau Host sudah tutup! ❌');
+      leaveRoom(true);
+    });
+  }
+
+  function handleGuestData(msg) {
+    if (!msg || !msg.type) return;
+
+    if (msg.type === 'room_full') {
+      showToast('Room sudah penuh (maksimal 5 pemain)! 😅');
+      leaveRoom(true);
+    } else if (msg.type === 'join_ok') {
+      state.mySlot = msg.slot;
+      showToast(`✅ Berhasil masuk Room ${state.roomCode}!`);
+      sfx.playClick();
+      renderMabarUI();
+    } else if (msg.type === 'lobby_state') {
+      state.roomPlayers = msg.players || [];
+      const infoEl = document.getElementById('mabar-lobby-info');
+      if (infoEl && msg.info) infoEl.textContent = msg.info;
+      renderMabarUI();
+    } else if (msg.type === 'start_game') {
+      startGame(msg);
+    } else if (msg.type === 'roll_exec') {
+      handleRollDice({ d1: msg.d1, d2: msg.d2 });
+    }
+  }
+
+  function startMabarMatch() {
+    if (state.mode !== 'host') return;
+    if (state.roomPlayers.length < 2) {
+      showToast('Minimal 2 pemain untuk mulai mabar! 👥');
+      return;
+    }
+
+    const mysteryTiles = buildMysteryBoxes();
+    const payload = {
+      type: 'start_game',
+      themeId: currentThemeId,
+      boardMode: currentBoardMode,
+      levelId: currentLevelId,
+      prize: (document.getElementById('input-prize')?.value || '').trim(),
+      playersConfig: state.roomPlayers.map(p => ({ name: p.name, charIndex: p.charIndex })),
+      mysteryTiles
+    };
+
+    broadcast(payload);
+    startGame(payload);
+  }
+
+  function executeHostRoll() {
+    const d1 = Math.floor(Math.random() * 6) + 1;
+    const d2 = Math.floor(Math.random() * 6) + 1;
+    broadcast({ type: 'roll_exec', slot: currentPlayerIdx, d1, d2 });
+    handleRollDice({ d1, d2 });
+  }
+
+  function requestRoll() {
+    if (isAnimating || isGameOver) return;
+    if (currentPlayerIdx !== state.mySlot) {
+      const curName = players[currentPlayerIdx]?.name || 'lawan';
+      showToast(`⏳ Sabar ya, sekarang giliran ${curName}!`);
+      return;
+    }
+    if (state.mode === 'host') {
+      executeHostRoll();
+    } else if (state.mode === 'guest' && state.hostConn && state.hostConn.open) {
+      const rb = document.getElementById('btn-roll');
+      if (rb) rb.disabled = true;
+      state.hostConn.send({ type: 'roll_req', slot: state.mySlot });
+    }
+  }
+
+  function checkDisconnectedTurn() {
+    if (state.mode !== 'host' || isAnimating || isGameOver) return;
+    const rp = state.roomPlayers[currentPlayerIdx];
+    if (rp && rp.connected === false) {
+      setTimeout(() => {
+        if (state.mode === 'host' && !isAnimating && !isGameOver && state.roomPlayers[currentPlayerIdx]?.connected === false) {
+          showToast(`🤖 Bot melempar dadu untuk ${rp.name}...`);
+          executeHostRoll();
+        }
+      }, 1200);
+    }
+  }
+
+  function playAgain() {
+    if (state.mode === 'host') {
+      startMabarMatch();
+    } else {
+      showToast('⏳ Menunggu Host menekan Main Lagi...');
+    }
+  }
+
+  function updateMyProfile(name, charIndex) {
+    if (typeof name === 'string') state.myName = name;
+    if (Number.isInteger(charIndex)) state.myCharIndex = charIndex;
+
+    if (state.mode === 'host' && state.roomPlayers[0]) {
+      state.roomPlayers[0].name = (state.myName || '').trim() || 'Host';
+      state.roomPlayers[0].charIndex = state.myCharIndex;
+      broadcastLobby();
+    } else if (state.mode === 'guest' && state.hostConn && state.hostConn.open) {
+      state.hostConn.send({ type: 'update_profile', name: state.myName, charIndex: state.myCharIndex });
+    }
+    renderMabarUI();
+  }
+
+  function leaveRoom(silent = false) {
+    state.connections.forEach(c => { try { c.close(); } catch (e) {} });
+    state.connections = [];
+    if (state.hostConn) { try { state.hostConn.close(); } catch (e) {} state.hostConn = null; }
+    if (state.peer) { try { state.peer.destroy(); } catch (e) {} state.peer = null; }
+    state.mode = 'offline';
+    state.roomCode = '';
+    state.roomPlayers = [];
+    state.mySlot = 0;
+    renderMabarUI();
+    if (!silent) showToast('Keluar dari room mabar.');
+  }
+
+  function bindMabarUI() {
+    const inpName = document.getElementById('mabar-my-name');
+    if (inpName) {
+      inpName.value = state.myName;
+      inpName.oninput = (e) => updateMyProfile(e.target.value, null);
+    }
+
+    const openMabarPicker = () => {
+      window.isPickingMabarChar = true;
+      sfx.playClick();
+      pickerCharIdx = state.myCharIndex;
+      previewEvolved = false;
+      isCharPickerOpen = true;
+      document.getElementById('char-picker-modal').classList.remove('hidden');
+      requestAnimationFrame(() => {
+        updateCharPickerDisplay();
+        document.getElementById('char-picker-title').textContent = 'Pilih Karakter Mabar Kamu';
+      });
+    };
+
+    const avBtn = document.getElementById('mabar-my-avatar');
+    const pickBtn = document.getElementById('btn-mabar-pick-char');
+    if (avBtn) avBtn.onclick = openMabarPicker;
+    if (pickBtn) pickBtn.onclick = openMabarPicker;
+
+    const btnHost = document.getElementById('btn-mabar-host');
+    if (btnHost) btnHost.onclick = () => { sfx.playClick(); createRoom(); };
+
+    const btnJoin = document.getElementById('btn-mabar-join');
+    if (btnJoin) btnJoin.onclick = () => {
+      sfx.playClick();
+      joinRoom(document.getElementById('mabar-join-code')?.value);
+    };
+
+    const btnCopy = document.getElementById('btn-mabar-copy');
+    if (btnCopy) btnCopy.onclick = () => {
+      if (!state.roomCode) return;
+      navigator.clipboard?.writeText(state.roomCode).catch(() => {});
+      showToast(`Kode Room ${state.roomCode} disalin! 📋`);
+    };
+
+    const btnWa = document.getElementById('btn-mabar-wa');
+    if (btnWa) btnWa.onclick = () => {
+      if (!state.roomCode) return;
+      sfx.playClick();
+      const baseUrl = location.origin + location.pathname;
+      const inviteLink = `${baseUrl}?room=${state.roomCode}`;
+      const infoTxt = document.getElementById('mabar-lobby-info')?.textContent || '';
+      const msg = [
+        `🎲 Yuk Mabar *Ular Tangga 3D*!`,
+        infoTxt ? `🌍 ${infoTxt}` : '',
+        `🔑 Kode Room: *${state.roomCode}*`,
+        ``,
+        `Klik link ini buat langsung masuk:`,
+        inviteLink
+      ].filter(Boolean).join('\n');
+      window.open(`https://wa.me/?text=${encodeURIComponent(msg)}`, '_blank');
+    };
+
+    // Auto-isi kode room kalau teman membuka link undangan dari WA (?room=XXXXX)
+    const urlRoom = new URLSearchParams(location.search).get('room');
+    if (urlRoom && urlRoom.trim().length >= 4) {
+      const cleanCode = urlRoom.trim().toUpperCase().slice(0, 5);
+      const joinInp = document.getElementById('mabar-join-code');
+      if (joinInp) joinInp.value = cleanCode;
+      if (typeof switchSetupTab === 'function') switchSetupTab('mabar');
+      showToast(`🔑 Kode Room ${cleanCode} siap! Tulis namamu lalu klik Masuk Room!`);
+    }
+
+    const btnStart = document.getElementById('btn-mabar-start');
+    if (btnStart) btnStart.onclick = () => { sfx.playClick(); startMabarMatch(); };
+
+    const btnLeave = document.getElementById('btn-mabar-leave');
+    if (btnLeave) btnLeave.onclick = () => { sfx.playClick(); leaveRoom(false); };
+
+    renderMabarUI();
+  }
+
+  window.addEventListener('load', bindMabarUI);
+
+  window.Mabar = {
+    isActive,
+    get mySlot() { return state.mySlot; },
+    get mode() { return state.mode; },
+    requestRoll,
+    playAgain,
+    leaveRoom,
+    broadcastLobby,
+    updateMyProfile,
+    checkDisconnectedTurn
+  };
+})();
