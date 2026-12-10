@@ -144,35 +144,44 @@
     }
   }
 
-  function createRoom() {
+  function createRoom(reuseCode = null, retryCount = 0) {
     if (typeof Peer === 'undefined') {
       showToast('Library PeerJS belum termuat, cek koneksi internet! 🌐');
       return;
     }
-    leaveRoom(true);
-    const code = genRoomCode();
+    const cleanReuse = (reuseCode || '').trim().toUpperCase();
+    const keepPlayers = cleanReuse && state.mode === 'host' && state.roomCode === cleanReuse && state.roomPlayers.length > 0
+      ? [...state.roomPlayers]
+      : null;
+
+    leaveRoom(true, false);
+    const code = cleanReuse || genRoomCode();
     state.roomCode = code;
     state.mode = 'host';
     state.mySlot = 0;
-    state.roomPlayers = [{
+    state.roomPlayers = keepPlayers || [{
       peerId: 'HOST',
       name: (state.myName || '').trim() || 'Host',
       charIndex: state.myCharIndex,
       connected: true
     }];
 
-    showToast('Membuat room mabar... ⏳');
+    try { sessionStorage.setItem('ut3d_active_host_room', code); } catch (e) {}
+
+    let peerOpened = false;
+    showToast(cleanReuse ? `Menyambungkan kembali Room ${code}... ⏳` : 'Membuat room mabar... ⏳');
     state.peer = new Peer(PEER_PREFIX + code, PEER_CONFIG);
 
     state.peer.on('open', () => {
-      showToast(`Room ${code} siap! Bagikan kodenya ke teman! 🎉`);
+      peerOpened = true;
+      showToast(cleanReuse ? `✅ Room ${code} tersambung kembali!` : `Room ${code} siap! Bagikan kodenya ke teman! 🎉`);
       renderMabarUI();
     });
 
     state.peer.on('disconnected', () => {
       if (state.mode === 'host' && state.peer && !state.peer.destroyed) {
         setTimeout(() => {
-          if (state.peer && state.peer.disconnected && !state.peer.destroyed) {
+          if (state.mode === 'host' && state.peer && state.peer.disconnected && !state.peer.destroyed) {
             state.peer.reconnect();
           }
         }, 1000);
@@ -210,6 +219,33 @@
 
     state.peer.on('error', (err) => {
       console.error('PeerJS Host error:', err);
+      const transient = ['network', 'disconnected', 'server-error', 'socket-error', 'socket-closed', 'webrtc'];
+
+      // Jangan bubarkan room jika hanya putus sementara (misal habis buka WA)
+      if (state.mode === 'host' && (peerOpened || transient.includes(err?.type))) {
+        showToast('🔄 Menyambungkan ulang room...');
+        setTimeout(() => {
+          if (state.mode !== 'host') return;
+          if (state.peer && !state.peer.destroyed && state.peer.disconnected) {
+            state.peer.reconnect();
+          } else if (!state.peer || state.peer.destroyed) {
+            createRoom(state.roomCode, retryCount + 1);
+          }
+        }, 1200);
+        return;
+      }
+
+      // Jika ID room lama masih tertahan sebentar di server PeerJS setelah tab reload
+      if (err?.type === 'unavailable-id' && cleanReuse && retryCount < 3) {
+        showToast('🔄 Memulihkan kode room sebelumnya...');
+        setTimeout(() => {
+          if (state.mode === 'host' && state.roomCode === code) {
+            createRoom(code, retryCount + 1);
+          }
+        }, 2000);
+        return;
+      }
+
       showToast('Gagal membuat room, coba lagi ya! ⚠️');
       leaveRoom(true);
     });
@@ -523,7 +559,10 @@
     }
     renderMabarUI();
   }
-  function leaveRoom(silent = false) {
+  function leaveRoom(silent = false, clearSaved = true) {
+    if (clearSaved) {
+      try { sessionStorage.removeItem('ut3d_active_host_room'); } catch (e) {}
+    }
     state.connections.forEach(c => { try { c.close(); } catch (e) {} });
     state.connections = [];
     if (state.hostConn) { try { state.hostConn.close(); } catch (e) {} state.hostConn = null; }
@@ -603,6 +642,14 @@
       if (joinInp) joinInp.value = cleanCode;
       if (typeof switchSetupTab === 'function') switchSetupTab('mabar');
       showToast(`🔑 Kode Room ${cleanCode} siap! Tulis namamu lalu klik Masuk Room!`);
+    } else {
+      // Jika Host baru balik dari WA dan browser HP sempat me-reload tab, pulihkan room lamanya
+      let savedHostRoom = '';
+      try { savedHostRoom = sessionStorage.getItem('ut3d_active_host_room') || ''; } catch (e) {}
+      if (savedHostRoom && savedHostRoom.length >= 4) {
+        if (typeof switchSetupTab === 'function') switchSetupTab('mabar');
+        createRoom(savedHostRoom);
+      }
     }
 
     const btnStart = document.getElementById('btn-mabar-start');
@@ -616,9 +663,13 @@
 
   window.addEventListener('load', bindMabarUI);
   document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState === 'visible' && state.peer && state.peer.disconnected && !state.peer.destroyed) {
-      state.peer.reconnect();
-      showToast('🔄 Menyambungkan ulang room mabar...');
+    if (document.visibilityState === 'visible' && isActive()) {
+      if (state.peer && state.peer.disconnected && !state.peer.destroyed) {
+        state.peer.reconnect();
+        showToast('🔄 Menyambungkan ulang room mabar...');
+      } else if (state.mode === 'host' && state.roomCode && (!state.peer || state.peer.destroyed)) {
+        createRoom(state.roomCode);
+      }
     }
   });
 
