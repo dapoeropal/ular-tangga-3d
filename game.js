@@ -744,16 +744,38 @@ function startGame(mabarData = null) {
 
   for (let i = 0; i < setupPlayerCount; i++) {
     const cfg = setupPlayersConfig[i], charData = CHARACTERS[cfg.charIndex];
-    const mesh = createCuteCharacterMesh(charData, false);
+    const saved = mabarData && Array.isArray(mabarData.playersState) ? mabarData.playersState[i] : null;
+    const evoLv = saved ? (saved.evoLevel || 0) : 0;
+    const mesh = createCuteCharacterMesh(charData, evoLv > 0);
+    if (evoLv > 0) mesh.scale.setScalar(evoLv >= 2 ? 1.24 : 1.15);
     scene.add(mesh);
     players.push({
-      id: i, name: (cfg.name || '').trim() || `Pemain ${i + 1}`,
-      char: charData, tile: 1, mesh, bobOffset: i * 1.3, evoLevel: 0, skipTurns: 0
+      id: i,
+      name: (cfg.name || '').trim() || `Pemain ${i + 1}`,
+      char: charData,
+      tile: saved ? saved.tile : 1,
+      mesh,
+      bobOffset: i * 1.3,
+      evoLevel: evoLv,
+      skipTurns: saved ? (saved.skipTurns || 0) : 0
     });
   }
-  players.forEach((p, idx) => p.mesh.position.copy(getPlayerSlotPosition(1, idx)));
+  players.forEach((p, idx) => p.mesh.position.copy(getPlayerSlotPosition(p.tile, idx)));
 
-  currentPlayerIdx = 0; isAnimating = false; isGameOver = false;
+  // Hapus Mystery Box yang sudah sempat diambil sebelum pemain rejoin
+  if (mabarData && Array.isArray(mabarData.collectedTiles)) {
+    const colSet = new Set(mabarData.collectedTiles);
+    mysteryBoxes.forEach(mb => {
+      if (colSet.has(mb.tile)) {
+        mb.collected = true;
+        mysteryBoxGroup.remove(mb.mesh);
+      }
+    });
+  }
+
+  currentPlayerIdx = (mabarData && Number.isInteger(mabarData.currentPlayerIdx)) ? mabarData.currentPlayerIdx : 0;
+  isAnimating = false;
+  isGameOver = !!(mabarData && mabarData.isGameOver);
   document.getElementById('setup-modal').classList.add('hidden');
   document.getElementById('win-modal').classList.add('hidden');
   document.getElementById('game-hud').classList.remove('hidden');

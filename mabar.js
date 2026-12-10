@@ -18,12 +18,17 @@
     peer: null,
     roomCode: '',
     mySlot: 0,
-    myName: 'Pemain',
-    myCharIndex: 30, // Default Naruto
+    myName: localStorage.getItem('ut3d_mabar_name') || 'Pemain',
+    myCharIndex: Number(localStorage.getItem('ut3d_mabar_char') || 30),
     connections: [], // Khusus Host
     hostConn: null,  // Khusus Tamu
     roomPlayers: []  // [{ peerId, name, charIndex, connected }]
   };
+
+  function isInGame() {
+    const hud = document.getElementById('game-hud');
+    return !!(hud && !hud.classList.contains('hidden'));
+  }
 
   window.isPickingMabarChar = false;
 
@@ -175,7 +180,8 @@
     });
 
     state.peer.on('connection', (conn) => {
-      if (state.roomPlayers.length >= 5) {
+      const hasDisconnectedSlot = state.roomPlayers.some((p, i) => i > 0 && p.connected === false);
+      if (state.roomPlayers.length >= 5 && !hasDisconnectedSlot) {
         conn.on('open', () => {
           conn.send({ type: 'room_full' });
           setTimeout(() => conn.close(), 300);
@@ -213,11 +219,71 @@
     if (!msg || !msg.type) return;
 
     if (msg.type === 'join_req') {
+      const reqName = (msg.name || '').trim();
+
+      // Jika permainan sedang berlangsung, cek apakah ada slot terputus untuk Rejoin
+      if (isInGame()) {
+        let rejoinIdx = state.roomPlayers.findIndex(
+          (p, i) => i > 0 && p.connected === false && p.name.toLowerCase() === reqName.toLowerCase()
+        );
+        if (rejoinIdx === -1) {
+          rejoinIdx = state.roomPlayers.findIndex((p, i) => i > 0 && p.connected === false);
+        }
+
+        if (rejoinIdx === -1) {
+          conn.send({ type: 'game_in_progress' });
+          setTimeout(() => conn.close(), 300);
+          return;
+        }
+
+        if (!state.connections.includes(conn)) state.connections.push(conn);
+        state.roomPlayers[rejoinIdx].peerId = conn.peer;
+        state.roomPlayers[rejoinIdx].connected = true;
+        conn.send({ type: 'join_ok', slot: rejoinIdx });
+
+        const sendRejoinSnapshot = (tries = 0) => {
+          if (isAnimating && tries < 20) {
+            setTimeout(() => sendRejoinSnapshot(tries + 1), 300);
+            return;
+          }
+          const snapshot = {
+            type: 'rejoin_sync',
+            boardSeed,
+            themeId: currentThemeId,
+            boardMode: currentBoardMode,
+            levelId: currentLevelId,
+            prize: (document.getElementById('input-prize')?.value || '').trim(),
+            playersConfig: players.map(p => ({
+              name: p.name,
+              charIndex: Math.max(0, CHARACTERS.findIndex(c => c.id === p.char.id))
+            })),
+            playersState: players.map(p => ({
+              tile: p.tile,
+              evoLevel: p.evoLevel || 0,
+              skipTurns: p.skipTurns || 0
+            })),
+            currentPlayerIdx,
+            isGameOver,
+            mysteryTiles: mysteryBoxes.map(b => ({
+              tile: b.tile, kind: b.kind, effect: b.effect, value: b.value
+            })),
+            collectedTiles: mysteryBoxes.filter(b => b.collected).map(b => b.tile)
+          };
+          if (conn.open) conn.send(snapshot);
+        };
+
+        sendRejoinSnapshot();
+        showToast(`🔄 ${state.roomPlayers[rejoinIdx].name} masuk kembali ke permainan!`);
+        broadcast({ type: 'player_rejoined', name: state.roomPlayers[rejoinIdx].name });
+        sfx.playClick();
+        return;
+      }
+
       if (!state.connections.includes(conn)) state.connections.push(conn);
       const slot = state.roomPlayers.length;
       state.roomPlayers.push({
         peerId: conn.peer,
-        name: (msg.name || '').trim() || `Pemain ${slot + 1}`,
+        name: reqName || `Pemain ${slot + 1}`,
         charIndex: Number.isInteger(msg.charIndex) ? msg.charIndex : (slot % CHARACTERS.length),
         connected: true
       });
@@ -318,6 +384,9 @@
     if (msg.type === 'room_full') {
       showToast('Room sudah penuh (maksimal 5 pemain)! 😅');
       leaveRoom(true);
+    } else if (msg.type === 'game_in_progress') {
+      showToast('Permainan sedang berlangsung & tidak ada slot kosong! ⏳');
+      leaveRoom(true);
     } else if (msg.type === 'join_ok') {
       state.mySlot = msg.slot;
       showToast(`✅ Berhasil masuk Room ${state.roomCode}!`);
@@ -328,8 +397,13 @@
       const infoEl = document.getElementById('mabar-lobby-info');
       if (infoEl && msg.info) infoEl.textContent = msg.info;
       renderMabarUI();
-    } else if (msg.type === 'start_game') {
+    } else if (msg.type === 'start_game' || msg.type === 'rejoin_sync') {
       startGame(msg);
+      if (msg.type === 'rejoin_sync') {
+        showToast('🔄 Berhasil kembali ke permainan!');
+      }
+    } else if (msg.type === 'player_rejoined') {
+      showToast(`🔄 ${msg.name} kembali bergabung ke permainan!`);
     } else if (msg.type === 'roll_exec') {
       handleRollDice({ d1: msg.d1, d2: msg.d2 });
     }
@@ -408,8 +482,14 @@
   }
 
   function updateMyProfile(name, charIndex) {
-    if (typeof name === 'string') state.myName = name;
-    if (Number.isInteger(charIndex)) state.myCharIndex = charIndex;
+    if (typeof name === 'string') {
+      state.myName = name;
+      try { localStorage.setItem('ut3d_mabar_name', name); } catch (e) {}
+    }
+    if (Number.isInteger(charIndex)) {
+      state.myCharIndex = charIndex;
+      try { localStorage.setItem('ut3d_mabar_char', String(charIndex)); } catch (e) {}
+    }
 
     if (state.mode === 'host' && state.roomPlayers[0]) {
       state.roomPlayers[0].name = (state.myName || '').trim() || 'Host';
@@ -420,7 +500,6 @@
     }
     renderMabarUI();
   }
-
   function leaveRoom(silent = false) {
     state.connections.forEach(c => { try { c.close(); } catch (e) {} });
     state.connections = [];
