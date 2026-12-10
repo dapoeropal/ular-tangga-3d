@@ -625,13 +625,18 @@
       const infoTxt = document.getElementById('mabar-lobby-info')?.textContent || '';
       const msg = [
         `🎲 Yuk Mabar *Ular Tangga 3D*!`,
-        infoTxt ? `🌍 ${infoTxt}` : '',
+        infoTxt ? `🌍 ${infoTxt}` : null,
         `🔑 Kode Room: *${state.roomCode}*`,
         ``,
-        `Klik link ini buat langsung masuk:`,
+        `📌 *Cara Masuk Room:*`,
+        `1. Klik link di bawah ini`,
+        `2. Tulis namamu & pilih karakter 3D`,
+        `3. Klik tombol *Masuk Room* (kode otomatis terisi!)`,
+        ``,
+        `👉 *Link Mabar:*`,
         inviteLink
-      ].filter(Boolean).join('\n');
-      window.open(`https://wa.me/?text=${encodeURIComponent(msg)}`, '_blank');
+      ].filter(line => line !== null).join('\n');
+      window.open(`https://api.whatsapp.com/send?text=${encodeURIComponent(msg)}`, '_blank');
     };
 
     // Auto-isi kode room kalau teman membuka link undangan dari WA (?room=XXXXX)
