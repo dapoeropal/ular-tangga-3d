@@ -1153,7 +1153,8 @@ function animateHop(player, targetPos, duration = 240, stepIdx = 0, totalSteps =
     const deltaYaw = Math.atan2(Math.sin(targetYaw - startYaw), Math.cos(targetYaw - startYaw));
 
     const isCar = !!player.char.isCar;
-    const isDragonFlyer = !!player.char.isDragon || (player.char.id === 'charmander' && player.evoLevel > 0) || (player.char.id === 'sasuke' && player.evoLevel > 0);
+    const isNarutoRunner = !!player.char.isNaruto;
+    const isDragonFlyer = !!player.char.isDragon || (player.char.id === 'charmander' && player.evoLevel > 0);
     const isHeroFlyer = player.char.id === 'ironman' || player.char.id === 'thor';
     const isSpidey = player.char.id === 'spiderman';
     const isHulk = player.char.id === 'hulk';
@@ -1164,6 +1165,7 @@ function animateHop(player, targetPos, duration = 240, stepIdx = 0, totalSteps =
 
     let actualDuration = 400;
     if (isCar) { if (isFirst || stepIdx % 2 === 0) sfx.playCarNos(); actualDuration = 310; }
+    else if (isNarutoRunner) { if (isFirst || stepIdx % 2 === 0) sfx.playSnowSlide(); actualDuration = 310; }
     else if (isDragonFlyer) { if (isFirst || stepIdx % 2 === 0) sfx.playDragonFly(); actualDuration = 390; }
     else if (player.char.id === 'ironman') { if (isFirst || stepIdx % 2 === 0) sfx.playRepulsor(); actualDuration = 340; }
     else if (player.char.id === 'thor') { if (isFirst || stepIdx % 2 === 0) sfx.playThunder(); actualDuration = 360; }
@@ -1201,6 +1203,39 @@ function animateHop(player, targetPos, duration = 240, stepIdx = 0, totalSteps =
         player.mesh.rotation.set(pitch, curYaw, 0);
         player.mesh.scale.set(baseScale * 0.96, baseScale * 0.98, baseScale * (isLast ? (1 + (1 - t) * 0.08) : 1.08));
         if (now - lastTrail > 28) { lastTrail = now; spawnMoveTrail(player.mesh.position.clone().add(new THREE.Vector3(0, 0.28, 0)).addScaledVector(backward, 0.52), backward, 'nos'); }
+      } else if (isNarutoRunner) {
+        // LARI ALA NINJA (NARUTO RUN): Badan condong ke depan, kedua tangan lurus ke belakang, kaki langkah cepat!
+        const stride = (stepIdx + moveT) * Math.PI * 3.2;
+        const runBob = Math.abs(Math.sin(stride)) * 0.13;
+        const leanRamp = isFirst ? Math.min(1, t * 2.5) : (isLast ? Math.max(0, 1 - Math.max(0, (t - 0.65) / 0.35)) : 1);
+        const bankRoll = THREE.MathUtils.clamp(-deltaYaw * 0.5, -0.28, 0.28) * Math.sin(t * Math.PI);
+
+        player.mesh.position.set(
+          THREE.MathUtils.lerp(startPos.x, targetPos.x, moveT),
+          curGroundY + runBob * leanRamp,
+          THREE.MathUtils.lerp(startPos.z, targetPos.z, moveT)
+        );
+        player.mesh.rotation.set(0.56 * leanRamp + slopePitch, curYaw, bankRoll);
+
+        const ud = player.mesh.userData;
+        if (ud.armL && ud.armR) {
+          ud.armL.rotation.set(1.22 * leanRamp, 0, -0.18 * leanRamp);
+          ud.armR.rotation.set(1.22 * leanRamp, 0,  0.18 * leanRamp);
+        }
+        if (ud.legL && ud.legR) {
+          ud.legL.rotation.x = (-0.28 + Math.sin(stride) * 0.92) * leanRamp;
+          ud.legR.rotation.x = (-0.28 - Math.sin(stride) * 0.92) * leanRamp;
+        }
+        if (ud.bandTail) {
+          ud.bandTail.rotation.x = (0.52 + Math.sin(stride * 2) * 0.18) * leanRamp;
+        }
+
+        if (now - lastTrail > 34) {
+          lastTrail = now;
+          const trailType = player.char.id === 'naruto' ? (player.evoLevel > 0 ? 'kurama' : 'wind')
+            : (player.char.id === 'sakura' ? 'sakura' : (player.char.id === 'sasuke' ? 'thunder' : 'wind'));
+          spawnMoveTrail(player.mesh.position.clone().add(new THREE.Vector3(0, 0.16, 0)).addScaledVector(backward, 0.38), backward, trailType);
+        }
       } else if (isDragonFlyer || isHeroFlyer) {
         // Kurva lepas landas -> meluncur tinggi -> mendarat mulus
         const cruiseH = (isFirst && isLast)
@@ -1277,9 +1312,17 @@ function animateHop(player, targetPos, duration = 240, stepIdx = 0, totalSteps =
       if (t < 1) requestAnimationFrame(step);
       else {
         player.mesh.position.x = targetPos.x; player.mesh.position.z = targetPos.z;
-        if (isLast || (!isCar && !isDragonFlyer && !isHeroFlyer && !isGugu)) {
+        if (isLast || (!isCar && !isNarutoRunner && !isDragonFlyer && !isHeroFlyer && !isGugu)) {
           player.mesh.position.y = targetPos.y; player.mesh.rotation.set(0, targetYaw, 0); player.mesh.scale.setScalar(baseScale);
           if (isGugu && player.mesh.userData.snowboard) player.mesh.userData.snowboard.visible = false;
+          const ud = player.mesh.userData;
+          if (isNarutoRunner) {
+            if (ud.armL) ud.armL.rotation.set(0, 0, 0);
+            if (ud.armR) ud.armR.rotation.set(0, 0, 0);
+            if (ud.legL) ud.legL.rotation.set(0, 0, 0);
+            if (ud.legR) ud.legR.rotation.set(0, 0, 0);
+            if (ud.bandTail) ud.bandTail.rotation.set(0, 0, 0);
+          }
         }
         resolve();
       }
@@ -1763,10 +1806,16 @@ function animate() {
       p.mesh.userData.wingL.rotation.z = fa; p.mesh.userData.wingR.rotation.z = -fa;
     }
     if (p.mesh.userData.armL && p.mesh.userData.armR) {
-      const ws = (isAnimating && idx === currentPlayerIdx) ? 12 : 5.0;
-      const wa = Math.sin(elapsed * ws + p.bobOffset) * (p.char.isAvenger ? 0.15 : 0.35);
-      if (p.char.isAvenger) { p.mesh.userData.armL.rotation.x = wa; p.mesh.userData.armR.rotation.x = -wa; }
-      else { p.mesh.userData.armL.rotation.z = wa; p.mesh.userData.armR.rotation.z = -wa; }
+      const isActiveNinjaRun = isAnimating && idx === currentPlayerIdx && p.char.isNaruto;
+      if (!isActiveNinjaRun) {
+        const ws = (isAnimating && idx === currentPlayerIdx) ? 12 : 5.0;
+        const wa = Math.sin(elapsed * ws + p.bobOffset) * ((p.char.isAvenger || p.char.isNaruto) ? 0.15 : 0.35);
+        if (p.char.isAvenger || p.char.isNaruto) { p.mesh.userData.armL.rotation.x = wa; p.mesh.userData.armR.rotation.x = -wa; }
+        else { p.mesh.userData.armL.rotation.z = wa; p.mesh.userData.armR.rotation.z = -wa; }
+      }
+    }
+    if (p.mesh.userData.bandTail && !(isAnimating && idx === currentPlayerIdx && p.char.isNaruto)) {
+      p.mesh.userData.bandTail.rotation.x = Math.sin(elapsed * 4.5 + p.bobOffset) * 0.12;
     }
     if (p.mesh.userData.cape) p.mesh.userData.cape.rotation.x = Math.sin(elapsed * 6.5 + p.bobOffset) * 0.14;
     if (p.mesh.userData.evoAura) p.mesh.userData.evoAura.rotation.y += dt * 2.2;

@@ -693,18 +693,63 @@ function buildEnvironment(theme) {
       worldGroup.add(house);
     });
 
-    // Pohon Sakura Bermekaran + Hujan Kelopak Sakura
+    // Hutan Pohon Rimbun & Pohon Sakura Mengelilingi Seluruh Arena Desa Konoha!
     const sakuraMat = new THREE.MeshStandardMaterial({ color: 0xf9a8d4, roughness: 0.65 });
+    const sakuraDeepMat = new THREE.MeshStandardMaterial({ color: 0xf472b6, roughness: 0.65 });
+    const pineMat = new THREE.MeshStandardMaterial({ color: 0x166534, roughness: 0.75 });
     const trunkMat = new THREE.MeshStandardMaterial({ color: 0x78350f, roughness: 0.9 });
-    [[-12.0, 9.8], [-14.2, 4.2], [11.8, -11.5], [-11.8, -11.5]].forEach(([tx, tz]) => {
+    const trunkGeo = new THREE.CylinderGeometry(0.20, 0.32, 1.55, 8);
+    const crownGeo = new THREE.SphereGeometry(1.18, 12, 12);
+    const pineGeo1 = new THREE.ConeGeometry(1.15, 2.0, 8);
+    const pineGeo2 = new THREE.ConeGeometry(0.85, 1.55, 8);
+
+    function placeKonohaTree(x, z, type, sc = 1.0) {
+      // Hindari area cangkir dadu di sisi kanan-depan agar tidak menghalangi
+      if (x > 10.6 && z > 2.2 && z < 8.8) return;
       const tree = new THREE.Group();
-      const tr = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.34, 1.5, 10), trunkMat); tr.position.y = 0.75;
-      const c1 = new THREE.Mesh(new THREE.SphereGeometry(1.3, 14, 14), sakuraMat); c1.position.y = 2.25;
-      tree.add(tr, c1); tree.position.set(tx, -0.05, tz); worldGroup.add(tree);
-    });
+      const tr = new THREE.Mesh(trunkGeo, trunkMat); tr.position.y = 0.75; tr.castShadow = true;
+      tree.add(tr);
+
+      if (type === 'pine') {
+        const p1 = new THREE.Mesh(pineGeo1, pineMat); p1.position.y = 1.95; p1.castShadow = true;
+        const p2 = new THREE.Mesh(pineGeo2, forestMat); p2.position.y = 3.05;
+        tree.add(p1, p2);
+      } else {
+        const mat1 = type === 'sakura' ? sakuraMat : (type === 'sakura2' ? sakuraDeepMat : forestLightMat);
+        const mat2 = type === 'sakura' ? sakuraDeepMat : forestMat;
+        const c1 = new THREE.Mesh(crownGeo, mat1); c1.position.y = 2.25; c1.castShadow = true;
+        const c2 = new THREE.Mesh(crownGeo, mat2); c2.scale.setScalar(0.74); c2.position.set(0.68, 2.0, 0.42);
+        const c3 = new THREE.Mesh(crownGeo, mat1); c3.scale.setScalar(0.68); c3.position.set(-0.62, 1.92, -0.35);
+        tree.add(c1, c2, c3);
+      }
+      tree.position.set(x, -0.05, z);
+      tree.scale.setScalar(sc);
+      tree.rotation.y = (x * 1.3 + z) % 6.28;
+      worldGroup.add(tree);
+    }
+
+    // Lingkaran luar rimbun 26 pohon (hutan hijau, cemara & sakura berselang-seling)
+    const treeTypes = ['sakura', 'green', 'pine', 'sakura2', 'green', 'pine'];
+    for (let i = 0; i < 26; i++) {
+      const a = (i / 26) * Math.PI * 2;
+      const rad = 14.3 + (i % 3) * 0.85;
+      const tx = Math.cos(a) * rad;
+      const tz = Math.sin(a) * rad;
+      // Beri ruang pandang bersih di depan Gedung Hokage (-4..4, z < -10)
+      if (Math.abs(tx) < 5.2 && tz < -10.5) continue;
+      placeKonohaTree(tx, tz, treeTypes[i % treeTypes.length], 0.85 + (i % 4) * 0.14);
+    }
+
+    // Tambahan rumpun pohon peneduh di sudut-sudut & dekat tebing Hokage
+    [
+      [-11.8, -11.4, 'sakura', 1.18], [11.8, -11.4, 'sakura2', 1.15],
+      [-8.5, -13.2, 'pine', 1.25], [8.5, -13.2, 'pine', 1.25],
+      [-12.2, 9.6, 'sakura', 1.15], [10.4, 11.4, 'green', 1.05],
+      [-7.4, 12.8, 'sakura2', 1.0], [6.6, 12.8, 'pine', 1.08]
+    ].forEach(([tx, tz, tp, sc]) => placeKonohaTree(tx, tz, tp, sc));
 
     addClouds(0xffffff);
-    addAmbientParticleField('sakura', 240, 0xfbcfe8, 0.28);
+    addAmbientParticleField('sakura', 260, 0xfbcfe8, 0.28);
   } else if (theme.id === 'balap') {
     const grassRing = new THREE.Mesh(new THREE.RingGeometry(12.6, 13.8, 48), new THREE.MeshStandardMaterial({ color: 0x22c55e, roughness: 0.75, side: THREE.DoubleSide }));
     grassRing.rotation.x = -Math.PI / 2; grassRing.position.y = -0.03;

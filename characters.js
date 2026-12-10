@@ -1027,16 +1027,25 @@ function createCuteNarutoMesh(charData, isEvolved = false) {
   const hairMat = new THREE.MeshStandardMaterial({ color: hairColor, roughness: 0.32 });
   const bandMat = new THREE.MeshStandardMaterial({ color: bandColor, roughness: 0.4 });
 
-  // Kaki & Sandal Ninja + Kantong Kunai di paha kanan
-  [-0.115, 0.115].forEach(lx => {
+  // Kaki & Sandal Ninja dengan sendi paha (biar bisa langkah cepat saat Naruto Run!)
+  const legL = new THREE.Group(); legL.position.set(-0.115, 0.46, 0);
+  const legR = new THREE.Group(); legR.position.set(0.115, 0.46, 0);
+  [[-1, legL], [1, legR]].forEach(([sd, lg]) => {
     const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.076, 0.068, 0.32, 16), pantMat);
-    leg.position.set(lx, 0.30, 0); leg.castShadow = true;
+    leg.position.set(0, -0.16, 0); leg.castShadow = true;
     const sandal = new THREE.Mesh(new THREE.SphereGeometry(0.082, 14, 14), darkMat);
-    sandal.scale.set(0.95, 0.52, 1.42); sandal.position.set(lx, 0.12, 0.06);
-    group.add(leg, sandal);
+    sandal.scale.set(0.95, 0.52, 1.42); sandal.position.set(0, -0.34, 0.06);
+    lg.add(leg, sandal);
+    if (sd === 1) {
+      // Perban putih & kantong kunai di paha kanan ala ninja
+      const wrap = new THREE.Mesh(new THREE.CylinderGeometry(0.079, 0.076, 0.085, 14), new THREE.MeshStandardMaterial({ color: 0xf8fafc }));
+      wrap.position.set(0, -0.11, 0);
+      const pouch = new THREE.Mesh(new THREE.BoxGeometry(0.055, 0.11, 0.085), darkMat);
+      pouch.position.set(0.075, -0.11, 0.01);
+      lg.add(wrap, pouch);
+    }
+    group.add(lg);
   });
-  const pouch = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.12, 0.09), new THREE.MeshStandardMaterial({ color: 0xf8fafc }));
-  pouch.position.set(0.18, 0.34, 0.02); group.add(pouch);
 
   // Torso Bertekstur Ninja (putar -PI/2 agar menghadap +Z)
   const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.215, 0.165, 0.41, 22), torsoMat);
@@ -1071,13 +1080,23 @@ function createCuteNarutoMesh(charData, isEvolved = false) {
   head.position.y = 1.10; head.rotation.y = -Math.PI / 2; head.castShadow = true;
   group.add(head);
 
+  let bandTail = null;
   if (charData.id !== 'hinata') {
     const headband = new THREE.Mesh(new THREE.CylinderGeometry(0.232, 0.232, 0.095, 24, 1, true), bandMat);
     headband.position.y = 1.18;
     const plateMat = new THREE.MeshStandardMaterial({ map: createKonohaPlateTexture(), metalness: 0.65, roughness: 0.24 });
     const plate = new THREE.Mesh(new THREE.BoxGeometry(0.19, 0.088, 0.04), plateMat);
     plate.position.set(0, 1.18, 0.228);
-    group.add(headband, plate);
+    // 2 Pita ikat kepala di belakang yang berkibar saat lari ninja!
+    bandTail = new THREE.Group();
+    bandTail.position.set(0, 1.18, -0.23);
+    [-0.045, 0.045].forEach((rx, i) => {
+      const rib = new THREE.Mesh(new THREE.BoxGeometry(0.045, 0.025, 0.34), bandMat);
+      rib.position.set(rx, -0.04 - i * 0.02, -0.16);
+      rib.rotation.y = rx * 2.2;
+      bandTail.add(rib);
+    });
+    group.add(headband, plate, bandTail);
   }
 
   // Rambut Ikonik 3D + Efek Jurus & Evolusi
@@ -1145,6 +1164,8 @@ function createCuteNarutoMesh(charData, isEvolved = false) {
 
   addDizzyRing(group, 1.58);
   group.userData.armL = armL; group.userData.armR = armR;
+  group.userData.legL = legL; group.userData.legR = legR;
+  if (bandTail) group.userData.bandTail = bandTail;
   return group;
 }
 
