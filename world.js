@@ -80,6 +80,10 @@ function buildPathLayout(themeId) {
 
   let curve;
   switch (themeId) {
+    case 'konoha':
+      // Jalur Desa Konoha melingkar mulus menanjak ke Tebing Patung Hokage!
+      curve = makeSerpentineCurve(5, 10.0, 9.4, 0.70, 2.0, (u) => 0.28 + u * 1.15);
+      break;
     case 'balap':
       curve = makeSerpentineCurve(5, 10.2, 9.4, 0.72, 2.0, (u) => 0.28 + Math.sin(u * Math.PI * 3) * 0.18 + 0.18);
       break;
@@ -313,6 +317,7 @@ function createRoadRibbonTexture(theme) {
   const c = document.createElement('canvas'); c.width = 128; c.height = 128;
   const ctx = c.getContext('2d');
   const roadColors = {
+    konoha: ['#d6d3d1', '#b91c1c'],
     balap: ['#334155', '#ef4444'], kota: ['#1e293b', '#38bdf8'], laut: ['#0369a1', '#fde68a'],
     pantai: ['#d97706', '#78350f'], purba: ['#44403c', '#65a30d'], naga: ['#292524', '#f97316'],
     taman: ['#fef3c7', '#16a34a'], permen: ['#fce7f3', '#f472b6'], salju: ['#e0f2fe', '#38bdf8'],
@@ -423,7 +428,73 @@ function buildEnvironment(theme) {
 
   const spots = [[-11.8,-10.8],[11.6,-10.6],[-14.4,-2.5],[14.2,-3.5],[-11.2,10.8],[4.5,-14.2],[-4.8,-14.2],[-14.2,4.8]];
 
-  if (theme.id === 'balap') {
+  if (theme.id === 'konoha') {
+    // 1. Tebing Patung 4 Hokage megah di belakang arena!
+    const cliffMat = new THREE.MeshStandardMaterial({ color: 0xb45309, roughness: 0.9 });
+    const faceMat = new THREE.MeshStandardMaterial({ color: 0xd97706, roughness: 0.85 });
+    const cliff = new THREE.Group();
+    const rockWall = new THREE.Mesh(new THREE.BoxGeometry(14.5, 5.8, 3.6), cliffMat);
+    rockWall.position.y = 2.8; rockWall.castShadow = true;
+    const rockTop = new THREE.Mesh(new THREE.BoxGeometry(15.2, 0.8, 4.0), new THREE.MeshStandardMaterial({ color: 0x16a34a, roughness: 0.8 }));
+    rockTop.position.y = 5.9;
+    cliff.add(rockWall, rockTop);
+
+    // 4 Pahatan Wajah Hokage di tebing
+    [-4.5, -1.5, 1.5, 4.5].forEach((hx, i) => {
+      const hHead = new THREE.Mesh(new THREE.BoxGeometry(1.75, 2.2, 0.9), faceMat);
+      hHead.position.set(hx, 3.3, 1.85);
+      const hHair = new THREE.Mesh(new THREE.BoxGeometry(1.95, 0.75, 1.05), cliffMat);
+      hHair.position.set(hx, 4.45, 1.9);
+      const hBand = new THREE.Mesh(new THREE.BoxGeometry(1.82, 0.28, 0.96), new THREE.MeshStandardMaterial({ color: 0x94a3b8, metalness: 0.5 }));
+      hBand.position.set(hx, 4.05, 1.92);
+      const nose = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.55, 0.35), faceMat);
+      nose.position.set(hx, 3.25, 2.35);
+      [-0.36, 0.36].forEach(ex => {
+        const eye = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.14, 0.15), new THREE.MeshStandardMaterial({ color: 0x78350f }));
+        eye.position.set(hx + ex, 3.6, 2.3); cliff.add(eye);
+      });
+      cliff.add(hHead, hHair, hBand, nose);
+    });
+    cliff.position.set(0, -0.05, -14.8);
+    worldGroup.add(cliff);
+
+    // 2. Gerbang Masuk Desa Konoha (Hijau + Atap Merah + Simbol Daun)
+    const gate = new THREE.Group();
+    const gGreen = new THREE.MeshStandardMaterial({ color: 0x15803d, roughness: 0.5 });
+    const gRed = new THREE.MeshStandardMaterial({ color: 0xb91c1c, roughness: 0.4 });
+    const pL = new THREE.Mesh(new THREE.BoxGeometry(0.85, 4.2, 0.85), gGreen); pL.position.set(-2.3, 2.1, 0);
+    const pR = new THREE.Mesh(new THREE.BoxGeometry(0.85, 4.2, 0.85), gGreen); pR.position.set(2.3, 2.1, 0);
+    const beam = new THREE.Mesh(new THREE.BoxGeometry(6.2, 0.75, 1.15), gRed); beam.position.set(0, 4.35, 0);
+    const roof = new THREE.Mesh(new THREE.BoxGeometry(6.8, 0.35, 1.5), new THREE.MeshStandardMaterial({ color: 0x7f1d1d })); roof.position.set(0, 4.85, 0);
+    const crest = new THREE.Mesh(new THREE.CylinderGeometry(0.52, 0.52, 0.15, 20), new THREE.MeshBasicMaterial({ color: 0xfef08a }));
+    crest.rotation.x = Math.PI / 2; crest.position.set(0, 4.35, 0.62);
+    gate.add(pL, pR, beam, roof, crest);
+    gate.position.set(-13.8, -0.05, 0.8); gate.rotation.y = Math.PI / 2;
+    worldGroup.add(gate);
+
+    // 3. Rumah Ninja & Kedai Ichiraku Ramen + Pohon Sakura Bermekaran!
+    const sakuraMat = new THREE.MeshStandardMaterial({ color: 0xf9a8d4, roughness: 0.65 });
+    const sakuraMat2 = new THREE.MeshStandardMaterial({ color: 0xf472b6, roughness: 0.65 });
+    const trunkMat = new THREE.MeshStandardMaterial({ color: 0x78350f, roughness: 0.9 });
+    [[-12.2, -9.8], [12.2, -9.8], [-11.5, 10.6], [13.6, -3.5], [-13.6, -5.2]].forEach(([tx, tz], idx) => {
+      const tree = new THREE.Group();
+      const tr = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.35, 1.5, 10), trunkMat); tr.position.y = 0.75;
+      const c1 = new THREE.Mesh(new THREE.SphereGeometry(1.3, 16, 16), idx % 2 === 0 ? sakuraMat : sakuraMat2); c1.position.y = 2.25;
+      const c2 = new THREE.Mesh(new THREE.SphereGeometry(0.95, 14, 14), sakuraMat); c2.position.set(0.7, 2.0, 0.45);
+      tree.add(tr, c1, c2); tree.position.set(tx, -0.05, tz); worldGroup.add(tree);
+    });
+
+    // Kedai Ichiraku Ramen di kanan belakang
+    const shop = new THREE.Group();
+    const sWall = new THREE.Mesh(new THREE.BoxGeometry(3.2, 2.2, 2.4), new THREE.MeshStandardMaterial({ color: 0xfef3c7, roughness: 0.7 })); sWall.position.y = 1.1;
+    const sRoof = new THREE.Mesh(new THREE.ConeGeometry(2.6, 1.3, 4), new THREE.MeshStandardMaterial({ color: 0x991b1b, roughness: 0.6 })); sRoof.rotation.y = Math.PI / 4; sRoof.position.y = 2.85;
+    const noren = new THREE.Mesh(new THREE.BoxGeometry(2.8, 0.65, 0.12), new THREE.MeshStandardMaterial({ color: 0xdc2626 })); noren.position.set(0, 1.65, 1.24);
+    shop.add(sWall, sRoof, noren); shop.position.set(13.2, -0.05, -9.2); shop.lookAt(0, 0, 0);
+    worldGroup.add(shop);
+
+    addClouds(0xffffff);
+    addAmbientParticleField('sakura', 240, 0xfbcfe8, 0.28);
+  } else if (theme.id === 'balap') {
     const grassRing = new THREE.Mesh(new THREE.RingGeometry(12.6, 13.8, 48), new THREE.MeshStandardMaterial({ color: 0x22c55e, roughness: 0.75, side: THREE.DoubleSide }));
     grassRing.rotation.x = -Math.PI / 2; grassRing.position.y = -0.03;
     const kerbOuter = new THREE.Mesh(new THREE.RingGeometry(16.3, 17.0, 48), new THREE.MeshStandardMaterial({ map: createKerbTexture(28), roughness: 0.4, side: THREE.DoubleSide }));

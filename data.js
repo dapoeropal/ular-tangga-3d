@@ -37,7 +37,13 @@ const CHARACTERS = [
   { id: 'cap', isAvenger: true, heroStyle: 'hero_leap', defaultName: 'Captain', label: 'Captain America', evoLabel: 'Worthy Cap + Palu Mjolnir ⚡', emoji: '🛡️', color: '#1d4ed8', hex: 0x1d4ed8, bg: 'bg-blue-200', cardClass: 'bg-blue-50 border-blue-400', turnBorder: 'border-blue-600' },
   { id: 'thor', isAvenger: true, heroStyle: 'fly_thunder', defaultName: 'Thor', label: 'Thor Dewa Petir', evoLabel: 'Thor Stormbreaker Petir ⚡', emoji: '🔨', color: '#334155', hex: 0x334155, bg: 'bg-slate-200', cardClass: 'bg-slate-100 border-slate-400', turnBorder: 'border-sky-500' },
   { id: 'spiderman', isAvenger: true, heroStyle: 'web_flip', defaultName: 'Spidey', label: 'Spider-Man', evoLabel: 'Iron Spider 4 Kaki Emas 🕷️', emoji: '🕷️', color: '#dc2626', hex: 0xdc2626, bg: 'bg-rose-200', cardClass: 'bg-rose-50 border-rose-400', turnBorder: 'border-rose-600' },
-  { id: 'hulk', isAvenger: true, heroStyle: 'hulk_smash', defaultName: 'Hulk', label: 'The Incredible Hulk', evoLabel: 'Gladiator Hulk Sakaar 💚', emoji: '💚', color: '#15803d', hex: 0x15803d, bg: 'bg-emerald-200', cardClass: 'bg-emerald-50 border-emerald-500', turnBorder: 'border-emerald-600' }
+  { id: 'hulk', isAvenger: true, heroStyle: 'hulk_smash', defaultName: 'Hulk', label: 'The Incredible Hulk', evoLabel: 'Gladiator Hulk Sakaar 💚', emoji: '💚', color: '#15803d', hex: 0x15803d, bg: 'bg-emerald-200', cardClass: 'bg-emerald-50 border-emerald-500', turnBorder: 'border-emerald-600' },
+  // 30-34: Ninja Konoha (Naruto 3D)
+  { id: 'naruto', isNaruto: true, defaultName: 'Naruto', label: 'Naruto Uzumaki', evoLabel: 'Naruto Mode Kurama 🦊', emoji: '🍥', color: '#f97316', hex: 0xf97316, bg: 'bg-orange-200', cardClass: 'bg-orange-50 border-orange-400', turnBorder: 'border-orange-500' },
+  { id: 'sasuke', isNaruto: true, defaultName: 'Sasuke', label: 'Sasuke Uchiha', evoLabel: 'Sasuke Susanoo Ungu 🦅', emoji: '⚡', color: '#312e81', hex: 0x312e81, bg: 'bg-indigo-200', cardClass: 'bg-indigo-50 border-indigo-400', turnBorder: 'border-indigo-600' },
+  { id: 'sakura', isNaruto: true, defaultName: 'Sakura', label: 'Sakura Haruno', evoLabel: 'Sakura Segel Byakugou 🌸', emoji: '🌸', color: '#ec4899', hex: 0xec4899, bg: 'bg-pink-200', cardClass: 'bg-pink-50 border-pink-400', turnBorder: 'border-pink-500' },
+  { id: 'kakashi', isNaruto: true, defaultName: 'Kakashi', label: 'Kakashi Hatake', evoLabel: 'Kakashi Susanoo Raikiri ⚡', emoji: '🥷', color: '#15803d', hex: 0x15803d, bg: 'bg-emerald-200', cardClass: 'bg-emerald-50 border-emerald-400', turnBorder: 'border-emerald-600' },
+  { id: 'hinata', isNaruto: true, defaultName: 'Hinata', label: 'Hinata Hyuga', evoLabel: 'Hinata Tinju Singa Biru 🦁', emoji: '🔮', color: '#7c3aed', hex: 0x7c3aed, bg: 'bg-purple-200', cardClass: 'bg-purple-50 border-purple-400', turnBorder: 'border-purple-600' }
 ];
 
 const DEFAULT_NAMES_SET = new Set(CHARACTERS.map(c => c.defaultName));
@@ -46,6 +52,16 @@ const DEFAULT_NAMES_SET = new Set(CHARACTERS.map(c => c.defaultName));
 // 10 ARENA 3D — PALET LEBIH BERSIH, NYAMAN DI MATA & ELEGAN
 // =========================================================================
 const THEMES = {
+  konoha: {
+    id: 'konoha', name: 'Desa Konoha', icon: '🍃', isNew: true,
+    desc: 'Desa Ninja Konohagakure, Tebing Patung Hokage, Gerbang & Hujan Sakura',
+    tags: ['🗿 Patung Hokage', '🌸 Hujan Sakura', '⛩️ Gerbang Konoha'],
+    cardBg: 'from-orange-500 via-rose-400 to-emerald-500 text-white',
+    skyHex: 0x7dd3fc, fogHex: 0xbae6fd, islandHex: 0x4ade80, dirtHex: 0x78350f, frameHex: 0xb91c1c,
+    tilePalette: ['#fef3c7', '#fde68a'], tileText: '#78350f', ladderRail: 0x15803d, ladderRung: 0xfef08a,
+    snakePalettes: [['#7c3aed','#ddd6fe'],['#dc2626','#fca5a5'],['#ea580c','#fed7aa'],['#0d9488','#99f6e4'],['#be185d','#fbcfe8']],
+    ambientColor: 0xfff7ed, ambientGround: 0x86efac, dirColor: 0xfffbeb, dirIntensity: 0.82
+  },
   balap: {
     id: 'balap', name: 'Arena Balap', icon: '🏎️', isNew: false,
     desc: 'Sirkuit F1 mulus, tribun penonton & gerbang finish',
@@ -148,7 +164,7 @@ const THEMES = {
   }
 };
 
-const THEME_ORDER = ['balap', 'kota', 'laut', 'pantai', 'purba', 'naga', 'taman', 'permen', 'salju', 'angkasa'];
+const THEME_ORDER = ['konoha', 'balap', 'kota', 'laut', 'pantai', 'purba', 'naga', 'taman', 'permen', 'salju', 'angkasa'];
 
 // =========================================================================
 // 4 TINGKATAN LEVEL (JUMLAH TANGGA & ULAR RAPI ANTI-SILANG PER LINTASAN)
@@ -238,6 +254,14 @@ class SoundFX {
   playThunder() { this.playTone(160, 0.26, 'sawtooth', 0.10, 75); this.playTone(880, 0.12, 'triangle', 0.09, 320, 0.03); }
   playWebZip() { this.playTone(950, 0.16, 'sine', 0.11, 380); this.playTone(540, 0.12, 'triangle', 0.09, 980, 0.08); }
   playHulkSmash() { this.playTone(150, 0.24, 'triangle', 0.19, 55); this.playTone(95, 0.18, 'sawtooth', 0.10, 42, 0.02); }
+  playClash() {
+    this.playTone(220, 0.12, 'sawtooth', 0.18, 90);
+    this.playTone(920, 0.14, 'triangle', 0.16, 480, 0.02);
+  }
+  playRasengan() {
+    this.playTone(260, 0.42, 'sine', 0.12, 960);
+    this.playTone(520, 0.36, 'triangle', 0.10, 1340, 0.06);
+  }
   playChargeUp() { this.playTone(220, 0.34, 'triangle', 0.14, 580); this.playTone(330, 0.30, 'sine', 0.10, 880, 0.06); }
   playSpeedRing(step = 0) { const base = 523.25 * Math.pow(1.12, step); this.playTone(base, 0.16, 'triangle', 0.16, base * 1.18); }
   playShockwave() { this.playTone(220, 0.28, 'sine', 0.18, 95); this.playTone(784, 0.25, 'triangle', 0.15, 1046.5, 0.04); }

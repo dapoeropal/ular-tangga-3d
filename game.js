@@ -240,6 +240,7 @@ function setBoardMode(mode) {
 // KATEGORI KARAKTER, PREVIEW 3D & MODE INTIP ARENA
 // =========================================================================
 const CHAR_CATEGORIES = [
+  { id: 'naruto', label: '🍥 Naruto', start: 30, end: 34 },
   { id: 'avengers', label: '🛡️ Avengers', start: 25, end: 29 },
   { id: 'pokemon', label: '⚡ Pokémon', start: 20, end: 24 },
   { id: 'gugu', label: '🐧 GuGu', start: 15, end: 19 },
@@ -249,6 +250,13 @@ const CHAR_CATEGORIES = [
 ];
 
 function getCharSkillDesc(char) {
+  if (char.isNaruto) {
+    if (char.id === 'naruto') return '🍥 Jalan: Lari Ninja • Duel: RASENGAN / Kurama!';
+    if (char.id === 'sasuke') return '⚡ Jalan: Lari Cepat (Evolusi Terbang!) • Duel: CHIDORI!';
+    if (char.id === 'sakura') return '🌸 Jalan: Lompat Ninja • Duel: SHANNARO SMASH!';
+    if (char.id === 'kakashi') return '🥷 Jalan: Kilat Jonin • Duel: RAIKIRI PETIR!';
+    return '🔮 Jalan: Langkah Lembut • Duel: TINJU SINGA KEMBAR!';
+  }
   if (char.isAvenger) {
     if (char.id === 'ironman') return '🚀 Jalan: Terbang Jet • Duel: Laser Unibeam!';
     if (char.id === 'thor') return '⚡ Jalan: Terbang Mjolnir • Duel: Petir Langit!';
@@ -730,6 +738,11 @@ function sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
 // DUEL SALIP 3D! EFEK BERTEMPUR SESUAI JURUS KHAS 30 KARAKTER
 // =========================================================================
 function getDuelProfile(char) {
+  if (char.id === 'naruto') return { type: 'rasengan', name: 'RASENGAN!! 🍥', color: 0x38bdf8, grad: 'from-orange-500 via-amber-400 to-cyan-500', shake: 0.34 };
+  if (char.id === 'sasuke') return { type: 'lightning', name: 'CHIDORI!! ⚡', color: 0x60a5fa, grad: 'from-indigo-700 via-purple-600 to-cyan-400', shake: 0.30 };
+  if (char.id === 'sakura') return { type: 'smash', name: 'SHANNARO SMASH!! 🌸', color: 0xf472b6, grad: 'from-pink-500 via-rose-500 to-amber-400', shake: 0.36 };
+  if (char.id === 'kakashi') return { type: 'lightning', name: 'RAIKIRI PETIR!! 🥷', color: 0x38bdf8, grad: 'from-emerald-600 via-teal-500 to-sky-400', shake: 0.30 };
+  if (char.id === 'hinata') return { type: 'beam', name: 'TINJU SINGA KEMBAR!! 🦁', color: 0x818cf8, grad: 'from-purple-600 via-indigo-500 to-cyan-400', shake: 0.26 };
   if (char.id === 'ironman') return { type: 'beam', name: 'LASER UNIBEAM!', color: 0x38bdf8, grad: 'from-red-600 via-amber-500 to-cyan-500', shake: 0.24 };
   if (char.id === 'cap') return { type: 'shield', name: 'PERISAI BUMERANG!', color: 0x2563eb, grad: 'from-blue-600 via-red-500 to-sky-400', shake: 0.22 };
   if (char.id === 'thor') return { type: 'lightning', name: 'PETIR MJOLNIR!', color: 0x38bdf8, grad: 'from-slate-700 via-sky-500 to-yellow-400', shake: 0.30 };
@@ -770,7 +783,7 @@ function animateOvertakeDuel(attacker, victim) {
       const vicScale = victim.evoLevel >= 2 ? 1.24 : (victim.evoLevel === 1 ? 1.15 : 1.0);
 
       const dir = new THREE.Vector3().subVectors(vicBase, attBase); dir.y = 0;
-      const dist = Math.max(0.9, dir.length());
+      const dist = Math.max(1.2, dir.length());
       if (dir.lengthSq() < 0.001) dir.set(0, 0, 1); else dir.normalize();
       const attYaw = Math.atan2(dir.x, dir.z), vicYaw = Math.atan2(-dir.x, -dir.z);
       const right = new THREE.Vector3(-dir.z, 0, dir.x);
@@ -779,24 +792,39 @@ function animateOvertakeDuel(attacker, victim) {
       attacker.mesh.rotation.order = 'YXZ'; victim.mesh.rotation.order = 'YXZ';
       attacker.mesh.rotation.set(0, attYaw, 0); victim.mesh.rotation.set(0, vicYaw, 0);
 
-      showActionBanner(`⚔️ ${attacker.name}: ${prof.name}`, `Menyalip ${victim.name} dengan jurus spesial! 💥`, prof.grad);
-      updateHUD(`⚔️ ${attacker.name} menyalip ${victim.name}!`);
-
-      if (autoCamera) {
-        const camOffset = right.clone().multiplyScalar(5.2).add(new THREE.Vector3(0, 4.4, 0)).addScaledVector(dir, -2.0);
-        focusCameraOn(midPt.clone().add(new THREE.Vector3(0, 0.7, 0)), camOffset);
-      }
+      showActionBanner(`⚔️ DUEL SALIP! ${attacker.name} vs ${victim.name}!`, `Bersiap adu jurus! 🔥`, prof.grad);
+      updateHUD(`⚔️ Duel: ${attacker.name} vs ${victim.name}!`);
 
       const up = new THREE.Vector3(0, 1, 0);
       let weaponObj = null, iceCube = null, webCage = null, boltMesh = null;
-      const attChest = attBase.clone().add(new THREE.Vector3(0, 0.78, 0));
-      const vicChest = vicBase.clone().add(new THREE.Vector3(0, 0.75, 0));
+      const attChest = attBase.clone().add(new THREE.Vector3(0, 0.80, 0));
+      const vicChest = vicBase.clone().add(new THREE.Vector3(0, 0.78, 0));
 
-      if (prof.type === 'beam' || prof.type === 'water') {
+      // Aura Charge berputar di sekitar penyerang pada Adegan 3
+      const chargeAura = new THREE.Mesh(
+        new THREE.TorusGeometry(0.68, 0.055, 10, 28),
+        new THREE.MeshBasicMaterial({ color: prof.color, transparent: true, opacity: 0.9 })
+      );
+      chargeAura.rotation.x = Math.PI / 2;
+      chargeAura.position.copy(attBase).add(new THREE.Vector3(0, 0.25, 0));
+      chargeAura.visible = false;
+      duelEffectsGroup.add(chargeAura);
+
+      // Siapkan senjata 3D sesuai jurus
+      if (prof.type === 'rasengan') {
+        const orbG = new THREE.Group();
+        orbG.add(
+          new THREE.Mesh(new THREE.SphereGeometry(0.30, 18, 18), new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.85 })),
+          new THREE.Mesh(new THREE.SphereGeometry(0.18, 14, 14), new THREE.MeshBasicMaterial({ color: 0xffffff })),
+          new THREE.Mesh(new THREE.TorusGeometry(0.36, 0.035, 8, 20), new THREE.MeshBasicMaterial({ color: 0xbae6fd }))
+        );
+        orbG.position.copy(attChest); orbG.visible = false;
+        duelEffectsGroup.add(orbG); weaponObj = orbG;
+      } else if (prof.type === 'beam' || prof.type === 'water') {
         const isWater = prof.type === 'water', beamG = new THREE.Group();
         beamG.add(
-          new THREE.Mesh(new THREE.CylinderGeometry(isWater ? 0.17 : 0.14, isWater ? 0.12 : 0.10, dist, 14), new THREE.MeshBasicMaterial({ color: prof.color, transparent: true, opacity: 0.85 })),
-          new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.05, dist, 10), new THREE.MeshBasicMaterial({ color: 0xffffff }))
+          new THREE.Mesh(new THREE.CylinderGeometry(isWater ? 0.19 : 0.16, isWater ? 0.14 : 0.12, dist, 14), new THREE.MeshBasicMaterial({ color: prof.color, transparent: true, opacity: 0.88 })),
+          new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.05, dist, 10), new THREE.MeshBasicMaterial({ color: 0xffffff }))
         );
         const span = new THREE.Vector3().subVectors(vicChest, attChest);
         beamG.position.copy(attChest).addScaledVector(span, 0.5);
@@ -805,15 +833,15 @@ function animateOvertakeDuel(attacker, victim) {
       } else if (prof.type === 'shield') {
         const topMat = typeof createCapShieldTexture === 'function'
           ? new THREE.MeshStandardMaterial({ map: createCapShieldTexture(), metalness: 0.5, roughness: 0.22 })
-          : new THREE.MeshStandardMaterial({ color: 0x1d4ed8, metalness: 0.5, roughness: 0.22 });
-        const shield = new THREE.Mesh(new THREE.CylinderGeometry(0.38, 0.38, 0.06, 28), [
+          : new THREE.MeshStandardMaterial({ color: 0x1d4ed8, metalness: 0.5 });
+        const shield = new THREE.Mesh(new THREE.CylinderGeometry(0.40, 0.40, 0.06, 28), [
           new THREE.MeshStandardMaterial({ color: 0xdc2626, metalness: 0.6 }), topMat, new THREE.MeshStandardMaterial({ color: 0x94a3b8 })
         ]);
-        shield.position.copy(attChest); duelEffectsGroup.add(shield); weaponObj = shield;
+        shield.position.copy(attChest); shield.visible = false; duelEffectsGroup.add(shield); weaponObj = shield;
       } else if (prof.type === 'web') {
         const webG = new THREE.Group(), lineMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
         for (let i = 0; i < 4; i++) {
-          const r = new THREE.Mesh(new THREE.TorusGeometry(0.42, 0.025, 8, 20), lineMat);
+          const r = new THREE.Mesh(new THREE.TorusGeometry(0.45, 0.028, 8, 20), lineMat);
           r.rotation.set(i * 0.75, i * 0.9, 0); webG.add(r);
         }
         webG.position.copy(vicChest); webG.visible = false; duelEffectsGroup.add(webG); webCage = webG;
@@ -823,9 +851,9 @@ function animateOvertakeDuel(attacker, victim) {
         strand.quaternion.setFromUnitVectors(up, span.clone().normalize());
         strand.visible = false; duelEffectsGroup.add(strand); weaponObj = strand;
       } else if (prof.type === 'ice') {
-        const ball = new THREE.Mesh(new THREE.SphereGeometry(0.24, 16, 16), new THREE.MeshStandardMaterial({ color: 0xe0f2fe, roughness: 0.2 }));
-        ball.position.copy(attChest); duelEffectsGroup.add(ball); weaponObj = ball;
-        const cube = new THREE.Mesh(new THREE.BoxGeometry(0.95, 1.35, 0.95), new THREE.MeshStandardMaterial({ color: 0x7dd3fc, transparent: true, opacity: 0.58, roughness: 0.1 }));
+        const ball = new THREE.Mesh(new THREE.SphereGeometry(0.26, 16, 16), new THREE.MeshStandardMaterial({ color: 0xe0f2fe, roughness: 0.2 }));
+        ball.position.copy(attChest); ball.visible = false; duelEffectsGroup.add(ball); weaponObj = ball;
+        const cube = new THREE.Mesh(new THREE.BoxGeometry(1.0, 1.4, 1.0), new THREE.MeshStandardMaterial({ color: 0x7dd3fc, transparent: true, opacity: 0.60, roughness: 0.1 }));
         cube.position.copy(vicBase).add(new THREE.Vector3(0, 0.72, 0)); cube.visible = false; duelEffectsGroup.add(cube); iceCube = cube;
       } else if (prof.type === 'leaf' || prof.type === 'stars') {
         const swarm = new THREE.Group(), isLeaf = prof.type === 'leaf', mat = new THREE.MeshBasicMaterial({ color: isLeaf ? 0x22c55e : 0xfacc15 });
@@ -836,60 +864,115 @@ function animateOvertakeDuel(attacker, victim) {
           piece.position.set(Math.cos(a) * 0.48, (i % 2 - 0.5) * 0.28, Math.sin(a) * 0.48);
           swarm.add(piece);
         }
-        swarm.position.copy(attChest); duelEffectsGroup.add(swarm); weaponObj = swarm;
+        swarm.position.copy(attChest); swarm.visible = false; duelEffectsGroup.add(swarm); weaponObj = swarm;
       }
 
-      if (prof.type === 'beam') sfx.playRepulsor();
-      else if (prof.type === 'lightning' || prof.type === 'smash') sfx.playChargeUp();
-      else if (prof.type === 'web') sfx.playWebZip();
-      else if (prof.type === 'fire') sfx.playDragonFly();
-      else if (prof.type === 'nos') sfx.playCarNos();
-      else if (prof.type === 'ice') sfx.playSnowSlide();
-      else sfx.playPokemonStep();
-
       const dizzyRing = victim.mesh.userData.dizzyRing;
-      const duration = 1300;
-      let startTime = null, hitDone = false, lastFx = 0;
+      const duration = 3250; // 4 Adegan Sinematik mantap!
+      let startTime = null, clashDone = false, chargeDone = false, hitDone = false, lastFx = 0;
 
       function step(now) {
         if (startTime === null) startTime = now;
         const t = Math.max(0, Math.min(1, (now - startTime) / duration));
 
-        if (t < 0.42) {
-          const p = t / 0.42;
-          if (prof.type === 'beam' || prof.type === 'water') {
-            if (weaponObj) { weaponObj.visible = p > 0.25; weaponObj.scale.set(1 + Math.sin(p * 20) * 0.15, Math.min(1, p * 2.2), 1 + Math.sin(p * 20) * 0.15); }
-            attacker.mesh.position.copy(attBase).addScaledVector(dir, -Math.sin(p * Math.PI) * 0.15);
-          } else if (prof.type === 'shield' || prof.type === 'ice' || prof.type === 'leaf' || prof.type === 'stars') {
-            if (weaponObj) { weaponObj.position.lerpVectors(attChest, vicChest, p); weaponObj.position.y += Math.sin(p * Math.PI) * 0.45; weaponObj.rotation.y += 0.45; }
-          } else if (prof.type === 'web') {
-            if (weaponObj) weaponObj.visible = p > 0.2;
-            attacker.mesh.position.set(attBase.x, attBase.y + Math.sin(p * Math.PI) * 0.8, attBase.z);
-          } else if (prof.type === 'fire') {
-            attacker.mesh.position.set(attBase.x, attBase.y + Math.sin(p * Math.PI) * 0.55, attBase.z);
-            if (now - lastFx > 40) { lastFx = now; spawnFireBreath(attChest.clone().addScaledVector(dir, 0.35), dir, 0.95, 4); }
-          } else if (prof.type === 'smash') {
-            const jumpTarget = vicBase.clone().addScaledVector(dir, -0.75);
-            attacker.mesh.position.lerpVectors(attBase, jumpTarget, p);
-            attacker.mesh.position.y = Math.max(attBase.y, vicBase.y) + Math.sin(p * Math.PI) * 1.95;
+        // Kamera menyapu melingkar sinematik selama pertarungan!
+        if (autoCamera) {
+          const sweepA = -0.35 + t * 0.95;
+          const camOff = right.clone().multiplyScalar(Math.cos(sweepA) * 5.4)
+            .addScaledVector(dir, Math.sin(sweepA) * 2.8 - 1.2)
+            .add(new THREE.Vector3(0, 3.8 - t * 0.5, 0));
+          focusCameraOn(midPt.clone().add(new THREE.Vector3(0, 0.75, 0)), camOff);
+        }
+
+        if (t < 0.22) {
+          // ADEGAN 1: Kuda-kuda & Tatapan Versus!
+          const p = t / 0.22;
+          const stepBack = Math.sin(p * Math.PI * 0.5) * 0.42;
+          attacker.mesh.position.copy(attBase).addScaledVector(dir, -stepBack);
+          victim.mesh.position.copy(vicBase).addScaledVector(dir, stepBack * 0.6);
+          attacker.mesh.scale.set(attScale * (1 + p * 0.06), attScale * (1 - p * 0.08), attScale * (1 + p * 0.06));
+        } else if (t < 0.48) {
+          // ADEGAN 2: Adu Hantam Awal (CLASH!) di tengah arena lalu terpental balik!
+          const p = (t - 0.22) / 0.26;
+          const lunge = Math.sin(p * Math.PI);
+          attacker.mesh.position.lerpVectors(attBase, midPt.clone().addScaledVector(dir, -0.35), lunge);
+          attacker.mesh.position.y = THREE.MathUtils.lerp(attBase.y, midPt.y, lunge) + lunge * 0.55;
+          victim.mesh.position.lerpVectors(vicBase, midPt.clone().addScaledVector(dir, 0.35), lunge);
+          victim.mesh.position.y = THREE.MathUtils.lerp(vicBase.y, midPt.y, lunge) + lunge * 0.55;
+          attacker.mesh.scale.setScalar(attScale);
+
+          if (p >= 0.48 && !clashDone) {
+            clashDone = true;
+            if (sfx.playClash) sfx.playClash(); else sfx.playShockwave();
+            screenShake = Math.max(screenShake, 0.22);
+            spawnShockwaveRing(midPt, 0xfef08a, 2.2, 0.38);
+            spawnBurstParticles(midPt, 'ladder', 16);
+          }
+        } else if (t < 0.72) {
+          // ADEGAN 3: Kumpul Energi Jurus Pamungkas!
+          const p = (t - 0.48) / 0.24;
+          if (!chargeDone) {
+            chargeDone = true;
+            showActionBanner(`⚡ ${attacker.name}: ${prof.name}`, `Jurus pamungkas dilepaskan! 💥`, prof.grad);
+            if (prof.type === 'rasengan' && sfx.playRasengan) sfx.playRasengan();
+            else if (prof.type === 'beam') sfx.playRepulsor();
+            else if (prof.type === 'web') sfx.playWebZip();
+            else if (prof.type === 'nos') sfx.playCarNos();
+            else sfx.playChargeUp();
+          }
+          chargeAura.visible = true;
+          chargeAura.rotation.z += 0.35;
+          chargeAura.scale.setScalar(0.75 + Math.sin(p * Math.PI * 3) * 0.25);
+
+          attacker.mesh.position.set(attBase.x, attBase.y + Math.sin(p * Math.PI) * 0.55, attBase.z);
+          victim.mesh.position.copy(vicBase);
+          victim.mesh.rotation.z = Math.sin(p * Math.PI * 8) * 0.10; // Lawan gemetar siap kena!
+
+          if (prof.type === 'rasengan' && weaponObj) {
+            weaponObj.visible = true;
+            weaponObj.position.copy(attChest).addScaledVector(dir, 0.38);
+            weaponObj.scale.setScalar(0.35 + p * 0.95);
+            weaponObj.rotation.y += 0.5; weaponObj.rotation.x += 0.3;
           } else if (prof.type === 'nos') {
-            attacker.mesh.rotation.y = attYaw + p * Math.PI * 2;
-            if (now - lastFx > 30) { lastFx = now; spawnMoveTrail(attBase.clone().add(new THREE.Vector3(0, 0.28, 0)), dir, 'nos'); }
-          } else if (prof.type === 'bonk') {
-            attacker.mesh.position.lerpVectors(attBase, vicBase.clone().addScaledVector(dir, -0.55), p);
-            attacker.mesh.position.y = THREE.MathUtils.lerp(attBase.y, vicBase.y, p) + Math.sin(p * Math.PI) * 0.7;
-          } else if (prof.type === 'lightning') {
-            attacker.mesh.position.set(attBase.x, attBase.y + Math.sin(p * Math.PI * 0.5) * 0.75, attBase.z);
+            attacker.mesh.rotation.y = attYaw + p * Math.PI * 4;
+            if (now - lastFx > 35) { lastFx = now; spawnMoveTrail(attBase.clone().add(new THREE.Vector3(0, 0.28, 0)), dir, 'nos'); }
+          } else if (prof.type === 'fire' && now - lastFx > 45) {
+            lastFx = now; spawnFireBreath(attChest.clone().addScaledVector(dir, 0.35), dir, 1.05, 4);
           }
         } else {
-          const p = (t - 0.42) / 0.58;
-          if (!hitDone) {
+          // ADEGAN 4: FINISHER & KO TERPENTAL!
+          const p = (t - 0.72) / 0.28;
+          chargeAura.visible = false;
+
+          if (prof.type === 'rasengan' && weaponObj) {
+            weaponObj.visible = p < 0.65;
+            const dash = Math.min(1, p * 2.6);
+            attacker.mesh.position.lerpVectors(attBase, vicBase.clone().addScaledVector(dir, -0.55), dash < 1 ? dash : 1 - (p - 0.38));
+            weaponObj.position.lerpVectors(attChest, vicChest, dash);
+            weaponObj.rotation.y += 0.6;
+          } else if ((prof.type === 'shield' || prof.type === 'ice' || prof.type === 'leaf' || prof.type === 'stars') && weaponObj) {
+            weaponObj.visible = p < 0.85;
+            if (p < 0.35) weaponObj.position.lerpVectors(attChest, vicChest, p / 0.35);
+            else if (prof.type === 'shield') {
+              weaponObj.position.lerpVectors(vicChest, attChest, (p - 0.35) / 0.65);
+              weaponObj.position.addScaledVector(right, Math.sin(((p - 0.35) / 0.65) * Math.PI) * 0.9);
+            }
+            weaponObj.rotation.y += 0.55;
+          } else if ((prof.type === 'beam' || prof.type === 'water' || prof.type === 'web') && weaponObj) {
+            weaponObj.visible = p < 0.65;
+          } else if (prof.type === 'smash') {
+            const sm = Math.min(1, p * 2.8);
+            attacker.mesh.position.lerpVectors(attBase, vicBase.clone().addScaledVector(dir, -0.65), sm < 1 ? sm : Math.max(0, 1 - (p - 0.36) * 1.6));
+            attacker.mesh.position.y = Math.max(attBase.y, vicBase.y) + Math.sin(sm * Math.PI) * 1.9;
+          }
+
+          if (p >= 0.22 && !hitDone) {
             hitDone = true;
             if (dizzyRing) dizzyRing.visible = true;
             screenShake = Math.max(screenShake, prof.shake);
             if (prof.type === 'lightning') {
               sfx.playThunder();
-              boltMesh = createLightningBoltMesh(vicBase.clone().add(new THREE.Vector3(0, 7.5, 0)), vicChest, prof.color);
+              boltMesh = createLightningBoltMesh(vicBase.clone().add(new THREE.Vector3(0, 7.8, 0)), vicChest, prof.color);
               duelEffectsGroup.add(boltMesh);
             } else if (prof.type === 'smash') sfx.playHulkSmash();
             else if (prof.type === 'bonk' || prof.type === 'shield') sfx.playGubrak();
@@ -897,29 +980,23 @@ function animateOvertakeDuel(attacker, victim) {
 
             if (iceCube) { iceCube.visible = true; if (weaponObj) weaponObj.visible = false; }
             if (webCage) { webCage.visible = true; if (weaponObj) weaponObj.visible = false; }
-            spawnShockwaveRing(vicBase, prof.color, prof.type === 'smash' ? 3.5 : 2.5, 0.52);
-            spawnBurstParticles(vicBase, prof.type === 'smash' ? 'gamma' : (prof.type === 'ice' ? 'dust' : 'ladder'), 24);
+            spawnShockwaveRing(vicBase, prof.color, 3.6, 0.58);
+            spawnShockwaveRing(vicBase, 0xffffff, 2.2, 0.40);
+            spawnBurstParticles(vicBase, prof.type === 'smash' ? 'gamma' : (prof.type === 'ice' ? 'dust' : 'ladder'), 30);
           }
 
-          if (prof.type === 'shield' && weaponObj) {
-            weaponObj.position.lerpVectors(vicChest, attChest, Math.min(1, p * 1.35));
-            weaponObj.position.addScaledVector(right, Math.sin(p * Math.PI) * 0.85);
-            weaponObj.rotation.y += 0.55;
-          } else if ((prof.type === 'beam' || prof.type === 'water') && weaponObj) weaponObj.visible = p < 0.55;
-          else if (prof.type === 'lightning' && boltMesh) boltMesh.visible = p < 0.42 && Math.floor(p * 30) % 2 === 0;
-          else if ((prof.type === 'leaf' || prof.type === 'stars') && weaponObj) { weaponObj.position.copy(vicChest); weaponObj.rotation.y += 0.4; weaponObj.scale.setScalar(Math.max(0.01, 1 - p * 0.9)); }
-          else if (prof.type === 'fire' && p < 0.45 && now - lastFx > 45) { lastFx = now; spawnFireBreath(attChest.clone().addScaledVector(dir, 0.35), dir, 0.95, 3); }
-          else if (prof.type === 'ice' && iceCube) iceCube.scale.setScalar(p > 0.78 ? Math.max(0.01, (1 - p) * 4.5) : 1.0);
-          else if (prof.type === 'web' && webCage) { webCage.rotation.y += 0.15; webCage.scale.setScalar(p > 0.78 ? Math.max(0.01, (1 - p) * 4.5) : 1.0); }
+          if (boltMesh) boltMesh.visible = p < 0.62 && Math.floor(p * 32) % 2 === 0;
+          if (iceCube && iceCube.visible) iceCube.scale.setScalar(p > 0.80 ? Math.max(0.01, (1 - p) * 5) : 1.0);
+          if (webCage && webCage.visible) { webCage.rotation.y += 0.16; webCage.scale.setScalar(p > 0.80 ? Math.max(0.01, (1 - p) * 5) : 1.0); }
 
-          attacker.mesh.position.lerp(attBase, 0.18);
-          const recoil = Math.sin(p * Math.PI);
-          victim.mesh.position.set(vicBase.x + dir.x * recoil * 0.48, vicBase.y + recoil * 0.85, vicBase.z + dir.z * recoil * 0.48);
-          victim.mesh.rotation.y = vicYaw + p * Math.PI * 4;
-          victim.mesh.rotation.z = Math.sin(p * Math.PI * 6) * 0.35 * (1 - p);
-          const sq = p < 0.25 ? (1 - Math.sin((p / 0.25) * Math.PI) * 0.28) : 1;
-          victim.mesh.scale.set(vicScale / Math.sqrt(sq), vicScale * sq, vicScale / Math.sqrt(sq));
-          if (dizzyRing) dizzyRing.rotation.y += 0.35;
+          if (hitDone) {
+            const kp = Math.min(1, (p - 0.22) / 0.78);
+            const recoil = Math.sin(kp * Math.PI);
+            victim.mesh.position.set(vicBase.x + dir.x * recoil * 0.65, vicBase.y + recoil * 1.15, vicBase.z + dir.z * recoil * 0.65);
+            victim.mesh.rotation.y = vicYaw + kp * Math.PI * 5;
+            victim.mesh.rotation.z = Math.sin(kp * Math.PI * 6) * 0.42 * (1 - kp);
+            if (dizzyRing) dizzyRing.rotation.y += 0.38;
+          }
         }
 
         if (t < 1) requestAnimationFrame(step);
@@ -1076,7 +1153,7 @@ function animateHop(player, targetPos, duration = 240, stepIdx = 0, totalSteps =
     const deltaYaw = Math.atan2(Math.sin(targetYaw - startYaw), Math.cos(targetYaw - startYaw));
 
     const isCar = !!player.char.isCar;
-    const isDragonFlyer = !!player.char.isDragon || (player.char.id === 'charmander' && player.evoLevel > 0);
+    const isDragonFlyer = !!player.char.isDragon || (player.char.id === 'charmander' && player.evoLevel > 0) || (player.char.id === 'sasuke' && player.evoLevel > 0);
     const isHeroFlyer = player.char.id === 'ironman' || player.char.id === 'thor';
     const isSpidey = player.char.id === 'spiderman';
     const isHulk = player.char.id === 'hulk';
@@ -1125,14 +1202,45 @@ function animateHop(player, targetPos, duration = 240, stepIdx = 0, totalSteps =
         player.mesh.scale.set(baseScale * 0.96, baseScale * 0.98, baseScale * (isLast ? (1 + (1 - t) * 0.08) : 1.08));
         if (now - lastTrail > 28) { lastTrail = now; spawnMoveTrail(player.mesh.position.clone().add(new THREE.Vector3(0, 0.28, 0)).addScaledVector(backward, 0.52), backward, 'nos'); }
       } else if (isDragonFlyer || isHeroFlyer) {
-        const cruiseH = (isFirst && isLast) ? Math.sin(t * Math.PI) * 1.45 : (isFirst ? Math.sin(t * Math.PI * 0.5) * 1.2 : (isLast ? Math.cos(t * Math.PI * 0.5) * 1.2 : 1.2));
-        const bobH = Math.sin((stepIdx + moveT) * Math.PI * 2) * 0.16;
-        player.mesh.position.set(THREE.MathUtils.lerp(startPos.x, targetPos.x, moveT), curGroundY + cruiseH + (isLast ? bobH * (1 - t) : bobH), THREE.MathUtils.lerp(startPos.z, targetPos.z, moveT));
-        player.mesh.rotation.set(isHeroFlyer ? 0.52 : 0.18, curYaw, Math.sin((stepIdx + moveT) * Math.PI) * 0.14);
-        if (now - lastTrail > 38) {
+        // Kurva lepas landas -> meluncur tinggi -> mendarat mulus
+        const cruiseH = (isFirst && isLast)
+          ? Math.sin(t * Math.PI) * 1.65
+          : (isFirst ? Math.sin(t * Math.PI * 0.5) * 1.45 : (isLast ? Math.cos(t * Math.PI * 0.5) * 1.45 : 1.45));
+        const glideWave = Math.sin((stepIdx + moveT) * Math.PI * 1.5) * 0.18 * (isLast ? (1 - t) : 1);
+        const bankRoll = THREE.MathUtils.clamp(-deltaYaw * 0.75, -0.42, 0.42) * Math.sin(t * Math.PI) + Math.sin((stepIdx + moveT) * Math.PI) * 0.10;
+        const flyPitch = isHeroFlyer
+          ? (isLast ? 0.55 * (1 - t) : 0.58)
+          : (isFirst ? -0.15 : (isLast ? 0.10 : 0.20));
+
+        player.mesh.position.set(
+          THREE.MathUtils.lerp(startPos.x, targetPos.x, moveT),
+          curGroundY + cruiseH + glideWave,
+          THREE.MathUtils.lerp(startPos.z, targetPos.z, moveT)
+        );
+        player.mesh.rotation.set(flyPitch, curYaw, bankRoll);
+
+        if (isFirst && t < 0.08 && now - lastTrail > 80) {
+          spawnShockwaveRing(startPos, isHeroFlyer ? 0x38bdf8 : 0xfacc15, 1.9, 0.36);
+        }
+        if (now - lastTrail > 28) {
           lastTrail = now;
-          if (isDragonFlyer) spawnFireBreath(player.mesh.position.clone().add(new THREE.Vector3(0, 0.85, 0)).addScaledVector(forward, 0.58), forward, 0.72, 3);
-          else spawnMoveTrail(player.mesh.position.clone().add(new THREE.Vector3(0, 0.25, 0)).addScaledVector(backward, 0.45), backward, player.char.id === 'ironman' ? 'repulsor' : 'thunder');
+          if (player.char.id === 'ironman') {
+            // Dual jet thruster dari kedua sepatu Iron Man!
+            [-0.14, 0.14].forEach(ox => {
+              const bootPos = player.mesh.position.clone().addScaledVector(right, ox).addScaledVector(backward, 0.45).add(new THREE.Vector3(0, 0.12, 0));
+              spawnMoveTrail(bootPos, backward, 'repulsor');
+            });
+          } else if (player.char.id === 'thor') {
+            spawnMoveTrail(player.mesh.position.clone().addScaledVector(backward, 0.35).add(new THREE.Vector3(0, 0.35, 0)), backward, 'thunder');
+          } else if (player.char.id === 'sasuke') {
+            spawnMoveTrail(player.mesh.position.clone().add(new THREE.Vector3(0, 0.55, 0)), backward, 'snake');
+          } else {
+            // Jejak angin kepakan sayap + semburan api naga halus
+            spawnMoveTrail(player.mesh.position.clone().addScaledVector(backward, 0.45).add(new THREE.Vector3(0, 0.45, 0)), backward, 'wind');
+            if (Math.random() < 0.45) {
+              spawnFireBreath(player.mesh.position.clone().add(new THREE.Vector3(0, 0.85, 0)).addScaledVector(forward, 0.55), forward, 0.65, 2);
+            }
+          }
         }
       } else if (isSpidey) {
         const jumpArc = Math.sin(t * Math.PI);
@@ -1611,6 +1719,12 @@ function animate() {
       if (mode === 'snow') { arr[i + 1] -= 1.6 * dt; if (arr[i + 1] < 0) arr[i + 1] = 17; }
       else if (mode === 'bubbles' || mode === 'embers') { arr[i + 1] += (mode === 'embers' ? 2.1 : 1.35) * dt; arr[i] += Math.sin(elapsed * 2 + i) * 0.25 * dt; if (arr[i + 1] > 17) arr[i + 1] = 0.2; }
       else if (mode === 'fireflies') { arr[i] += Math.sin(elapsed * 1.4 + i) * 0.4 * dt; arr[i + 1] += Math.cos(elapsed * 1.8 + i) * 0.35 * dt; if (arr[i + 1] < 0.5) arr[i + 1] = 8; if (arr[i + 1] > 13) arr[i + 1] = 2; }
+      else if (mode === 'sakura') {
+        arr[i + 1] -= 1.15 * dt;
+        arr[i] += (0.65 + Math.sin(elapsed * 2 + i) * 0.4) * dt;
+        if (arr[i + 1] < 0) arr[i + 1] = 17;
+        if (arr[i] > 17) arr[i] = -17;
+      }
     }
     pts.geometry.attributes.position.needsUpdate = true;
   });
@@ -1631,10 +1745,15 @@ function animate() {
       if (!isVictimInDuel) {
         const isWinner = isGameOver && p.tile === 100;
         const baseY = getTilePosition(p.tile).y;
-        const speed = isWinner ? 8 : ((isDragonFlyer || isHoverHero) ? 4.2 : 3.2);
-        const height = isWinner ? 0.45 : (p.char.isCar ? 0.03 : ((isDragonFlyer || isHoverHero) ? 0.14 : 0.055));
-        p.mesh.position.y = baseY + Math.abs(Math.sin(elapsed * speed + p.bobOffset)) * height;
-        if (isWinner) p.mesh.rotation.y += dt * 4;
+        if (isWinner) {
+          p.mesh.position.y = baseY + Math.abs(Math.sin(elapsed * 8 + p.bobOffset)) * 0.45;
+          p.mesh.rotation.y += dt * 4;
+        } else if (isDragonFlyer || isHoverHero) {
+          p.mesh.position.y = baseY + 0.34 + Math.sin(elapsed * 2.8 + p.bobOffset) * 0.13;
+        } else {
+          const height = p.char.isCar ? 0.025 : 0.055;
+          p.mesh.position.y = baseY + Math.abs(Math.sin(elapsed * 3.2 + p.bobOffset)) * height;
+        }
       }
     }
 
@@ -1843,6 +1962,7 @@ function bindUIEvents() {
   document.getElementById('btn-preset-gugu').onclick = () => { sfx.playClick(); applyCharacterPreset(15); showToast('Karakter: 🐧 5 GuGu Gaga 3D!'); };
   document.getElementById('btn-preset-pokemon').onclick = () => { sfx.playClick(); applyCharacterPreset(20); showToast('Karakter: ⚡ 5 Pokémon 3D!'); };
   document.getElementById('btn-preset-avengers').onclick = () => { sfx.playClick(); applyCharacterPreset(25); showToast('Karakter: 🛡️ 5 Avengers 3D!'); };
+  document.getElementById('btn-preset-naruto').onclick = () => { sfx.playClick(); applyCharacterPreset(30); showToast('Karakter: 🍥 5 Ninja Konoha 3D!'); };
 
   document.getElementById('btn-toggle-players').onclick = () => {
     sfx.playClick();
