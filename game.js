@@ -1924,6 +1924,15 @@ function showPodiumModal() {
     `;
   }
 
+  const homeBtn = document.getElementById('btn-open-setup');
+  if (homeBtn) {
+    if (window.Mabar && window.Mabar.isActive()) {
+      homeBtn.textContent = window.Mabar.mode === 'host' ? '🏠 Lobby Room' : '🚪 Keluar Room';
+    } else {
+      homeBtn.textContent = '🏠 Home';
+    }
+  }
+
   document.getElementById('win-modal').classList.remove('hidden');
 }
 
@@ -2141,8 +2150,12 @@ async function handleRollDice(forcedRoll = null) {
   } finally {
     isAnimating = false;
     syncDiceModeUI(isSingleDieTurn(players[currentPlayerIdx]));
-    if (window.Mabar && window.Mabar.isActive()) window.Mabar.checkDisconnectedTurn();
-    else scheduleBotTurnIfNeeded();
+    if (window.Mabar && window.Mabar.isActive()) {
+      if (window.Mabar.onTurnFinished) window.Mabar.onTurnFinished();
+      else window.Mabar.checkDisconnectedTurn();
+    } else {
+      scheduleBotTurnIfNeeded();
+    }
   }
 }
 
@@ -2390,9 +2403,10 @@ async function toggleLandscapeMode(forceEnter = false) {
   }
 }
 
-function returnToHome() {
+function returnToHome(keepMabarRoom = false) {
+  const keepRoom = keepMabarRoom === true;
   sfx.playClick();
-  if (window.Mabar && window.Mabar.isActive()) window.Mabar.leaveRoom(true);
+  if (!keepRoom && window.Mabar && window.Mabar.isActive()) window.Mabar.leaveRoom(true);
   isPeekingArena = false;
   document.getElementById('peek-arena-bar').classList.add('hidden');
   document.body.classList.add('in-setup');
@@ -2409,7 +2423,13 @@ function returnToHome() {
   document.getElementById('game-hud').classList.add('hidden');
   document.getElementById('setup-modal').classList.remove('hidden');
   resetCameraView();
-  showToast('Kembali ke Home! 🏠');
+
+  if (keepRoom) {
+    switchSetupTab('mabar');
+    showToast('Kembali ke Lobby Room! 🏠');
+  } else {
+    showToast('Kembali ke Home! 🏠');
+  }
 }
 
 function bindUIEvents() {
@@ -2429,8 +2449,11 @@ function bindUIEvents() {
   document.getElementById('btn-setup-rotate').onclick = () => { sfx.playClick(); toggleLandscapeMode(false); };
   document.getElementById('btn-start-game').onclick = () => startGame();
   document.getElementById('btn-roll').onclick = () => handleRollDice();
-  document.getElementById('btn-open-setup').onclick = returnToHome;
-  document.getElementById('btn-restart').onclick = returnToHome;
+  document.getElementById('btn-open-setup').onclick = () => {
+    if (window.Mabar && window.Mabar.isActive()) window.Mabar.backToLobby();
+    else returnToHome(false);
+  };
+  document.getElementById('btn-restart').onclick = () => returnToHome(false);
   document.getElementById('btn-play-again').onclick = () => {
     sfx.playClick();
     if (window.Mabar && window.Mabar.isActive()) window.Mabar.playAgain();
