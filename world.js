@@ -1,6 +1,6 @@
 // =========================================================================
-// TAHAP 1: JALUR TERPADU (TANPA 100 UBIN BERTUMPUK) + TANGGA BERGERAK
-// + MULUT ULAR MENGANGA SAAT MENDEKAT + BENJOLAN MANGSA + STUDIO ENV
+// TAHAP 2: JALUR TERPADU + TANGGA BERGERAK + MULUT ULAR MENGANGA
+// + SPOTLIGHT PEMAIN AKTIF + DIORAMA 12 DUNIA + STUDIO ENV
 // =========================================================================
 const CUP_HOME = new THREE.Vector3(13.6, 0.22, 5.6);
 let currentBoardMode = 'petualangan'; // 'klasik' atau 'petualangan'
@@ -11,6 +11,7 @@ let actionTiles = {}; // { tileNum: { type: 'turbo'|'trap', delta: +4|-3 } }
 let gatesGroup = new THREE.Group();
 let animatedSnakes = [];
 let animatedLadders = [];
+let activeTurnRing = null;
 
 function createStudioEnvMap(rendererInstance) {
   try {
@@ -211,6 +212,35 @@ function clearGroup(group) {
   while (group.children.length > 0) group.remove(group.children[0]);
 }
 
+function buildActiveTurnRing() {
+  if (activeTurnRing) {
+    scene.remove(activeTurnRing);
+    activeTurnRing = null;
+  }
+  const ring = new THREE.Mesh(
+    new THREE.RingGeometry(0.46, 0.62, 32),
+    new THREE.MeshBasicMaterial({ color: 0xfacc15, transparent: true, opacity: 0.85, side: THREE.DoubleSide, depthWrite: false })
+  );
+  ring.rotation.x = -Math.PI / 2;
+  ring.visible = false;
+  scene.add(ring);
+  activeTurnRing = ring;
+}
+
+function updateActiveTurnRing(elapsed) {
+  if (!activeTurnRing) return;
+  const hasGameHud = !document.getElementById('game-hud')?.classList.contains('hidden');
+  const p = players[currentPlayerIdx];
+  if (!hasGameHud || isGameOver || !p || !p.mesh) {
+    activeTurnRing.visible = false;
+    return;
+  }
+  activeTurnRing.visible = true;
+  activeTurnRing.position.set(p.mesh.position.x, p.mesh.position.y + 0.03, p.mesh.position.z);
+  const pulse = 1.0 + Math.sin(elapsed * 5.0) * 0.14;
+  activeTurnRing.scale.setScalar(pulse);
+}
+
 function initThree() {
   const container = document.getElementById('canvas-container');
   scene = new THREE.Scene();
@@ -263,6 +293,7 @@ function initThree() {
 
   scene.add(worldGroup, boardGroup, gatesGroup, laddersGroup, snakesGroup, mysteryBoxGroup);
 
+  buildActiveTurnRing();
   buildTrophyOn100();
   buildDice();
   applyTheme(currentThemeId);
@@ -511,7 +542,7 @@ function addPalmTree(x, z, rotY = 0) {
 }
 
 // =========================================================================
-// 12 LINGKUNGAN ARENA 3D
+// 12 LINGKUNGAN ARENA 3D (DIORAMA TEMATIK)
 // =========================================================================
 function createHokageFaceStoneTexture(index) {
   const c = document.createElement('canvas'); c.width = 128; c.height = 128;
@@ -572,15 +603,16 @@ function buildEnvironment(theme) {
   clearGroup(worldGroup);
   floatingObjects = []; orbitObjects = []; ambientParticles = []; dragonsList = [];
 
+  const isCrystalIsland = theme.id === 'salju';
   const island = new THREE.Mesh(
-    new THREE.CylinderGeometry(17.5, 15.6, 1.4, 48),
-    new THREE.MeshStandardMaterial({ color: theme.islandHex, roughness: theme.id === 'salju' ? 0.35 : 0.58 })
+    new THREE.CylinderGeometry(17.5, 15.6, 1.4, isCrystalIsland ? 8 : 48),
+    new THREE.MeshStandardMaterial({ color: theme.islandHex, roughness: isCrystalIsland ? 0.25 : 0.58 })
   );
   island.position.y = -0.75; island.receiveShadow = true;
   worldGroup.add(island);
 
   const dirt = new THREE.Mesh(
-    new THREE.CylinderGeometry(15.5, 11.4, 2.0, 36),
+    new THREE.CylinderGeometry(15.5, 11.4, 2.0, isCrystalIsland ? 8 : 36),
     new THREE.MeshStandardMaterial({ color: theme.dirtHex, roughness: 0.72 })
   );
   dirt.position.y = -2.4; worldGroup.add(dirt);
@@ -921,6 +953,8 @@ function buildEnvironment(theme) {
   } else if (theme.id === 'laut') {
     const seaRing = new THREE.Mesh(new THREE.RingGeometry(12.6, 17.2, 48), new THREE.MeshStandardMaterial({ color: 0x0284c7, roughness: 0.2, transparent: true, opacity: 0.75, side: THREE.DoubleSide }));
     seaRing.rotation.x = -Math.PI / 2; seaRing.position.y = -0.02; worldGroup.add(seaRing);
+    const waveRing = new THREE.Mesh(new THREE.RingGeometry(17.5, 22.5, 48), new THREE.MeshStandardMaterial({ color: 0x0369a1, roughness: 0.25, transparent: true, opacity: 0.55, side: THREE.DoubleSide }));
+    waveRing.rotation.x = -Math.PI / 2; waveRing.position.y = -0.14; worldGroup.add(waveRing);
     const coralColors = [0xf43f5e, 0xf97316, 0xa855f7, 0x10b981, 0xfacc15];
     spots.forEach(([cx, cz], idx) => {
       const coral = new THREE.Group(), cMat = new THREE.MeshStandardMaterial({ color: coralColors[idx % coralColors.length], roughness: 0.5 });
@@ -942,6 +976,8 @@ function buildEnvironment(theme) {
   } else if (theme.id === 'pantai') {
     const ocean = new THREE.Mesh(new THREE.RingGeometry(13.2, 26.0, 48), new THREE.MeshStandardMaterial({ color: 0x0ea5e9, roughness: 0.2, side: THREE.DoubleSide }));
     ocean.rotation.x = -Math.PI / 2; ocean.position.y = -0.25; worldGroup.add(ocean);
+    const foamRing = new THREE.Mesh(new THREE.RingGeometry(17.2, 18.2, 48), new THREE.MeshBasicMaterial({ color: 0xe0f2fe, transparent: true, opacity: 0.55, side: THREE.DoubleSide }));
+    foamRing.rotation.x = -Math.PI / 2; foamRing.position.y = -0.22; worldGroup.add(foamRing);
     [[-12.2,-10.5,0.4],[12.0,-10.2,2.5],[-11.8,10.6,-0.8],[13.5,-3.0,3.1],[-14.0,1.2,0.1]].forEach(([px,pz,ry]) => addPalmTree(px, pz, ry));
     const ship = new THREE.Group(), hullMat = new THREE.MeshStandardMaterial({ color: 0x78350f, roughness: 0.6 });
     const hull = new THREE.Mesh(new THREE.BoxGeometry(1.3, 0.7, 2.8), hullMat); hull.position.y = 0.35;
@@ -1000,12 +1036,24 @@ function buildEnvironment(theme) {
       castle.add(t, sp);
     });
     castle.position.set(0, -0.05, -14.2); worldGroup.add(castle);
+
+    const crystalMat = new THREE.MeshStandardMaterial({ color: 0x7dd3fc, roughness: 0.18, metalness: 0.15 });
+    [[-12.2, -10.5, 2.2], [12.0, -10.5, 2.5], [-13.5, 1.5, 1.8], [13.5, -2.5, 2.0]].forEach(([cx, cz, ch], idx) => {
+      const crys = new THREE.Mesh(new THREE.OctahedronGeometry(0.75, 0), crystalMat);
+      crys.scale.set(0.7, ch * 0.65, 0.7);
+      crys.position.set(cx, ch * 0.45, cz);
+      crys.rotation.z = (idx % 2 === 0 ? 1 : -1) * 0.18;
+      worldGroup.add(crys);
+    });
+
     addClouds(0xffffff); addAmbientParticleField('snow', 260, 0xffffff, 0.25);
   } else if (theme.id === 'angkasa') {
     const starGeo = new THREE.BufferGeometry(), starVerts = [];
     for (let i = 0; i < 450; i++) starVerts.push((Math.random()-0.5)*110, 4+Math.random()*40, (Math.random()-0.5)*110);
     starGeo.setAttribute('position', new THREE.Float32BufferAttribute(starVerts, 3));
     worldGroup.add(new THREE.Points(starGeo, new THREE.PointsMaterial({ color: 0xfef08a, size: 0.32 })));
+    const orbitRing = new THREE.Mesh(new THREE.RingGeometry(15.2, 15.45, 64), new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.45, side: THREE.DoubleSide }));
+    orbitRing.rotation.x = -Math.PI / 2; orbitRing.position.y = -0.01; worldGroup.add(orbitRing);
     for (let u = 0; u < 2; u++) {
       const ufo = new THREE.Group();
       const saucer = new THREE.Mesh(new THREE.CylinderGeometry(0.48, 1.0, 0.3, 22), new THREE.MeshStandardMaterial({ color: 0x94a3b8, metalness: 0.7 }));
@@ -1131,7 +1179,6 @@ function buildBoard(theme) {
     return;
   }
 
-  // Jalur utama terpadu yang menyatu tanpa 100 kotak bertumpuk
   const roadGeo = createRoadRibbonGeometry(currentPathCurve, 240, 0.96, 0.22);
   const roadMesh = new THREE.Mesh(roadGeo, new THREE.MeshStandardMaterial({ map: createRoadRibbonTexture(theme), roughness: 0.42 }));
   roadMesh.receiveShadow = true; roadMesh.castShadow = true;
@@ -1147,7 +1194,6 @@ function buildBoard(theme) {
     }
   }
 
-  // Penanda khusus hanya dipasang di kotak spesial (START, FINISH, Turbo/Pusaran, Zona 91)
   const markerPlaneGeo = new THREE.PlaneGeometry(0.92, 0.92);
   markerPlaneGeo.rotateX(-Math.PI / 2);
   for (let i = 1; i <= 100; i++) {
@@ -1461,7 +1507,6 @@ function buildSnakes(theme) {
     const headVisual = new THREE.Group();
     const hScale = isBoss ? 1.38 : 1.0;
 
-    // Kepala atas & rahang bawah terpisah agar mulut bisa menganga saat mendekat/menelan
     const upperHead = new THREE.Mesh(
       new THREE.SphereGeometry(0.24 * hScale, 20, 20, 0, Math.PI * 2, 0, Math.PI * 0.62),
       new THREE.MeshStandardMaterial({ color: colorA, roughness: 0.25 })
@@ -1473,7 +1518,7 @@ function buildSnakes(theme) {
     const jawPivot = new THREE.Group();
     jawPivot.position.set(0, -0.02 * hScale, -0.04 * hScale);
     const lowerJaw = new THREE.Mesh(
-      new THREE.SphereGeometry(0.20 * hScale, 16, 14, 0, Math.PI * 2, Math.PI * 0.45, Math.PI * 0.55),
+      new THREE.SphereGeometry(0.20 * hScale, 16, 14, 0, Math.PI * 2, 0.45, Math.PI * 0.55),
       new THREE.MeshStandardMaterial({ color: colorB, roughness: 0.32 })
     );
     lowerJaw.scale.set(0.95, 0.52, 1.18);
@@ -1610,7 +1655,6 @@ function updateSnakesAnimation(elapsed, dt) {
       sn.headVisual.rotation.z = Math.cos(elapsed * speed * 0.65 + phase) * 0.09;
     }
 
-    // Mulut ular menganga lebar jika ada pemain mendekat atau sedang menelan mangsa
     if (sn.jawPivot) {
       let nearThreat = hasBulge;
       if (!nearThreat && Array.isArray(players) && players.length) {
