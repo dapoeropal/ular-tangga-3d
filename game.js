@@ -193,14 +193,13 @@ function generateExcitingBoardLayout(themeId, levelId) {
     return { crossCount };
   }
 
-  // Kumpulkan pasangan acak yang beragam (pendek-serong, menengah-diagonal, jauh-melengkung)
   const cands = [];
   for (let a = 4; a <= 76; a++) {
     const pA = tilePositions[a - 1];
     const jumps = [
-      11 + Math.floor(rng() * 8),  // Pendek-serong (11–18)
-      19 + Math.floor(rng() * 14), // Menengah-diagonal (19–32)
-      28 + Math.floor(rng() * 14)  // Jauh-melengkung (28–41)
+      11 + Math.floor(rng() * 8),
+      19 + Math.floor(rng() * 14),
+      28 + Math.floor(rng() * 14)
     ];
     jumps.forEach(j => {
       const b = a + j;
@@ -209,7 +208,6 @@ function generateExcitingBoardLayout(themeId, levelId) {
       const d = distXZ(pA, pB);
       const dx = Math.abs(pB.x - pA.x), dz = Math.abs(pB.z - pA.z);
       const isDiagonal = dx > 1.3 && dz > 1.3;
-      // Prioritaskan jalur diagonal serong biar tidak tegak lurus terus!
       if (d >= 2.3 && d <= 10.8 && (isDiagonal || rng() < 0.25)) {
         cands.push({ low: a, high: b, dist: d, isDiagonal });
       }
@@ -252,7 +250,7 @@ function generateExcitingBoardLayout(themeId, levelId) {
           start: c.high,
           end: c.low,
           isBoss: false,
-          waves: 2.0 + Math.floor(rng() * 3) * 0.5, // 2.0, 2.5, atau 3.0 kelokan S
+          waves: 2.0 + Math.floor(rng() * 3) * 0.5,
           swayDir: rng() < 0.5 ? 1 : -1,
           arcHeight: arcH
         });
@@ -386,7 +384,6 @@ let botTurnTimer = null;
 function createEmoteTexture(emoji) {
   const c = document.createElement('canvas'); c.width = 192; c.height = 192;
   const ctx = c.getContext('2d');
-  // Balon chat putih cerah
   ctx.fillStyle = 'rgba(255, 255, 255, 0.96)';
   ctx.beginPath(); ctx.arc(96, 84, 68, 0, Math.PI * 2); ctx.fill();
   ctx.beginPath(); ctx.moveTo(76, 144); ctx.lineTo(96, 180); ctx.lineTo(116, 144); ctx.closePath(); ctx.fill();
@@ -435,10 +432,9 @@ function initCharPreview3D() {
   previewRenderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
   previewRenderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
   previewRenderer.toneMapping = THREE.ACESFilmicToneMapping;
-  previewRenderer.toneMappingExposure = 1.10;
+  previewRenderer.toneMappingExposure = 1.00;
   if (typeof createStudioEnvMap === 'function') {
     window.previewEnvMap = createStudioEnvMap(previewRenderer);
-    if (window.previewEnvMap) previewScene.environment = window.previewEnvMap;
   }
 
   previewScene.add(new THREE.AmbientLight(0xffffff, 0.58));
@@ -649,7 +645,6 @@ function renderSetupUI() {
   const curTh = THEMES[currentThemeId] || THEMES.balap;
   const isKlasik = currentBoardMode === 'klasik';
 
-  // Update tombol sakelar Mode Papan
   const modeBadge = document.getElementById('selected-board-badge');
   if (modeBadge) {
     modeBadge.textContent = isKlasik ? '🟩 Klasik 10×10' : '🎢 Petualangan 3D';
@@ -880,7 +875,6 @@ function startGame(mabarData = null) {
     setupPlayersConfig = mabarData.playersConfig.map(p => ({ name: p.name, charIndex: p.charIndex }));
     buildMysteryBoxes(mabarData.mysteryTiles);
   } else {
-    // Acak seed baru setiap klik Mulai Main / Main Lagi!
     boardSeed = String(Date.now() + Math.floor(Math.random() * 99999));
     applyLevel(currentLevelId);
     buildMysteryBoxes();
@@ -901,25 +895,24 @@ function startGame(mabarData = null) {
     if (evoLv > 0) mesh.scale.setScalar(evoLv >= 2 ? 1.24 : 1.15);
     scene.add(mesh);
     const isMabarSession = !!(mabarData && mabarData.playersConfig);
-players.push({
-  id: i,
-  name: (cfg.name || '').trim() || `Pemain ${i + 1}`,
-  char: charData,
-  tile: saved ? saved.tile : 1,
-  mesh,
-  bobOffset: i * 1.3,
-  evoLevel: evoLv,
-  skipTurns: saved ? (saved.skipTurns || 0) : 0,
-  isBot: isMabarSession ? false : !!cfg.isBot,
-  finishedRank: saved ? (saved.finishedRank || 0) : 0,
-  stats: saved && saved.stats
-    ? { ...saved.stats }
-    : { ladders: 0, snakes: 0, duels: 0, boxes: 0, rolls: 0 }
-});
+    players.push({
+      id: i,
+      name: (cfg.name || '').trim() || `Pemain ${i + 1}`,
+      char: charData,
+      tile: saved ? saved.tile : 1,
+      mesh,
+      bobOffset: i * 1.3,
+      evoLevel: evoLv,
+      skipTurns: saved ? (saved.skipTurns || 0) : 0,
+      isBot: isMabarSession ? false : !!cfg.isBot,
+      finishedRank: saved ? (saved.finishedRank || 0) : 0,
+      stats: saved && saved.stats
+        ? { ...saved.stats }
+        : { ladders: 0, snakes: 0, duels: 0, boxes: 0, rolls: 0 }
+    });
   }
   players.forEach((p, idx) => p.mesh.position.copy(getPlayerSlotPosition(p.tile, idx)));
 
-  // Hapus Mystery Box yang sudah sempat diambil sebelum pemain rejoin
   if (mabarData && Array.isArray(mabarData.collectedTiles)) {
     const colSet = new Set(mabarData.collectedTiles);
     mysteryBoxes.forEach(mb => {
@@ -967,10 +960,10 @@ function updateHUD(statusText = '') {
     const in1DieZone = Number(pl.tile) >= 91;
     item.className = `flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-xl text-xs font-extrabold border-2 transition ${cur ? 'bg-gradient-to-r from-sky-400 to-blue-500 text-white border-white shadow-md scale-[1.03]' : `${pl.char.cardClass} text-indigo-900`}`;
     const medals = ['', '🥇', '🥈', '🥉', '4️⃣', '5️⃣'];
- const rankTag = pl.finishedRank > 0 ? ` ${medals[pl.finishedRank] || ''}` : '';
- const botTag = pl.isBot ? '🤖 ' : '';
- const skipTag = pl.skipTurns > 0 && !pl.finishedRank ? ` 💤${pl.skipTurns}x` : '';
- item.innerHTML = `<div class="flex items-center gap-1.5 min-w-0"><span class="text-base">${pl.char.emoji}</span><span class="truncate">${botTag}${pl.name}${pl.evoLevel > 0 ? ' ⭐' : ''}${skipTag}${rankTag}</span></div><span class="px-2 py-0.5 rounded-lg font-black ${cur ? 'bg-white/25 text-white' : (pl.finishedRank ? 'bg-amber-300 text-amber-950' : (in1DieZone ? 'bg-amber-200 text-amber-950' : 'bg-white text-sky-600 shadow-sm'))} shrink-0">${pl.finishedRank ? 'FIN' : pl.tile}${!pl.finishedRank && in1DieZone ? '🎯' : ''}</span>`;
+    const rankTag = pl.finishedRank > 0 ? ` ${medals[pl.finishedRank] || ''}` : '';
+    const botTag = pl.isBot ? '🤖 ' : '';
+    const skipTag = pl.skipTurns > 0 && !pl.finishedRank ? ` 💤${pl.skipTurns}x` : '';
+    item.innerHTML = `<div class="flex items-center gap-1.5 min-w-0"><span class="text-base">${pl.char.emoji}</span><span class="truncate">${botTag}${pl.name}${pl.evoLevel > 0 ? ' ⭐' : ''}${skipTag}${rankTag}</span></div><span class="px-2 py-0.5 rounded-lg font-black ${cur ? 'bg-white/25 text-white' : (pl.finishedRank ? 'bg-amber-300 text-amber-950' : (in1DieZone ? 'bg-amber-200 text-amber-950' : 'bg-white text-sky-600 shadow-sm'))} shrink-0">${pl.finishedRank ? 'FIN' : pl.tile}${!pl.finishedRank && in1DieZone ? '🎯' : ''}</span>`;
     listEl.appendChild(item);
   });
 }
@@ -978,7 +971,7 @@ function updateHUD(statusText = '') {
 function sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
 
 // =========================================================================
-// DUEL SALIP 3D! EFEK BERTEMPUR SESUAI JURUS KHAS 30 KARAKTER
+// DUEL SALIP 3D! EFEK BERTEMPUR SESUAI JURUS KHAS 40 KARAKTER
 // =========================================================================
 function getDuelProfile(char) {
   if (char.id === 'spongebob') return { type: 'water', name: 'BADAI GELEMBUNG!! 🫧', color: 0x38bdf8, grad: 'from-yellow-400 via-cyan-400 to-sky-500', shake: 0.24 };
@@ -1048,7 +1041,6 @@ function animateOvertakeDuel(attacker, victim) {
       const attChest = attBase.clone().add(new THREE.Vector3(0, 0.80, 0));
       const vicChest = vicBase.clone().add(new THREE.Vector3(0, 0.78, 0));
 
-      // Aura Charge berputar di sekitar penyerang pada Adegan 3
       const chargeAura = new THREE.Mesh(
         new THREE.TorusGeometry(0.68, 0.055, 10, 28),
         new THREE.MeshBasicMaterial({ color: prof.color, transparent: true, opacity: 0.9 })
@@ -1058,7 +1050,6 @@ function animateOvertakeDuel(attacker, victim) {
       chargeAura.visible = false;
       duelEffectsGroup.add(chargeAura);
 
-      // Siapkan senjata 3D sesuai jurus
       if (prof.type === 'rasengan') {
         const orbG = new THREE.Group();
         orbG.add(
@@ -1116,14 +1107,13 @@ function animateOvertakeDuel(attacker, victim) {
       }
 
       const dizzyRing = victim.mesh.userData.dizzyRing;
-      const duration = 3250; // 4 Adegan Sinematik mantap!
+      const duration = 3250;
       let startTime = null, clashDone = false, chargeDone = false, hitDone = false, lastFx = 0;
 
       function step(now) {
         if (startTime === null) startTime = now;
         const t = Math.max(0, Math.min(1, (now - startTime) / duration));
 
-        // Kamera menyapu melingkar sinematik selama pertarungan!
         if (autoCamera) {
           const sweepA = -0.35 + t * 0.95;
           const camOff = right.clone().multiplyScalar(Math.cos(sweepA) * 5.4)
@@ -1133,14 +1123,12 @@ function animateOvertakeDuel(attacker, victim) {
         }
 
         if (t < 0.22) {
-          // ADEGAN 1: Kuda-kuda & Tatapan Versus!
           const p = t / 0.22;
           const stepBack = Math.sin(p * Math.PI * 0.5) * 0.42;
           attacker.mesh.position.copy(attBase).addScaledVector(dir, -stepBack);
           victim.mesh.position.copy(vicBase).addScaledVector(dir, stepBack * 0.6);
           attacker.mesh.scale.set(attScale * (1 + p * 0.06), attScale * (1 - p * 0.08), attScale * (1 + p * 0.06));
         } else if (t < 0.48) {
-          // ADEGAN 2: Adu Hantam Awal (CLASH!) di tengah arena lalu terpental balik!
           const p = (t - 0.22) / 0.26;
           const lunge = Math.sin(p * Math.PI);
           attacker.mesh.position.lerpVectors(attBase, midPt.clone().addScaledVector(dir, -0.35), lunge);
@@ -1157,7 +1145,6 @@ function animateOvertakeDuel(attacker, victim) {
             spawnBurstParticles(midPt, 'ladder', 16);
           }
         } else if (t < 0.72) {
-          // ADEGAN 3: Kumpul Energi Jurus Pamungkas!
           const p = (t - 0.48) / 0.24;
           if (!chargeDone) {
             chargeDone = true;
@@ -1174,7 +1161,7 @@ function animateOvertakeDuel(attacker, victim) {
 
           attacker.mesh.position.set(attBase.x, attBase.y + Math.sin(p * Math.PI) * 0.55, attBase.z);
           victim.mesh.position.copy(vicBase);
-          victim.mesh.rotation.z = Math.sin(p * Math.PI * 8) * 0.10; // Lawan gemetar siap kena!
+          victim.mesh.rotation.z = Math.sin(p * Math.PI * 8) * 0.10;
 
           if (prof.type === 'rasengan' && weaponObj) {
             weaponObj.visible = true;
@@ -1188,7 +1175,6 @@ function animateOvertakeDuel(attacker, victim) {
             lastFx = now; spawnFireBreath(attChest.clone().addScaledVector(dir, 0.35), dir, 1.05, 4);
           }
         } else {
-          // ADEGAN 4: FINISHER & KO TERPENTAL!
           const p = (t - 0.72) / 0.28;
           chargeAura.visible = false;
 
@@ -1455,7 +1441,6 @@ function animateHop(player, targetPos, duration = 240, stepIdx = 0, totalSteps =
         player.mesh.scale.set(baseScale * 0.96, baseScale * 0.98, baseScale * (isLast ? (1 + (1 - t) * 0.08) : 1.08));
         if (now - lastTrail > 28) { lastTrail = now; spawnMoveTrail(player.mesh.position.clone().add(new THREE.Vector3(0, 0.28, 0)).addScaledVector(backward, 0.52), backward, 'nos'); }
       } else if (isNarutoRunner) {
-        // LARI ALA NINJA (NARUTO RUN): Badan condong ke depan, kedua tangan lurus ke belakang, kaki langkah cepat!
         const stride = (stepIdx + moveT) * Math.PI * 3.2;
         const runBob = Math.abs(Math.sin(stride)) * 0.13;
         const leanRamp = isFirst ? Math.min(1, t * 2.5) : (isLast ? Math.max(0, 1 - Math.max(0, (t - 0.65) / 0.35)) : 1);
@@ -1488,7 +1473,6 @@ function animateHop(player, targetPos, duration = 240, stepIdx = 0, totalSteps =
           spawnMoveTrail(player.mesh.position.clone().add(new THREE.Vector3(0, 0.16, 0)).addScaledVector(backward, 0.38), backward, trailType);
         }
       } else if (isDragonFlyer || isHeroFlyer) {
-        // Kurva lepas landas -> meluncur tinggi -> mendarat mulus
         const cruiseH = (isFirst && isLast)
           ? Math.sin(t * Math.PI) * 1.65
           : (isFirst ? Math.sin(t * Math.PI * 0.5) * 1.45 : (isLast ? Math.cos(t * Math.PI * 0.5) * 1.45 : 1.45));
@@ -1511,7 +1495,6 @@ function animateHop(player, targetPos, duration = 240, stepIdx = 0, totalSteps =
         if (now - lastTrail > 28) {
           lastTrail = now;
           if (player.char.id === 'ironman') {
-            // Dual jet thruster dari kedua sepatu Iron Man!
             [-0.14, 0.14].forEach(ox => {
               const bootPos = player.mesh.position.clone().addScaledVector(right, ox).addScaledVector(backward, 0.45).add(new THREE.Vector3(0, 0.12, 0));
               spawnMoveTrail(bootPos, backward, 'repulsor');
@@ -1521,7 +1504,6 @@ function animateHop(player, targetPos, duration = 240, stepIdx = 0, totalSteps =
           } else if (player.char.id === 'sasuke') {
             spawnMoveTrail(player.mesh.position.clone().add(new THREE.Vector3(0, 0.55, 0)), backward, 'snake');
           } else {
-            // Jejak angin kepakan sayap + semburan api naga halus
             spawnMoveTrail(player.mesh.position.clone().addScaledVector(backward, 0.45).add(new THREE.Vector3(0, 0.45, 0)), backward, 'wind');
             if (Math.random() < 0.45) {
               spawnFireBreath(player.mesh.position.clone().add(new THREE.Vector3(0, 0.85, 0)).addScaledVector(forward, 0.55), forward, 0.65, 2);
@@ -1641,7 +1623,6 @@ function animateSmoothPath(player, stepTiles) {
       if (startTime === null) startTime = now;
       const t = Math.max(0, Math.min(1, (now - startTime) / totalDuration));
 
-      // Kurva akselerasi lembut di awal & pengereman halus di akhir (1 tarikan utuh!)
       const moveT = t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
       const pt = curve.getPointAt(moveT);
       const tan = curve.getTangentAt(moveT);
@@ -1665,7 +1646,6 @@ function animateSmoothPath(player, stepTiles) {
       const right = new THREE.Vector3(Math.cos(curYaw), 0, -Math.sin(curYaw)).normalize();
       const bankRoll = THREE.MathUtils.clamp(-deltaYaw * 2.2, -0.36, 0.36);
 
-      // Envelope halus untuk lepas-landas & mendarat (0 di ujung awal/akhir, 1 di tengah)
       const rampIn = Math.min(1, t * 4.5);
       const rampOut = Math.min(1, (1 - t) * 4.5);
       const env = Math.min(rampIn, rampOut);
@@ -1744,7 +1724,6 @@ function animateSmoothPath(player, stepTiles) {
         player.mesh.rotation.set(0.06 + slopePitch, curYaw + carve * 0.22 * env, -carve * 0.24 * env + bankRoll * 0.5);
         if (now - lastTrail > 34) { lastTrail = now; spawnMoveTrail(player.mesh.position.clone().add(new THREE.Vector3(0, 0.12, 0)).addScaledVector(backward, 0.45), backward, 'snow'); }
       } else {
-        // Jalan & lompat berirama halus dengan ayunan kaki + tangan alami!
         const stride = stepProgress * Math.PI * 2;
         const jumpArc = Math.sin(localStepT * Math.PI);
         player.mesh.position.set(pt.x, pt.y + jumpArc * 0.72, pt.z);
@@ -1847,7 +1826,6 @@ async function animateSurpriseBox(player, boxObj) {
     updateHUD('🌋 Gempa! Posisi ular & tangga diacak ulang!');
     await sleep(650);
 
-    // Deterministik agar Mabar P2P tetap 100% sinkron antar-HP!
     boardSeed = `${boardSeed}_q${player.tile}`;
     applyLevel(currentLevelId);
     sfx.playShockwave();
@@ -1922,7 +1900,6 @@ async function animateSurpriseBox(player, boxObj) {
     return { extraTurn: false, gotSkip: false };
   }
 
-  // effect === 'skip' (maksimal 2x putaran)
   sfx.playGubrak();
   player.skipTurns = Math.min(2, (player.skipTurns || 0) + val);
   spawnShockwaveRing(pos, 0xf43f5e, 2.8, 0.55);
@@ -2145,7 +2122,6 @@ async function advanceToNextActivePlayer() {
 }
 
 function showPodiumModal() {
-  // Urutkan pemain: yang sudah finish sesuai finishOrder, sisanya urut petak tertinggi
   const ranked = [];
   finishOrder.forEach(id => {
     const p = players.find(pl => pl.id === id);
@@ -2158,7 +2134,6 @@ function showPodiumModal() {
 
   const podiumBox = document.getElementById('win-podium');
   if (podiumBox) {
-    // Susunan podium: Juara 2 (kiri), Juara 1 (tengah), Juara 3 (kanan)
     const slots = ranked.length >= 3
       ? [{ pl: ranked[1], rank: 2, h: 'h-20', medal: '🥈', grad: 'from-slate-300 to-slate-400 text-slate-900' },
          { pl: ranked[0], rank: 1, h: 'h-28', medal: '🥇', grad: 'from-yellow-300 via-amber-400 to-orange-400 text-amber-950' },
@@ -2179,7 +2154,6 @@ function showPodiumModal() {
     `).join('');
   }
 
-  // Peringkat 4 & 5 jika ada
   const othersBox = document.getElementById('win-others-list');
   if (othersBox) {
     if (ranked.length > 3) {
@@ -2192,7 +2166,6 @@ function showPodiumModal() {
     }
   }
 
-  // Hadiah untuk Juara 1
   const prizeVal = (document.getElementById('input-prize')?.value || '').trim();
   const prizeBox = document.getElementById('win-prize-box');
   if (prizeVal && ranked[0]) {
@@ -2202,7 +2175,6 @@ function showPodiumModal() {
     prizeBox.classList.add('hidden');
   }
 
-  // Statistik & Gelar Kocak
   const topLadder = [...players].sort((a, b) => (b.stats?.ladders || 0) - (a.stats?.ladders || 0))[0];
   const topSnake = [...players].sort((a, b) => (b.stats?.snakes || 0) - (a.stats?.snakes || 0))[0];
   const topDuel = [...players].sort((a, b) => (b.stats?.duels || 0) - (a.stats?.duels || 0))[0];
@@ -2331,7 +2303,6 @@ async function handleRollDice(forcedRoll = null) {
     if (autoCamera) focusCameraOn(player.mesh.position, new THREE.Vector3(0, 8.5, 9.5));
     if (bouncedBack) showToast('Ups! Kelebihan dari 100, memantul mundur! ↩️');
 
-    // Cek Kotak Aksi (⚡ Kotak Turbo +4 atau 🌀 Kotak Pusaran -3)!
     const act = actionTiles[player.tile];
     if (act) {
       await sleep(420);
@@ -2389,7 +2360,6 @@ async function handleRollDice(forcedRoll = null) {
       await animateLadderClimb(player, ladder);
       rearrangeTileOccupants(prev); rearrangeTileOccupants(player.tile);
 
-      // Jika Tangga Sekali Pakai, langsung hancurkan setelah dinaiki!
       if (ladder.oneTime) {
         LADDERS = LADDERS.filter(l => l.start !== ladder.start);
         delete LADDER_MAP[ladder.start];
@@ -2683,7 +2653,6 @@ function animate() {
     camera.updateProjectionMatrix();
   }
 
-  // Saat berada di Menu Home, kamera perlahan mengelilingi pulau 3D biar sinematik!
   if (document.body.classList.contains('in-setup') && !isPeekingArena && !isCharPickerOpen) {
     const idleA = elapsed * 0.12;
     camera.position.set(Math.sin(idleA) * 21, 14.5, Math.cos(idleA) * 21);
@@ -2776,7 +2745,6 @@ function bindUIEvents() {
     btn.onclick = () => { sfx.playClick(); switchSetupTab(btn.dataset.tab); };
   });
 
-  // Event sakelar Mode Papan (Klasik 10x10 vs Petualangan 3D)
   document.getElementById('btn-mode-klasik').onclick = () => { sfx.playClick(); setBoardMode('klasik'); };
   document.getElementById('btn-mode-petualangan').onclick = () => { sfx.playClick(); setBoardMode('petualangan'); };
 
