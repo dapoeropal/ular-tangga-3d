@@ -1,5 +1,5 @@
 // =========================================================================
-// MABAR ONLINE ANTAR-HP TANPA SERVER (PEERJS P2P)
+// MABAR ONLINE ANTAR-HP TANPA SERVER (PEERJS P2P + VOICE CHAT LIVE)
 // =========================================================================
 (function () {
   const PEER_PREFIX = 'ut3d-mabar-';
@@ -26,8 +26,14 @@
     connections: [], // Khusus Host
     hostConn: null,  // Khusus Tamu
     roomPlayers: [], // [{ peerId, name, charIndex, connected }]
+    roomPeerIds: [], // Daftar semua peerId aktif untuk mesh Voice Chat
     pendingRollSlot: null,
-    rollRetryTimer: null
+    rollRetryTimer: null,
+    // State Voice Chat WebRTC
+    localStream: null,
+    micEnabled: false,
+    mediaCalls: {},
+    remoteAudios: {}
   };
 
   function isInGame() {
@@ -48,6 +54,196 @@
     return state.mode === 'host' || state.mode === 'guest';
   }
 
+  function getActivePeerIds() {
+    if (state.mode !== 'host') return state.roomPeerIds || [];
+    return state.roomPlayers
+      .filter(p => p.connected !== false)
+      .map(p => (p.peerId === 'HOST' ? (PEER_PREFIX + state.roomCode) : p.peerId))
+      .filter(Boolean);
+  }
+
+  // =========================================================================
+  // VOICE CHAT PEERJS (OPEN MIC + MUTE/UNMUTE)
+  // =========================================================================
+  function updateVoiceUI() {
+    const active = isActive();
+    const hudBtn = document.getElementById('btn-mabar-mic');
+    const lobbyBtn = document.getElementById('btn-lobby-mic');
+
+    if (hudBtn) {
+      hudBtn.classList.toggle('hidden', !active);
+      if (active) {
+        hudBtn.className = `btn-juicy ${
+          state.micEnabled
+            ? 'bg-gradient-to-b from-emerald-400 to-green-600 ring-2 ring-emerald-200'
+            : 'bg-gradient-to-b from-slate-500 to-slate-600'
+        } text-white px-2.5 sm:px-3.5 h-10 sm:h-11 rounded-2xl border-2 border-white flex items-center gap-1 font-extrabold text-xs sm:text-sm`;
+        hudBtn.innerHTML = state.micEnabled
+          ? '<span>🎙️</span><span class="hidden sm:inline">Mic On</span>'
+          : '<span>🔇</span><span class="hidden sm:inline">Mic Off</span>';
+      }
+    }
+
+    if (lobbyBtn) {
+      lobbyBtn.className = `btn-juicy text-[11px] font-black px-2.5 py-1 rounded-full border ${
+        state.micEnabled
+          ? 'bg-emerald-500 text-white border-emerald-300 shadow'
+          : 'bg-slate-200 text-slate-700 border-slate-300'
+      }`;
+      lobbyBtn.textContent = state.micEnabled ? '🎙️ Mic On' : '🔇 Mic Off';
+    }
+  }
+
+  function attachRemoteStream(peerId, remoteStream) {
+    if (!remoteStream) return;
+    let audio = state.remoteAudios[peerId];
+    if (!audio) {
+      audio = document.createElement('audio');
+      audio.autoplay = true;
+      audio.setAttribute('playsinline', '');
+      audio.style.display = 'none';
+      document.body.appendChild(audio);
+      state.remoteAudios[peerId] = audio;
+    }
+    if (audio.srcObject !== remoteStream) {
+      audio.srcObject = remoteStream;
+    }
+    audio.play().catch(() => {});
+  }
+
+  function resumeAllRemoteAudios() {
+    Object.values(state.remoteAudios).forEach(a => {
+      if (a && a.paused && a.srcObject) a.play().catch(() => {});
+    });
+  }
+
+  function cleanupVoicePeer(peerId) {
+    if (!peerId) return;
+    if (state.mediaCalls[peerId]) {
+      try { state.mediaCalls[peerId].close(); } catch (e) {}
+      delete state.mediaCalls[peerId];
+    }
+    if (state.remoteAudios[peerId]) {
+      try {
+        state.remoteAudios[peerId].srcObject = null;
+        state.remoteAudios[peerId].remove();
+      } catch (e) {}
+      delete state.remoteAudios[peerId];
+    }
+  }
+
+  function cleanupAllVoice() {
+    Object.keys(state.mediaCalls).forEach(cleanupVoicePeer);
+    Object.keys(state.remoteAudios).forEach(cleanupVoicePeer);
+    if (state.localStream) {
+      state.localStream.getTracks().forEach(t => { try { t.stop(); } catch (e) {} });
+      state.localStream = null;
+    }
+    state.micEnabled = false;
+    state.roomPeerIds = [];
+    updateVoiceUI();
+  }
+
+  function callPeer(targetPeerId) {
+    if (!state.peer || state.peer.destroyed || !state.localStream) return;
+    if (!targetPeerId || targetPeerId === state.peer.id) return;
+    try {
+      const call = state.peer.call(targetPeerId, state.localStream);
+      if (!call) return;
+      call._hasLocalAudio = true;
+      call.on('stream', (remoteStream) => {
+        attachRemoteStream(targetPeerId, remoteStream);
+      });
+      call.on('close', () => {
+        if (state.mediaCalls[targetPeerId] === call) delete state.mediaCalls[targetPeerId];
+      });
+      call.on('error', () => {
+        if (state.mediaCalls[targetPeerId] === call) delete state.mediaCalls[targetPeerId];
+      });
+      state.mediaCalls[targetPeerId] = call;
+    } catch (e) {}
+  }
+
+  function syncVoiceCalls() {
+    const validSet = new Set(state.roomPeerIds || []);
+    // Bersihkan audio pemain yang sudah keluar
+    Object.keys(state.remoteAudios).forEach(pid => {
+      if (!validSet.has(pid)) cleanupVoicePeer(pid);
+    });
+    if (!state.localStream || !state.peer || state.peer.destroyed) return;
+    const myId = state.peer.id;
+    (state.roomPeerIds || []).forEach(pid => {
+      if (pid && pid !== myId) {
+        const existing = state.mediaCalls[pid];
+        if (!existing || !existing._hasLocalAudio) {
+          callPeer(pid);
+        }
+      }
+    });
+  }
+
+  function setupVoicePeerListeners(peer) {
+    if (!peer) return;
+    peer.on('call', (call) => {
+      const remoteId = call.peer;
+      try {
+        call.answer(state.localStream || undefined);
+      } catch (e) {}
+      call._hasLocalAudio = !!state.localStream;
+      call.on('stream', (remoteStream) => {
+        attachRemoteStream(remoteId, remoteStream);
+      });
+      call.on('close', () => {
+        if (state.mediaCalls[remoteId] === call) delete state.mediaCalls[remoteId];
+      });
+      call.on('error', () => {
+        if (state.mediaCalls[remoteId] === call) delete state.mediaCalls[remoteId];
+      });
+      state.mediaCalls[remoteId] = call;
+    });
+  }
+
+  async function toggleMic() {
+    if (!isActive()) return;
+    resumeAllRemoteAudios();
+
+    if (!state.localStream) {
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        showToast('Fitur suara hanya jalan di link HTTPS (GitHub Pages)! 🔒');
+        return;
+      }
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({
+          audio: {
+            echoCancellation: true,
+            noiseSuppression: true,
+            autoGainControl: true
+          },
+          video: false
+        });
+        state.localStream = stream;
+        state.micEnabled = true;
+        if (state.mode === 'host') state.roomPeerIds = getActivePeerIds();
+        syncVoiceCalls();
+        updateVoiceUI();
+        showToast('🎙️ Voice Chat AKTIF! Kamu sudah bisa ngobrol!');
+      } catch (err) {
+        console.error('Mic error:', err);
+        showToast('Izin mikrofon ditolak! Aktifkan izin mic di browser ya 🎙️');
+      }
+      return;
+    }
+
+    state.micEnabled = !state.micEnabled;
+    state.localStream.getAudioTracks().forEach(t => { t.enabled = state.micEnabled; });
+    if (state.micEnabled) syncVoiceCalls();
+    updateVoiceUI();
+    showToast(state.micEnabled ? '🎙️ Mic AKTIF' : '🔇 Mic DIMATIKAN (Mute)');
+  }
+
+  // =========================================================================
+  // LOGIKA ROOM & SINKRONISASI MABAR
+  // =========================================================================
   function broadcast(payload) {
     state.connections.forEach(c => {
       if (c && c.open) {
@@ -62,6 +258,8 @@
     const lv = LEVELS[currentLevelId] || LEVELS.mudah;
     const info = `${currentBoardMode === 'klasik' ? '🟩 Klasik' : '🎢 Petualangan'} • ${th.icon} ${th.name} • ${lv.icon} Lv.${lv.num}`;
     const playersList = state.roomPlayers.map(p => ({ name: p.name, charIndex: p.charIndex, connected: p.connected }));
+    const peerIds = getActivePeerIds();
+    state.roomPeerIds = peerIds;
 
     state.connections.forEach(c => {
       if (c && c.open) {
@@ -72,11 +270,13 @@
             roomCode: state.roomCode,
             yourSlot: slotIdx > 0 ? slotIdx : undefined,
             players: playersList,
+            peerIds,
             info
           });
         } catch (e) {}
       }
     });
+    syncVoiceCalls();
     renderMabarUI();
   }
 
@@ -106,6 +306,7 @@
     if (menuBox) menuBox.classList.toggle('hidden', active);
     if (lobbyBox) lobbyBox.classList.toggle('hidden', !active);
     if (mainStartBtn) mainStartBtn.classList.toggle('hidden', active);
+    updateVoiceUI();
 
     if (!active) return;
 
@@ -208,9 +409,11 @@
     let peerOpened = false;
     showToast(cleanReuse ? `Menyambungkan kembali Room ${code}... ⏳` : 'Membuat room mabar... ⏳');
     state.peer = new Peer(PEER_PREFIX + code, PEER_CONFIG);
+    setupVoicePeerListeners(state.peer);
 
     state.peer.on('open', () => {
       peerOpened = true;
+      state.roomPeerIds = getActivePeerIds();
       showToast(cleanReuse ? `✅ Room ${code} tersambung kembali!` : `Room ${code} siap! Bagikan kodenya ke teman! 🎉`);
       renderMabarUI();
     });
@@ -238,6 +441,7 @@
       conn.on('data', (msg) => handleHostData(conn, msg));
       conn.on('close', () => {
         state.connections = state.connections.filter(c => c !== conn);
+        cleanupVoicePeer(conn.peer);
         const idx = state.roomPlayers.findIndex(p => p.peerId === conn.peer);
         if (idx > 0) {
           const leftName = state.roomPlayers[idx].name;
@@ -258,7 +462,6 @@
       console.error('PeerJS Host error:', err);
       const transient = ['network', 'disconnected', 'server-error', 'socket-error', 'socket-closed', 'webrtc'];
 
-      // Jangan bubarkan room jika hanya putus sementara (misal habis buka WA)
       if (state.mode === 'host' && (peerOpened || transient.includes(err?.type))) {
         showToast('🔄 Menyambungkan ulang room...');
         setTimeout(() => {
@@ -272,7 +475,6 @@
         return;
       }
 
-      // Jika ID room lama masih tertahan sebentar di server PeerJS setelah tab reload
       if (err?.type === 'unavailable-id' && cleanReuse && retryCount < 3) {
         showToast('🔄 Memulihkan kode room sebelumnya...');
         setTimeout(() => {
@@ -294,7 +496,6 @@
     if (msg.type === 'join_req') {
       const reqName = (msg.name || '').trim();
 
-      // Jika permainan sedang berlangsung, cek apakah ada slot terputus untuk Rejoin
       if (isInGame()) {
         let rejoinIdx = state.roomPlayers.findIndex(
           (p, i) => i > 0 && p.connected === false && p.name.toLowerCase() === reqName.toLowerCase()
@@ -314,6 +515,11 @@
         state.roomPlayers[rejoinIdx].connected = true;
         conn.send({ type: 'join_ok', slot: rejoinIdx });
 
+        const peerIds = getActivePeerIds();
+        state.roomPeerIds = peerIds;
+        broadcast({ type: 'voice_peers', peerIds });
+        syncVoiceCalls();
+
         const sendRejoinSnapshot = (tries = 0) => {
           if (isAnimating && tries < 20) {
             setTimeout(() => sendRejoinSnapshot(tries + 1), 300);
@@ -325,6 +531,7 @@
             themeId: currentThemeId,
             boardMode: currentBoardMode,
             levelId: currentLevelId,
+            peerIds,
             prize: (document.getElementById('input-prize')?.value || '').trim(),
             playersConfig: players.map(p => ({
               name: p.name,
@@ -421,6 +628,8 @@
     }, 12000);
 
     state.peer = new Peer(PEER_CONFIG);
+    setupVoicePeerListeners(state.peer);
+
     state.peer.on('open', () => {
       const conn = state.peer.connect(PEER_PREFIX + code);
       state.hostConn = conn;
@@ -481,6 +690,10 @@
       if (typeof returnToHome === 'function') returnToHome(false);
     } else if (msg.type === 'player_kicked_sync') {
       if (msg.kickedName) showToast(`👢 ${msg.kickedName} dikeluarkan dari room oleh Host.`);
+      if (Array.isArray(msg.peerIds)) {
+        state.roomPeerIds = msg.peerIds;
+        syncVoiceCalls();
+      }
       if (Array.isArray(msg.playersConfig) && Array.isArray(players)) {
         const kickedIdx = players.findIndex((p, i) => !msg.playersConfig[i] || msg.playersConfig[i].name !== p.name);
         if (kickedIdx !== -1) {
@@ -517,12 +730,26 @@
     } else if (msg.type === 'lobby_state') {
       if (Number.isInteger(msg.yourSlot)) state.mySlot = msg.yourSlot;
       state.roomPlayers = msg.players || [];
+      if (Array.isArray(msg.peerIds)) {
+        state.roomPeerIds = msg.peerIds;
+        syncVoiceCalls();
+      }
       const infoEl = document.getElementById('mabar-lobby-info');
       if (infoEl && msg.info) infoEl.textContent = msg.info;
       renderMabarUI();
+    } else if (msg.type === 'voice_peers') {
+      if (Array.isArray(msg.peerIds)) {
+        state.roomPeerIds = msg.peerIds;
+        syncVoiceCalls();
+      }
     } else if (msg.type === 'start_game' || msg.type === 'rejoin_sync') {
       if (Number.isInteger(msg.yourSlot)) state.mySlot = msg.yourSlot;
+      if (Array.isArray(msg.peerIds)) {
+        state.roomPeerIds = msg.peerIds;
+        syncVoiceCalls();
+      }
       startGame(msg);
+      updateVoiceUI();
       if (msg.type === 'rejoin_sync') {
         showToast('🔄 Berhasil kembali ke permainan!');
       }
@@ -572,11 +799,12 @@
       return;
     }
 
-    // Buat seed acak sekali di Host lalu bagikan ke semua HP agar letak ular & tangga sama persis
     const newSeed = String(Date.now() + Math.floor(Math.random() * 99999));
     boardSeed = newSeed;
     applyLevel(currentLevelId);
     const mysteryTiles = buildMysteryBoxes();
+    const peerIds = getActivePeerIds();
+    state.roomPeerIds = peerIds;
 
     const payload = {
       type: 'start_game',
@@ -584,6 +812,7 @@
       themeId: currentThemeId,
       boardMode: currentBoardMode,
       levelId: currentLevelId,
+      peerIds,
       prize: (document.getElementById('input-prize')?.value || '').trim(),
       playersConfig: state.roomPlayers.map(p => ({ name: p.name, charIndex: p.charIndex })),
       mysteryTiles
@@ -598,6 +827,8 @@
       }
     });
     startGame(payload);
+    updateVoiceUI();
+    syncVoiceCalls();
   }
 
   function buildTurnSyncPayload() {
@@ -635,6 +866,7 @@
 
   function requestRoll() {
     if (isAnimating || isGameOver) return;
+    resumeAllRemoteAudios();
     if (currentPlayerIdx !== state.mySlot) {
       const curName = players[currentPlayerIdx]?.name || 'lawan';
       showToast(`⏳ Sabar ya, sekarang giliran ${curName}!`);
@@ -716,7 +948,6 @@
 
   function backToLobby() {
     if (state.mode === 'host') {
-      // Kosongkan slot pemain yang terputus supaya pemain baru bisa masuk
       state.roomPlayers = state.roomPlayers.filter((p, idx) => idx === 0 || p.connected !== false);
       broadcast({ type: 'back_to_lobby' });
       if (typeof returnToHome === 'function') returnToHome(true);
@@ -746,6 +977,7 @@
     }
     renderMabarUI();
   }
+
   function kickPlayer(slotIdx) {
     if (state.mode !== 'host') return;
     if (!Number.isInteger(slotIdx) || slotIdx <= 0 || slotIdx >= state.roomPlayers.length) return;
@@ -753,7 +985,6 @@
     const target = state.roomPlayers[slotIdx];
     const targetName = target ? target.name : `Pemain ${slotIdx + 1}`;
 
-    // Cari koneksi PeerJS tamu tersebut, beri tahu sebelum ditutup
     const conn = state.connections.find(c => c && c.peer === target?.peerId);
     if (conn) {
       try {
@@ -762,12 +993,14 @@
       } catch (e) {}
       state.connections = state.connections.filter(c => c !== conn);
     }
+    if (target?.peerId) cleanupVoicePeer(target.peerId);
 
     state.roomPlayers.splice(slotIdx, 1);
+    const peerIds = getActivePeerIds();
+    state.roomPeerIds = peerIds;
     showToast(`👢 ${targetName} dikeluarkan dari room!`);
     sfx.playClick();
 
-    // Jika sedang berlangsung di dalam game, sinkronkan ulang susunan pemain & giliran
     if (isInGame() && Array.isArray(players) && players[slotIdx]) {
       if (players[slotIdx].mesh && typeof scene !== 'undefined') {
         scene.remove(players[slotIdx].mesh);
@@ -789,6 +1022,7 @@
       broadcast({
         type: 'player_kicked_sync',
         kickedName: targetName,
+        peerIds,
         playersConfig: updatedConfig,
         ...buildTurnSyncPayload()
       });
@@ -801,6 +1035,7 @@
     if (clearSaved) {
       try { sessionStorage.removeItem('ut3d_active_host_room'); } catch (e) {}
     }
+    cleanupAllVoice();
     state.connections.forEach(c => { try { c.close(); } catch (e) {} });
     state.connections = [];
     if (state.hostConn) { try { state.hostConn.close(); } catch (e) {} state.hostConn = null; }
@@ -839,6 +1074,11 @@
     const pickBtn = document.getElementById('btn-mabar-pick-char');
     if (avBtn) avBtn.onclick = openMabarPicker;
     if (pickBtn) pickBtn.onclick = openMabarPicker;
+
+    const btnHudMic = document.getElementById('btn-mabar-mic');
+    const btnLobbyMic = document.getElementById('btn-lobby-mic');
+    if (btnHudMic) btnHudMic.onclick = () => { sfx.playClick(); toggleMic(); };
+    if (btnLobbyMic) btnLobbyMic.onclick = () => { sfx.playClick(); toggleMic(); };
 
     const btnHost = document.getElementById('btn-mabar-host');
     if (btnHost) btnHost.onclick = () => { sfx.playClick(); createRoom(); };
@@ -879,7 +1119,6 @@
       window.open(`https://api.whatsapp.com/send?text=${encodeURIComponent(msg)}`, '_blank');
     };
 
-    // Auto-isi kode room kalau teman membuka link undangan dari WA (?room=XXXXX)
     const urlRoom = new URLSearchParams(location.search).get('room');
     if (urlRoom && urlRoom.trim().length >= 4) {
       const cleanCode = urlRoom.trim().toUpperCase().slice(0, 5);
@@ -888,7 +1127,6 @@
       if (typeof switchSetupTab === 'function') switchSetupTab('mabar');
       showToast(`🔑 Kode Room ${cleanCode} siap! Tulis namamu lalu klik Masuk Room!`);
     } else {
-      // Jika Host baru balik dari WA dan browser HP sempat me-reload tab, pulihkan room lamanya
       let savedHostRoom = '';
       try { savedHostRoom = sessionStorage.getItem('ut3d_active_host_room') || ''; } catch (e) {}
       if (savedHostRoom && savedHostRoom.length >= 4) {
@@ -909,6 +1147,7 @@
   window.addEventListener('load', bindMabarUI);
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'visible' && isActive()) {
+      resumeAllRemoteAudios();
       if (state.peer && state.peer.disconnected && !state.peer.destroyed) {
         state.peer.reconnect();
         showToast('🔄 Menyambungkan ulang room mabar...');
@@ -924,6 +1163,7 @@
     isActive,
     get mySlot() { return state.mySlot; },
     get mode() { return state.mode; },
+    toggleMic,
     requestRoll,
     sendEmote,
     playAgain,
