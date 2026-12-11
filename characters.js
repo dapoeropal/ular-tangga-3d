@@ -1573,8 +1573,10 @@ function upgradeCharacterRealism(group, charData, envTexOverride = null) {
     if (!mat.map && mat.color) {
       const hsl = { h: 0, s: 0, l: 0 };
       newColor.getHSL(hsl);
-      if (hsl.s > 0.12) {
-        newColor.setHSL(hsl.h, Math.min(1, hsl.s * 1.12), Math.min(0.86, hsl.l * 1.05));
+      if (hsl.s > 0.08) {
+        newColor.setHSL(hsl.h, Math.min(0.95, hsl.s * 0.96), Math.min(0.82, Math.max(hsl.l * 1.16, hsl.l + 0.07)));
+      } else {
+        newColor.setHSL(hsl.h, hsl.s, Math.min(0.94, hsl.l + 0.06));
       }
     }
 
@@ -1600,9 +1602,13 @@ function upgradeCharacterRealism(group, charData, envTexOverride = null) {
       }
     } else {
       mat.color.copy(newColor);
+      if ((!mat.emissive || mat.emissive.getHex() === 0x000000) && !mat.map) {
+        mat.emissive = newColor.clone().multiplyScalar(0.11);
+        mat.emissiveIntensity = 0.65;
+      }
       if (envTex) {
         mat.envMap = envTex;
-        mat.envMapIntensity = mat.metalness > 0.35 ? 1.25 : 0.65;
+        mat.envMapIntensity = mat.metalness > 0.35 ? 1.35 : 0.75;
       }
       mat.needsUpdate = true;
     }

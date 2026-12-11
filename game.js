@@ -1610,13 +1610,13 @@ function animateSmoothPath(player, stepTiles) {
     const isPokemon = !!player.char.isPokemon;
     const baseScale = player.evoLevel >= 2 ? 1.24 : (player.evoLevel === 1 ? 1.15 : 1.0);
 
-    let msPerTile = 340;
-    if (isCar) msPerTile = 265;
-    else if (isNarutoRunner) msPerTile = 270;
-    else if (isHeroFlyer) msPerTile = 295;
-    else if (isDragonFlyer) msPerTile = 330;
-    else if (isGugu) msPerTile = 300;
-    else if (isHulk) msPerTile = 370;
+    let msPerTile = 470;
+    if (isCar) msPerTile = 430;
+    else if (isNarutoRunner) msPerTile = 440;
+    else if (isHeroFlyer) msPerTile = 460;
+    else if (isDragonFlyer) msPerTile = 490;
+    else if (isGugu) msPerTile = 450;
+    else if (isHulk) msPerTile = 540;
 
     const totalDuration = Math.max(360, totalSteps * msPerTile);
     if (isGugu && player.mesh.userData.snowboard) player.mesh.userData.snowboard.visible = true;
@@ -2276,7 +2276,7 @@ async function handleRollDice(forcedRoll = null) {
     pill.classList.remove('hidden');
     updateHUD(`Melangkah ${roll} kotak...`);
 
-    await sleep(1300);
+    await sleep(1650);
     resetDiceToCup(singleDie);
 
     const oldTile = player.tile, targetTile = player.tile + roll;
@@ -2465,7 +2465,7 @@ async function handleRollDice(forcedRoll = null) {
       isAnimating = false;
       updateHUD(nowSingle ? '🎯 Bonus! Lempar 1 Dadu lagi!' : 'Bonus giliran! Lempar dadu lagi!');
     } else {
-      await sleep(850);
+      await sleep(1150);
       await advanceToNextActivePlayer();
       const nextP = players[currentPlayerIdx];
       isAnimating = false;

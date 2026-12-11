@@ -128,19 +128,40 @@
       state.roomPlayers.forEach((p, idx) => {
         const c = CHARACTERS[p.charIndex] || CHARACTERS[0];
         const isMe = idx === state.mySlot;
+        const canKick = state.mode === 'host' && idx > 0;
         const row = document.createElement('div');
         row.className = `flex items-center justify-between gap-2 px-3 py-2 rounded-xl border-2 text-xs font-extrabold ${
           isMe ? 'bg-sky-100 border-sky-400 text-indigo-950' : 'bg-white border-slate-200 text-slate-800'
         }`;
-        row.innerHTML = `
-          <div class="flex items-center gap-2 min-w-0">
-            <span class="text-xl">${c.emoji}</span>
-            <span class="truncate">${p.name} ${idx === 0 ? '👑' : ''} ${isMe ? '(Kamu)' : ''}</span>
-          </div>
+
+        const leftDiv = document.createElement('div');
+        leftDiv.className = 'flex items-center gap-2 min-w-0';
+        leftDiv.innerHTML = `
+          <span class="text-xl">${c.emoji}</span>
+          <span class="truncate">${p.name} ${idx === 0 ? '👑' : ''} ${isMe ? '(Kamu)' : ''}</span>
+        `;
+
+        const rightDiv = document.createElement('div');
+        rightDiv.className = 'flex items-center gap-1.5 shrink-0';
+        rightDiv.innerHTML = `
           <span class="text-[10px] font-black px-2 py-0.5 rounded-full ${p.connected !== false ? 'bg-emerald-100 text-emerald-800' : 'bg-rose-100 text-rose-700'}">
             ${p.connected !== false ? 'Siap' : 'Terputus'}
           </span>
         `;
+
+        if (canKick) {
+          const kickBtn = document.createElement('button');
+          kickBtn.type = 'button';
+          kickBtn.className = 'btn-juicy bg-rose-500 hover:bg-rose-600 text-white text-[10px] font-black px-2 py-1 rounded-lg border border-rose-300';
+          kickBtn.textContent = '👢 Kick';
+          kickBtn.onclick = (ev) => {
+            ev.stopPropagation();
+            kickPlayer(idx);
+          };
+          rightDiv.appendChild(kickBtn);
+        }
+
+        row.append(leftDiv, rightDiv);
         listEl.appendChild(row);
       });
     }
@@ -454,6 +475,37 @@
     if (msg.type === 'room_full') {
       showToast('Room sudah penuh (maksimal 5 pemain)! 😅');
       leaveRoom(true);
+    } else if (msg.type === 'kicked') {
+      showToast('👢 Kamu dikeluarkan dari room oleh Host!');
+      leaveRoom(true);
+      if (typeof returnToHome === 'function') returnToHome(false);
+    } else if (msg.type === 'player_kicked_sync') {
+      if (msg.kickedName) showToast(`👢 ${msg.kickedName} dikeluarkan dari room oleh Host.`);
+      if (Array.isArray(msg.playersConfig) && Array.isArray(players)) {
+        const kickedIdx = players.findIndex((p, i) => !msg.playersConfig[i] || msg.playersConfig[i].name !== p.name);
+        if (kickedIdx !== -1) {
+          if (players[kickedIdx].mesh && typeof scene !== 'undefined') scene.remove(players[kickedIdx].mesh);
+          players.splice(kickedIdx, 1);
+          if (kickedIdx < state.mySlot) state.mySlot = Math.max(0, state.mySlot - 1);
+          players.forEach((p, idx) => { p.id = idx; });
+        }
+      }
+      if (!isAnimating && Array.isArray(msg.playersState)) {
+        msg.playersState.forEach((ps, idx) => {
+          if (players[idx]) {
+            players[idx].tile = ps.tile;
+            players[idx].evoLevel = ps.evoLevel || 0;
+            players[idx].skipTurns = ps.skipTurns || 0;
+            players[idx].finishedRank = ps.finishedRank || 0;
+            if (ps.stats) players[idx].stats = { ...ps.stats };
+            if (players[idx].mesh) players[idx].mesh.position.copy(getPlayerSlotPosition(ps.tile, idx));
+          }
+        });
+        if (Array.isArray(msg.finishOrder)) finishOrder = [...msg.finishOrder];
+        if (Number.isInteger(msg.currentPlayerIdx)) currentPlayerIdx = msg.currentPlayerIdx;
+        isGameOver = !!msg.isGameOver;
+        if (typeof updateHUD === 'function') updateHUD();
+      }
     } else if (msg.type === 'game_in_progress') {
       showToast('Permainan sedang berlangsung & tidak ada slot kosong! ⏳');
       leaveRoom(true);
@@ -694,6 +746,57 @@
     }
     renderMabarUI();
   }
+  function kickPlayer(slotIdx) {
+    if (state.mode !== 'host') return;
+    if (!Number.isInteger(slotIdx) || slotIdx <= 0 || slotIdx >= state.roomPlayers.length) return;
+
+    const target = state.roomPlayers[slotIdx];
+    const targetName = target ? target.name : `Pemain ${slotIdx + 1}`;
+
+    // Cari koneksi PeerJS tamu tersebut, beri tahu sebelum ditutup
+    const conn = state.connections.find(c => c && c.peer === target?.peerId);
+    if (conn) {
+      try {
+        if (conn.open) conn.send({ type: 'kicked' });
+        setTimeout(() => { try { conn.close(); } catch (e) {} }, 200);
+      } catch (e) {}
+      state.connections = state.connections.filter(c => c !== conn);
+    }
+
+    state.roomPlayers.splice(slotIdx, 1);
+    showToast(`👢 ${targetName} dikeluarkan dari room!`);
+    sfx.playClick();
+
+    // Jika sedang berlangsung di dalam game, sinkronkan ulang susunan pemain & giliran
+    if (isInGame() && Array.isArray(players) && players[slotIdx]) {
+      if (players[slotIdx].mesh && typeof scene !== 'undefined') {
+        scene.remove(players[slotIdx].mesh);
+      }
+      players.splice(slotIdx, 1);
+      players.forEach((p, idx) => {
+        p.id = idx;
+        if (p.mesh && typeof getPlayerSlotPosition === 'function') {
+          p.mesh.position.copy(getPlayerSlotPosition(p.tile, idx));
+        }
+      });
+
+      if (currentPlayerIdx >= players.length) currentPlayerIdx = 0;
+      const activeIds = new Set(players.map(p => p.id));
+      finishOrder = finishOrder.filter(id => activeIds.has(id));
+      if (typeof updateHUD === 'function') updateHUD();
+
+      const updatedConfig = state.roomPlayers.map(p => ({ name: p.name, charIndex: p.charIndex }));
+      broadcast({
+        type: 'player_kicked_sync',
+        kickedName: targetName,
+        playersConfig: updatedConfig,
+        ...buildTurnSyncPayload()
+      });
+    }
+
+    broadcastLobby();
+  }
+
   function leaveRoom(silent = false, clearSaved = true) {
     if (clearSaved) {
       try { sessionStorage.removeItem('ut3d_active_host_room'); } catch (e) {}
@@ -825,6 +928,7 @@
     sendEmote,
     playAgain,
     backToLobby,
+    kickPlayer,
     leaveRoom,
     broadcastLobby,
     updateMyProfile,
