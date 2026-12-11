@@ -404,35 +404,33 @@ function distPointToSegmentXZ(px, pz, ax, az, bx, bz) {
 }
 
 function getPassingObstacleAction(pt, tileNum) {
-  // Jika melewati titik pangkal/ujung tangga (bukan berhenti di pangkalnya)
   for (let i = 0; i < LADDERS.length; i++) {
     const ld = LADDERS[i];
     if (ld.start === tileNum) continue;
     const pA = getTilePosition(ld.start);
     const pB = getTilePosition(ld.end);
-    if (Math.hypot(pt.x - pA.x, pt.z - pA.z) < 0.92 || Math.hypot(pt.x - pB.x, pt.z - pB.z) < 0.85) {
+    if (Math.hypot(pt.x - pA.x, pt.z - pA.z) < 1.18 || Math.hypot(pt.x - pB.x, pt.z - pB.z) < 1.15) {
       return 'jump';
     }
-    if (distPointToSegmentXZ(pt.x, pt.z, pA.x, pA.z, pB.x, pB.z) < 0.78) {
-      return pt.y < (pA.y + pB.y) * 0.5 + 0.35 ? 'duck' : 'jump';
+    if (distPointToSegmentXZ(pt.x, pt.z, pA.x, pA.z, pB.x, pB.z) < 1.05) {
+      return pt.y < (pA.y + pB.y) * 0.5 + 0.45 ? 'duck' : 'jump';
     }
   }
 
-  // Jika melewati badan/kepala ular (bukan berhenti di kepala ularnya)
   for (let i = 0; i < SNAKES.length; i++) {
     const sn = SNAKES[i];
     if (sn.start === tileNum) continue;
     const curve = snakeCurves[sn.start];
     if (curve) {
-      for (let s = 0; s <= 16; s++) {
-        const cp = curve.getPointAt(s / 16);
-        if (Math.hypot(pt.x - cp.x, pt.z - cp.z) < 0.85) {
-          return pt.y < cp.y + 0.25 ? 'duck' : 'jump';
+      for (let s = 0; s <= 24; s++) {
+        const cp = curve.getPointAt(s / 24);
+        if (Math.hypot(pt.x - cp.x, pt.z - cp.z) < 1.12) {
+          return pt.y < cp.y + 0.35 ? 'duck' : 'jump';
         }
       }
     } else {
       const pH = getTilePosition(sn.start);
-      if (Math.hypot(pt.x - pH.x, pt.z - pH.z) < 0.88) return 'jump';
+      if (Math.hypot(pt.x - pH.x, pt.z - pH.z) < 1.12) return 'jump';
     }
   }
 
@@ -1087,7 +1085,7 @@ function updateHUD(statusText = '') {
 function sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
 
 // =========================================================================
-// DUEL SALIP 3D! EFEK BERTEMPUR SESUAI JURUS KHAS 40 KARAKTER
+// DUEL SALIP 3D! EFEK BERTEMPUR LEBIH EKSPRESIF & DINAMIS
 // =========================================================================
 function getDuelProfile(char) {
   if (char.id === 'spongebob') return { type: 'water', name: 'BADAI GELEMBUNG!! 🫧', color: 0x38bdf8, grad: 'from-yellow-400 via-cyan-400 to-sky-500', shake: 0.24 };
@@ -1158,8 +1156,8 @@ function animateOvertakeDuel(attacker, victim) {
       const vicChest = vicBase.clone().add(new THREE.Vector3(0, 0.78, 0));
 
       const chargeAura = new THREE.Mesh(
-        new THREE.TorusGeometry(0.68, 0.055, 10, 28),
-        new THREE.MeshBasicMaterial({ color: prof.color, transparent: true, opacity: 0.9 })
+        new THREE.TorusGeometry(0.72, 0.06, 10, 28),
+        new THREE.MeshBasicMaterial({ color: prof.color, transparent: true, opacity: 0.92 })
       );
       chargeAura.rotation.x = Math.PI / 2;
       chargeAura.position.copy(attBase).add(new THREE.Vector3(0, 0.25, 0));
@@ -1223,8 +1221,17 @@ function animateOvertakeDuel(attacker, victim) {
       }
 
       const dizzyRing = victim.mesh.userData.dizzyRing;
-      const duration = 3250;
+      const attUd = attacker.mesh.userData;
+      const vicUd = victim.mesh.userData;
+      const duration = 3350;
       let startTime = null, clashDone = false, chargeDone = false, hitDone = false, lastFx = 0;
+
+      function resetLimbRotations() {
+        if (attUd.armL) attUd.armL.rotation.set(0, 0, 0);
+        if (attUd.armR) attUd.armR.rotation.set(0, 0, 0);
+        if (vicUd.armL) vicUd.armL.rotation.set(0, 0, 0);
+        if (vicUd.armR) vicUd.armR.rotation.set(0, 0, 0);
+      }
 
       function step(now) {
         if (startTime === null) startTime = now;
@@ -1240,25 +1247,39 @@ function animateOvertakeDuel(attacker, victim) {
 
         if (t < 0.22) {
           const p = t / 0.22;
-          const stepBack = Math.sin(p * Math.PI * 0.5) * 0.42;
+          const stepBack = Math.sin(p * Math.PI * 0.5) * 0.48;
           attacker.mesh.position.copy(attBase).addScaledVector(dir, -stepBack);
-          victim.mesh.position.copy(vicBase).addScaledVector(dir, stepBack * 0.6);
-          attacker.mesh.scale.set(attScale * (1 + p * 0.06), attScale * (1 - p * 0.08), attScale * (1 + p * 0.06));
+          attacker.mesh.rotation.set(-0.14 * p, attYaw, Math.sin(p * Math.PI * 3) * 0.08);
+          victim.mesh.position.copy(vicBase).addScaledVector(dir, stepBack * 0.55);
+          victim.mesh.rotation.set(0.10 * p, vicYaw, -Math.sin(p * Math.PI * 3) * 0.08);
+          attacker.mesh.scale.set(attScale * (1 + p * 0.08), attScale * (1 - p * 0.10), attScale * (1 + p * 0.08));
+          if (attUd.armL && attUd.armR) {
+            attUd.armL.rotation.x = -0.85 * p;
+            attUd.armR.rotation.x = -0.85 * p;
+          }
         } else if (t < 0.48) {
           const p = (t - 0.22) / 0.26;
           const lunge = Math.sin(p * Math.PI);
           attacker.mesh.position.lerpVectors(attBase, midPt.clone().addScaledVector(dir, -0.35), lunge);
-          attacker.mesh.position.y = THREE.MathUtils.lerp(attBase.y, midPt.y, lunge) + lunge * 0.55;
+          attacker.mesh.position.y = THREE.MathUtils.lerp(attBase.y, midPt.y, lunge) + lunge * 0.68;
+          attacker.mesh.rotation.set(0.24 * lunge, attYaw, Math.sin(p * Math.PI * 4) * 0.18);
+
           victim.mesh.position.lerpVectors(vicBase, midPt.clone().addScaledVector(dir, 0.35), lunge);
-          victim.mesh.position.y = THREE.MathUtils.lerp(vicBase.y, midPt.y, lunge) + lunge * 0.55;
+          victim.mesh.position.y = THREE.MathUtils.lerp(vicBase.y, midPt.y, lunge) + lunge * 0.62;
+          victim.mesh.rotation.set(-0.20 * lunge, vicYaw, -Math.sin(p * Math.PI * 4) * 0.18);
           attacker.mesh.scale.setScalar(attScale);
+
+          if (attUd.armL && attUd.armR) {
+            attUd.armL.rotation.x = 1.15 * lunge;
+            attUd.armR.rotation.x = -0.65 * lunge;
+          }
 
           if (p >= 0.48 && !clashDone) {
             clashDone = true;
             if (sfx.playClash) sfx.playClash(); else sfx.playShockwave();
-            screenShake = Math.max(screenShake, 0.22);
-            spawnShockwaveRing(midPt, 0xfef08a, 2.2, 0.38);
-            spawnBurstParticles(midPt, 'ladder', 16);
+            screenShake = Math.max(screenShake, 0.25);
+            spawnShockwaveRing(midPt, 0xfef08a, 2.4, 0.42);
+            spawnBurstParticles(midPt, 'ladder', 18);
           }
         } else if (t < 0.72) {
           const p = (t - 0.48) / 0.24;
@@ -1272,12 +1293,17 @@ function animateOvertakeDuel(attacker, victim) {
             else sfx.playChargeUp();
           }
           chargeAura.visible = true;
-          chargeAura.rotation.z += 0.35;
-          chargeAura.scale.setScalar(0.75 + Math.sin(p * Math.PI * 3) * 0.25);
+          chargeAura.rotation.z += 0.38;
+          chargeAura.scale.setScalar(0.75 + Math.sin(p * Math.PI * 4) * 0.28);
 
-          attacker.mesh.position.set(attBase.x, attBase.y + Math.sin(p * Math.PI) * 0.55, attBase.z);
+          attacker.mesh.position.set(attBase.x, attBase.y + Math.sin(p * Math.PI) * 0.65, attBase.z);
+          attacker.mesh.rotation.set(0.12 * Math.sin(p * Math.PI * 6), attYaw + Math.sin(p * Math.PI * 3) * 0.18, 0);
           victim.mesh.position.copy(vicBase);
-          victim.mesh.rotation.z = Math.sin(p * Math.PI * 8) * 0.10;
+          victim.mesh.rotation.z = Math.sin(p * Math.PI * 10) * 0.14;
+          if (attUd.armL && attUd.armR) {
+            attUd.armL.rotation.x = -1.1 * Math.sin(p * Math.PI);
+            attUd.armR.rotation.x =  0.9 * Math.sin(p * Math.PI);
+          }
 
           if (prof.type === 'rasengan' && weaponObj) {
             weaponObj.visible = true;
@@ -1342,15 +1368,16 @@ function animateOvertakeDuel(attacker, victim) {
           if (hitDone) {
             const kp = Math.min(1, (p - 0.22) / 0.78);
             const recoil = Math.sin(kp * Math.PI);
-            victim.mesh.position.set(vicBase.x + dir.x * recoil * 0.65, vicBase.y + recoil * 1.15, vicBase.z + dir.z * recoil * 0.65);
+            victim.mesh.position.set(vicBase.x + dir.x * recoil * 0.78, vicBase.y + recoil * 1.25, vicBase.z + dir.z * recoil * 0.78);
             victim.mesh.rotation.y = vicYaw + kp * Math.PI * 5;
-            victim.mesh.rotation.z = Math.sin(kp * Math.PI * 6) * 0.42 * (1 - kp);
-            if (dizzyRing) dizzyRing.rotation.y += 0.38;
+            victim.mesh.rotation.z = Math.sin(kp * Math.PI * 7) * 0.46 * (1 - kp);
+            if (dizzyRing) dizzyRing.rotation.y += 0.42;
           }
         }
 
         if (t < 1) requestAnimationFrame(step);
         else {
+          resetLimbRotations();
           clearGroup(duelEffectsGroup);
           attacker.mesh.position.copy(attBase); attacker.mesh.rotation.set(0, attYaw, 0); attacker.mesh.scale.setScalar(attScale);
           victim.mesh.position.copy(vicBase); victim.mesh.rotation.set(0, 0, 0); victim.mesh.scale.setScalar(vicScale);
@@ -1509,10 +1536,7 @@ function animateHop(player, targetPos, duration = 240, stepIdx = 0, totalSteps =
     const isNarutoRunner = !!player.char.isNaruto;
     const isDragonFlyer = !!player.char.isDragon || (player.char.id === 'charmander' && player.evoLevel > 0);
     const isHeroFlyer = player.char.id === 'ironman' || player.char.id === 'thor';
-    const isSpidey = player.char.id === 'spiderman';
-    const isHulk = player.char.id === 'hulk';
     const isGugu = !!player.char.isGugu;
-    const isPokemon = !!player.char.isPokemon;
     const isFirst = stepIdx === 0, isLast = stepIdx === totalSteps - 1;
     const baseScale = player.evoLevel >= 2 ? 1.24 : (player.evoLevel === 1 ? 1.15 : 1.0);
 
@@ -1522,13 +1546,10 @@ function animateHop(player, targetPos, duration = 240, stepIdx = 0, totalSteps =
     else if (isDragonFlyer) { if (isFirst || stepIdx % 2 === 0) sfx.playDragonFly(); actualDuration = 390; }
     else if (player.char.id === 'ironman') { if (isFirst || stepIdx % 2 === 0) sfx.playRepulsor(); actualDuration = 340; }
     else if (player.char.id === 'thor') { if (isFirst || stepIdx % 2 === 0) sfx.playThunder(); actualDuration = 360; }
-    else if (isSpidey) { sfx.playWebZip(); actualDuration = 370; }
-    else if (isHulk) { actualDuration = 420; }
-    else if (isGugu) { if (isFirst || stepIdx % 2 === 0) sfx.playSnowSlide(); actualDuration = 350; if (player.mesh.userData.snowboard) player.mesh.userData.snowboard.visible = true; }
-    else if (isPokemon) { sfx.playPokemonStep(); actualDuration = 370; }
+    else if (isGugu) { if (isFirst || stepIdx % 2 === 0) sfx.playSnowSlide(); actualDuration = 350; }
     else { sfx.playHop(); }
 
-    let startTime = null, lastTrail = 0, smashPlayed = false;
+    let startTime = null;
 
     function step(now) {
       if (startTime === null) startTime = now;
@@ -1540,89 +1561,35 @@ function animateHop(player, targetPos, duration = 240, stepIdx = 0, totalSteps =
       else if (isLast) moveT = Math.sin(t * Math.PI * 0.5);
 
       const curGroundY = THREE.MathUtils.lerp(startPos.y, targetPos.y, moveT);
-      const slopePitch = Math.atan2(startPos.y - targetPos.y, Math.hypot(dx, dz) || 1) * 0.7;
+      const curXZ = new THREE.Vector3(
+        THREE.MathUtils.lerp(startPos.x, targetPos.x, moveT),
+        curGroundY,
+        THREE.MathUtils.lerp(startPos.z, targetPos.z, moveT)
+      );
+
+      const obsAct = (!isDragonFlyer && !isHeroFlyer && typeof getPassingObstacleAction === 'function')
+        ? getPassingObstacleAction(curXZ, -1)
+        : null;
+      const obsPulse = obsAct ? Math.sin(t * Math.PI) : 0;
 
       const turnT = Math.min(1, t * 2.8);
       const curYaw = startYaw + deltaYaw * (1 - Math.pow(1 - turnT, 2));
       const forward = new THREE.Vector3(Math.sin(curYaw), 0, Math.cos(curYaw)).normalize();
-      const backward = forward.clone().negate();
-      const right = new THREE.Vector3(Math.cos(curYaw), 0, -Math.sin(curYaw)).normalize();
-
       updateChaseCamera(player, forward);
 
-      if (isCar) {
-        player.mesh.position.set(THREE.MathUtils.lerp(startPos.x, targetPos.x, moveT), curGroundY, THREE.MathUtils.lerp(startPos.z, targetPos.z, moveT));
-        const pitch = slopePitch + (isFirst ? -Math.sin(t * Math.PI) * 0.10 : (isLast ? Math.sin(t * Math.PI) * 0.08 : -0.04));
-        player.mesh.rotation.set(pitch, curYaw, 0);
-        player.mesh.scale.set(baseScale * 0.96, baseScale * 0.98, baseScale * (isLast ? (1 + (1 - t) * 0.08) : 1.08));
-        if (now - lastTrail > 28) { lastTrail = now; spawnMoveTrail(player.mesh.position.clone().add(new THREE.Vector3(0, 0.28, 0)).addScaledVector(backward, 0.52), backward, 'nos'); }
-      } else if (isNarutoRunner) {
-        const stride = (stepIdx + moveT) * Math.PI * 3.2;
-        const runBob = Math.abs(Math.sin(stride)) * 0.13;
-        const leanRamp = isFirst ? Math.min(1, t * 2.5) : (isLast ? Math.max(0, 1 - Math.max(0, (t - 0.65) / 0.35)) : 1);
-        const bankRoll = THREE.MathUtils.clamp(-deltaYaw * 0.5, -0.28, 0.28) * Math.sin(t * Math.PI);
-
-        player.mesh.position.set(
-          THREE.MathUtils.lerp(startPos.x, targetPos.x, moveT),
-          curGroundY + runBob * leanRamp,
-          THREE.MathUtils.lerp(startPos.z, targetPos.z, moveT)
-        );
-        player.mesh.rotation.set(0.56 * leanRamp + slopePitch, curYaw, bankRoll);
-        if (now - lastTrail > 34) {
-          lastTrail = now;
-          const trailType = player.char.id === 'naruto' ? (player.evoLevel > 0 ? 'kurama' : 'wind')
-            : (player.char.id === 'sakura' ? 'sakura' : (player.char.id === 'sasuke' ? 'thunder' : 'wind'));
-          spawnMoveTrail(player.mesh.position.clone().add(new THREE.Vector3(0, 0.16, 0)).addScaledVector(backward, 0.38), backward, trailType);
-        }
-      } else if (isDragonFlyer || isHeroFlyer) {
-        const cruiseH = (isFirst && isLast)
-          ? Math.sin(t * Math.PI) * 1.65
-          : (isFirst ? Math.sin(t * Math.PI * 0.5) * 1.45 : (isLast ? Math.cos(t * Math.PI * 0.5) * 1.45 : 1.45));
-        const glideWave = Math.sin((stepIdx + moveT) * Math.PI * 1.5) * 0.18 * (isLast ? (1 - t) : 1);
-        const bankRoll = THREE.MathUtils.clamp(-deltaYaw * 0.75, -0.42, 0.42) * Math.sin(t * Math.PI) + Math.sin((stepIdx + moveT) * Math.PI) * 0.10;
-        const flyPitch = isHeroFlyer
-          ? (isLast ? 0.55 * (1 - t) : 0.58)
-          : (isFirst ? -0.15 : (isLast ? 0.10 : 0.20));
-
-        player.mesh.position.set(
-          THREE.MathUtils.lerp(startPos.x, targetPos.x, moveT),
-          curGroundY + cruiseH + glideWave,
-          THREE.MathUtils.lerp(startPos.z, targetPos.z, moveT)
-        );
-        player.mesh.rotation.set(flyPitch, curYaw, bankRoll);
-      } else if (isSpidey) {
-        const jumpArc = Math.sin(t * Math.PI);
-        player.mesh.position.lerpVectors(startPos, targetPos, t);
-        player.mesh.position.y = THREE.MathUtils.lerp(startPos.y, targetPos.y, t) + jumpArc * 1.35;
-        player.mesh.rotation.set(t * Math.PI * 2, curYaw, 0);
-      } else if (isHulk) {
-        const jumpArc = Math.sin(t * Math.PI);
-        player.mesh.position.lerpVectors(startPos, targetPos, t);
-        player.mesh.position.y = THREE.MathUtils.lerp(startPos.y, targetPos.y, t) + jumpArc * 1.25;
-        player.mesh.rotation.set(jumpArc * 0.18, curYaw, 0);
-        if (t > 0.88 && !smashPlayed) {
-          smashPlayed = true; sfx.playHulkSmash(); screenShake = Math.max(screenShake, 0.18);
-          spawnShockwaveRing(targetPos, 0x4ade80, 1.8, 0.35); spawnBurstParticles(targetPos, 'gamma', 8);
-        }
-      } else if (isGugu) {
-        const phase = (stepIdx + moveT) * Math.PI, carve = Math.sin(phase);
-        player.mesh.position.set(THREE.MathUtils.lerp(startPos.x, targetPos.x, moveT) + right.x * carve * 0.16, curGroundY + 0.06, THREE.MathUtils.lerp(startPos.z, targetPos.z, moveT) + right.z * carve * 0.16);
-        player.mesh.rotation.set(0.06 + slopePitch, curYaw + carve * 0.22, -carve * 0.24);
-      } else {
-        const jumpArc = Math.sin(t * Math.PI);
-        player.mesh.position.lerpVectors(startPos, targetPos, t);
-        player.mesh.position.y = THREE.MathUtils.lerp(startPos.y, targetPos.y, t) + jumpArc * 0.95;
-        player.mesh.rotation.set(0, curYaw, 0);
-        const sy = 1 + jumpArc * 0.22 - (t > 0.85 ? (t - 0.85) * 1.1 : 0);
-        const sxz = 1 / Math.sqrt(Math.max(0.75, sy));
-        player.mesh.scale.set(baseScale * sxz, baseScale * sy, baseScale * sxz);
-      }
+      const jumpArc = Math.sin(t * Math.PI) * 0.95 + (obsAct === 'jump' ? obsPulse * 0.75 : 0);
+      const duckAmt = obsAct === 'duck' ? obsPulse * 0.30 : 0;
+      player.mesh.position.set(curXZ.x, curGroundY + jumpArc - duckAmt * 0.35, curXZ.z);
+      player.mesh.rotation.set(duckAmt * 0.42, curYaw, 0);
+      const sy = Math.max(0.68, 1 + jumpArc * 0.20 - duckAmt);
+      const sxz = 1 / Math.sqrt(sy);
+      player.mesh.scale.set(baseScale * sxz, baseScale * sy, baseScale * sxz);
 
       if (t < 1) requestAnimationFrame(step);
       else {
-        player.mesh.position.x = targetPos.x; player.mesh.position.z = targetPos.z;
-        player.mesh.position.y = targetPos.y; player.mesh.rotation.set(0, targetYaw, 0); player.mesh.scale.setScalar(baseScale);
-        if (isGugu && player.mesh.userData.snowboard) player.mesh.userData.snowboard.visible = false;
+        player.mesh.position.copy(targetPos);
+        player.mesh.rotation.set(0, targetYaw, 0);
+        player.mesh.scale.setScalar(baseScale);
         resolve();
       }
     }
@@ -1702,7 +1669,6 @@ function animateSmoothPath(player, stepTiles) {
         playStepAudio(curStepIdx);
       }
 
-      // Cek apakah karakter sedang melintasi badan ular atau tangga
       const obsAct = (!isDragonFlyer && !isHeroFlyer && typeof getPassingObstacleAction === 'function')
         ? getPassingObstacleAction(pt, curTile)
         : null;
@@ -1726,13 +1692,13 @@ function animateSmoothPath(player, stepTiles) {
       const ud = player.mesh.userData;
 
       if (isCar) {
-        const hopY = obsAct === 'jump' ? obsPulse * 0.52 : 0;
-        const duckPitch = obsAct === 'duck' ? obsPulse * 0.16 : 0;
+        const hopY = obsAct === 'jump' ? obsPulse * 0.56 : 0;
+        const duckPitch = obsAct === 'duck' ? obsPulse * 0.18 : 0;
         player.mesh.position.set(pt.x, pt.y + hopY, pt.z);
         player.mesh.rotation.set(slopePitch - env * 0.04 + duckPitch, curYaw, bankRoll * 0.6);
         player.mesh.scale.set(
-          baseScale * (obsAct === 'duck' ? (1 + obsPulse * 0.10) : 0.97),
-          baseScale * (obsAct === 'duck' ? (1 - obsPulse * 0.18) : 0.99),
+          baseScale * (obsAct === 'duck' ? (1 + obsPulse * 0.12) : 0.97),
+          baseScale * (obsAct === 'duck' ? (1 - obsPulse * 0.20) : 0.99),
           baseScale * (1 + env * 0.07)
         );
         if (now - lastTrail > 28) {
@@ -1742,8 +1708,8 @@ function animateSmoothPath(player, stepTiles) {
       } else if (isNarutoRunner) {
         const stride = stepProgress * Math.PI * 2.8;
         const runBob = Math.abs(Math.sin(stride)) * 0.13 * env;
-        const extraHop = obsAct === 'jump' ? obsPulse * 0.68 : 0;
-        const extraDuck = obsAct === 'duck' ? obsPulse * 0.26 : 0;
+        const extraHop = obsAct === 'jump' ? obsPulse * 0.72 : 0;
+        const extraDuck = obsAct === 'duck' ? obsPulse * 0.28 : 0;
         player.mesh.position.set(pt.x, pt.y + runBob + extraHop - extraDuck * 0.35, pt.z);
         player.mesh.rotation.set(0.56 * env + slopePitch + extraDuck * 0.45, curYaw, bankRoll);
         player.mesh.scale.set(
@@ -1767,12 +1733,12 @@ function animateSmoothPath(player, stepTiles) {
         player.mesh.rotation.set(flyPitch + slopePitch * 0.4, curYaw, bankRoll * 1.15);
       } else if (isSpidey) {
         const baseJump = Math.sin(localStepT * Math.PI) * 1.25;
-        const extraJump = obsAct === 'jump' ? obsPulse * 0.65 : 0;
+        const extraJump = obsAct === 'jump' ? obsPulse * 0.70 : 0;
         player.mesh.position.set(pt.x, pt.y + baseJump + extraJump, pt.z);
         player.mesh.rotation.set(localStepT * Math.PI * 2, curYaw, bankRoll * 0.5);
       } else if (isHulk) {
-        const jumpArc = Math.sin(localStepT * Math.PI) * 1.18 + (obsAct === 'jump' ? obsPulse * 0.55 : 0);
-        const duckSq = obsAct === 'duck' ? obsPulse * 0.24 : 0;
+        const jumpArc = Math.sin(localStepT * Math.PI) * 1.18 + (obsAct === 'jump' ? obsPulse * 0.60 : 0);
+        const duckSq = obsAct === 'duck' ? obsPulse * 0.26 : 0;
         player.mesh.position.set(pt.x, pt.y + jumpArc - duckSq * 0.3, pt.z);
         player.mesh.rotation.set(jumpArc * 0.14 + duckSq * 0.3, curYaw, bankRoll * 0.4);
         player.mesh.scale.set(baseScale * (1 + duckSq * 0.14), baseScale * Math.max(0.75, 1 - duckSq), baseScale);
@@ -1783,16 +1749,16 @@ function animateSmoothPath(player, stepTiles) {
         }
       } else if (isGugu) {
         const carve = Math.sin(stepProgress * Math.PI);
-        const extraHop = obsAct === 'jump' ? obsPulse * 0.62 : 0;
-        const extraDuck = obsAct === 'duck' ? obsPulse * 0.25 : 0;
+        const extraHop = obsAct === 'jump' ? obsPulse * 0.68 : 0;
+        const extraDuck = obsAct === 'duck' ? obsPulse * 0.26 : 0;
         player.mesh.position.set(pt.x + right.x * carve * 0.15 * env, pt.y + 0.06 * env + extraHop - extraDuck * 0.3, pt.z + right.z * carve * 0.15 * env);
         player.mesh.rotation.set(0.06 + slopePitch + extraDuck * 0.35, curYaw + carve * 0.22 * env, -carve * 0.24 * env + bankRoll * 0.5);
         player.mesh.scale.set(baseScale * (1 + extraDuck * 0.12), baseScale * Math.max(0.75, 1 - extraDuck), baseScale);
       } else {
         const stride = stepProgress * Math.PI * 2;
         const baseJump = Math.sin(localStepT * Math.PI) * 0.72;
-        const extraJump = obsAct === 'jump' ? obsPulse * 0.75 : 0;
-        const duckAmt = obsAct === 'duck' ? obsPulse * 0.30 : 0;
+        const extraJump = obsAct === 'jump' ? obsPulse * 0.78 : 0;
+        const duckAmt = obsAct === 'duck' ? obsPulse * 0.32 : 0;
 
         player.mesh.position.set(pt.x, pt.y + baseJump + extraJump - duckAmt * 0.35, pt.z);
         player.mesh.rotation.set(0.08 * env + slopePitch * 0.4 + duckAmt * 0.42, curYaw, bankRoll * 0.7);
@@ -2084,7 +2050,6 @@ function animateLadderClimb(player, ladder) {
   });
 }
 
-// Dimakan ular dari mulut -> perut menggembung sampai ke ekor -> keluar di ekor lalu meluncur ke kotak tujuan
 function animateSnakeSlide(player, snake) {
   return new Promise(resolve => {
     sfx.playStartled();
@@ -2114,7 +2079,6 @@ function animateSnakeSlide(player, snake) {
       const t = Math.max(0, Math.min(1, (now - startTime) / duration));
 
       if (t < 0.16) {
-        // 1. Terhisap masuk ke mulut ular
         const p = t / 0.16;
         if (!swallowSoundDone) { swallowSoundDone = true; sfx.playSlideWhistle(); }
         player.mesh.visible = true;
@@ -2127,7 +2091,6 @@ function animateSnakeSlide(player, snake) {
           setSnakeDigestBulge(snake.start, p * 0.08, (isBoss ? 0.28 : 0.21) * p);
         }
       } else if (t < 0.72) {
-        // 2. Di dalam perut ular: benjolan gendut menjalar dari mulut (u=0) ke ekor (u=1)
         const p = (t - 0.16) / 0.56;
         const bulgeU = Math.min(0.98, p);
         const bulgeAmp = (isBoss ? 0.30 : 0.22) * (0.75 + 0.25 * Math.sin(p * Math.PI));
@@ -2135,7 +2098,6 @@ function animateSnakeSlide(player, snake) {
           setSnakeDigestBulge(snake.start, bulgeU, bulgeAmp);
         }
 
-        // Karakter sembunyi di dalam benjolan yang sedang berjalan di sepanjang tubuh ular
         player.mesh.visible = false;
         if (curve) {
           const digestPt = curve.getPointAt(bulgeU);
@@ -2148,7 +2110,6 @@ function animateSnakeSlide(player, snake) {
         }
         if (dizzyRing) dizzyRing.rotation.y += 0.32;
       } else if (t < 0.88) {
-        // 3. Keluar/termuntahkan dari ujung ekor ular lalu meluncur ke kotak tujuan
         const p = (t - 0.72) / 0.16;
         if (!exitSoundDone) {
           exitSoundDone = true;
@@ -2166,7 +2127,6 @@ function animateSnakeSlide(player, snake) {
         if (dizzyRing) dizzyRing.rotation.y += 0.35;
         if (autoCamera) focusCameraOn(player.mesh.position, new THREE.Vector3(0, 6.2, 7.2));
       } else {
-        // 4. Mendarat di kotak tujuan
         const p = (t - 0.88) / 0.12;
         player.mesh.visible = true;
         if (typeof clearSnakeDigestBulge === 'function') clearSnakeDigestBulge(snake.start);
@@ -2362,9 +2322,10 @@ async function handleRollDice(forcedRoll = null) {
     const pill = document.getElementById('dice-result-pill');
     pill.textContent = singleDie ? `🎯 ${player.name}: 1 Dadu = ${d1}!` : `🎲 ${player.name}: ${d1} + ${d2} = ${roll}!`;
     pill.classList.remove('hidden');
-    updateHUD(`Melangkah ${roll} kotak...`);
+    updateHUD(`Angka dadu: ${roll} — siap melangkah...`);
 
-    await sleep(1650);
+    // Jeda lebih lama agar angka dadu sempat terbaca jelas sebelum masuk cangkir
+    await sleep(2750);
     resetDiceToCup(singleDie);
 
     const oldTile = player.tile, targetTile = player.tile + roll;
@@ -2584,6 +2545,9 @@ function animate() {
 
   if (typeof updateSnakesAnimation === 'function') {
     updateSnakesAnimation(elapsed, dt);
+  }
+  if (typeof updateLaddersAnimation === 'function') {
+    updateLaddersAnimation(elapsed);
   }
 
   if (isCharPickerOpen && previewRenderer && previewScene && previewCamera) {
