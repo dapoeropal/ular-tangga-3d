@@ -325,13 +325,13 @@ function applyTheme(themeId) {
   const isDark = ['angkasa', 'naga', 'kota', 'purba', 'laut'].includes(themeId);
   scene.background = new THREE.Color(theme.skyHex);
   updateSkyDome(themeId);
-  scene.fog = new THREE.Fog(theme.fogHex, 78, 175);
-  ambientLight.intensity = isDark ? 0.34 : 0.26;
-  hemiLight.intensity = isDark ? 0.56 : 0.50;
+  scene.fog = new THREE.Fog(theme.fogHex, 85, 190);
+  ambientLight.intensity = isDark ? 0.42 : 0.30;
+  hemiLight.intensity = isDark ? 0.68 : 0.56;
   hemiLight.color.setHex(theme.ambientColor);
   hemiLight.groundColor.setHex(theme.ambientGround);
   dirLight.color.setHex(theme.dirColor);
-  dirLight.intensity = theme.dirIntensity;
+  dirLight.intensity = isDark ? Math.max(0.95, theme.dirIntensity + 0.12) : Math.max(0.88, theme.dirIntensity + 0.08);
 
   buildPathLayout(themeId);
   updateTrophyPosition();
@@ -1041,7 +1041,7 @@ function createTileTexture(num, theme, isSquare = false) {
   }
 
   ctx.font = 'bold 100px Fredoka, Nunito, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-  ctx.fillStyle = isDarkTile ? 'rgba(15,23,42,0.55)' : 'rgba(255,255,255,0.65)';
+  ctx.fillStyle = isDarkTile ? 'rgba(2,6,23,0.72)' : 'rgba(255,255,255,0.82)';
   ctx.fillText(String(num), 130, 122);
   ctx.fillStyle = num === 100 ? '#78350f' : (num === 1 ? '#052e16' : (act ? '#ffffff' : theme.tileText));
   ctx.fillText(String(num), 128, 116);

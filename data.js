@@ -93,20 +93,20 @@ const THEMES = {
     desc: 'Metropolis jalan layang bersih, Menara Hero & drone patroli',
     tags: ['🏢 Menara Hero', '🚁 Drone Terbang', '🛣️ Jalan Layang'],
     cardBg: 'from-slate-800 via-blue-700 to-cyan-500 text-white',
-    skyHex: 0x0f172a, fogHex: 0x1e3a8a, islandHex: 0x334155, dirtHex: 0x0f172a, frameHex: 0x38bdf8,
-    tilePalette: ['#1e293b', '#283548'], tileText: '#e0f2fe', ladderRail: 0x38bdf8, ladderRung: 0xfef08a,
+    skyHex: 0x1e293b, fogHex: 0x1e3a8a, islandHex: 0x475569, dirtHex: 0x1e293b, frameHex: 0x38bdf8,
+    tilePalette: ['#2563eb', '#0284c7'], tileText: '#ffffff', ladderRail: 0x38bdf8, ladderRung: 0xfef08a,
     snakePalettes: [['#f43f5e','#fda4af'],['#a855f7','#d8b4fe'],['#f97316','#fdba74'],['#ec4899','#f9a8d4'],['#ef4444','#fca5a5']],
-    ambientColor: 0xe0f2fe, ambientGround: 0x1e40af, dirColor: 0xf0f9ff, dirIntensity: 0.88
+    ambientColor: 0xe0f2fe, ambientGround: 0x38bdf8, dirColor: 0xf0f9ff, dirIntensity: 0.95
   },
   laut: {
     id: 'laut', name: 'Bawah Laut', icon: '🐠', isNew: true,
     desc: 'Spiral keong Atlantis lega, karang, kerang mutiara & ikan',
     tags: ['🐟 Ikan Berenang', '🫧 Gelembung Air', '🐚 Spiral Keong'],
     cardBg: 'from-cyan-500 via-teal-500 to-blue-600 text-white',
-    skyHex: 0x0369a1, fogHex: 0x0284c7, islandHex: 0xfde68a, dirtHex: 0x0c4a6e, frameHex: 0x14b8a6,
-    tilePalette: ['#0284c7', '#0369a1'], tileText: '#fef9c3', ladderRail: 0xf59e0b, ladderRung: 0xfef08a,
+    skyHex: 0x0284c7, fogHex: 0x0ea5e9, islandHex: 0xfde68a, dirtHex: 0x0369a1, frameHex: 0x2dd4bf,
+    tilePalette: ['#06b6d4', '#0ea5e9'], tileText: '#ffffff', ladderRail: 0xfacc15, ladderRung: 0xfef9c3,
     snakePalettes: [['#fb7185','#fecdd3'],['#c084fc','#f3e8ff'],['#f97316','#fed7aa'],['#f472b6','#fbcfe8'],['#ef4444','#fca5a5']],
-    ambientColor: 0xccfbf1, ambientGround: 0x0284c7, dirColor: 0xe0f2fe, dirIntensity: 0.86
+    ambientColor: 0xccfbf1, ambientGround: 0x38bdf8, dirColor: 0xe0f2fe, dirIntensity: 0.92
   },
   pantai: {
     id: 'pantai', name: 'Pulau Bajak Laut', icon: '🏴‍☠️', isNew: true,
@@ -116,67 +116,67 @@ const THEMES = {
     skyHex: 0x38bdf8, fogHex: 0x7dd3fc, islandHex: 0xfcd34d, dirtHex: 0x0284c7, frameHex: 0x92400e,
     tilePalette: ['#fef3c7', '#fde68a'], tileText: '#78350f', ladderRail: 0x16a34a, ladderRung: 0xfef08a,
     snakePalettes: [['#e11d48','#fda4af'],['#7c3aed','#ddd6fe'],['#ea580c','#fed7aa'],['#db2777','#fbcfe8'],['#dc2626','#fca5a5']],
-    ambientColor: 0xfffbeb, ambientGround: 0x38bdf8, dirColor: 0xfff7ed, dirIntensity: 0.82
+    ambientColor: 0xfffbeb, ambientGround: 0x38bdf8, dirColor: 0xfff7ed, dirIntensity: 0.88
   },
   purba: {
     id: 'purba', name: 'Hutan Purba', icon: '🌋', isNew: true,
     desc: 'Jalur pendakian dinosaurus, gunung berapi & kunang-kunang',
     tags: ['🌋 Gunung Berapi', '🦴 Fosil Dino', '✨ Kunang-Kunang'],
     cardBg: 'from-emerald-700 via-green-600 to-amber-600 text-white',
-    skyHex: 0x14532d, fogHex: 0x166534, islandHex: 0x3f6212, dirtHex: 0x451a03, frameHex: 0x78350f,
-    tilePalette: ['#44403c', '#57534e'], tileText: '#fef08a', ladderRail: 0xf59e0b, ladderRung: 0xd9f99d,
+    skyHex: 0x15803d, fogHex: 0x16a34a, islandHex: 0x65a30d, dirtHex: 0x78350f, frameHex: 0xf59e0b,
+    tilePalette: ['#16a34a', '#22c55e'], tileText: '#fef9c3', ladderRail: 0xfacc15, ladderRung: 0xd9f99d,
     snakePalettes: [['#ef4444','#fca5a5'],['#f97316','#fed7aa'],['#a855f7','#e9d5ff'],['#ec4899','#fbcfe8'],['#eab308','#fef08a']],
-    ambientColor: 0xecfccb, ambientGround: 0x365314, dirColor: 0xfef3c7, dirIntensity: 0.86
+    ambientColor: 0xecfccb, ambientGround: 0x84cc16, dirColor: 0xfef3c7, dirIntensity: 0.92
   },
   naga: {
     id: 'naga', name: 'Kerajaan Naga', icon: '🐉', isNew: false,
     desc: 'Spiral ekor naga di benteng obsidian, lava & 4 naga penjaga',
     tags: ['🔥 4 Naga Api', '🌋 Lava Retak', '✨ Bara Terbang'],
     cardBg: 'from-red-600 via-orange-600 to-amber-500 text-white',
-    skyHex: 0x2b0a0a, fogHex: 0x450a0a, islandHex: 0x292524, dirtHex: 0x1c1917, frameHex: 0xea580c,
-    tilePalette: ['#3b3633', '#4b4541'], tileText: '#fef08a', ladderRail: 0x22c55e, ladderRung: 0xfef08a,
-    snakePalettes: [['#ef4444','#fca5a5'],['#f97316','#fed7aa'],['#a855f7','#e9d5ff'],['#ec4899','#fbcfe8'],['#dc2626','#fecaca']],
-    ambientColor: 0xffedd5, ambientGround: 0xea580c, dirColor: 0xffedd5, dirIntensity: 0.88
+    skyHex: 0x450a0a, fogHex: 0x7f1d1d, islandHex: 0x57534e, dirtHex: 0x292524, frameHex: 0xf97316,
+    tilePalette: ['#b91c1c', '#c2410c'], tileText: '#fef08a', ladderRail: 0x22c55e, ladderRung: 0xfef08a,
+    snakePalettes: [['#facc15','#fef08a'],['#fb923c','#fed7aa'],['#c084fc','#e9d5ff'],['#f472b6','#fbcfe8'],['#ef4444','#fecaca']],
+    ambientColor: 0xffedd5, ambientGround: 0xf97316, dirColor: 0xffedd5, dirIntensity: 0.96
   },
   taman: {
     id: 'taman', name: 'Taman Ceria', icon: '🌳', isNew: false,
     desc: 'Jalan setapak kelopak bunga, kolam teratai & pohon apel',
     tags: ['🪷 Kolam Teratai', '🍎 Pohon Buah', '🌸 Jalur Bunga'],
     cardBg: 'from-emerald-400 via-green-400 to-sky-400 text-white',
-    skyHex: 0x5cc8ff, fogHex: 0x7dd3fc, islandHex: 0x4ade80, dirtHex: 0xb45309, frameHex: 0xd97706,
+    skyHex: 0x38bdf8, fogHex: 0x7dd3fc, islandHex: 0x4ade80, dirtHex: 0xb45309, frameHex: 0xd97706,
     tilePalette: ['#fef9c3', '#ecfccb'], tileText: '#1e293b', ladderRail: 0x0ea5e9, ladderRung: 0xffffff,
     snakePalettes: [['#f43f5e','#fda4af'],['#9333ea','#e9d5ff'],['#f97316','#fed7aa'],['#ec4899','#fbcfe8'],['#ef4444','#fca5a5']],
-    ambientColor: 0xffffff, ambientGround: 0x86efac, dirColor: 0xfffbeb, dirIntensity: 0.78
+    ambientColor: 0xffffff, ambientGround: 0x86efac, dirColor: 0xfffbeb, dirIntensity: 0.88
   },
   permen: {
     id: 'permen', name: 'Dunia Permen', icon: '🍭', isNew: false,
     desc: 'Spiral lolipop dari tengah ke luar, donat raksasa & es krim',
     tags: ['🍩 Donat Raksasa', '🍦 Es Krim', '🍭 Spiral Lolipop'],
     cardBg: 'from-pink-400 via-rose-400 to-purple-400 text-white',
-    skyHex: 0xffc6e5, fogHex: 0xffd6ec, islandHex: 0xf472b6, dirtHex: 0xc084fc, frameHex: 0xf59e0b,
-    tilePalette: ['#fff1f2', '#f0fdfa'], tileText: '#581c87', ladderRail: 0x10b981, ladderRung: 0xffffff,
+    skyHex: 0xf472b6, fogHex: 0xfbcfe8, islandHex: 0xf472b6, dirtHex: 0xc084fc, frameHex: 0xf59e0b,
+    tilePalette: ['#fff1f2', '#fce7f3'], tileText: '#581c87', ladderRail: 0x10b981, ladderRung: 0xffffff,
     snakePalettes: [['#e11d48','#fda4af'],['#9333ea','#e9d5ff'],['#ea580c','#fed7aa'],['#db2777','#fbcfe8'],['#7c3aed','#ddd6fe']],
-    ambientColor: 0xfff5f7, ambientGround: 0xf9a8d4, dirColor: 0xffffff, dirIntensity: 0.74
+    ambientColor: 0xfff5f7, ambientGround: 0xf9a8d4, dirColor: 0xffffff, dirIntensity: 0.86
   },
   salju: {
     id: 'salju', name: 'Kerajaan Salju', icon: '⛄', isNew: false,
     desc: 'Lintasan ski slalom lebar, istana kristal, igloo & hujan salju',
     tags: ['🏰 Istana Es', '❄️ Hujan Salju', '🏠 Igloo Hangat'],
     cardBg: 'from-cyan-400 via-sky-400 to-blue-400 text-white',
-    skyHex: 0xbae6fd, fogHex: 0xe0f2fe, islandHex: 0xffffff, dirtHex: 0x93c5fd, frameHex: 0x38bdf8,
-    tilePalette: ['#f0f9ff', '#e0f2fe'], tileText: '#1e3a8a', ladderRail: 0x0284c7, ladderRung: 0xffffff,
+    skyHex: 0x7dd3fc, fogHex: 0xbae6fd, islandHex: 0xf0f9ff, dirtHex: 0x38bdf8, frameHex: 0x0284c7,
+    tilePalette: ['#e0f2fe', '#bae6fd'], tileText: '#0f172a', ladderRail: 0x0284c7, ladderRung: 0xfacc15,
     snakePalettes: [['#e11d48','#fda4af'],['#7c3aed','#ddd6fe'],['#f97316','#fed7aa'],['#db2777','#fbcfe8'],['#dc2626','#fca5a5']],
-    ambientColor: 0xf0f9ff, ambientGround: 0xbae6fd, dirColor: 0xffffff, dirIntensity: 0.72
+    ambientColor: 0xf0f9ff, ambientGround: 0x7dd3fc, dirColor: 0xffffff, dirIntensity: 0.86
   },
   angkasa: {
     id: 'angkasa', name: 'Luar Angkasa', icon: '🚀', isNew: false,
     desc: 'Orbit galaksi melayang luas, planet bercincin, roket & UFO',
     tags: ['🛸 UFO Mengorbit', '🪐 Planet Cincin', '🚀 Roket Angkasa'],
     cardBg: 'from-indigo-500 via-purple-600 to-fuchsia-600 text-white',
-    skyHex: 0x0f0c29, fogHex: 0x1e1b4b, islandHex: 0x312e81, dirtHex: 0x1e1b4b, frameHex: 0x22d3ee,
-    tilePalette: ['#3730a3', '#4338ca'], tileText: '#fef08a', ladderRail: 0x22d3ee, ladderRung: 0xfde047,
+    skyHex: 0x1e1b4b, fogHex: 0x312e81, islandHex: 0x4338ca, dirtHex: 0x1e1b4b, frameHex: 0x22d3ee,
+    tilePalette: ['#4f46e5', '#6366f1'], tileText: '#fef08a', ladderRail: 0x22d3ee, ladderRung: 0xfde047,
     snakePalettes: [['#f43f5e','#fda4af'],['#f97316','#fed7aa'],['#ec4899','#fbcfe8'],['#eab308','#fef08a'],['#ef4444','#fca5a5']],
-    ambientColor: 0xe0e7ff, ambientGround: 0x6366f1, dirColor: 0xf5f3ff, dirIntensity: 0.88
+    ambientColor: 0xe0e7ff, ambientGround: 0x818cf8, dirColor: 0xf5f3ff, dirIntensity: 0.94
   }
 };
 
