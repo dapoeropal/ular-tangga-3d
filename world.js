@@ -1,6 +1,6 @@
 // =========================================================================
 // 2 MODE PAPAN (KLASIK 10x10 & PETUALANGAN 3D) + MEGA TANGGA + ULAR BOS
-// + STUDIO ENVIRONMENT MAP & ACES FILMIC TONE MAPPING
+// + ULAR MELATA HIDUP + STUDIO ENVIRONMENT MAP & ACES FILMIC TONE MAPPING
 // =========================================================================
 const CUP_HOME = new THREE.Vector3(13.6, 0.22, 5.6);
 let currentBoardMode = 'petualangan'; // 'klasik' atau 'petualangan'
@@ -8,6 +8,7 @@ let tilePositions = [];
 let currentPathCurve = null;
 let actionTiles = {}; // { tileNum: { type: 'turbo'|'trap', delta: +4|-3 } }
 let gatesGroup = new THREE.Group();
+let animatedSnakes = [];
 
 function createStudioEnvMap(rendererInstance) {
   try {
@@ -15,7 +16,6 @@ function createStudioEnvMap(rendererInstance) {
     const pmrem = new THREE.PMREMGenerator(rendererInstance);
     pmrem.compileEquirectangularShader();
     const envScene = new THREE.Scene();
-    // Studio cerah khusus karakter agar warna logam, tangan & kulit tetap hidup
     envScene.background = new THREE.Color(0x94a3b8);
 
     const topLight = new THREE.Mesh(
@@ -216,7 +216,6 @@ function initThree() {
   renderer.toneMappingExposure = 1.06;
   container.appendChild(renderer.domElement);
 
-  // Simpan EnvMap khusus untuk karakter (tidak dipasang ke scene.environment biar arena tidak pucat!)
   window.charEnvMap = createStudioEnvMap(renderer);
 
   controls = new THREE.OrbitControls(camera, renderer.domElement);
@@ -825,10 +824,8 @@ function buildEnvironment(theme) {
     const pineGeo2 = new THREE.ConeGeometry(0.85, 1.55, 8);
 
     function placeKonohaTree(x, z, type, sc = 1.0) {
-      // 1. Kosongkan sisi depan kamera (z > 4.5) & area cangkir dadu agar tidak menghalangi!
       if (z > 4.5) return;
       if (x > 10.2 && z > 1.5) return;
-      // 2. Pastikan pohon tidak terlalu dekat/menutupi petak papan mana pun
       for (let i = 0; i < tilePositions.length; i++) {
         if (Math.hypot(tilePositions[i].x - x, tilePositions[i].z - z) < 2.75) return;
       }
@@ -854,7 +851,6 @@ function buildEnvironment(theme) {
       worldGroup.add(tree);
     }
 
-    // Bingkai pohon rapi hanya di tepi belakang & samping belakang (depan bersih total!)
     [
       [-15.6,  2.8, 'sakura',  0.88], [ 15.6,  0.5, 'sakura2', 0.85],
       [-15.8, -1.8, 'pine',    0.92], [ 15.8, -4.6, 'pine',    0.92],
@@ -1262,7 +1258,7 @@ function buildLadders(theme) {
 }
 
 // =========================================================================
-// ULAR GRADASI MOTIF DIAMOND + 👑 ULAR BOS
+// ULAR GRADASI MOTIF DIAMOND + 👑 ULAR BOS + ANIMASI MELATA HIDUP
 // =========================================================================
 function createSnakeGradientTexture(colorA, colorB, isBoss = false) {
   const c = document.createElement('canvas'); c.width = 256; c.height = 128;
@@ -1298,8 +1294,9 @@ function createSnakeGradientTexture(colorA, colorB, isBoss = false) {
   return tex;
 }
 
-function createTaperedSnakeGeometry(curve, tubularSegments = 48, radialSegments = 14, baseRadius = 0.17) {
-  const frames = curve.computeFrenetFrames(tubularSegments, false), positions = [], uvs = [], indices = [];
+function createTaperedSnakeGeometry(curve, tubularSegments = 48, radialSegments = 12, baseRadius = 0.17) {
+  const frames = curve.computeFrenetFrames(tubularSegments, false);
+  const positions = [], uvs = [], indices = [], uValues = [];
   for (let i = 0; i <= tubularSegments; i++) {
     const u = i / tubularSegments, pt = curve.getPointAt(u), N = frames.normals[i], B = frames.binormals[i];
     const radius = baseRadius * (1 - u * 0.78) + Math.sin(u * Math.PI) * 0.025;
@@ -1307,6 +1304,7 @@ function createTaperedSnakeGeometry(curve, tubularSegments = 48, radialSegments 
       const v = (j / radialSegments) * Math.PI * 2, sin = Math.sin(v), cos = -Math.cos(v);
       positions.push(pt.x + radius * (cos * N.x + sin * B.x), pt.y + radius * (cos * N.y + sin * B.y), pt.z + radius * (cos * N.z + sin * B.z));
       uvs.push(u * 2, j / radialSegments);
+      uValues.push(u);
     }
   }
   const row = radialSegments + 1;
@@ -1317,11 +1315,18 @@ function createTaperedSnakeGeometry(curve, tubularSegments = 48, radialSegments 
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
   geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
-  geo.setIndex(indices); geo.computeVertexNormals(); return geo;
+  geo.setIndex(indices);
+  geo.computeVertexNormals();
+  geo.userData.basePositions = new Float32Array(positions);
+  geo.userData.uValues = new Float32Array(uValues);
+  return geo;
 }
 
 function buildSnakes(theme) {
-  clearGroup(snakesGroup); snakeCurves = {};
+  clearGroup(snakesGroup);
+  snakeCurves = {};
+  animatedSnakes = [];
+
   SNAKES.forEach((snake, idx) => {
     const isBoss = !!snake.isBoss;
     const [colorA, colorB] = isBoss ? ['#dc2626', '#7f1d1d'] : theme.snakePalettes[idx % theme.snakePalettes.length];
@@ -1345,35 +1350,122 @@ function buildSnakes(theme) {
       pt.y += Math.sin(t * Math.PI) * arcY;
       points.push(pt);
     }
-    const curve = new THREE.CatmullRomCurve3(points); snakeCurves[snake.start] = curve;
-    const bodyMesh = new THREE.Mesh(
-      createTaperedSnakeGeometry(curve, 56, 14, isBoss ? 0.24 : 0.165),
-      new THREE.MeshStandardMaterial({ map: createSnakeGradientTexture(colorA, colorB, isBoss), roughness: 0.24, metalness: isBoss ? 0.22 : 0.06 })
-    );
-    bodyMesh.castShadow = true; snakesGroup.add(bodyMesh);
+    const curve = new THREE.CatmullRomCurve3(points);
+    snakeCurves[snake.start] = curve;
 
-    const tangent = curve.getTangentAt(0).normalize(), headGroup = new THREE.Group();
+    const bodyGeo = createTaperedSnakeGeometry(curve, 52, 12, isBoss ? 0.24 : 0.165);
+    const bodyTex = createSnakeGradientTexture(colorA, colorB, isBoss);
+    const bodyMesh = new THREE.Mesh(
+      bodyGeo,
+      new THREE.MeshStandardMaterial({ map: bodyTex, roughness: 0.24, metalness: isBoss ? 0.22 : 0.06 })
+    );
+    bodyMesh.castShadow = true;
+    snakesGroup.add(bodyMesh);
+
+    const tangent = curve.getTangentAt(0).normalize();
+    const headGroup = new THREE.Group();
     headGroup.position.copy(start);
-    const lookPoint = start.clone().sub(tangent); lookPoint.y = start.y; headGroup.lookAt(lookPoint);
+    const lookPoint = start.clone().sub(tangent); lookPoint.y = start.y;
+    headGroup.lookAt(lookPoint);
+
+    // Wadah lokal kepala biar bisa goyang bebas tanpa bentrok dengan lookAt
+    const headVisual = new THREE.Group();
     const hScale = isBoss ? 1.38 : 1.0;
     const headMesh = new THREE.Mesh(new THREE.SphereGeometry(0.25 * hScale, 20, 20), new THREE.MeshStandardMaterial({ color: colorA, roughness: 0.25 }));
-    headMesh.scale.set(1.05, 0.85, 1.25); headGroup.add(headMesh);
+    headMesh.scale.set(1.05, 0.85, 1.25);
+    headVisual.add(headMesh);
 
     const eyeCol = isBoss ? 0xfef08a : 0xffffff;
     const pupCol = isBoss ? 0xef4444 : 0x0f172a;
     [-0.12 * hScale, 0.12 * hScale].forEach(ex => {
       const eye = new THREE.Mesh(new THREE.SphereGeometry(0.09 * hScale, 14, 14), new THREE.MeshStandardMaterial({ color: eyeCol, roughness: 0.12 })); eye.position.set(ex, 0.14 * hScale, 0.12 * hScale);
       const pupil = new THREE.Mesh(new THREE.SphereGeometry(0.05 * hScale, 12, 12), new THREE.MeshStandardMaterial({ color: pupCol, roughness: 0.08 })); pupil.position.set(ex, 0.16 * hScale, 0.19 * hScale);
-      headGroup.add(eye, pupil);
+      headVisual.add(eye, pupil);
     });
     if (isBoss) {
       const crown = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.13, 0.18, 12), new THREE.MeshStandardMaterial({ color: 0xfacc15, metalness: 0.78, roughness: 0.18 }));
-      crown.position.set(0, 0.34, 0.02); headGroup.add(crown);
+      crown.position.set(0, 0.34, 0.02);
+      headVisual.add(crown);
     }
-    const tB = new THREE.Mesh(new THREE.BoxGeometry(0.05 * hScale, 0.018, 0.22 * hScale), new THREE.MeshBasicMaterial({ color: 0xef4444 }));
-    tB.position.set(0, -0.04, 0.34 * hScale); headGroup.add(tB);
+
+    // Lidah merah bercabang yang bisa menjulur keluar-masuk
+    const tongueGroup = new THREE.Group();
+    tongueGroup.position.set(0, -0.04, 0.24 * hScale);
+    const tongueMat = new THREE.MeshBasicMaterial({ color: 0xef4444 });
+    const tStem = new THREE.Mesh(new THREE.BoxGeometry(0.042 * hScale, 0.016, 0.18 * hScale), tongueMat);
+    tStem.position.set(0, 0, 0.09 * hScale);
+    const forkL = new THREE.Mesh(new THREE.BoxGeometry(0.022 * hScale, 0.014, 0.09 * hScale), tongueMat);
+    forkL.position.set(-0.026 * hScale, 0, 0.20 * hScale); forkL.rotation.y = -0.45;
+    const forkR = new THREE.Mesh(new THREE.BoxGeometry(0.022 * hScale, 0.014, 0.09 * hScale), tongueMat);
+    forkR.position.set(0.026 * hScale, 0, 0.20 * hScale); forkR.rotation.y = 0.45;
+    tongueGroup.add(tStem, forkL, forkR);
+    headVisual.add(tongueGroup);
+
+    headGroup.add(headVisual);
     snakesGroup.add(headGroup);
+
+    animatedSnakes.push({
+      bodyGeo,
+      basePositions: bodyGeo.userData.basePositions,
+      uValues: bodyGeo.userData.uValues,
+      bodyTex,
+      perp: perp.clone(),
+      headVisual,
+      tongueGroup,
+      isBoss,
+      phase: idx * 1.35 + (snake.start % 5) * 0.4
+    });
   });
+}
+
+function updateSnakesAnimation(elapsed, dt) {
+  for (let s = 0; s < animatedSnakes.length; s++) {
+    const sn = animatedSnakes[s];
+    if (sn.bodyTex) {
+      sn.bodyTex.offset.x -= dt * (sn.isBoss ? 0.52 : 0.34);
+    }
+
+    const posAttr = sn.bodyGeo.attributes.position;
+    const posArr = posAttr.array;
+    const baseArr = sn.basePositions;
+    const uArr = sn.uValues;
+    const px = sn.perp.x, pz = sn.perp.z;
+    const speed = sn.isBoss ? 4.2 : 3.2;
+    const amp = sn.isBoss ? 0.24 : 0.17;
+    const phase = sn.phase;
+    const len = uArr.length;
+
+    for (let i = 0; i < len; i++) {
+      const u = uArr[i];
+      const env = Math.sin(u * Math.PI);
+      const waveArg = u * Math.PI * 4.0 - elapsed * speed + phase;
+      const w = Math.sin(waveArg) * amp * env;
+      const wy = Math.cos(waveArg) * 0.042 * env;
+      const i3 = i * 3;
+      posArr[i3]     = baseArr[i3]     + px * w;
+      posArr[i3 + 1] = baseArr[i3 + 1] + wy;
+      posArr[i3 + 2] = baseArr[i3 + 2] + pz * w;
+    }
+    posAttr.needsUpdate = true;
+
+    if (sn.headVisual) {
+      sn.headVisual.position.y = Math.sin(elapsed * speed * 0.72 + phase) * 0.05;
+      sn.headVisual.rotation.y = Math.sin(elapsed * speed * 0.65 + phase) * 0.24;
+      sn.headVisual.rotation.z = Math.cos(elapsed * speed * 0.65 + phase) * 0.09;
+    }
+
+    if (sn.tongueGroup) {
+      const cycle = (elapsed * (sn.isBoss ? 1.15 : 0.85) + phase) % 3.0;
+      if (cycle < 0.72) {
+        const flick = Math.sin((cycle / 0.72) * Math.PI);
+        sn.tongueGroup.visible = true;
+        sn.tongueGroup.scale.set(1, 1, 0.3 + flick * 1.05);
+        sn.tongueGroup.rotation.y = Math.sin(elapsed * 26) * 0.20;
+      } else {
+        sn.tongueGroup.visible = false;
+      }
+    }
+  }
 }
 
 // =========================================================================
