@@ -1,6 +1,6 @@
 // =========================================================================
 // 2 MODE PAPAN (KLASIK 10x10 & PETUALANGAN 3D) + MEGA TANGGA + ULAR BOS
-// + ULAR MELATA HIDUP + STUDIO ENVIRONMENT MAP & ACES FILMIC TONE MAPPING
+// + ULAR MELATA HIDUP + BENJOLAN MANGSA + STUDIO ENVIRONMENT MAP
 // =========================================================================
 const CUP_HOME = new THREE.Vector3(13.6, 0.22, 5.6);
 let currentBoardMode = 'petualangan'; // 'klasik' atau 'petualangan'
@@ -369,16 +369,6 @@ function createKerbTexture(repeats = 14) {
   const tex = new THREE.CanvasTexture(c);
   tex.wrapS = tex.wrapT = THREE.RepeatWrapping; tex.repeat.set(repeats, 1);
   return tex;
-}
-
-function createCheckeredTexture(cols = 8, rows = 2) {
-  const c = document.createElement('canvas'); c.width = 256; c.height = 64;
-  const ctx = c.getContext('2d'), cw = c.width / cols, ch = c.height / rows;
-  for (let r = 0; r < rows; r++) for (let k = 0; k < cols; k++) {
-    ctx.fillStyle = (r + k) % 2 === 0 ? '#0f172a' : '#ffffff';
-    ctx.fillRect(k * cw, r * ch, cw, ch);
-  }
-  return new THREE.CanvasTexture(c);
 }
 
 function createBuildingWindowTexture(baseHex = '#1e293b', lightHex = '#fef08a') {
@@ -1045,8 +1035,7 @@ function createTileTexture(num, theme, isSquare = false) {
   ctx.font = 'bold 34px Nunito, sans-serif';
   if (num === 1) { ctx.fillStyle = '#052e16'; ctx.fillText('START', 128, 194); }
   else if (num === 100) { ctx.fillStyle = '#78350f'; ctx.fillText('FINISH!', 128, 194); }
-  else if (act && act.type === 'turbo') { ctx.fillStyle = '#fef08a'; ctx.fillText(`⚡+${act.delta}`, 128, 194); }
-  else if (act && act.type === 'trap') { ctx.fillStyle = '#fbcfe8'; ctx.fillText(`🌀${act.delta}`, 128, 194); }
+  else if (act && act.type === 'turbo') { ctx.fillStyle = '#fef08a'; ctx.fillText(`⚡+${act.delta}`, 128, 194); } else if (act && act.type === 'trap') { ctx.fillStyle = '#fbcfe8'; ctx.fillText(`🌀${act.delta}`, 128, 194); }
   else if (LADDER_MAP[num]) {
     const ld = LADDER_MAP[num];
     ctx.fillText(ld.isMega ? '🌈🪜' : (ld.oneTime ? '💎🪜' : '🪜'), 128, 196);
@@ -1258,7 +1247,7 @@ function buildLadders(theme) {
 }
 
 // =========================================================================
-// ULAR GRADASI MOTIF DIAMOND + 👑 ULAR BOS + ANIMASI MELATA HIDUP
+// ULAR GRADASI MOTIF DIAMOND + 👑 ULAR BOS + ANIMASI MELATA & BENJOLAN MANGSA
 // =========================================================================
 function createSnakeGradientTexture(colorA, colorB, isBoss = false) {
   const c = document.createElement('canvas'); c.width = 256; c.height = 128;
@@ -1296,9 +1285,12 @@ function createSnakeGradientTexture(colorA, colorB, isBoss = false) {
 
 function createTaperedSnakeGeometry(curve, tubularSegments = 48, radialSegments = 12, baseRadius = 0.17) {
   const frames = curve.computeFrenetFrames(tubularSegments, false);
-  const positions = [], uvs = [], indices = [], uValues = [];
+  const positions = [], uvs = [], indices = [], uValues = [], centerPts = [], normArr = [], binormArr = [];
   for (let i = 0; i <= tubularSegments; i++) {
     const u = i / tubularSegments, pt = curve.getPointAt(u), N = frames.normals[i], B = frames.binormals[i];
+    centerPts.push(pt.x, pt.y, pt.z);
+    normArr.push(N.x, N.y, N.z);
+    binormArr.push(B.x, B.y, B.z);
     const radius = baseRadius * (1 - u * 0.78) + Math.sin(u * Math.PI) * 0.025;
     for (let j = 0; j <= radialSegments; j++) {
       const v = (j / radialSegments) * Math.PI * 2, sin = Math.sin(v), cos = -Math.cos(v);
@@ -1319,6 +1311,10 @@ function createTaperedSnakeGeometry(curve, tubularSegments = 48, radialSegments 
   geo.computeVertexNormals();
   geo.userData.basePositions = new Float32Array(positions);
   geo.userData.uValues = new Float32Array(uValues);
+  geo.userData.centerPts = new Float32Array(centerPts);
+  geo.userData.normArr = new Float32Array(normArr);
+  geo.userData.binormArr = new Float32Array(binormArr);
+  geo.userData.radialSegments = radialSegments;
   return geo;
 }
 
@@ -1368,7 +1364,6 @@ function buildSnakes(theme) {
     const lookPoint = start.clone().sub(tangent); lookPoint.y = start.y;
     headGroup.lookAt(lookPoint);
 
-    // Wadah lokal kepala biar bisa goyang bebas tanpa bentrok dengan lookAt
     const headVisual = new THREE.Group();
     const hScale = isBoss ? 1.38 : 1.0;
     const headMesh = new THREE.Mesh(new THREE.SphereGeometry(0.25 * hScale, 20, 20), new THREE.MeshStandardMaterial({ color: colorA, roughness: 0.25 }));
@@ -1388,7 +1383,6 @@ function buildSnakes(theme) {
       headVisual.add(crown);
     }
 
-    // Lidah merah bercabang yang bisa menjulur keluar-masuk
     const tongueGroup = new THREE.Group();
     tongueGroup.position.set(0, -0.04, 0.24 * hScale);
     const tongueMat = new THREE.MeshBasicMaterial({ color: 0xef4444 });
@@ -1405,17 +1399,38 @@ function buildSnakes(theme) {
     snakesGroup.add(headGroup);
 
     animatedSnakes.push({
+      startTile: snake.start,
       bodyGeo,
       basePositions: bodyGeo.userData.basePositions,
       uValues: bodyGeo.userData.uValues,
+      centerPts: bodyGeo.userData.centerPts,
+      normArr: bodyGeo.userData.normArr,
+      binormArr: bodyGeo.userData.binormArr,
+      radialSegments: bodyGeo.userData.radialSegments || 12,
       bodyTex,
       perp: perp.clone(),
       headVisual,
       tongueGroup,
       isBoss,
+      bulgeU: null,
+      bulgeAmp: 0,
       phase: idx * 1.35 + (snake.start % 5) * 0.4
     });
   });
+}
+
+function setSnakeDigestBulge(snakeStartTile, bulgeU, bulgeAmp = 0.24) {
+  const sn = animatedSnakes.find(a => a.startTile === snakeStartTile);
+  if (!sn) return;
+  sn.bulgeU = bulgeU;
+  sn.bulgeAmp = bulgeAmp;
+}
+
+function clearSnakeDigestBulge(snakeStartTile) {
+  const sn = animatedSnakes.find(a => a.startTile === snakeStartTile);
+  if (!sn) return;
+  sn.bulgeU = null;
+  sn.bulgeAmp = 0;
 }
 
 function updateSnakesAnimation(elapsed, dt) {
@@ -1429,10 +1444,17 @@ function updateSnakesAnimation(elapsed, dt) {
     const posArr = posAttr.array;
     const baseArr = sn.basePositions;
     const uArr = sn.uValues;
+    const cPts = sn.centerPts;
+    const nArr = sn.normArr;
+    const bArr = sn.binormArr;
+    const rSeg = sn.radialSegments;
     const px = sn.perp.x, pz = sn.perp.z;
     const speed = sn.isBoss ? 4.2 : 3.2;
     const amp = sn.isBoss ? 0.24 : 0.17;
     const phase = sn.phase;
+    const hasBulge = sn.bulgeU !== null && sn.bulgeU !== undefined && sn.bulgeAmp > 0;
+    const bulgeU = sn.bulgeU || 0;
+    const bulgeAmp = sn.bulgeAmp || 0;
     const len = uArr.length;
 
     for (let i = 0; i < len; i++) {
@@ -1442,9 +1464,32 @@ function updateSnakesAnimation(elapsed, dt) {
       const w = Math.sin(waveArg) * amp * env;
       const wy = Math.cos(waveArg) * 0.042 * env;
       const i3 = i * 3;
-      posArr[i3]     = baseArr[i3]     + px * w;
-      posArr[i3 + 1] = baseArr[i3 + 1] + wy;
-      posArr[i3 + 2] = baseArr[i3 + 2] + pz * w;
+
+      let bx = baseArr[i3] + px * w;
+      let by = baseArr[i3 + 1] + wy;
+      let bz = baseArr[i3 + 2] + pz * w;
+
+      if (hasBulge) {
+        const distU = Math.abs(u - bulgeU);
+        if (distU < 0.14) {
+          const bell = Math.cos((distU / 0.14) * (Math.PI * 0.5));
+          const swell = bulgeAmp * bell * bell * (0.45 + 0.55 * (1 - u * 0.5));
+          const ringIdx = Math.floor(i / (rSeg + 1));
+          const r3 = ringIdx * 3;
+          const cx = cPts[r3] + px * w;
+          const cy = cPts[r3 + 1] + wy;
+          const cz = cPts[r3 + 2] + pz * w;
+          const vx = bx - cx, vy = by - cy, vz = bz - cz;
+          const vLen = Math.hypot(vx, vy, vz) || 1;
+          bx += (vx / vLen) * swell;
+          by += (vy / vLen) * swell;
+          bz += (vz / vLen) * swell;
+        }
+      }
+
+      posArr[i3] = bx;
+      posArr[i3 + 1] = by;
+      posArr[i3 + 2] = bz;
     }
     posAttr.needsUpdate = true;
 
