@@ -1,6 +1,6 @@
 // =========================================================================
 // 2 MODE PAPAN (KLASIK 10x10 & PETUALANGAN 3D) + MEGA TANGGA + ULAR BOS
-// + ULAR MELATA HIDUP + TANGGA BERGERAK + UBIN TEMATIK NYATU + STUDIO ENV
+// + ULAR MELATA HIDUP + TANGGA BERGERAK + UBIN RAPI NYATU + STUDIO ENV
 // =========================================================================
 const CUP_HOME = new THREE.Vector3(13.6, 0.22, 5.6);
 let currentBoardMode = 'petualangan'; // 'klasik' atau 'petualangan'
@@ -413,13 +413,13 @@ function createRoadRibbonTexture(theme) {
   };
   const [bg, edge] = roadColors[theme.id] || ['#475569', '#facc15'];
   ctx.fillStyle = bg; ctx.fillRect(0, 0, 128, 128);
-  ctx.fillStyle = edge; ctx.fillRect(0, 0, 14, 128); ctx.fillRect(114, 0, 14, 128);
+  ctx.fillStyle = edge; ctx.fillRect(0, 0, 12, 128); ctx.fillRect(116, 0, 12, 128);
   const tex = new THREE.CanvasTexture(c);
   tex.wrapS = tex.wrapT = THREE.RepeatWrapping; tex.repeat.set(1, 30);
   return tex;
 }
 
-function createRoadRibbonGeometry(curve, segments = 220, halfWidth = 0.86, thickness = 0.20) {
+function createRoadRibbonGeometry(curve, segments = 220, halfWidth = 0.88, thickness = 0.20) {
   const pts = curve.getSpacedPoints(segments);
   const positions = [], uvs = [], indices = [];
   for (let i = 0; i <= segments; i++) {
@@ -427,7 +427,7 @@ function createRoadRibbonGeometry(curve, segments = 220, halfWidth = 0.86, thick
     let tx = next.x - prev.x, tz = next.z - prev.z;
     const len = Math.hypot(tx, tz) || 1;
     tx /= len; tz /= len;
-    const rx = -tz, rz = tx, yTop = p.y - 0.05, yBot = yTop - thickness, vCoord = i / segments;
+    const rx = -tz, rz = tx, yTop = p.y - 0.06, yBot = yTop - thickness, vCoord = i / segments;
     positions.push(
       p.x - rx * halfWidth, yTop, p.z - rz * halfWidth,
       p.x + rx * halfWidth, yTop, p.z + rz * halfWidth,
@@ -1001,7 +1001,7 @@ function buildEnvironment(theme) {
 }
 
 // =========================================================================
-// PAPAN 10x10 (MODE KLASIK) ATAU UBIN TEMATIK NYATU (MODE PETUALANGAN)
+// PAPAN 10x10 (MODE KLASIK) ATAU UBIN RAPI NYATU (MODE PETUALANGAN)
 // =========================================================================
 function createTileTexture(num, theme, isSquare = false) {
   const canvas = document.createElement('canvas'); canvas.width = 256; canvas.height = 256;
@@ -1024,7 +1024,7 @@ function createTileTexture(num, theme, isSquare = false) {
     ctx.strokeStyle = borderCol; ctx.lineWidth = isZone1Die ? 18 : 14; ctx.strokeRect(8, 8, 240, 240);
   } else {
     ctx.strokeStyle = borderCol; ctx.lineWidth = isZone1Die ? 16 : 10;
-    ctx.strokeRect(16, 16, 224, 224);
+    ctx.strokeRect(18, 18, 220, 220);
   }
 
   ctx.font = 'bold 104px Fredoka, Nunito, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
@@ -1113,8 +1113,8 @@ function buildBoard(theme) {
     return;
   }
 
-  // Pita jalan utama tematik yang utuh
-  const roadGeo = createRoadRibbonGeometry(currentPathCurve, 220, 0.88, 0.20);
+  // Pita jalan utama tematik yang utuh & cukup lebar
+  const roadGeo = createRoadRibbonGeometry(currentPathCurve, 220, 0.94, 0.22);
   const roadMesh = new THREE.Mesh(roadGeo, new THREE.MeshStandardMaterial({ map: createRoadRibbonTexture(theme), roughness: 0.45 }));
   roadMesh.receiveShadow = true; roadMesh.castShadow = true;
   boardGroup.add(roadMesh);
@@ -1129,9 +1129,9 @@ function buildBoard(theme) {
     }
   }
 
-  // Ubin pipih yang menyatu rata dengan permukaan jalan (bukan silinder "koin" menonjol)
-  const flatTileGeo = new THREE.BoxGeometry(1.18, 0.05, 1.18);
-  const bigFlatTileGeo = new THREE.BoxGeometry(1.52, 0.08, 1.52);
+  // Ubin tipis & pas di tengah jalan supaya tidak menyembul keluar saat belok
+  const flatTileGeo = new THREE.BoxGeometry(0.96, 0.03, 0.96);
+  const bigFlatTileGeo = new THREE.BoxGeometry(1.24, 0.05, 1.24);
   const sideMat = new THREE.MeshStandardMaterial({ color: ['angkasa','naga','purba','kota'].includes(theme.id) ? 0x1e293b : 0xf8fafc, roughness: 0.4 });
   const goldSideMat = new THREE.MeshStandardMaterial({ color: 0xfacc15, metalness: 0.45, roughness: 0.25 });
 
@@ -1149,8 +1149,8 @@ function buildBoard(theme) {
       sideMat,
       sideMat
     ]);
-    mesh.position.set(pos.x, pos.y - 0.04, pos.z);
-    if (i < 100) mesh.lookAt(nextPos.x, pos.y - 0.04, nextPos.z);
+    mesh.position.set(pos.x, pos.y - 0.035, pos.z);
+    if (i < 100) mesh.lookAt(nextPos.x, pos.y - 0.035, nextPos.z);
     mesh.receiveShadow = true;
     boardGroup.add(mesh);
   }
