@@ -1,10 +1,32 @@
 // =========================================================================
-// MABAR ONLINE ANTAR-HP TANPA SERVER (PEERJS P2P + VOICE CHAT LIVE)
+// MABAR ONLINE JARAK JAUH (FIREBASE REALTIME DATABASE + VOICE CHAT PEERJS)
 // =========================================================================
 (function () {
-  const PEER_PREFIX = 'ut3d-mabar-';
+  const firebaseConfig = {
+    apiKey: "AIzaSyBaNsGjk57KN-WWzCru0Sj8R_LGPET-8G0",
+    authDomain: "ular-tangga-3d-a454f.firebaseapp.com",
+    databaseURL: "https://ular-tangga-3d-a454f-default-rtdb.asia-southeast1.firebasedatabase.app",
+    projectId: "ular-tangga-3d-a454f",
+    storageBucket: "ular-tangga-3d-a454f.firebasestorage.app",
+    messagingSenderId: "920257666807",
+    appId: "1:920257666807:web:7bc1e838cd9e9916a63df2"
+  };
+
+  let fbDb = null;
+  try {
+    if (typeof firebase !== 'undefined') {
+      if (!firebase.apps.length) firebase.initializeApp(firebaseConfig);
+      fbDb = firebase.database();
+    }
+  } catch (e) {
+    console.error('Firebase init error:', e);
+  }
+
+  const PEER_PREFIX = 'ut3d-vc-';
   const PEER_CONFIG = {
+    pingInterval: 5000,
     config: {
+      iceCandidatePoolSize: 4,
       iceServers: [
         { urls: 'stun:stun.l.google.com:19302' },
         { urls: 'stun:stun1.l.google.com:19302' },
@@ -13,9 +35,22 @@
       ]
     }
   };
+
+  const myClientId = (() => {
+    try {
+      let id = sessionStorage.getItem('ut3d_client_id');
+      if (!id) {
+        id = 'c_' + Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
+        sessionStorage.setItem('ut3d_client_id', id);
+      }
+      return id;
+    } catch (e) {
+      return 'c_' + Math.random().toString(36).slice(2, 10);
+    }
+  })();
+
   const state = {
     mode: 'offline', // 'offline' | 'host' | 'guest'
-    peer: null,
     roomCode: '',
     mySlot: 0,
     myName: (() => {
@@ -23,13 +58,18 @@
       return (!saved || saved === 'Pemain') ? '' : saved;
     })(),
     myCharIndex: Number(localStorage.getItem('ut3d_mabar_char') || 30),
-    connections: [], // Khusus Host
-    hostConn: null,  // Khusus Tamu
-    roomPlayers: [], // [{ peerId, name, charIndex, connected }]
-    roomPeerIds: [], // Daftar semua peerId aktif untuk mesh Voice Chat
+    roomPlayers: [], // [{ clientId, peerId, name, charIndex, connected }]
+    roomPeerIds: [],
+    activeMatchId: null,
+    seenEvents: new Set(),
     pendingRollSlot: null,
     rollRetryTimer: null,
-    // State Voice Chat WebRTC
+    // Firebase listeners
+    roomRef: null,
+    actionsRef: null,
+    eventsRef: null,
+    // Voice Chat WebRTC
+    peer: null,
     localStream: null,
     micEnabled: false,
     mediaCalls: {},
@@ -54,12 +94,23 @@
     return state.mode === 'host' || state.mode === 'guest';
   }
 
-  function getActivePeerIds() {
-    if (state.mode !== 'host') return state.roomPeerIds || [];
-    return state.roomPlayers
-      .filter(p => p.connected !== false)
-      .map(p => (p.peerId === 'HOST' ? (PEER_PREFIX + state.roomCode) : p.peerId))
+  function normalizePlayers(raw) {
+    if (!raw) return [];
+    if (Array.isArray(raw)) return raw.filter(Boolean);
+    return Object.keys(raw)
+      .sort((a, b) => Number(a) - Number(b))
+      .map(k => raw[k])
       .filter(Boolean);
+  }
+
+  function getMyVoicePeerId(code) {
+    return `${PEER_PREFIX}${code}-${myClientId}`;
+  }
+
+  function getLobbyInfoText() {
+    const th = THEMES[currentThemeId] || THEMES.balap;
+    const lv = LEVELS[currentLevelId] || LEVELS.mudah;
+    return `${currentBoardMode === 'klasik' ? '🟩 Klasik' : '🎢 Petualangan'} • ${th.icon} ${th.name} • ${lv.icon} Lv.${lv.num}`;
   }
 
   // =========================================================================
@@ -139,6 +190,10 @@
       state.localStream.getTracks().forEach(t => { try { t.stop(); } catch (e) {} });
       state.localStream = null;
     }
+    if (state.peer) {
+      try { state.peer.destroy(); } catch (e) {}
+      state.peer = null;
+    }
     state.micEnabled = false;
     state.roomPeerIds = [];
     updateVoiceUI();
@@ -166,7 +221,6 @@
 
   function syncVoiceCalls() {
     const validSet = new Set(state.roomPeerIds || []);
-    // Bersihkan audio pemain yang sudah keluar
     Object.keys(state.remoteAudios).forEach(pid => {
       if (!validSet.has(pid)) cleanupVoicePeer(pid);
     });
@@ -182,30 +236,53 @@
     });
   }
 
-  function setupVoicePeerListeners(peer) {
-    if (!peer) return;
-    peer.on('call', (call) => {
-      const remoteId = call.peer;
-      try {
-        call.answer(state.localStream || undefined);
-      } catch (e) {}
-      call._hasLocalAudio = !!state.localStream;
-      call.on('stream', (remoteStream) => {
-        attachRemoteStream(remoteId, remoteStream);
+  function initVoicePeer(code) {
+    if (typeof Peer === 'undefined' || !code) return;
+    if (state.peer && !state.peer.destroyed) return;
+    try {
+      const peer = new Peer(getMyVoicePeerId(code), PEER_CONFIG);
+      state.peer = peer;
+
+      peer.on('open', () => {
+        syncVoiceCalls();
       });
-      call.on('close', () => {
-        if (state.mediaCalls[remoteId] === call) delete state.mediaCalls[remoteId];
+
+      peer.on('call', (call) => {
+        const remoteId = call.peer;
+        try {
+          call.answer(state.localStream || undefined);
+        } catch (e) {}
+        call._hasLocalAudio = !!state.localStream;
+        call.on('stream', (remoteStream) => {
+          attachRemoteStream(remoteId, remoteStream);
+        });
+        call.on('close', () => {
+          if (state.mediaCalls[remoteId] === call) delete state.mediaCalls[remoteId];
+        });
+        call.on('error', () => {
+          if (state.mediaCalls[remoteId] === call) delete state.mediaCalls[remoteId];
+        });
+        state.mediaCalls[remoteId] = call;
       });
-      call.on('error', () => {
-        if (state.mediaCalls[remoteId] === call) delete state.mediaCalls[remoteId];
+
+      peer.on('disconnected', () => {
+        if (isActive() && state.peer && !state.peer.destroyed) {
+          setTimeout(() => {
+            if (isActive() && state.peer && state.peer.disconnected && !state.peer.destroyed) {
+              state.peer.reconnect();
+            }
+          }, 1200);
+        }
       });
-      state.mediaCalls[remoteId] = call;
-    });
+
+      peer.on('error', () => {});
+    } catch (e) {}
   }
 
   async function toggleMic() {
     if (!isActive()) return;
     resumeAllRemoteAudios();
+    if (state.roomCode) initVoicePeer(state.roomCode);
 
     if (!state.localStream) {
       if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
@@ -223,7 +300,6 @@
         });
         state.localStream = stream;
         state.micEnabled = true;
-        if (state.mode === 'host') state.roomPeerIds = getActivePeerIds();
         syncVoiceCalls();
         updateVoiceUI();
         showToast('🎙️ Voice Chat AKTIF! Kamu sudah bisa ngobrol!');
@@ -242,41 +318,24 @@
   }
 
   // =========================================================================
-  // LOGIKA ROOM & SINKRONISASI MABAR
+  // FIREBASE REALTIME DATABASE — LOBBY, ROOM & GAME SYNC
   // =========================================================================
-  function broadcast(payload) {
-    state.connections.forEach(c => {
-      if (c && c.open) {
-        try { c.send(payload); } catch (e) {}
-      }
-    });
+  function detachFirebaseListeners() {
+    if (state.roomRef) { try { state.roomRef.off(); } catch (e) {} state.roomRef = null; }
+    if (state.actionsRef) { try { state.actionsRef.off(); } catch (e) {} state.actionsRef = null; }
+    if (state.eventsRef) { try { state.eventsRef.off(); } catch (e) {} state.eventsRef = null; }
   }
 
   function broadcastLobby() {
-    if (state.mode !== 'host') return;
-    const th = THEMES[currentThemeId] || THEMES.balap;
-    const lv = LEVELS[currentLevelId] || LEVELS.mudah;
-    const info = `${currentBoardMode === 'klasik' ? '🟩 Klasik' : '🎢 Petualangan'} • ${th.icon} ${th.name} • ${lv.icon} Lv.${lv.num}`;
-    const playersList = state.roomPlayers.map(p => ({ name: p.name, charIndex: p.charIndex, connected: p.connected }));
-    const peerIds = getActivePeerIds();
-    state.roomPeerIds = peerIds;
-
-    state.connections.forEach(c => {
-      if (c && c.open) {
-        const slotIdx = state.roomPlayers.findIndex(p => p.peerId === c.peer);
-        try {
-          c.send({
-            type: 'lobby_state',
-            roomCode: state.roomCode,
-            yourSlot: slotIdx > 0 ? slotIdx : undefined,
-            players: playersList,
-            peerIds,
-            info
-          });
-        } catch (e) {}
-      }
-    });
-    syncVoiceCalls();
+    if (state.mode !== 'host' || !fbDb || !state.roomCode) return;
+    const info = getLobbyInfoText();
+    const playersObj = {};
+    state.roomPlayers.forEach((p, idx) => { playersObj[idx] = p; });
+    fbDb.ref(`rooms/${state.roomCode}`).update({
+      info,
+      players: playersObj,
+      updatedAt: firebase.database.ServerValue.TIMESTAMP
+    }).catch(() => {});
     renderMabarUI();
   }
 
@@ -319,9 +378,7 @@
     }
 
     if (state.mode === 'host' && infoEl) {
-      const th = THEMES[currentThemeId] || THEMES.balap;
-      const lv = LEVELS[currentLevelId] || LEVELS.mudah;
-      infoEl.textContent = `${currentBoardMode === 'klasik' ? '🟩 Klasik' : '🎢 Petualangan'} • ${th.icon} ${th.name} • ${lv.icon} Lv.${lv.num}`;
+      infoEl.textContent = getLobbyInfoText();
     }
 
     if (listEl) {
@@ -382,230 +439,268 @@
     }
   }
 
-  function createRoom(reuseCode = null, retryCount = 0) {
-    if (typeof Peer === 'undefined') {
-      showToast('Library PeerJS belum termuat, cek koneksi internet! 🌐');
+  function attachSharedEventsListener(code) {
+    if (state.eventsRef) { try { state.eventsRef.off(); } catch (e) {} }
+    state.eventsRef = fbDb.ref(`rooms/${code}/events`);
+    state.eventsRef.on('child_added', (snap) => {
+      const ev = snap.val();
+      if (!ev || state.seenEvents.has(snap.key)) return;
+      state.seenEvents.add(snap.key);
+
+      if (ev.type === 'emote') {
+        if (ev.senderId !== myClientId && typeof spawnPlayerEmote === 'function') {
+          spawnPlayerEmote(ev.slot, ev.emoji);
+        }
+        return;
+      }
+
+      if (state.mode === 'host') return; // Host sudah eksekusi lokal
+
+      if (ev.matchId && state.activeMatchId && ev.matchId !== state.activeMatchId) return;
+
+      if (ev.type === 'roll_exec') {
+        clearTimeout(state.rollRetryTimer);
+        if (Number.isInteger(ev.slot) && !isAnimating) {
+          currentPlayerIdx = ev.slot;
+        }
+        handleRollDice({ d1: ev.d1, d2: ev.d2 });
+      } else if (ev.type === 'turn_sync') {
+        clearTimeout(state.rollRetryTimer);
+        if (!isAnimating && Array.isArray(ev.playersState)) {
+          ev.playersState.forEach((ps, idx) => {
+            if (players[idx]) {
+              players[idx].tile = ps.tile;
+              players[idx].evoLevel = ps.evoLevel || 0;
+              players[idx].skipTurns = ps.skipTurns || 0;
+              players[idx].finishedRank = ps.finishedRank || 0;
+              if (ps.stats) players[idx].stats = { ...ps.stats };
+              if (players[idx].mesh) players[idx].mesh.position.copy(getPlayerSlotPosition(ps.tile, idx));
+            }
+          });
+          if (Array.isArray(ev.finishOrder)) finishOrder = [...ev.finishOrder];
+          if (Number.isInteger(ev.currentPlayerIdx)) currentPlayerIdx = ev.currentPlayerIdx;
+          isGameOver = !!ev.isGameOver;
+          if (typeof updateHUD === 'function') {
+            const nextP = players[currentPlayerIdx];
+            updateHUD(nextP && isSingleDieTurn(nextP) ? '🎯 Zona 91–100: Lempar 1 Dadu!' : 'Tekan Lempar Dadu!');
+          }
+        }
+      } else if (ev.type === 'player_kicked') {
+        if (ev.kickedClientId === myClientId) {
+          showToast('👢 Kamu dikeluarkan dari room oleh Host!');
+          leaveRoom(true);
+          if (typeof returnToHome === 'function') returnToHome(false);
+        } else if (ev.kickedName) {
+          showToast(`👢 ${ev.kickedName} dikeluarkan dari room oleh Host.`);
+          if (Array.isArray(ev.playersConfig) && Array.isArray(players)) {
+            const kickedIdx = players.findIndex((p, i) => !ev.playersConfig[i] || ev.playersConfig[i].name !== p.name);
+            if (kickedIdx !== -1) {
+              if (players[kickedIdx].mesh && typeof scene !== 'undefined') scene.remove(players[kickedIdx].mesh);
+              players.splice(kickedIdx, 1);
+              if (kickedIdx < state.mySlot) state.mySlot = Math.max(0, state.mySlot - 1);
+              players.forEach((p, idx) => { p.id = idx; });
+            }
+          }
+          if (!isAnimating && Array.isArray(ev.playersState)) {
+            ev.playersState.forEach((ps, idx) => {
+              if (players[idx]) {
+                players[idx].tile = ps.tile;
+                players[idx].evoLevel = ps.evoLevel || 0;
+                players[idx].skipTurns = ps.skipTurns || 0;
+                players[idx].finishedRank = ps.finishedRank || 0;
+                if (ps.stats) players[idx].stats = { ...ps.stats };
+                if (players[idx].mesh) players[idx].mesh.position.copy(getPlayerSlotPosition(ps.tile, idx));
+              }
+            });
+            if (Array.isArray(ev.finishOrder)) finishOrder = [...ev.finishOrder];
+            if (Number.isInteger(ev.currentPlayerIdx)) currentPlayerIdx = ev.currentPlayerIdx;
+            isGameOver = !!ev.isGameOver;
+            if (typeof updateHUD === 'function') updateHUD();
+          }
+        }
+      }
+    });
+  }
+
+  async function createRoom(reuseCode = null) {
+    if (!fbDb) {
+      showToast('Firebase belum siap, cek koneksi internet! 🌐');
       return;
     }
-    const cleanReuse = (reuseCode || '').trim().toUpperCase();
-    const keepPlayers = cleanReuse && state.mode === 'host' && state.roomCode === cleanReuse && state.roomPlayers.length > 0
-      ? [...state.roomPlayers]
-      : null;
 
+    const cleanReuse = (reuseCode || '').trim().toUpperCase();
     leaveRoom(true, false);
-    const code = cleanReuse || genRoomCode();
+
+    let code = cleanReuse;
+    if (!code) {
+      for (let attempt = 0; attempt < 5; attempt++) {
+        const cand = genRoomCode();
+        const check = await fbDb.ref(`rooms/${cand}`).once('value');
+        if (!check.exists()) { code = cand; break; }
+      }
+      if (!code) code = genRoomCode();
+    }
+
     state.roomCode = code;
     state.mode = 'host';
     state.mySlot = 0;
-    state.roomPlayers = keepPlayers || [{
-      peerId: 'HOST',
+    state.seenEvents.clear();
+
+    const hostPlayer = {
+      clientId: myClientId,
+      peerId: getMyVoicePeerId(code),
       name: (state.myName || '').trim() || 'Host',
       charIndex: state.myCharIndex,
       connected: true
-    }];
+    };
 
     try { sessionStorage.setItem('ut3d_active_host_room', code); } catch (e) {}
+    showToast(cleanReuse ? `Menyambungkan Room ${code}... ⏳` : 'Membuat room online... ⏳');
 
-    let peerOpened = false;
-    showToast(cleanReuse ? `Menyambungkan kembali Room ${code}... ⏳` : 'Membuat room mabar... ⏳');
-    state.peer = new Peer(PEER_PREFIX + code, PEER_CONFIG);
-    setupVoicePeerListeners(state.peer);
+    const roomRef = fbDb.ref(`rooms/${code}`);
+    state.roomRef = roomRef;
 
-    state.peer.on('open', () => {
-      peerOpened = true;
-      state.roomPeerIds = getActivePeerIds();
-      showToast(cleanReuse ? `✅ Room ${code} tersambung kembali!` : `Room ${code} siap! Bagikan kodenya ke teman! 🎉`);
+    if (cleanReuse) {
+      const snap = await roomRef.once('value');
+      if (snap.exists() && snap.val().hostClientId === myClientId) {
+        const existingList = normalizePlayers(snap.val().players);
+        existingList[0] = hostPlayer;
+        const pObj = {};
+        existingList.forEach((p, i) => { pObj[i] = p; });
+        await roomRef.update({
+          players: pObj,
+          info: getLobbyInfoText(),
+          updatedAt: firebase.database.ServerValue.TIMESTAMP
+        });
+      } else {
+        await roomRef.set({
+          hostClientId: myClientId,
+          status: 'lobby',
+          info: getLobbyInfoText(),
+          players: { 0: hostPlayer },
+          createdAt: firebase.database.ServerValue.TIMESTAMP,
+          updatedAt: firebase.database.ServerValue.TIMESTAMP
+        });
+      }
+    } else {
+      await roomRef.set({
+        hostClientId: myClientId,
+        status: 'lobby',
+        info: getLobbyInfoText(),
+        players: { 0: hostPlayer },
+        createdAt: firebase.database.ServerValue.TIMESTAMP,
+        updatedAt: firebase.database.ServerValue.TIMESTAMP
+      });
+    }
+
+    roomRef.child('players/0/connected').onDisconnect().set(false);
+    initVoicePeer(code);
+
+    // Dengarkan perubahan daftar pemain di room
+    roomRef.child('players').on('value', (snap) => {
+      if (state.mode !== 'host') return;
+      const prevPlayers = [...state.roomPlayers];
+      const nextList = normalizePlayers(snap.val());
+      if (!nextList.length) return;
+
+      state.roomPlayers = nextList;
+      state.roomPeerIds = nextList.filter(p => p.connected !== false).map(p => p.peerId).filter(Boolean);
+      syncVoiceCalls();
+
+      // Cek apakah ada tamu yang terputus saat permainan sedang berjalan
+      if (isInGame()) {
+        nextList.forEach((p, idx) => {
+          if (idx > 0 && p.connected === false && prevPlayers[idx] && prevPlayers[idx].connected !== false) {
+            showToast(`⚠️ ${p.name} terputus (diambil alih Bot)`);
+            checkDisconnectedTurn();
+          }
+        });
+      }
+
       renderMabarUI();
     });
 
-    state.peer.on('disconnected', () => {
-      if (state.mode === 'host' && state.peer && !state.peer.destroyed) {
-        setTimeout(() => {
-          if (state.mode === 'host' && state.peer && state.peer.disconnected && !state.peer.destroyed) {
-            state.peer.reconnect();
-          }
-        }, 1000);
-      }
-    });
+    // Dengarkan permintaan masuk / lempar dadu dari tamu
+    state.actionsRef = roomRef.child('actions');
+    state.actionsRef.on('child_added', (snap) => {
+      if (state.mode !== 'host') return;
+      const msg = snap.val();
+      snap.ref.remove().catch(() => {});
+      if (!msg || !msg.type) return;
 
-    state.peer.on('connection', (conn) => {
-      const hasDisconnectedSlot = state.roomPlayers.some((p, i) => i > 0 && p.connected === false);
-      if (state.roomPlayers.length >= 5 && !hasDisconnectedSlot) {
-        conn.on('open', () => {
-          conn.send({ type: 'room_full' });
-          setTimeout(() => conn.close(), 300);
-        });
-        return;
-      }
-
-      conn.on('data', (msg) => handleHostData(conn, msg));
-      conn.on('close', () => {
-        state.connections = state.connections.filter(c => c !== conn);
-        cleanupVoicePeer(conn.peer);
-        const idx = state.roomPlayers.findIndex(p => p.peerId === conn.peer);
-        if (idx > 0) {
-          const leftName = state.roomPlayers[idx].name;
-          if (!document.getElementById('game-hud').classList.contains('hidden')) {
-            state.roomPlayers[idx].connected = false;
-            showToast(`⚠️ ${leftName} keluar dari room (diambil alih Bot)`);
-            checkDisconnectedTurn();
-          } else {
-            state.roomPlayers.splice(idx, 1);
-            showToast(`${leftName} keluar dari lobby.`);
-            broadcastLobby();
-          }
-        }
-      });
-    });
-
-    state.peer.on('error', (err) => {
-      console.error('PeerJS Host error:', err);
-      const transient = ['network', 'disconnected', 'server-error', 'socket-error', 'socket-closed', 'webrtc'];
-
-      if (state.mode === 'host' && (peerOpened || transient.includes(err?.type))) {
-        showToast('🔄 Menyambungkan ulang room...');
-        setTimeout(() => {
-          if (state.mode !== 'host') return;
-          if (state.peer && !state.peer.destroyed && state.peer.disconnected) {
-            state.peer.reconnect();
-          } else if (!state.peer || state.peer.destroyed) {
-            createRoom(state.roomCode, retryCount + 1);
-          }
-        }, 1200);
-        return;
-      }
-
-      if (err?.type === 'unavailable-id' && cleanReuse && retryCount < 3) {
-        showToast('🔄 Memulihkan kode room sebelumnya...');
-        setTimeout(() => {
-          if (state.mode === 'host' && state.roomCode === code) {
-            createRoom(code, retryCount + 1);
-          }
-        }, 2000);
-        return;
-      }
-
-      showToast('Gagal membuat room, coba lagi ya! ⚠️');
-      leaveRoom(true);
-    });
-  }
-
-  function handleHostData(conn, msg) {
-    if (!msg || !msg.type) return;
-
-    if (msg.type === 'join_req') {
-      const reqName = (msg.name || '').trim();
-
-      if (isInGame()) {
-        let rejoinIdx = state.roomPlayers.findIndex(
-          (p, i) => i > 0 && p.connected === false && p.name.toLowerCase() === reqName.toLowerCase()
-        );
-        if (rejoinIdx === -1) {
-          rejoinIdx = state.roomPlayers.findIndex((p, i) => i > 0 && p.connected === false);
-        }
-
-        if (rejoinIdx === -1) {
-          conn.send({ type: 'game_in_progress' });
-          setTimeout(() => conn.close(), 300);
+      if (msg.type === 'join_req') {
+        handleHostJoinRequest(msg);
+      } else if (msg.type === 'roll_req') {
+        if (isGameOver) return;
+        if (isAnimating) {
+          state.pendingRollSlot = msg.slot;
           return;
         }
-
-        if (!state.connections.includes(conn)) state.connections.push(conn);
-        state.roomPlayers[rejoinIdx].peerId = conn.peer;
-        state.roomPlayers[rejoinIdx].connected = true;
-        conn.send({ type: 'join_ok', slot: rejoinIdx });
-
-        const peerIds = getActivePeerIds();
-        state.roomPeerIds = peerIds;
-        broadcast({ type: 'voice_peers', peerIds });
-        syncVoiceCalls();
-
-        const sendRejoinSnapshot = (tries = 0) => {
-          if (isAnimating && tries < 20) {
-            setTimeout(() => sendRejoinSnapshot(tries + 1), 300);
-            return;
-          }
-          const snapshot = {
-            type: 'rejoin_sync',
-            boardSeed,
-            themeId: currentThemeId,
-            boardMode: currentBoardMode,
-            levelId: currentLevelId,
-            peerIds,
-            prize: (document.getElementById('input-prize')?.value || '').trim(),
-            playersConfig: players.map(p => ({
-              name: p.name,
-              charIndex: Math.max(0, CHARACTERS.findIndex(c => c.id === p.char.id))
-            })),
-            playersState: players.map(p => ({
-              tile: p.tile,
-              evoLevel: p.evoLevel || 0,
-              skipTurns: p.skipTurns || 0,
-              finishedRank: p.finishedRank || 0,
-              stats: p.stats || { ladders: 0, snakes: 0, duels: 0, boxes: 0, rolls: 0 }
-            })),
-            finishOrder: [...finishOrder],
-            currentPlayerIdx,
-            isGameOver,
-            mysteryTiles: mysteryBoxes.map(b => ({
-              tile: b.tile, kind: b.kind, effect: b.effect, value: b.value
-            })),
-            collectedTiles: mysteryBoxes.filter(b => b.collected).map(b => b.tile)
-          };
-          if (conn.open) conn.send(snapshot);
-        };
-
-        sendRejoinSnapshot();
-        showToast(`🔄 ${state.roomPlayers[rejoinIdx].name} masuk kembali ke permainan!`);
-        broadcast({ type: 'player_rejoined', name: state.roomPlayers[rejoinIdx].name });
-        sfx.playClick();
-        return;
-      }
-
-      if (!state.connections.includes(conn)) state.connections.push(conn);
-      const slot = state.roomPlayers.length;
-      state.roomPlayers.push({
-        peerId: conn.peer,
-        name: reqName || `Pemain ${slot + 1}`,
-        charIndex: Number.isInteger(msg.charIndex) ? msg.charIndex : (slot % CHARACTERS.length),
-        connected: true
-      });
-      conn.send({ type: 'join_ok', slot });
-      showToast(`🎉 ${state.roomPlayers[slot].name} bergabung ke room!`);
-      sfx.playClick();
-      broadcastLobby();
-    } else if (msg.type === 'update_profile') {
-      const p = state.roomPlayers.find(pl => pl.peerId === conn.peer);
-      if (p) {
-        p.name = (msg.name || '').trim() || p.name;
-        if (Number.isInteger(msg.charIndex)) p.charIndex = msg.charIndex;
-        broadcastLobby();
-      }
-    } else if (msg.type === 'roll_req') {
-      if (isGameOver) return;
-      if (isAnimating) {
-        state.pendingRollSlot = msg.slot;
-        return;
-      }
-      if (msg.slot !== currentPlayerIdx) {
-        sendTurnSyncTo(conn);
-        return;
-      }
-      state.pendingRollSlot = null;
-      executeHostRoll();
-    } else if (msg.type === 'emote') {
-      state.connections.forEach(c => {
-        if (c !== conn && c.open) {
-          try { c.send(msg); } catch (e) {}
+        if (msg.slot !== currentPlayerIdx) {
+          broadcastTurnSync();
+          return;
         }
-      });
-      if (typeof spawnPlayerEmote === 'function') spawnPlayerEmote(msg.slot, msg.emoji);
-    }
+        state.pendingRollSlot = null;
+        executeHostRoll();
+      }
+    });
+
+    attachSharedEventsListener(code);
+    showToast(`✅ Room ${code} aktif! Kirim ke WA atau bagikan kodenya! 🎉`);
+    renderMabarUI();
   }
 
-  function joinRoom(rawCode) {
-    if (typeof Peer === 'undefined') {
-      showToast('Library PeerJS belum termuat, cek koneksi internet! 🌐');
+  function handleHostJoinRequest(msg) {
+    if (!fbDb || !state.roomCode) return;
+    const reqName = (msg.name || '').trim();
+    const list = [...state.roomPlayers];
+
+    // Cek apakah pemain ini sudah punya slot (misal reload/reconnect)
+    const alreadyIdx = list.findIndex(p => p.clientId === msg.clientId);
+    if (alreadyIdx !== -1) {
+      list[alreadyIdx].connected = true;
+      list[alreadyIdx].peerId = msg.peerId || list[alreadyIdx].peerId;
+      fbDb.ref(`rooms/${state.roomCode}/players/${alreadyIdx}`).set(list[alreadyIdx]);
+      return;
+    }
+
+    if (isInGame()) {
+      let rejoinIdx = list.findIndex(
+        (p, i) => i > 0 && p.connected === false && p.name.toLowerCase() === reqName.toLowerCase()
+      );
+      if (rejoinIdx === -1) {
+        rejoinIdx = list.findIndex((p, i) => i > 0 && p.connected === false);
+      }
+      if (rejoinIdx === -1) return; // Tidak ada slot kosong saat game berjalan
+
+      list[rejoinIdx].clientId = msg.clientId;
+      list[rejoinIdx].peerId = msg.peerId;
+      list[rejoinIdx].connected = true;
+      fbDb.ref(`rooms/${state.roomCode}/players/${rejoinIdx}`).set(list[rejoinIdx]);
+      broadcastTurnSync();
+      showToast(`🔄 ${list[rejoinIdx].name} masuk kembali ke permainan!`);
+      sfx.playClick();
+      return;
+    }
+
+    if (list.length >= 5) return; // Room penuh maksimal 5 pemain
+
+    const slot = list.length;
+    const newPlayer = {
+      clientId: msg.clientId,
+      peerId: msg.peerId,
+      name: reqName || `Pemain ${slot + 1}`,
+      charIndex: Number.isInteger(msg.charIndex) ? msg.charIndex : (slot % CHARACTERS.length),
+      connected: true
+    };
+    fbDb.ref(`rooms/${state.roomCode}/players/${slot}`).set(newPlayer);
+    showToast(`🎉 ${newPlayer.name} bergabung ke room!`);
+    sfx.playClick();
+  }
+
+  async function joinRoom(rawCode) {
+    if (!fbDb) {
+      showToast('Firebase belum siap, cek koneksi internet! 🌐');
       return;
     }
     const code = (rawCode || '').trim().toUpperCase();
@@ -617,182 +712,110 @@
     leaveRoom(true);
     state.roomCode = code;
     state.mode = 'guest';
-    showToast(`Menyambung ke room ${code}... ⏳`);
+    state.seenEvents.clear();
+    showToast(`Mencari Room ${code}... ⏳`);
 
-    let joinedOk = false;
-    const connectTimeout = setTimeout(() => {
-      if (!joinedOk && state.mode === 'guest') {
-        showToast('⏱️ Waktu habis! Pastikan HP Host buka tab game & jaringan tidak memblokir P2P.');
-        leaveRoom(true);
-      }
-    }, 12000);
-
-    state.peer = new Peer(PEER_CONFIG);
-    setupVoicePeerListeners(state.peer);
-
-    state.peer.on('open', () => {
-      const conn = state.peer.connect(PEER_PREFIX + code);
-      state.hostConn = conn;
-
-      conn.on('open', () => {
-        conn.send({
-          type: 'join_req',
-          name: (state.myName || '').trim() || 'Tamu',
-          charIndex: state.myCharIndex
-        });
-      });
-
-      conn.on('data', (msg) => {
-        if (msg && msg.type === 'join_ok') {
-          joinedOk = true;
-          clearTimeout(connectTimeout);
-        }
-        handleGuestData(msg);
-      });
-
-      conn.on('close', () => {
-        clearTimeout(connectTimeout);
-        if (state.mode === 'guest') {
-          showToast('🔌 Koneksi ke Host terputus / Room ditutup!');
-          leaveRoom(true);
-          if (!document.getElementById('game-hud').classList.contains('hidden')) {
-            returnToHome();
-          }
-        }
-      });
-
-      conn.on('error', () => {
-        clearTimeout(connectTimeout);
-        showToast('Gagal terhubung ke Host. Coba pakai jaringan yang sama! ❌');
-        leaveRoom(true);
-      });
-    });
-
-    state.peer.on('error', (err) => {
-      clearTimeout(connectTimeout);
-      const msg = err && err.type === 'peer-unavailable'
-        ? 'Room tidak ditemukan! Pastikan HP Host sedang membuka tab game. ❌'
-        : `Koneksi gagal (${err?.type || 'jaringan'}). Coba lagi ya! ❌`;
-      showToast(msg);
+    const roomRef = fbDb.ref(`rooms/${code}`);
+    const initSnap = await roomRef.once('value');
+    if (!initSnap.exists()) {
+      showToast('Room tidak ditemukan! Pastikan kode 5 hurufnya benar. ❌');
       leaveRoom(true);
-    });
-  }
+      return;
+    }
 
-  function handleGuestData(msg) {
-    if (!msg || !msg.type) return;
-
-    if (msg.type === 'room_full') {
+    const initRoom = initSnap.val();
+    const initPlayers = normalizePlayers(initRoom.players);
+    const hasEmptySlot = initPlayers.length < 5 || initPlayers.some((p, i) => i > 0 && p.connected === false);
+    if (!hasEmptySlot && !initPlayers.some(p => p.clientId === myClientId)) {
       showToast('Room sudah penuh (maksimal 5 pemain)! 😅');
       leaveRoom(true);
-    } else if (msg.type === 'kicked') {
-      showToast('👢 Kamu dikeluarkan dari room oleh Host!');
-      leaveRoom(true);
-      if (typeof returnToHome === 'function') returnToHome(false);
-    } else if (msg.type === 'player_kicked_sync') {
-      if (msg.kickedName) showToast(`👢 ${msg.kickedName} dikeluarkan dari room oleh Host.`);
-      if (Array.isArray(msg.peerIds)) {
-        state.roomPeerIds = msg.peerIds;
-        syncVoiceCalls();
-      }
-      if (Array.isArray(msg.playersConfig) && Array.isArray(players)) {
-        const kickedIdx = players.findIndex((p, i) => !msg.playersConfig[i] || msg.playersConfig[i].name !== p.name);
-        if (kickedIdx !== -1) {
-          if (players[kickedIdx].mesh && typeof scene !== 'undefined') scene.remove(players[kickedIdx].mesh);
-          players.splice(kickedIdx, 1);
-          if (kickedIdx < state.mySlot) state.mySlot = Math.max(0, state.mySlot - 1);
-          players.forEach((p, idx) => { p.id = idx; });
-        }
-      }
-      if (!isAnimating && Array.isArray(msg.playersState)) {
-        msg.playersState.forEach((ps, idx) => {
-          if (players[idx]) {
-            players[idx].tile = ps.tile;
-            players[idx].evoLevel = ps.evoLevel || 0;
-            players[idx].skipTurns = ps.skipTurns || 0;
-            players[idx].finishedRank = ps.finishedRank || 0;
-            if (ps.stats) players[idx].stats = { ...ps.stats };
-            if (players[idx].mesh) players[idx].mesh.position.copy(getPlayerSlotPosition(ps.tile, idx));
-          }
-        });
-        if (Array.isArray(msg.finishOrder)) finishOrder = [...msg.finishOrder];
-        if (Number.isInteger(msg.currentPlayerIdx)) currentPlayerIdx = msg.currentPlayerIdx;
-        isGameOver = !!msg.isGameOver;
-        if (typeof updateHUD === 'function') updateHUD();
-      }
-    } else if (msg.type === 'game_in_progress') {
-      showToast('Permainan sedang berlangsung & tidak ada slot kosong! ⏳');
-      leaveRoom(true);
-    } else if (msg.type === 'join_ok') {
-      state.mySlot = msg.slot;
-      showToast(`✅ Berhasil masuk Room ${state.roomCode}!`);
-      sfx.playClick();
-      renderMabarUI();
-    } else if (msg.type === 'lobby_state') {
-      if (Number.isInteger(msg.yourSlot)) state.mySlot = msg.yourSlot;
-      state.roomPlayers = msg.players || [];
-      if (Array.isArray(msg.peerIds)) {
-        state.roomPeerIds = msg.peerIds;
-        syncVoiceCalls();
-      }
-      const infoEl = document.getElementById('mabar-lobby-info');
-      if (infoEl && msg.info) infoEl.textContent = msg.info;
-      renderMabarUI();
-    } else if (msg.type === 'voice_peers') {
-      if (Array.isArray(msg.peerIds)) {
-        state.roomPeerIds = msg.peerIds;
-        syncVoiceCalls();
-      }
-    } else if (msg.type === 'start_game' || msg.type === 'rejoin_sync') {
-      if (Number.isInteger(msg.yourSlot)) state.mySlot = msg.yourSlot;
-      if (Array.isArray(msg.peerIds)) {
-        state.roomPeerIds = msg.peerIds;
-        syncVoiceCalls();
-      }
-      startGame(msg);
-      updateVoiceUI();
-      if (msg.type === 'rejoin_sync') {
-        showToast('🔄 Berhasil kembali ke permainan!');
-      }
-    } else if (msg.type === 'player_rejoined') {
-      showToast(`🔄 ${msg.name} kembali bergabung ke permainan!`);
-    } else if (msg.type === 'roll_exec') {
-      clearTimeout(state.rollRetryTimer);
-      if (Number.isInteger(msg.slot) && !isAnimating) {
-        currentPlayerIdx = msg.slot;
-      }
-      handleRollDice({ d1: msg.d1, d2: msg.d2 });
-    } else if (msg.type === 'turn_sync') {
-      clearTimeout(state.rollRetryTimer);
-      if (!isAnimating && Array.isArray(msg.playersState)) {
-        msg.playersState.forEach((ps, idx) => {
-          if (players[idx]) {
-            players[idx].tile = ps.tile;
-            players[idx].evoLevel = ps.evoLevel || 0;
-            players[idx].skipTurns = ps.skipTurns || 0;
-            players[idx].finishedRank = ps.finishedRank || 0;
-            if (ps.stats) players[idx].stats = { ...ps.stats };
-            if (players[idx].mesh) players[idx].mesh.position.copy(getPlayerSlotPosition(ps.tile, idx));
-          }
-        });
-        if (Array.isArray(msg.finishOrder)) finishOrder = [...msg.finishOrder];
-        if (Number.isInteger(msg.currentPlayerIdx)) currentPlayerIdx = msg.currentPlayerIdx;
-        isGameOver = !!msg.isGameOver;
-        if (typeof updateHUD === 'function') {
-          const nextP = players[currentPlayerIdx];
-          updateHUD(nextP && isSingleDieTurn(nextP) ? '🎯 Zona 91–100: Lempar 1 Dadu!' : 'Tekan Lempar Dadu!');
-        }
-      }
-    } else if (msg.type === 'emote') {
-      if (typeof spawnPlayerEmote === 'function') spawnPlayerEmote(msg.slot, msg.emoji);
-    } else if (msg.type === 'back_to_lobby') {
-      if (typeof returnToHome === 'function') returnToHome(true);
-      renderMabarUI();
-      showToast('🏠 Host kembali ke Lobby Room! Siap atur ronde berikutnya!');
+      return;
     }
+
+    state.roomRef = roomRef;
+    let joinedOk = false;
+
+    const joinTimeout = setTimeout(() => {
+      if (!joinedOk && state.mode === 'guest') {
+        showToast('⏳ Host belum merespons. Pastikan HP Host membuka tab game.');
+        leaveRoom(true);
+      }
+    }, 20000);
+
+    // Kirim permintaan gabung ke Firebase
+    roomRef.child('actions').push({
+      type: 'join_req',
+      clientId: myClientId,
+      peerId: getMyVoicePeerId(code),
+      name: (state.myName || '').trim() || 'Tamu',
+      charIndex: state.myCharIndex,
+      ts: Date.now()
+    });
+
+    showToast(`Room ${code} ditemukan! Masuk ke lobby... ⏳`);
+
+    roomRef.on('value', (snap) => {
+      if (state.mode !== 'guest') return;
+      if (!snap.exists()) {
+        clearTimeout(joinTimeout);
+        showToast('🔌 Room ditutup oleh Host!');
+        leaveRoom(true);
+        if (isInGame()) returnToHome(false);
+        return;
+      }
+
+      const room = snap.val();
+      const list = normalizePlayers(room.players);
+      const slot = list.findIndex(p => p.clientId === myClientId);
+
+      if (slot !== -1) {
+        if (!joinedOk) {
+          joinedOk = true;
+          clearTimeout(joinTimeout);
+          state.mySlot = slot;
+          const connRef = roomRef.child(`players/${slot}/connected`);
+          connRef.onDisconnect().set(false);
+          connRef.set(true);
+          initVoicePeer(code);
+          showToast(`✅ Berhasil masuk Room ${code}!`);
+          sfx.playClick();
+        } else if (state.mySlot !== slot) {
+          state.mySlot = slot;
+        }
+      }
+
+      state.roomPlayers = list;
+      state.roomPeerIds = list.filter(p => p.connected !== false).map(p => p.peerId).filter(Boolean);
+      syncVoiceCalls();
+
+      const infoEl = document.getElementById('mabar-lobby-info');
+      if (infoEl && room.info) infoEl.textContent = room.info;
+
+      if (room.status === 'playing' && room.game && joinedOk) {
+        if (state.activeMatchId !== room.game.matchId) {
+          const isRejoin = state.activeMatchId === null && Array.isArray(room.game.playersState) && room.game.playersState.length > 0;
+          state.activeMatchId = room.game.matchId;
+          attachSharedEventsListener(code);
+          startGame({
+            ...room.game,
+            playersConfig: list.map(p => ({ name: p.name, charIndex: p.charIndex }))
+          });
+          updateVoiceUI();
+          if (isRejoin) showToast('🔄 Berhasil tersambung ke permainan!');
+        }
+      } else if (room.status === 'lobby' && state.activeMatchId) {
+        state.activeMatchId = null;
+        if (state.eventsRef) { try { state.eventsRef.off(); } catch (e) {} state.eventsRef = null; }
+        if (typeof returnToHome === 'function') returnToHome(true);
+        showToast('🏠 Host kembali ke Lobby Room! Siap atur ronde berikutnya!');
+      }
+
+      renderMabarUI();
+    });
   }
 
   function startMabarMatch() {
-    if (state.mode !== 'host') return;
+    if (state.mode !== 'host' || !fbDb || !state.roomCode) return;
     state.roomPlayers = state.roomPlayers.filter((p, idx) => idx === 0 || p.connected !== false);
     if (state.roomPlayers.length < 2) {
       showToast('Minimal 2 pemain untuk mulai mabar! 👥');
@@ -800,43 +823,52 @@
     }
 
     const newSeed = String(Date.now() + Math.floor(Math.random() * 99999));
+    const matchId = 'm_' + Date.now();
+    state.activeMatchId = matchId;
+    state.seenEvents.clear();
+
     boardSeed = newSeed;
     applyLevel(currentLevelId);
     const mysteryTiles = buildMysteryBoxes();
-    const peerIds = getActivePeerIds();
-    state.roomPeerIds = peerIds;
 
-    const payload = {
-      type: 'start_game',
+    const playersObj = {};
+    state.roomPlayers.forEach((p, idx) => { playersObj[idx] = p; });
+
+    const gamePayload = {
+      matchId,
       boardSeed: newSeed,
       themeId: currentThemeId,
       boardMode: currentBoardMode,
       levelId: currentLevelId,
-      peerIds,
       prize: (document.getElementById('input-prize')?.value || '').trim(),
       playersConfig: state.roomPlayers.map(p => ({ name: p.name, charIndex: p.charIndex })),
-      mysteryTiles
+      mysteryTiles,
+      currentPlayerIdx: 0,
+      isGameOver: false,
+      finishOrder: []
     };
 
-    state.connections.forEach(c => {
-      if (c && c.open) {
-        const slotIdx = state.roomPlayers.findIndex(p => p.peerId === c.peer);
-        try {
-          c.send({ ...payload, yourSlot: slotIdx > 0 ? slotIdx : undefined });
-        } catch (e) {}
-      }
+    fbDb.ref(`rooms/${state.roomCode}`).update({
+      status: 'playing',
+      players: playersObj,
+      events: null,
+      actions: null,
+      game: gamePayload,
+      updatedAt: firebase.database.ServerValue.TIMESTAMP
     });
-    startGame(payload);
+
+    startGame(gamePayload);
     updateVoiceUI();
     syncVoiceCalls();
   }
 
   function buildTurnSyncPayload() {
     return {
-      type: 'turn_sync',
+      matchId: state.activeMatchId,
       currentPlayerIdx,
       isGameOver,
       finishOrder: [...finishOrder],
+      collectedTiles: mysteryBoxes.filter(b => b.collected).map(b => b.tile),
       playersState: players.map(p => ({
         tile: p.tile,
         evoLevel: p.evoLevel || 0,
@@ -847,20 +879,27 @@
     };
   }
 
-  function sendTurnSyncTo(conn) {
-    if (state.mode !== 'host' || !conn || !conn.open || !players.length) return;
-    try { conn.send(buildTurnSyncPayload()); } catch (e) {}
-  }
-
   function broadcastTurnSync() {
-    if (state.mode !== 'host' || !players.length) return;
-    broadcast(buildTurnSyncPayload());
+    if (state.mode !== 'host' || !fbDb || !state.roomCode || !players.length) return;
+    const syncData = buildTurnSyncPayload();
+    fbDb.ref(`rooms/${state.roomCode}/game`).update(syncData).catch(() => {});
+    fbDb.ref(`rooms/${state.roomCode}/events`).push({
+      type: 'turn_sync',
+      ...syncData
+    });
   }
 
   function executeHostRoll() {
+    if (!fbDb || !state.roomCode) return;
     const d1 = Math.floor(Math.random() * 6) + 1;
     const d2 = Math.floor(Math.random() * 6) + 1;
-    broadcast({ type: 'roll_exec', slot: currentPlayerIdx, d1, d2 });
+    fbDb.ref(`rooms/${state.roomCode}/events`).push({
+      type: 'roll_exec',
+      matchId: state.activeMatchId,
+      slot: currentPlayerIdx,
+      d1,
+      d2
+    });
     handleRollDice({ d1, d2 });
   }
 
@@ -874,25 +913,22 @@
     }
     if (state.mode === 'host') {
       executeHostRoll();
-    } else if (state.mode === 'guest') {
-      if (!state.hostConn || !state.hostConn.open) {
-        showToast('🔄 Koneksi ke Host terputus, menyambung ulang...');
-        if (state.roomCode) joinRoom(state.roomCode);
-        return;
-      }
+    } else if (state.mode === 'guest' && fbDb && state.roomCode) {
       const rb = document.getElementById('btn-roll');
       if (rb) rb.disabled = true;
-      state.hostConn.send({ type: 'roll_req', slot: state.mySlot });
+      fbDb.ref(`rooms/${state.roomCode}/actions`).push({
+        type: 'roll_req',
+        slot: state.mySlot,
+        clientId: myClientId,
+        ts: Date.now()
+      });
 
       clearTimeout(state.rollRetryTimer);
       state.rollRetryTimer = setTimeout(() => {
         if (state.mode === 'guest' && !isAnimating && !isGameOver && currentPlayerIdx === state.mySlot) {
-          if (state.hostConn && state.hostConn.open) {
-            state.hostConn.send({ type: 'roll_req', slot: state.mySlot });
-          }
           if (rb) rb.disabled = false;
         }
-      }, 3000);
+      }, 3500);
     }
   }
 
@@ -928,14 +964,14 @@
   }
 
   function sendEmote(emoji) {
-    if (!isActive()) return;
-    const payload = { type: 'emote', slot: state.mySlot, emoji };
+    if (!isActive() || !fbDb || !state.roomCode) return;
     if (typeof spawnPlayerEmote === 'function') spawnPlayerEmote(state.mySlot, emoji);
-    if (state.mode === 'host') {
-      broadcast(payload);
-    } else if (state.mode === 'guest' && state.hostConn && state.hostConn.open) {
-      state.hostConn.send(payload);
-    }
+    fbDb.ref(`rooms/${state.roomCode}/events`).push({
+      type: 'emote',
+      slot: state.mySlot,
+      emoji,
+      senderId: myClientId
+    });
   }
 
   function playAgain() {
@@ -947,11 +983,24 @@
   }
 
   function backToLobby() {
-    if (state.mode === 'host') {
+    if (state.mode === 'host' && fbDb && state.roomCode) {
+      state.activeMatchId = null;
+      state.seenEvents.clear();
       state.roomPlayers = state.roomPlayers.filter((p, idx) => idx === 0 || p.connected !== false);
-      broadcast({ type: 'back_to_lobby' });
+      const playersObj = {};
+      state.roomPlayers.forEach((p, idx) => { playersObj[idx] = p; });
+
+      fbDb.ref(`rooms/${state.roomCode}`).update({
+        status: 'lobby',
+        players: playersObj,
+        game: null,
+        events: null,
+        actions: null,
+        updatedAt: firebase.database.ServerValue.TIMESTAMP
+      });
+
       if (typeof returnToHome === 'function') returnToHome(true);
-      broadcastLobby();
+      renderMabarUI();
     } else {
       leaveRoom(false);
       if (typeof returnToHome === 'function') returnToHome(false);
@@ -968,39 +1017,35 @@
       try { localStorage.setItem('ut3d_mabar_char', String(charIndex)); } catch (e) {}
     }
 
-    if (state.mode === 'host' && state.roomPlayers[0]) {
-      state.roomPlayers[0].name = (state.myName || '').trim() || 'Host';
-      state.roomPlayers[0].charIndex = state.myCharIndex;
-      broadcastLobby();
-    } else if (state.mode === 'guest' && state.hostConn && state.hostConn.open) {
-      state.hostConn.send({ type: 'update_profile', name: state.myName, charIndex: state.myCharIndex });
+    const cleanName = (state.myName || '').trim() || (state.mode === 'host' ? 'Host' : 'Tamu');
+    if (isActive() && fbDb && state.roomCode && state.roomPlayers[state.mySlot]) {
+      state.roomPlayers[state.mySlot].name = cleanName;
+      state.roomPlayers[state.mySlot].charIndex = state.myCharIndex;
+      fbDb.ref(`rooms/${state.roomCode}/players/${state.mySlot}`).update({
+        name: cleanName,
+        charIndex: state.myCharIndex
+      }).catch(() => {});
     }
     renderMabarUI();
   }
 
   function kickPlayer(slotIdx) {
-    if (state.mode !== 'host') return;
+    if (state.mode !== 'host' || !fbDb || !state.roomCode) return;
     if (!Number.isInteger(slotIdx) || slotIdx <= 0 || slotIdx >= state.roomPlayers.length) return;
 
     const target = state.roomPlayers[slotIdx];
     const targetName = target ? target.name : `Pemain ${slotIdx + 1}`;
-
-    const conn = state.connections.find(c => c && c.peer === target?.peerId);
-    if (conn) {
-      try {
-        if (conn.open) conn.send({ type: 'kicked' });
-        setTimeout(() => { try { conn.close(); } catch (e) {} }, 200);
-      } catch (e) {}
-      state.connections = state.connections.filter(c => c !== conn);
-    }
+    const kickedClientId = target ? target.clientId : '';
     if (target?.peerId) cleanupVoicePeer(target.peerId);
 
     state.roomPlayers.splice(slotIdx, 1);
-    const peerIds = getActivePeerIds();
-    state.roomPeerIds = peerIds;
+    const playersObj = {};
+    state.roomPlayers.forEach((p, idx) => { playersObj[idx] = p; });
+
     showToast(`👢 ${targetName} dikeluarkan dari room!`);
     sfx.playClick();
 
+    let syncPayload = null;
     if (isInGame() && Array.isArray(players) && players[slotIdx]) {
       if (players[slotIdx].mesh && typeof scene !== 'undefined') {
         scene.remove(players[slotIdx].mesh);
@@ -1019,28 +1064,41 @@
       if (typeof updateHUD === 'function') updateHUD();
 
       const updatedConfig = state.roomPlayers.map(p => ({ name: p.name, charIndex: p.charIndex }));
-      broadcast({
-        type: 'player_kicked_sync',
-        kickedName: targetName,
-        peerIds,
+      syncPayload = {
         playersConfig: updatedConfig,
         ...buildTurnSyncPayload()
-      });
+      };
+      fbDb.ref(`rooms/${state.roomCode}/game`).update(syncPayload).catch(() => {});
     }
 
-    broadcastLobby();
+    fbDb.ref(`rooms/${state.roomCode}/players`).set(playersObj);
+    fbDb.ref(`rooms/${state.roomCode}/events`).push({
+      type: 'player_kicked',
+      matchId: state.activeMatchId,
+      kickedClientId,
+      kickedName: targetName,
+      ...(syncPayload || {})
+    });
   }
 
   function leaveRoom(silent = false, clearSaved = true) {
     if (clearSaved) {
       try { sessionStorage.removeItem('ut3d_active_host_room'); } catch (e) {}
     }
+
+    if (fbDb && state.roomCode) {
+      if (state.mode === 'host') {
+        fbDb.ref(`rooms/${state.roomCode}`).remove().catch(() => {});
+      } else if (state.mode === 'guest' && state.mySlot > 0) {
+        fbDb.ref(`rooms/${state.roomCode}/players/${state.mySlot}/connected`).set(false).catch(() => {});
+      }
+    }
+
+    detachFirebaseListeners();
     cleanupAllVoice();
-    state.connections.forEach(c => { try { c.close(); } catch (e) {} });
-    state.connections = [];
-    if (state.hostConn) { try { state.hostConn.close(); } catch (e) {} state.hostConn = null; }
-    if (state.peer) { try { state.peer.destroy(); } catch (e) {} state.peer = null; }
     state.pendingRollSlot = null;
+    state.activeMatchId = null;
+    state.seenEvents.clear();
     clearTimeout(state.rollRetryTimer);
     state.mode = 'offline';
     state.roomCode = '';
@@ -1146,16 +1204,10 @@
 
   window.addEventListener('load', bindMabarUI);
   document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState === 'visible' && isActive()) {
+    if (document.visibilityState === 'visible' && isActive() && fbDb && state.roomCode) {
       resumeAllRemoteAudios();
-      if (state.peer && state.peer.disconnected && !state.peer.destroyed) {
-        state.peer.reconnect();
-        showToast('🔄 Menyambungkan ulang room mabar...');
-      } else if (state.mode === 'host' && state.roomCode && (!state.peer || state.peer.destroyed)) {
-        createRoom(state.roomCode);
-      } else if (state.mode === 'guest' && state.roomCode && (!state.hostConn || !state.hostConn.open)) {
-        joinRoom(state.roomCode);
-      }
+      fbDb.goOnline();
+      fbDb.ref(`rooms/${state.roomCode}/players/${state.mySlot}/connected`).set(true).catch(() => {});
     }
   });
 
