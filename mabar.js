@@ -1,5 +1,5 @@
 // =========================================================================
-// MABAR ONLINE JARAK JAUH (FIREBASE REALTIME DATABASE + VOICE CHAT PEERJS)
+// MABAR ONLINE JARAK JAUH (FIREBASE REALTIME DATABASE + GILIRAN BICARA MIC)
 // =========================================================================
 (function () {
   const firebaseConfig = {
@@ -69,6 +69,7 @@
     myCharIndex: Number(localStorage.getItem('ut3d_mabar_char') || 30),
     roomPlayers: [], // [{ clientId, peerId, name, charIndex, connected, micOn }]
     roomPeerIds: [],
+    speakerClientId: null,
     activeMatchId: null,
     seenEvents: new Set(),
     pendingRollSlot: null,
@@ -125,14 +126,28 @@
     return `${currentBoardMode === 'klasik' ? '🟩 Klasik' : '🎢 Petualangan'} • ${th.icon} ${th.name} • ${lv.icon} Lv.${lv.num}`;
   }
 
-  function syncMyMicStatusToFirebase() {
+  function findActiveSpeakerClientId(list) {
+    const arr = Array.isArray(list) ? list : state.roomPlayers;
+    if (state.localStream && state.micEnabled) return myClientId;
+    const found = arr.find(p => p && p.connected !== false && p.micOn && p.clientId !== myClientId);
+    return found ? found.clientId : null;
+  }
+
+  function syncMyMicStatusToFirebase(micOn) {
     if (!isActive() || !fbDb || !state.roomCode) return;
-    const activeMic = !!(state.localStream && state.micEnabled);
+    const activeMic = Boolean(micOn && state.localStream && state.micEnabled);
     fbDb.ref(`rooms/${state.roomCode}/players/${state.mySlot}/micOn`).set(activeMic).catch(() => {});
+    if (activeMic) {
+      fbDb.ref(`rooms/${state.roomCode}/speakerClientId`).set(myClientId).catch(() => {});
+    } else {
+      fbDb.ref(`rooms/${state.roomCode}/speakerClientId`).transaction((cur) => {
+        return cur === myClientId ? null : cur;
+      }).catch(() => {});
+    }
   }
 
   // =========================================================================
-  // VOICE CHAT PEERJS (OPEN MIC + MUTE/UNMUTE + TEST MIC + AUTO RETRY)
+  // VOICE CHAT PEERJS (GILIRAN BICARA / KUNCI MIC 1 PEMAIN)
   // =========================================================================
   function startVoiceSyncLoop() {
     if (state.voiceSyncInterval) clearInterval(state.voiceSyncInterval);
@@ -175,35 +190,56 @@
     const hudBtn = document.getElementById('btn-mabar-mic');
     const lobbyBtn = document.getElementById('btn-lobby-mic');
     const testBtn = document.getElementById('btn-lobby-test-mic');
+    const bannerEl = document.getElementById('mabar-speaker-banner');
+
+    const iAmSpeaking = !!(state.localStream && state.micEnabled);
+    const activeSpeaker = state.roomPlayers.find(p => p && p.connected !== false && p.micOn && p.clientId !== myClientId);
+    const lockedByOther = !iAmSpeaking && !!activeSpeaker;
+
+    if (bannerEl) {
+      if (iAmSpeaking) {
+        bannerEl.className = 'text-[11px] font-black text-emerald-950 bg-emerald-100 px-3 py-1.5 rounded-xl border border-emerald-400';
+        bannerEl.textContent = '🎙️ Kamu sedang memegang mic — klik Lepas Mic kalau sudah selesai.';
+      } else if (lockedByOther) {
+        bannerEl.className = 'text-[11px] font-black text-amber-950 bg-amber-100 px-3 py-1.5 rounded-xl border border-amber-400';
+        bannerEl.textContent = `⏳ Giliran bicara: ${activeSpeaker.name}. Tunggu sampai mic dilepas.`;
+      } else {
+        bannerEl.className = 'text-[11px] font-black text-indigo-900 bg-white px-3 py-1.5 rounded-xl border border-sky-200';
+        bannerEl.textContent = '🎙️ Mic bebas — klik Ambil Mic untuk bicara bergantian.';
+      }
+    }
 
     if (hudBtn) {
       hudBtn.classList.toggle('hidden', !active);
       if (active) {
+        hudBtn.disabled = lockedByOther;
         hudBtn.className = `btn-juicy ${
-          state.micEnabled
+          iAmSpeaking
             ? 'bg-gradient-to-b from-emerald-400 to-green-600 ring-2 ring-emerald-200'
-            : 'bg-gradient-to-b from-slate-500 to-slate-600'
+            : (lockedByOther ? 'bg-gradient-to-b from-slate-300 to-slate-400' : 'bg-gradient-to-b from-slate-500 to-slate-600')
         } text-white px-2.5 sm:px-3.5 h-10 sm:h-11 rounded-2xl border-2 border-white flex items-center gap-1 font-extrabold text-xs sm:text-sm`;
-        hudBtn.innerHTML = state.micEnabled
-          ? '<span>🎙️</span><span class="hidden sm:inline">Mic On</span>'
-          : '<span>🔇</span><span class="hidden sm:inline">Mic Off</span>';
+        hudBtn.innerHTML = iAmSpeaking
+          ? '<span>🎙️</span><span class="hidden sm:inline">Lepas Mic</span>'
+          : (lockedByOther ? '<span>🔒</span><span class="hidden sm:inline">Tunggu</span>' : '<span>🎙️</span><span class="hidden sm:inline">Ambil Mic</span>');
       }
     }
 
     if (lobbyBtn) {
+      lobbyBtn.disabled = lockedByOther;
       lobbyBtn.className = `btn-juicy text-[11px] font-black px-2.5 py-1 rounded-full border ${
-        state.micEnabled
+        iAmSpeaking
           ? 'bg-emerald-500 text-white border-emerald-300 shadow'
-          : 'bg-slate-200 text-slate-700 border-slate-300'
+          : (lockedByOther ? 'bg-slate-100 text-slate-400 border-slate-200' : 'bg-slate-200 text-slate-700 border-slate-300')
       }`;
-      lobbyBtn.textContent = state.micEnabled ? '🎙️ Mic On' : '🔇 Mic Off';
+      lobbyBtn.textContent = iAmSpeaking ? '🎙️ Lepas Mic' : (lockedByOther ? '🔒 Tunggu' : '🎙️ Ambil Mic');
     }
 
     if (testBtn) {
+      testBtn.disabled = lockedByOther && !state.testingMic;
       testBtn.className = `btn-juicy text-[11px] font-black px-2.5 py-1 rounded-full border ${
         state.testingMic
           ? 'bg-amber-400 text-amber-950 border-amber-300 animate-pulse shadow'
-          : 'bg-sky-100 text-sky-900 border-sky-300'
+          : (lockedByOther ? 'bg-slate-100 text-slate-400 border-slate-200' : 'bg-sky-100 text-sky-900 border-sky-300')
       }`;
       testBtn.textContent = state.testingMic ? '⏹️ Stop Test' : '🎧 Test Mic';
     }
@@ -391,49 +427,88 @@
     }
   }
 
+  async function claimMicTurn() {
+    if (!isActive() || !fbDb || !state.roomCode) return false;
+    const spRef = fbDb.ref(`rooms/${state.roomCode}/speakerClientId`);
+    const tx = await spRef.transaction((cur) => {
+      if (!cur || cur === myClientId) return myClientId;
+      return; // Batalkan jika sudah dipegang pemain lain
+    });
+    if (!tx.committed || tx.snapshot.val() !== myClientId) {
+      const holder = state.roomPlayers.find(p => p.clientId === tx.snapshot.val());
+      showToast(`⏳ ${holder ? holder.name : 'Pemain lain'} sedang memegang mic!`);
+      return false;
+    }
+    return true;
+  }
+
   async function toggleMic() {
     if (!isActive()) return;
     resumeAllRemoteAudios();
-    startVoiceSyncLoop();
-    if (state.roomCode) initVoicePeer(state.roomCode);
 
-    if (!state.localStream) {
-      const stream = await ensureLocalStream();
-      if (!stream) return;
-      state.micEnabled = true;
-      syncMyMicStatusToFirebase();
-      syncVoiceCalls();
+    // Jika sedang memegang mic -> lepas mic
+    if (state.localStream && state.micEnabled) {
+      state.micEnabled = false;
+      state.localStream.getAudioTracks().forEach(t => { t.enabled = false; });
+      if (state.testingMic) stopLoopbackTest();
+      syncMyMicStatusToFirebase(false);
       updateVoiceUI();
-      showToast('🎙️ Mic AKTIF! Kamu bisa test mic atau ngobrol dengan pemain lain.');
+      showToast('🔇 Mic dilepas — giliran bicara bebas!');
       return;
     }
 
-    state.micEnabled = !state.micEnabled;
-    state.localStream.getAudioTracks().forEach(t => { t.enabled = state.micEnabled; });
-    if (!state.micEnabled && state.testingMic) stopLoopbackTest();
-    syncMyMicStatusToFirebase();
-    if (state.micEnabled) syncVoiceCalls();
-    updateVoiceUI();
-    showToast(state.micEnabled ? '🎙️ Mic AKTIF' : '🔇 Mic DIMATIKAN (Mute)');
-  }
-
-  async function toggleTestMic() {
-    if (!isActive()) return;
-    if (state.testingMic) {
-      stopLoopbackTest();
-      updateVoiceUI();
-      showToast('⏹️ Test Mic dihentikan');
+    // Jika ingin mengambil mic -> pastikan tidak ada pemain lain yang aktif bicara
+    const otherSpeaker = state.roomPlayers.find(p => p && p.connected !== false && p.micOn && p.clientId !== myClientId);
+    if (otherSpeaker) {
+      showToast(`⏳ Giliran bicara: ${otherSpeaker.name}!`);
       return;
     }
 
     const stream = await ensureLocalStream();
     if (!stream) return;
 
+    const granted = await claimMicTurn();
+    if (!granted) return;
+
     state.micEnabled = true;
     stream.getAudioTracks().forEach(t => { t.enabled = true; });
     startVoiceSyncLoop();
     if (state.roomCode) initVoicePeer(state.roomCode);
-    syncMyMicStatusToFirebase();
+    syncMyMicStatusToFirebase(true);
+    syncVoiceCalls();
+    updateVoiceUI();
+    showToast('🎙️ Mic kamu AKTIF! Klik Lepas Mic bila sudah selesai.');
+  }
+
+  async function toggleTestMic() {
+    if (!isActive()) return;
+    if (state.testingMic) {
+      stopLoopbackTest();
+      state.micEnabled = false;
+      if (state.localStream) state.localStream.getAudioTracks().forEach(t => { t.enabled = false; });
+      syncMyMicStatusToFirebase(false);
+      updateVoiceUI();
+      showToast('⏹️ Test Mic dihentikan');
+      return;
+    }
+
+    const otherSpeaker = state.roomPlayers.find(p => p && p.connected !== false && p.micOn && p.clientId !== myClientId);
+    if (otherSpeaker) {
+      showToast(`⏳ ${otherSpeaker.name} sedang memegang mic!`);
+      return;
+    }
+
+    const stream = await ensureLocalStream();
+    if (!stream) return;
+
+    const granted = await claimMicTurn();
+    if (!granted) return;
+
+    state.micEnabled = true;
+    stream.getAudioTracks().forEach(t => { t.enabled = true; });
+    startVoiceSyncLoop();
+    if (state.roomCode) initVoicePeer(state.roomCode);
+    syncMyMicStatusToFirebase(true);
     syncVoiceCalls();
 
     const audio = document.createElement('audio');
@@ -1234,6 +1309,9 @@
           micOn: false
         }).catch(() => {});
       }
+      if (state.localStream && state.micEnabled) {
+        fbDb.ref(`rooms/${state.roomCode}/speakerClientId`).transaction((cur) => cur === myClientId ? null : cur).catch(() => {});
+      }
     }
 
     detachFirebaseListeners();
@@ -1352,7 +1430,7 @@
       resumeAllRemoteAudios();
       fbDb.goOnline();
       fbDb.ref(`rooms/${state.roomCode}/players/${state.mySlot}/connected`).set(true).catch(() => {});
-      syncMyMicStatusToFirebase();
+      syncMyMicStatusToFirebase(state.localStream && state.micEnabled);
     }
   });
 
