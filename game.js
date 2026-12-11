@@ -113,7 +113,6 @@ function generateExcitingBoardLayout(themeId, levelId) {
     });
   }
 
-  // 1. Pasang ULAR BOS di zona kritis
   if (levelId === 'ekstrem') {
     const stLong = 96 + Math.floor(rng() * 4);
     const enLong = 2 + Math.floor(rng() * 9);
@@ -147,7 +146,6 @@ function generateExcitingBoardLayout(themeId, levelId) {
     }
   }
 
-  // 2. Pasang 1–2 MEGA TANGGA LANGIT
   const megaCount = (levelId === 'mudah' || levelId === 'sedang') ? 2 : 1;
   const megaPresets = [
     { start: 6 + Math.floor(rng() * 9), jump: 32 + Math.floor(rng() * 13) },
@@ -163,7 +161,6 @@ function generateExcitingBoardLayout(themeId, levelId) {
     }
   }
 
-  // 3. Pasang 1 Ular Jebakan di zona 78–90
   if (chosenSnakes.length < wantSnakes) {
     for (let tries = 0; tries < 25; tries++) {
       const st = 78 + Math.floor(rng() * 12);
@@ -176,7 +173,6 @@ function generateExcitingBoardLayout(themeId, levelId) {
     }
   }
 
-  // 4. Generator Variatif
   function evaluatePlacement(a, b, minGap, allowCross) {
     if (a < 4 || b > 90 || a >= b) return null;
     for (const ut of usedTiles) {
@@ -260,7 +256,6 @@ function generateExcitingBoardLayout(themeId, levelId) {
     }
   }
 
-  // 5. Tandai 1–2 Tangga Normal terpanjang sebagai 💎 TANGGA SEKALI PAKAI
   const normalLadders = chosenLadders
     .filter(l => !l.isMega)
     .sort((a, b) => (b.end - b.start) - (a.end - a.start));
@@ -275,7 +270,6 @@ function generateExcitingBoardLayout(themeId, levelId) {
   LADDER_MAP = Object.fromEntries(LADDERS.map(l => [l.start, l]));
   SNAKE_MAP = Object.fromEntries(SNAKES.map(s => [s.start, s]));
 
-  // 6. Khusus Mode Petualangan: 4 Kotak Turbo (+4) & 3 Kotak Pusaran (-3)
   if (currentBoardMode === 'petualangan') {
     const freeTiles = [];
     for (let t = 6; t <= 88; t++) {
@@ -295,9 +289,6 @@ function generateExcitingBoardLayout(themeId, levelId) {
   }
 }
 
-// =========================================================================
-// ULAR BERPINDAH LOKASI KOTAK SETELAH 1 PUTARAN PENUH (SINKRON MABAR P2P!)
-// =========================================================================
 async function relocateOneSnakeAfterRound() {
   if (!SNAKES || !SNAKES.length || isGameOver) return;
   snakeMoveRound++;
@@ -317,14 +308,13 @@ async function relocateOneSnakeAfterRound() {
   players.forEach(p => { if (!p.finishedRank) blocked.add(p.tile); });
 
   const oldStart = snake.start;
-  const oldEnd = snake.end;
   const isBoss = !!snake.isBoss;
   let newStart = null, newEnd = null;
 
   for (let tries = 0; tries < 80; tries++) {
     const candStart = isBoss
-      ? (82 + Math.floor(rng() * 17))   // Ular Bos tetap menjaga zona atas (82–98)
-      : (22 + Math.floor(rng() * 68));  // Ular biasa menyebar di 22–89
+      ? (82 + Math.floor(rng() * 17))
+      : (22 + Math.floor(rng() * 68));
     if (candStart === oldStart || blocked.has(candStart)) continue;
 
     const drop = isBoss
@@ -346,7 +336,6 @@ async function relocateOneSnakeAfterRound() {
   const oldHeadPos = getTilePosition(oldStart);
   const newHeadPos = getTilePosition(newStart);
 
-  // Efek asap & suara di posisi lama
   spawnBurstParticles(oldHeadPos, 'snake', 18);
   spawnShockwaveRing(oldHeadPos, 0xc084fc, 2.4, 0.48);
 
@@ -359,7 +348,6 @@ async function relocateOneSnakeAfterRound() {
   buildBoard(th);
   buildSnakes(th);
 
-  // Efek muncul di posisi baru
   sfx.playStartled();
   spawnBurstParticles(newHeadPos, 'snake', 26);
   spawnShockwaveRing(newHeadPos, isBoss ? 0xef4444 : 0xc084fc, 3.0, 0.58);
@@ -374,7 +362,6 @@ async function relocateOneSnakeAfterRound() {
   await sleep(1150);
 }
 
-// Kaitkan generator ke applyTheme & applyLevel milik world.js
 const _origWorldApplyTheme = typeof applyTheme === 'function' ? applyTheme : null;
 if (_origWorldApplyTheme) {
   applyTheme = function (themeId) {
@@ -402,6 +389,54 @@ function setBoardMode(mode) {
     ? '🟩 Mode Klasik 10×10 aktif!'
     : '🎢 Mode Petualangan 3D aktif (Mega Tangga + Kotak Turbo)!'
   );
+}
+
+// =========================================================================
+// DETEKSI MELEWATI ULAR ATAU TANGGA (LOMPAT / MENUNDUK)
+// =========================================================================
+function distPointToSegmentXZ(px, pz, ax, az, bx, bz) {
+  const vx = bx - ax, vz = bz - az;
+  const lenSq = vx * vx + vz * vz;
+  if (lenSq < 0.0001) return Math.hypot(px - ax, pz - az);
+  const t = Math.max(0, Math.min(1, ((px - ax) * vx + (pz - az) * vz) / lenSq));
+  const projX = ax + t * vx, projZ = az + t * vz;
+  return Math.hypot(px - projX, pz - projZ);
+}
+
+function getPassingObstacleAction(pt, tileNum) {
+  // Jika melewati titik pangkal/ujung tangga (bukan berhenti di pangkalnya)
+  for (let i = 0; i < LADDERS.length; i++) {
+    const ld = LADDERS[i];
+    if (ld.start === tileNum) continue;
+    const pA = getTilePosition(ld.start);
+    const pB = getTilePosition(ld.end);
+    if (Math.hypot(pt.x - pA.x, pt.z - pA.z) < 0.92 || Math.hypot(pt.x - pB.x, pt.z - pB.z) < 0.85) {
+      return 'jump';
+    }
+    if (distPointToSegmentXZ(pt.x, pt.z, pA.x, pA.z, pB.x, pB.z) < 0.78) {
+      return pt.y < (pA.y + pB.y) * 0.5 + 0.35 ? 'duck' : 'jump';
+    }
+  }
+
+  // Jika melewati badan/kepala ular (bukan berhenti di kepala ularnya)
+  for (let i = 0; i < SNAKES.length; i++) {
+    const sn = SNAKES[i];
+    if (sn.start === tileNum) continue;
+    const curve = snakeCurves[sn.start];
+    if (curve) {
+      for (let s = 0; s <= 16; s++) {
+        const cp = curve.getPointAt(s / 16);
+        if (Math.hypot(pt.x - cp.x, pt.z - cp.z) < 0.85) {
+          return pt.y < cp.y + 0.25 ? 'duck' : 'jump';
+        }
+      }
+    } else {
+      const pH = getTilePosition(sn.start);
+      if (Math.hypot(pt.x - pH.x, pt.z - pH.z) < 0.88) return 'jump';
+    }
+  }
+
+  return null;
 }
 
 // =========================================================================
@@ -1459,7 +1494,7 @@ function animateDiceRoll(results) {
 }
 
 // =========================================================================
-// ANIMASI JALAN, EVOLUSI, MEGA TANGGA LANGIT & ULAR BOS
+// ANIMASI JALAN, LOMPAT/NUNDUK RINTANGAN, EVOLUSI, TANGGA & DIMAKAN ULAR
 // =========================================================================
 function animateHop(player, targetPos, duration = 240, stepIdx = 0, totalSteps = 1) {
   return new Promise(resolve => {
@@ -1533,20 +1568,6 @@ function animateHop(player, targetPos, duration = 240, stepIdx = 0, totalSteps =
           THREE.MathUtils.lerp(startPos.z, targetPos.z, moveT)
         );
         player.mesh.rotation.set(0.56 * leanRamp + slopePitch, curYaw, bankRoll);
-
-        const ud = player.mesh.userData;
-        if (ud.armL && ud.armR) {
-          ud.armL.rotation.set(1.22 * leanRamp, 0, -0.18 * leanRamp);
-          ud.armR.rotation.set(1.22 * leanRamp, 0,  0.18 * leanRamp);
-        }
-        if (ud.legL && ud.legR) {
-          ud.legL.rotation.x = (-0.28 + Math.sin(stride) * 0.92) * leanRamp;
-          ud.legR.rotation.x = (-0.28 - Math.sin(stride) * 0.92) * leanRamp;
-        }
-        if (ud.bandTail) {
-          ud.bandTail.rotation.x = (0.52 + Math.sin(stride * 2) * 0.18) * leanRamp;
-        }
-
         if (now - lastTrail > 34) {
           lastTrail = now;
           const trailType = player.char.id === 'naruto' ? (player.evoLevel > 0 ? 'kurama' : 'wind')
@@ -1569,34 +1590,11 @@ function animateHop(player, targetPos, duration = 240, stepIdx = 0, totalSteps =
           THREE.MathUtils.lerp(startPos.z, targetPos.z, moveT)
         );
         player.mesh.rotation.set(flyPitch, curYaw, bankRoll);
-
-        if (isFirst && t < 0.08 && now - lastTrail > 80) {
-          spawnShockwaveRing(startPos, isHeroFlyer ? 0x38bdf8 : 0xfacc15, 1.9, 0.36);
-        }
-        if (now - lastTrail > 28) {
-          lastTrail = now;
-          if (player.char.id === 'ironman') {
-            [-0.14, 0.14].forEach(ox => {
-              const bootPos = player.mesh.position.clone().addScaledVector(right, ox).addScaledVector(backward, 0.45).add(new THREE.Vector3(0, 0.12, 0));
-              spawnMoveTrail(bootPos, backward, 'repulsor');
-            });
-          } else if (player.char.id === 'thor') {
-            spawnMoveTrail(player.mesh.position.clone().addScaledVector(backward, 0.35).add(new THREE.Vector3(0, 0.35, 0)), backward, 'thunder');
-          } else if (player.char.id === 'sasuke') {
-            spawnMoveTrail(player.mesh.position.clone().add(new THREE.Vector3(0, 0.55, 0)), backward, 'snake');
-          } else {
-            spawnMoveTrail(player.mesh.position.clone().addScaledVector(backward, 0.45).add(new THREE.Vector3(0, 0.45, 0)), backward, 'wind');
-            if (Math.random() < 0.45) {
-              spawnFireBreath(player.mesh.position.clone().add(new THREE.Vector3(0, 0.85, 0)).addScaledVector(forward, 0.55), forward, 0.65, 2);
-            }
-          }
-        }
       } else if (isSpidey) {
         const jumpArc = Math.sin(t * Math.PI);
         player.mesh.position.lerpVectors(startPos, targetPos, t);
         player.mesh.position.y = THREE.MathUtils.lerp(startPos.y, targetPos.y, t) + jumpArc * 1.35;
         player.mesh.rotation.set(t * Math.PI * 2, curYaw, 0);
-        if (now - lastTrail > 40) { lastTrail = now; spawnMoveTrail(player.mesh.position.clone().add(new THREE.Vector3(0, 0.5, 0)), backward, 'web'); }
       } else if (isHulk) {
         const jumpArc = Math.sin(t * Math.PI);
         player.mesh.position.lerpVectors(startPos, targetPos, t);
@@ -1608,10 +1606,8 @@ function animateHop(player, targetPos, duration = 240, stepIdx = 0, totalSteps =
         }
       } else if (isGugu) {
         const phase = (stepIdx + moveT) * Math.PI, carve = Math.sin(phase);
-        const lift = (isFirst && isLast) ? Math.sin(t * Math.PI) * 0.08 : (isFirst ? Math.min(1, t * 3) * 0.08 : (isLast ? Math.max(0, (1 - t) * 3) * 0.08 : 0.08));
-        player.mesh.position.set(THREE.MathUtils.lerp(startPos.x, targetPos.x, moveT) + right.x * carve * 0.16, curGroundY + lift, THREE.MathUtils.lerp(startPos.z, targetPos.z, moveT) + right.z * carve * 0.16);
+        player.mesh.position.set(THREE.MathUtils.lerp(startPos.x, targetPos.x, moveT) + right.x * carve * 0.16, curGroundY + 0.06, THREE.MathUtils.lerp(startPos.z, targetPos.z, moveT) + right.z * carve * 0.16);
         player.mesh.rotation.set(0.06 + slopePitch, curYaw + carve * 0.22, -carve * 0.24);
-        if (now - lastTrail > 35) { lastTrail = now; spawnMoveTrail(player.mesh.position.clone().add(new THREE.Vector3(0, 0.14, 0)).addScaledVector(backward, 0.45), backward, 'snow'); }
       } else {
         const jumpArc = Math.sin(t * Math.PI);
         player.mesh.position.lerpVectors(startPos, targetPos, t);
@@ -1620,25 +1616,13 @@ function animateHop(player, targetPos, duration = 240, stepIdx = 0, totalSteps =
         const sy = 1 + jumpArc * 0.22 - (t > 0.85 ? (t - 0.85) * 1.1 : 0);
         const sxz = 1 / Math.sqrt(Math.max(0.75, sy));
         player.mesh.scale.set(baseScale * sxz, baseScale * sy, baseScale * sxz);
-        if (isPokemon && now - lastTrail > 45) { lastTrail = now; spawnMoveTrail(player.mesh.position.clone().add(new THREE.Vector3(0, 0.35, 0)), backward, player.char.element || 'star'); }
-        else if (player.char.isSpongebob && now - lastTrail > 45) { lastTrail = now; spawnMoveTrail(player.mesh.position.clone().add(new THREE.Vector3(0, 0.45, 0)), backward, 'bubble'); }
       }
 
       if (t < 1) requestAnimationFrame(step);
       else {
         player.mesh.position.x = targetPos.x; player.mesh.position.z = targetPos.z;
-        if (isLast || (!isCar && !isNarutoRunner && !isDragonFlyer && !isHeroFlyer && !isGugu)) {
-          player.mesh.position.y = targetPos.y; player.mesh.rotation.set(0, targetYaw, 0); player.mesh.scale.setScalar(baseScale);
-          if (isGugu && player.mesh.userData.snowboard) player.mesh.userData.snowboard.visible = false;
-          const ud = player.mesh.userData;
-          if (isNarutoRunner) {
-            if (ud.armL) ud.armL.rotation.set(0, 0, 0);
-            if (ud.armR) ud.armR.rotation.set(0, 0, 0);
-            if (ud.legL) ud.legL.rotation.set(0, 0, 0);
-            if (ud.legR) ud.legR.rotation.set(0, 0, 0);
-            if (ud.bandTail) ud.bandTail.rotation.set(0, 0, 0);
-          }
-        }
+        player.mesh.position.y = targetPos.y; player.mesh.rotation.set(0, targetYaw, 0); player.mesh.scale.setScalar(baseScale);
+        if (isGugu && player.mesh.userData.snowboard) player.mesh.userData.snowboard.visible = false;
         resolve();
       }
     }
@@ -1710,12 +1694,19 @@ function animateSmoothPath(player, stepTiles) {
 
       const stepProgress = moveT * totalSteps;
       const curStepIdx = Math.min(totalSteps - 1, Math.floor(stepProgress));
+      const curTile = stepTiles[curStepIdx];
       const localStepT = stepProgress - curStepIdx;
 
       if (curStepIdx !== lastSoundStep) {
         lastSoundStep = curStepIdx;
         playStepAudio(curStepIdx);
       }
+
+      // Cek apakah karakter sedang melintasi badan ular atau tangga
+      const obsAct = (!isDragonFlyer && !isHeroFlyer && typeof getPassingObstacleAction === 'function')
+        ? getPassingObstacleAction(pt, curTile)
+        : null;
+      const obsPulse = obsAct ? Math.sin(localStepT * Math.PI) : 0;
 
       const desiredYaw = Math.atan2(tan.x, tan.z);
       const deltaYaw = Math.atan2(Math.sin(desiredYaw - curYaw), Math.cos(desiredYaw - curYaw));
@@ -1735,10 +1726,15 @@ function animateSmoothPath(player, stepTiles) {
       const ud = player.mesh.userData;
 
       if (isCar) {
-        player.mesh.position.copy(pt);
-        player.mesh.rotation.set(slopePitch - env * 0.04, curYaw, bankRoll * 0.6);
-        player.mesh.scale.set(baseScale * 0.97, baseScale * 0.99, baseScale * (1 + env * 0.07));
-        if (ud.wheels) ud.wheels.forEach(w => { w.rotation.x += 0.42; });
+        const hopY = obsAct === 'jump' ? obsPulse * 0.52 : 0;
+        const duckPitch = obsAct === 'duck' ? obsPulse * 0.16 : 0;
+        player.mesh.position.set(pt.x, pt.y + hopY, pt.z);
+        player.mesh.rotation.set(slopePitch - env * 0.04 + duckPitch, curYaw, bankRoll * 0.6);
+        player.mesh.scale.set(
+          baseScale * (obsAct === 'duck' ? (1 + obsPulse * 0.10) : 0.97),
+          baseScale * (obsAct === 'duck' ? (1 - obsPulse * 0.18) : 0.99),
+          baseScale * (1 + env * 0.07)
+        );
         if (now - lastTrail > 28) {
           lastTrail = now;
           spawnMoveTrail(player.mesh.position.clone().add(new THREE.Vector3(0, 0.24, 0)).addScaledVector(backward, 0.52), backward, 'nos');
@@ -1746,8 +1742,15 @@ function animateSmoothPath(player, stepTiles) {
       } else if (isNarutoRunner) {
         const stride = stepProgress * Math.PI * 2.8;
         const runBob = Math.abs(Math.sin(stride)) * 0.13 * env;
-        player.mesh.position.set(pt.x, pt.y + runBob, pt.z);
-        player.mesh.rotation.set(0.56 * env + slopePitch, curYaw, bankRoll);
+        const extraHop = obsAct === 'jump' ? obsPulse * 0.68 : 0;
+        const extraDuck = obsAct === 'duck' ? obsPulse * 0.26 : 0;
+        player.mesh.position.set(pt.x, pt.y + runBob + extraHop - extraDuck * 0.35, pt.z);
+        player.mesh.rotation.set(0.56 * env + slopePitch + extraDuck * 0.45, curYaw, bankRoll);
+        player.mesh.scale.set(
+          baseScale * (1 + extraDuck * 0.12),
+          baseScale * Math.max(0.72, 1 - extraDuck * 0.28),
+          baseScale
+        );
         if (ud.armL && ud.armR) {
           ud.armL.rotation.set(1.22 * env, 0, -0.18 * env);
           ud.armR.rotation.set(1.22 * env, 0,  0.18 * env);
@@ -1757,43 +1760,22 @@ function animateSmoothPath(player, stepTiles) {
           ud.legR.rotation.x = (-0.25 - Math.sin(stride) * 0.95) * env;
         }
         if (ud.bandTail) ud.bandTail.rotation.x = (0.52 + Math.sin(stride * 2) * 0.18) * env;
-        if (now - lastTrail > 34) {
-          lastTrail = now;
-          const trailType = player.char.id === 'naruto' ? (player.evoLevel > 0 ? 'kurama' : 'wind')
-            : (player.char.id === 'sakura' ? 'sakura' : (player.char.id === 'sasuke' ? 'thunder' : 'wind'));
-          spawnMoveTrail(player.mesh.position.clone().add(new THREE.Vector3(0, 0.14, 0)).addScaledVector(backward, 0.38), backward, trailType);
-        }
       } else if (isDragonFlyer || isHeroFlyer) {
         const flyH = Math.sin(Math.min(1, t) * Math.PI) > 0 ? (1.48 * env + Math.sin(stepProgress * Math.PI * 1.4) * 0.16 * env) : 0;
         const flyPitch = isHeroFlyer ? (0.55 * env) : (0.18 * env);
         player.mesh.position.set(pt.x, pt.y + flyH, pt.z);
         player.mesh.rotation.set(flyPitch + slopePitch * 0.4, curYaw, bankRoll * 1.15);
-        if (ud.legL && ud.legR) { ud.legL.rotation.x = 0.25 * env; ud.legR.rotation.x = 0.15 * env; }
-        if (t < 0.05 && now - lastTrail > 80) spawnShockwaveRing(startPos, isHeroFlyer ? 0x38bdf8 : 0xfacc15, 1.9, 0.36);
-        if (now - lastTrail > 28) {
-          lastTrail = now;
-          if (player.char.id === 'ironman') {
-            [-0.14, 0.14].forEach(ox => {
-              const bootPos = player.mesh.position.clone().addScaledVector(right, ox).addScaledVector(backward, 0.45).add(new THREE.Vector3(0, 0.12, 0));
-              spawnMoveTrail(bootPos, backward, 'repulsor');
-            });
-          } else if (player.char.id === 'thor') {
-            spawnMoveTrail(player.mesh.position.clone().addScaledVector(backward, 0.35).add(new THREE.Vector3(0, 0.35, 0)), backward, 'thunder');
-          } else {
-            spawnMoveTrail(player.mesh.position.clone().addScaledVector(backward, 0.45).add(new THREE.Vector3(0, 0.45, 0)), backward, 'wind');
-            if (Math.random() < 0.42) spawnFireBreath(player.mesh.position.clone().add(new THREE.Vector3(0, 0.85, 0)).addScaledVector(forward, 0.55), forward, 0.65, 2);
-          }
-        }
       } else if (isSpidey) {
-        const jumpArc = Math.sin(localStepT * Math.PI);
-        player.mesh.position.set(pt.x, pt.y + jumpArc * 1.25, pt.z);
+        const baseJump = Math.sin(localStepT * Math.PI) * 1.25;
+        const extraJump = obsAct === 'jump' ? obsPulse * 0.65 : 0;
+        player.mesh.position.set(pt.x, pt.y + baseJump + extraJump, pt.z);
         player.mesh.rotation.set(localStepT * Math.PI * 2, curYaw, bankRoll * 0.5);
-        if (now - lastTrail > 40) { lastTrail = now; spawnMoveTrail(player.mesh.position.clone().add(new THREE.Vector3(0, 0.5, 0)), backward, 'web'); }
       } else if (isHulk) {
-        const jumpArc = Math.sin(localStepT * Math.PI);
-        player.mesh.position.set(pt.x, pt.y + jumpArc * 1.18, pt.z);
-        player.mesh.rotation.set(jumpArc * 0.18, curYaw, bankRoll * 0.4);
-        if (ud.legL && ud.legR) { ud.legL.rotation.x = Math.sin(stepProgress * Math.PI * 2) * 0.65; ud.legR.rotation.x = -Math.sin(stepProgress * Math.PI * 2) * 0.65; }
+        const jumpArc = Math.sin(localStepT * Math.PI) * 1.18 + (obsAct === 'jump' ? obsPulse * 0.55 : 0);
+        const duckSq = obsAct === 'duck' ? obsPulse * 0.24 : 0;
+        player.mesh.position.set(pt.x, pt.y + jumpArc - duckSq * 0.3, pt.z);
+        player.mesh.rotation.set(jumpArc * 0.14 + duckSq * 0.3, curYaw, bankRoll * 0.4);
+        player.mesh.scale.set(baseScale * (1 + duckSq * 0.14), baseScale * Math.max(0.75, 1 - duckSq), baseScale);
         if (localStepT > 0.86 && curStepIdx !== lastHulkStep) {
           lastHulkStep = curStepIdx;
           sfx.playHulkSmash(); screenShake = Math.max(screenShake, 0.16);
@@ -1801,16 +1783,22 @@ function animateSmoothPath(player, stepTiles) {
         }
       } else if (isGugu) {
         const carve = Math.sin(stepProgress * Math.PI);
-        player.mesh.position.set(pt.x + right.x * carve * 0.15 * env, pt.y + 0.06 * env, pt.z + right.z * carve * 0.15 * env);
-        player.mesh.rotation.set(0.06 + slopePitch, curYaw + carve * 0.22 * env, -carve * 0.24 * env + bankRoll * 0.5);
-        if (now - lastTrail > 34) { lastTrail = now; spawnMoveTrail(player.mesh.position.clone().add(new THREE.Vector3(0, 0.12, 0)).addScaledVector(backward, 0.45), backward, 'snow'); }
+        const extraHop = obsAct === 'jump' ? obsPulse * 0.62 : 0;
+        const extraDuck = obsAct === 'duck' ? obsPulse * 0.25 : 0;
+        player.mesh.position.set(pt.x + right.x * carve * 0.15 * env, pt.y + 0.06 * env + extraHop - extraDuck * 0.3, pt.z + right.z * carve * 0.15 * env);
+        player.mesh.rotation.set(0.06 + slopePitch + extraDuck * 0.35, curYaw + carve * 0.22 * env, -carve * 0.24 * env + bankRoll * 0.5);
+        player.mesh.scale.set(baseScale * (1 + extraDuck * 0.12), baseScale * Math.max(0.75, 1 - extraDuck), baseScale);
       } else {
         const stride = stepProgress * Math.PI * 2;
-        const jumpArc = Math.sin(localStepT * Math.PI);
-        player.mesh.position.set(pt.x, pt.y + jumpArc * 0.72, pt.z);
-        player.mesh.rotation.set(0.08 * env + slopePitch * 0.4, curYaw, bankRoll * 0.7);
-        const sy = 1 + jumpArc * 0.16 - (localStepT > 0.85 ? (localStepT - 0.85) * 0.8 : 0);
-        const sxz = 1 / Math.sqrt(Math.max(0.8, sy));
+        const baseJump = Math.sin(localStepT * Math.PI) * 0.72;
+        const extraJump = obsAct === 'jump' ? obsPulse * 0.75 : 0;
+        const duckAmt = obsAct === 'duck' ? obsPulse * 0.30 : 0;
+
+        player.mesh.position.set(pt.x, pt.y + baseJump + extraJump - duckAmt * 0.35, pt.z);
+        player.mesh.rotation.set(0.08 * env + slopePitch * 0.4 + duckAmt * 0.42, curYaw, bankRoll * 0.7);
+
+        const sy = Math.max(0.68, 1 + (baseJump + extraJump) * 0.20 - duckAmt - (localStepT > 0.85 ? (localStepT - 0.85) * 0.6 : 0));
+        const sxz = 1 / Math.sqrt(sy);
         player.mesh.scale.set(baseScale * sxz, baseScale * sy, baseScale * sxz);
 
         if (ud.legL && ud.legR) {
@@ -1821,8 +1809,6 @@ function animateSmoothPath(player, stepTiles) {
           ud.armL.rotation.x = -Math.sin(stride) * 0.58 * env;
           ud.armR.rotation.x =  Math.sin(stride) * 0.58 * env;
         }
-        if (isPokemon && now - lastTrail > 45) { lastTrail = now; spawnMoveTrail(player.mesh.position.clone().add(new THREE.Vector3(0, 0.35, 0)), backward, player.char.element || 'star'); }
-        else if (player.char.isSpongebob && now - lastTrail > 45) { lastTrail = now; spawnMoveTrail(player.mesh.position.clone().add(new THREE.Vector3(0, 0.45, 0)), backward, 'bubble'); }
       }
 
       if (t < 1) requestAnimationFrame(step);
@@ -2098,52 +2084,92 @@ function animateLadderClimb(player, ladder) {
   });
 }
 
+// Dimakan ular dari mulut -> perut menggembung sampai ke ekor -> keluar di ekor lalu meluncur ke kotak tujuan
 function animateSnakeSlide(player, snake) {
   return new Promise(resolve => {
     sfx.playStartled();
     const isBoss = !!snake.isBoss;
     showActionBanner(
-      isBoss ? `👑 ULAR BOS MENYERANG! ${player.name} TERJATUH! 🐍💥` : `WADUH! ${player.name} Kena Ular! 🐍💫`,
-      `Meluncur dari Kotak ${snake.start} ke Kotak ${snake.end}!`,
+      isBoss ? `👑 TERTELAN ULAR BOS! ${player.name} Masuk Mulut! 🐍💥` : `WADUH! ${player.name} Dimakan Ular! 🐍💫`,
+      `Benjolan menjalar dari mulut ke ekor lalu keluar ke Kotak ${snake.end}!`,
       isBoss ? 'from-red-600 via-rose-600 to-purple-700' : 'from-purple-500 via-fuchsia-500 to-rose-500'
     );
 
-    const curve = snakeCurves[snake.start], startPos = player.mesh.position.clone();
+    const curve = snakeCurves[snake.start];
+    const startPos = player.mesh.position.clone();
+    const headMouthPos = curve ? curve.getPointAt(0).clone() : startPos.clone();
+    const tailExitPos = curve ? curve.getPointAt(1).clone() : getTilePosition(snake.end);
     const endPos = getPlayerSlotPosition(snake.end, currentPlayerIdx);
+
     const baseScale = player.evoLevel >= 2 ? 1.24 : (player.evoLevel === 1 ? 1.15 : 1.0);
     const dizzyRing = player.mesh.userData.dizzyRing;
     if (dizzyRing) dizzyRing.visible = true;
 
-    const duration = isBoss ? 3200 : 2850;
-    let startTime = null, whistlePlayed = false, gubrakPlayed = false, lastTrail = 0;
-    if (autoCamera) focusCameraOn(startPos, new THREE.Vector3(0, 5.5, 6.5));
+    const duration = isBoss ? 3400 : 3000;
+    let startTime = null, swallowSoundDone = false, exitSoundDone = false, gubrakPlayed = false, lastTrail = 0;
+    if (autoCamera) focusCameraOn(headMouthPos, new THREE.Vector3(0, 5.5, 6.5));
 
     function step(now) {
       if (startTime === null) startTime = now;
       const t = Math.max(0, Math.min(1, (now - startTime) / duration));
 
-      if (t < 0.20) {
-        const p = t / 0.20, stretch = 1 + Math.sin(p * Math.PI) * 0.25;
-        player.mesh.position.set(startPos.x, startPos.y + Math.sin(p * Math.PI) * 1.15, startPos.z);
-        player.mesh.rotation.z = Math.sin(p * Math.PI * 6) * 0.28;
-        player.mesh.scale.set(baseScale / Math.sqrt(stretch), baseScale * stretch, baseScale / Math.sqrt(stretch));
-        if (dizzyRing) dizzyRing.rotation.y += 0.35;
-      } else if (t < 0.84) {
-        if (!whistlePlayed) { whistlePlayed = true; sfx.playSlideWhistle(); }
-        const p = (t - 0.20) / 0.64, ease = p < 0.5 ? 2*p*p : 1 - Math.pow(-2*p + 2, 2)/2;
-        if (curve) {
-          const pt = curve.getPointAt(ease), tangent = curve.getTangentAt(ease).normalize();
-          player.mesh.position.set(pt.x, pt.y + 0.16, pt.z);
-          player.mesh.rotation.set(0.25, Math.atan2(tangent.x, tangent.z) + Math.sin(p * Math.PI * 6) * 0.7, Math.sin(p * Math.PI * 10) * 0.45);
-        } else {
-          player.mesh.position.lerpVectors(startPos, endPos, ease); player.mesh.rotation.y += 0.28;
+      if (t < 0.16) {
+        // 1. Terhisap masuk ke mulut ular
+        const p = t / 0.16;
+        if (!swallowSoundDone) { swallowSoundDone = true; sfx.playSlideWhistle(); }
+        player.mesh.visible = true;
+        player.mesh.position.lerpVectors(startPos, headMouthPos, p);
+        player.mesh.position.y += Math.sin(p * Math.PI) * 0.45;
+        player.mesh.rotation.z += 0.24;
+        const shrink = Math.max(0.08, 1 - p * 0.88);
+        player.mesh.scale.setScalar(baseScale * shrink);
+        if (typeof setSnakeDigestBulge === 'function') {
+          setSnakeDigestBulge(snake.start, p * 0.08, (isBoss ? 0.28 : 0.21) * p);
         }
-        player.mesh.scale.setScalar(baseScale);
+      } else if (t < 0.72) {
+        // 2. Di dalam perut ular: benjolan gendut menjalar dari mulut (u=0) ke ekor (u=1)
+        const p = (t - 0.16) / 0.56;
+        const bulgeU = Math.min(0.98, p);
+        const bulgeAmp = (isBoss ? 0.30 : 0.22) * (0.75 + 0.25 * Math.sin(p * Math.PI));
+        if (typeof setSnakeDigestBulge === 'function') {
+          setSnakeDigestBulge(snake.start, bulgeU, bulgeAmp);
+        }
+
+        // Karakter sembunyi di dalam benjolan yang sedang berjalan di sepanjang tubuh ular
+        player.mesh.visible = false;
+        if (curve) {
+          const digestPt = curve.getPointAt(bulgeU);
+          player.mesh.position.copy(digestPt);
+          if (autoCamera) focusCameraOn(digestPt, new THREE.Vector3(0, 6.0, 7.0));
+          if (now - lastTrail > 65) {
+            lastTrail = now;
+            spawnMoveTrail(digestPt.clone().add(new THREE.Vector3(0, 0.2, 0)), new THREE.Vector3(0, 1, 0), 'snake');
+          }
+        }
         if (dizzyRing) dizzyRing.rotation.y += 0.32;
-        if (now - lastTrail > 48) { lastTrail = now; spawnMoveTrail(player.mesh.position.clone(), new THREE.Vector3(0, 1, 0), 'snake'); }
+      } else if (t < 0.88) {
+        // 3. Keluar/termuntahkan dari ujung ekor ular lalu meluncur ke kotak tujuan
+        const p = (t - 0.72) / 0.16;
+        if (!exitSoundDone) {
+          exitSoundDone = true;
+          if (typeof clearSnakeDigestBulge === 'function') clearSnakeDigestBulge(snake.start);
+          spawnBurstParticles(tailExitPos, 'snake', 18);
+          spawnShockwaveRing(tailExitPos, isBoss ? 0xef4444 : 0xfacc15, 2.2, 0.42);
+        }
+        player.mesh.visible = true;
+        player.mesh.position.lerpVectors(tailExitPos, endPos, p);
+        player.mesh.position.y += Math.sin(p * Math.PI) * 0.85;
+        player.mesh.rotation.y += 0.32;
+        player.mesh.rotation.z = Math.sin(p * Math.PI * 5) * 0.35;
+        const popScale = Math.min(1.0, 0.25 + p * 0.85);
+        player.mesh.scale.setScalar(baseScale * popScale);
+        if (dizzyRing) dizzyRing.rotation.y += 0.35;
         if (autoCamera) focusCameraOn(player.mesh.position, new THREE.Vector3(0, 6.2, 7.2));
       } else {
-        const p = (t - 0.84) / 0.16;
+        // 4. Mendarat di kotak tujuan
+        const p = (t - 0.88) / 0.12;
+        player.mesh.visible = true;
+        if (typeof clearSnakeDigestBulge === 'function') clearSnakeDigestBulge(snake.start);
         if (!gubrakPlayed) {
           gubrakPlayed = true; sfx.playGubrak(); screenShake = Math.max(screenShake, isBoss ? 0.42 : 0.30);
           spawnBurstParticles(endPos, 'dust', isBoss ? 30 : 22); spawnShockwaveRing(endPos, isBoss ? 0xef4444 : 0xc084fc, isBoss ? 3.2 : 2.5, 0.52);
@@ -2159,6 +2185,8 @@ function animateSnakeSlide(player, snake) {
 
       if (t < 1) requestAnimationFrame(step);
       else {
+        player.mesh.visible = true;
+        if (typeof clearSnakeDigestBulge === 'function') clearSnakeDigestBulge(snake.start);
         player.mesh.position.copy(endPos); player.mesh.rotation.set(0, 0, 0); player.mesh.scale.setScalar(baseScale);
         if (dizzyRing) dizzyRing.visible = false; resolve();
       }
@@ -2204,7 +2232,6 @@ async function advanceToNextActivePlayer() {
     }
   } while (safety < players.length * 4);
 
-  // Setelah semua pemain selesai 1 putaran penuh, pindahkan 1 ular ke lokasi kotak baru!
   if (wrappedRound && !isGameOver) {
     await relocateOneSnakeAfterRound();
   }
@@ -2555,7 +2582,6 @@ function animate() {
   const dt = Math.min(clock.getDelta(), 0.05);
   const elapsed = clock.getElapsedTime();
 
-  // Animasikan ular meliuk-liuk melata & lidah menjulur!
   if (typeof updateSnakesAnimation === 'function') {
     updateSnakesAnimation(elapsed, dt);
   }
