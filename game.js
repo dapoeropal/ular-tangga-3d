@@ -1536,7 +1536,6 @@ function animateHop(player, targetPos, duration = 240, stepIdx = 0, totalSteps =
     const isNarutoRunner = !!player.char.isNaruto;
     const isDragonFlyer = !!player.char.isDragon || (player.char.id === 'charmander' && player.evoLevel > 0);
     const isHeroFlyer = player.char.id === 'ironman' || player.char.id === 'thor';
-    const isGugu = !!player.char.isGugu;
     const isFirst = stepIdx === 0, isLast = stepIdx === totalSteps - 1;
     const baseScale = player.evoLevel >= 2 ? 1.24 : (player.evoLevel === 1 ? 1.15 : 1.0);
 
@@ -1546,7 +1545,6 @@ function animateHop(player, targetPos, duration = 240, stepIdx = 0, totalSteps =
     else if (isDragonFlyer) { if (isFirst || stepIdx % 2 === 0) sfx.playDragonFly(); actualDuration = 390; }
     else if (player.char.id === 'ironman') { if (isFirst || stepIdx % 2 === 0) sfx.playRepulsor(); actualDuration = 340; }
     else if (player.char.id === 'thor') { if (isFirst || stepIdx % 2 === 0) sfx.playThunder(); actualDuration = 360; }
-    else if (isGugu) { if (isFirst || stepIdx % 2 === 0) sfx.playSnowSlide(); actualDuration = 350; }
     else { sfx.playHop(); }
 
     let startTime = null;
@@ -1690,6 +1688,18 @@ function animateSmoothPath(player, stepTiles) {
 
       updateChaseCamera(player, forward);
       const ud = player.mesh.userData;
+
+      if (!isCar && !isDragonFlyer && !isHeroFlyer && now - lastTrail > 65) {
+        lastTrail = now;
+        const trailKind = currentThemeId === 'salju'
+          ? 'dust'
+          : (currentThemeId === 'naga' ? 'fire' : 'star');
+        spawnMoveTrail(
+          player.mesh.position.clone().add(new THREE.Vector3(0, 0.14, 0)),
+          backward,
+          trailKind
+        );
+      }
 
       if (isCar) {
         const hopY = obsAct === 'jump' ? obsPulse * 0.56 : 0;
@@ -2324,7 +2334,6 @@ async function handleRollDice(forcedRoll = null) {
     pill.classList.remove('hidden');
     updateHUD(`Angka dadu: ${roll} — siap melangkah...`);
 
-    // Jeda lebih lama agar angka dadu sempat terbaca jelas sebelum masuk cangkir
     await sleep(2750);
     resetDiceToCup(singleDie);
 
@@ -2548,6 +2557,9 @@ function animate() {
   }
   if (typeof updateLaddersAnimation === 'function') {
     updateLaddersAnimation(elapsed);
+  }
+  if (typeof updateActiveTurnRing === 'function') {
+    updateActiveTurnRing(elapsed);
   }
 
   if (isCharPickerOpen && previewRenderer && previewScene && previewCamera) {
