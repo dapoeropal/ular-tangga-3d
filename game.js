@@ -434,7 +434,12 @@ function initCharPreview3D() {
 
   previewRenderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
   previewRenderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-  previewRenderer.toneMapping = THREE.NoToneMapping;
+  previewRenderer.toneMapping = THREE.ACESFilmicToneMapping;
+  previewRenderer.toneMappingExposure = 1.10;
+  if (typeof createStudioEnvMap === 'function') {
+    window.previewEnvMap = createStudioEnvMap(previewRenderer);
+    if (window.previewEnvMap) previewScene.environment = window.previewEnvMap;
+  }
 
   previewScene.add(new THREE.AmbientLight(0xffffff, 0.58));
   previewScene.add(new THREE.HemisphereLight(0xffffff, 0xbae6fd, 0.58));
@@ -460,7 +465,7 @@ function updateCharPickerDisplay() {
   resizeCharPreview();
 
   if (previewMesh) previewScene.remove(previewMesh);
-  previewMesh = createCuteCharacterMesh(char, previewEvolved);
+  previewMesh = createCuteCharacterMesh(char, previewEvolved, window.previewEnvMap || null);
   previewMesh.position.set(0, 0.05, 0);
   previewMesh.scale.setScalar(previewEvolved ? 1.08 : 1.02);
   previewScene.add(previewMesh);
@@ -1267,6 +1272,7 @@ function animateDiceRoll(results) {
       const activeCount = results.length;
       const cupHome = getCupHomeVec();
       const safeY = typeof getCenterSafeDiceY === 'function' ? getCenterSafeDiceY() : 0.72;
+      const displayY = Math.max(safeY + 2.4, 4.2);
 
       diceLandingRings.forEach(r => { r.visible = false; });
       diceMeshes.forEach((d, idx) => {
@@ -1278,8 +1284,8 @@ function animateDiceRoll(results) {
       const startPositions = diceMeshes.map(d => d.position.clone());
       const targetEulers = results.map(val => getDiceRotationForValue(val));
       const landingPositions = activeCount === 1
-        ? [new THREE.Vector3(0, safeY, 0)]
-        : [new THREE.Vector3(-1.05, safeY, 0.42), new THREE.Vector3(1.05, safeY, -0.42)];
+        ? [new THREE.Vector3(0, displayY, 0)]
+        : [new THREE.Vector3(-1.28, displayY, 0.25), new THREE.Vector3(1.28, displayY, -0.25)];
 
       const extraSpins = [new THREE.Vector3(Math.PI * 6, Math.PI * 4, Math.PI * 2), new THREE.Vector3(Math.PI * 4, Math.PI * 6, -Math.PI * 2)];
       const duration = 2600;
@@ -1320,7 +1326,7 @@ function animateDiceRoll(results) {
           }
         } else if (t < 0.90) {
           const p = (t - 0.56) / 0.34, moveEase = 1 - Math.pow(1 - p, 2.1);
-          if (!focusedCenter && autoCamera) { focusedCenter = true; focusCameraOn(new THREE.Vector3(0, safeY, 0), new THREE.Vector3(0, 10.5, 11.2)); }
+          if (!focusedCenter && autoCamera) { focusedCenter = true; focusCameraOn(new THREE.Vector3(0, displayY, 0), new THREE.Vector3(0, 8.2, 5.4)); }
           const tilt = Math.sin(Math.min(1, p * 1.45) * Math.PI);
           shakerGroup.position.set(cupHome.x - 0.9 - tilt * 1.5, cupHome.y + 1.1 + tilt * 0.7, cupHome.z - tilt * 0.5);
           shakerGroup.rotation.set(0, 0, tilt * 1.32);
@@ -1350,16 +1356,17 @@ function animateDiceRoll(results) {
           if (!b3Done) { b3Done = true; sfx.playDiceBounce(0.3); }
           if (!burstDone) {
             burstDone = true;
-            spawnBurstParticles(new THREE.Vector3(0, safeY, 0), 'ladder', 22);
+            spawnBurstParticles(new THREE.Vector3(0, displayY, 0), 'ladder', 22);
             for (let idx = 0; idx < activeCount; idx++) {
               const ring = diceLandingRings[idx];
-              ring.position.set(landingPositions[idx].x, safeY - 0.42, landingPositions[idx].z);
+              ring.position.set(landingPositions[idx].x, displayY - 0.62, landingPositions[idx].z);
               ring.visible = true;
             }
           }
           shakerGroup.position.lerp(cupHome, 0.22); shakerGroup.rotation.set(0, 0, 0);
           if (shakerLid) shakerLid.visible = false;
-          const popScale = (activeCount === 1 ? 1.15 : 1.0) + Math.sin(p * Math.PI) * 0.16;
+          const finalScale = activeCount === 1 ? 1.55 : 1.35;
+          const popScale = finalScale + Math.sin(p * Math.PI) * 0.20;
           for (let idx = 0; idx < activeCount; idx++) {
             const d = diceMeshes[idx];
             d.position.copy(landingPositions[idx]); d.rotation.copy(targetEulers[idx]); d.scale.setScalar(popScale);
@@ -1371,9 +1378,10 @@ function animateDiceRoll(results) {
           shakerGroup.position.copy(cupHome); shakerGroup.rotation.set(0, 0, 0);
           if (shakerLid) { shakerLid.visible = false; shakerLid.position.y = 2.45; }
           isShakingDice = false;
+          const finalScale = activeCount === 1 ? 1.55 : 1.35;
           for (let idx = 0; idx < activeCount; idx++) {
             const d = diceMeshes[idx];
-            d.position.copy(landingPositions[idx]); d.rotation.copy(targetEulers[idx]); d.scale.setScalar(activeCount === 1 ? 1.15 : 1.0);
+            d.position.copy(landingPositions[idx]); d.rotation.copy(targetEulers[idx]); d.scale.setScalar(finalScale);
           }
           resolve();
         }
@@ -1568,6 +1576,206 @@ function animateHop(player, targetPos, duration = 240, stepIdx = 0, totalSteps =
             if (ud.bandTail) ud.bandTail.rotation.set(0, 0, 0);
           }
         }
+        resolve();
+      }
+    }
+    requestAnimationFrame(step);
+  });
+}
+
+function animateSmoothPath(player, stepTiles) {
+  return new Promise(resolve => {
+    if (!stepTiles || !stepTiles.length) { resolve(); return; }
+
+    const startPos = player.mesh.position.clone();
+    const lastTile = stepTiles[stepTiles.length - 1];
+    const endPos = getPlayerSlotPosition(lastTile, currentPlayerIdx);
+
+    const waypoints = [startPos];
+    for (let i = 0; i < stepTiles.length - 1; i++) {
+      waypoints.push(getTilePosition(stepTiles[i]));
+    }
+    waypoints.push(endPos);
+
+    const curve = new THREE.CatmullRomCurve3(waypoints, false, 'centripetal', 0.45);
+    const totalSteps = stepTiles.length;
+
+    const isCar = !!player.char.isCar;
+    const isNarutoRunner = !!player.char.isNaruto;
+    const isDragonFlyer = !!player.char.isDragon || (player.char.id === 'charmander' && player.evoLevel > 0);
+    const isHeroFlyer = player.char.id === 'ironman' || player.char.id === 'thor';
+    const isSpidey = player.char.id === 'spiderman';
+    const isHulk = player.char.id === 'hulk';
+    const isGugu = !!player.char.isGugu;
+    const isPokemon = !!player.char.isPokemon;
+    const baseScale = player.evoLevel >= 2 ? 1.24 : (player.evoLevel === 1 ? 1.15 : 1.0);
+
+    let msPerTile = 340;
+    if (isCar) msPerTile = 265;
+    else if (isNarutoRunner) msPerTile = 270;
+    else if (isHeroFlyer) msPerTile = 295;
+    else if (isDragonFlyer) msPerTile = 330;
+    else if (isGugu) msPerTile = 300;
+    else if (isHulk) msPerTile = 370;
+
+    const totalDuration = Math.max(360, totalSteps * msPerTile);
+    if (isGugu && player.mesh.userData.snowboard) player.mesh.userData.snowboard.visible = true;
+
+    player.mesh.rotation.order = 'YXZ';
+    let curYaw = player.mesh.rotation.y;
+    let startTime = null, lastTrail = 0, lastSoundStep = -1, lastHulkStep = -1;
+
+    function playStepAudio(stepIdx) {
+      if (isCar) { if (stepIdx % 2 === 0) sfx.playCarNos(); }
+      else if (isNarutoRunner) { if (stepIdx % 2 === 0) sfx.playSnowSlide(); }
+      else if (isDragonFlyer) { if (stepIdx % 2 === 0) sfx.playDragonFly(); }
+      else if (player.char.id === 'ironman') { if (stepIdx % 2 === 0) sfx.playRepulsor(); }
+      else if (player.char.id === 'thor') { if (stepIdx % 2 === 0) sfx.playThunder(); }
+      else if (isSpidey) sfx.playWebZip();
+      else if (isGugu) { if (stepIdx % 2 === 0) sfx.playSnowSlide(); }
+      else if (isPokemon) sfx.playPokemonStep();
+      else if (!isHulk) sfx.playHop();
+    }
+
+    function step(now) {
+      if (startTime === null) startTime = now;
+      const t = Math.max(0, Math.min(1, (now - startTime) / totalDuration));
+
+      // Kurva akselerasi lembut di awal & pengereman halus di akhir (1 tarikan utuh!)
+      const moveT = t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
+      const pt = curve.getPointAt(moveT);
+      const tan = curve.getTangentAt(moveT);
+
+      const stepProgress = moveT * totalSteps;
+      const curStepIdx = Math.min(totalSteps - 1, Math.floor(stepProgress));
+      const localStepT = stepProgress - curStepIdx;
+
+      if (curStepIdx !== lastSoundStep) {
+        lastSoundStep = curStepIdx;
+        playStepAudio(curStepIdx);
+      }
+
+      const desiredYaw = Math.atan2(tan.x, tan.z);
+      const deltaYaw = Math.atan2(Math.sin(desiredYaw - curYaw), Math.cos(desiredYaw - curYaw));
+      curYaw += deltaYaw * 0.22;
+
+      const slopePitch = Math.atan2(-tan.y, Math.hypot(tan.x, tan.z) || 1) * 0.65;
+      const forward = new THREE.Vector3(Math.sin(curYaw), 0, Math.cos(curYaw)).normalize();
+      const backward = forward.clone().negate();
+      const right = new THREE.Vector3(Math.cos(curYaw), 0, -Math.sin(curYaw)).normalize();
+      const bankRoll = THREE.MathUtils.clamp(-deltaYaw * 2.2, -0.36, 0.36);
+
+      // Envelope halus untuk lepas-landas & mendarat (0 di ujung awal/akhir, 1 di tengah)
+      const rampIn = Math.min(1, t * 4.5);
+      const rampOut = Math.min(1, (1 - t) * 4.5);
+      const env = Math.min(rampIn, rampOut);
+
+      updateChaseCamera(player, forward);
+      const ud = player.mesh.userData;
+
+      if (isCar) {
+        player.mesh.position.copy(pt);
+        player.mesh.rotation.set(slopePitch - env * 0.04, curYaw, bankRoll * 0.6);
+        player.mesh.scale.set(baseScale * 0.97, baseScale * 0.99, baseScale * (1 + env * 0.07));
+        if (ud.wheels) ud.wheels.forEach(w => { w.rotation.x += 0.42; });
+        if (now - lastTrail > 28) {
+          lastTrail = now;
+          spawnMoveTrail(player.mesh.position.clone().add(new THREE.Vector3(0, 0.24, 0)).addScaledVector(backward, 0.52), backward, 'nos');
+        }
+      } else if (isNarutoRunner) {
+        const stride = stepProgress * Math.PI * 2.8;
+        const runBob = Math.abs(Math.sin(stride)) * 0.13 * env;
+        player.mesh.position.set(pt.x, pt.y + runBob, pt.z);
+        player.mesh.rotation.set(0.56 * env + slopePitch, curYaw, bankRoll);
+        if (ud.armL && ud.armR) {
+          ud.armL.rotation.set(1.22 * env, 0, -0.18 * env);
+          ud.armR.rotation.set(1.22 * env, 0,  0.18 * env);
+        }
+        if (ud.legL && ud.legR) {
+          ud.legL.rotation.x = (-0.25 + Math.sin(stride) * 0.95) * env;
+          ud.legR.rotation.x = (-0.25 - Math.sin(stride) * 0.95) * env;
+        }
+        if (ud.bandTail) ud.bandTail.rotation.x = (0.52 + Math.sin(stride * 2) * 0.18) * env;
+        if (now - lastTrail > 34) {
+          lastTrail = now;
+          const trailType = player.char.id === 'naruto' ? (player.evoLevel > 0 ? 'kurama' : 'wind')
+            : (player.char.id === 'sakura' ? 'sakura' : (player.char.id === 'sasuke' ? 'thunder' : 'wind'));
+          spawnMoveTrail(player.mesh.position.clone().add(new THREE.Vector3(0, 0.14, 0)).addScaledVector(backward, 0.38), backward, trailType);
+        }
+      } else if (isDragonFlyer || isHeroFlyer) {
+        const flyH = Math.sin(Math.min(1, t) * Math.PI) > 0 ? (1.48 * env + Math.sin(stepProgress * Math.PI * 1.4) * 0.16 * env) : 0;
+        const flyPitch = isHeroFlyer ? (0.55 * env) : (0.18 * env);
+        player.mesh.position.set(pt.x, pt.y + flyH, pt.z);
+        player.mesh.rotation.set(flyPitch + slopePitch * 0.4, curYaw, bankRoll * 1.15);
+        if (ud.legL && ud.legR) { ud.legL.rotation.x = 0.25 * env; ud.legR.rotation.x = 0.15 * env; }
+        if (t < 0.05 && now - lastTrail > 80) spawnShockwaveRing(startPos, isHeroFlyer ? 0x38bdf8 : 0xfacc15, 1.9, 0.36);
+        if (now - lastTrail > 28) {
+          lastTrail = now;
+          if (player.char.id === 'ironman') {
+            [-0.14, 0.14].forEach(ox => {
+              const bootPos = player.mesh.position.clone().addScaledVector(right, ox).addScaledVector(backward, 0.45).add(new THREE.Vector3(0, 0.12, 0));
+              spawnMoveTrail(bootPos, backward, 'repulsor');
+            });
+          } else if (player.char.id === 'thor') {
+            spawnMoveTrail(player.mesh.position.clone().addScaledVector(backward, 0.35).add(new THREE.Vector3(0, 0.35, 0)), backward, 'thunder');
+          } else {
+            spawnMoveTrail(player.mesh.position.clone().addScaledVector(backward, 0.45).add(new THREE.Vector3(0, 0.45, 0)), backward, 'wind');
+            if (Math.random() < 0.42) spawnFireBreath(player.mesh.position.clone().add(new THREE.Vector3(0, 0.85, 0)).addScaledVector(forward, 0.55), forward, 0.65, 2);
+          }
+        }
+      } else if (isSpidey) {
+        const jumpArc = Math.sin(localStepT * Math.PI);
+        player.mesh.position.set(pt.x, pt.y + jumpArc * 1.25, pt.z);
+        player.mesh.rotation.set(localStepT * Math.PI * 2, curYaw, bankRoll * 0.5);
+        if (now - lastTrail > 40) { lastTrail = now; spawnMoveTrail(player.mesh.position.clone().add(new THREE.Vector3(0, 0.5, 0)), backward, 'web'); }
+      } else if (isHulk) {
+        const jumpArc = Math.sin(localStepT * Math.PI);
+        player.mesh.position.set(pt.x, pt.y + jumpArc * 1.18, pt.z);
+        player.mesh.rotation.set(jumpArc * 0.18, curYaw, bankRoll * 0.4);
+        if (ud.legL && ud.legR) { ud.legL.rotation.x = Math.sin(stepProgress * Math.PI * 2) * 0.65; ud.legR.rotation.x = -Math.sin(stepProgress * Math.PI * 2) * 0.65; }
+        if (localStepT > 0.86 && curStepIdx !== lastHulkStep) {
+          lastHulkStep = curStepIdx;
+          sfx.playHulkSmash(); screenShake = Math.max(screenShake, 0.16);
+          spawnShockwaveRing(pt, 0x4ade80, 1.7, 0.32); spawnBurstParticles(pt, 'gamma', 7);
+        }
+      } else if (isGugu) {
+        const carve = Math.sin(stepProgress * Math.PI);
+        player.mesh.position.set(pt.x + right.x * carve * 0.15 * env, pt.y + 0.06 * env, pt.z + right.z * carve * 0.15 * env);
+        player.mesh.rotation.set(0.06 + slopePitch, curYaw + carve * 0.22 * env, -carve * 0.24 * env + bankRoll * 0.5);
+        if (now - lastTrail > 34) { lastTrail = now; spawnMoveTrail(player.mesh.position.clone().add(new THREE.Vector3(0, 0.12, 0)).addScaledVector(backward, 0.45), backward, 'snow'); }
+      } else {
+        // Jalan & lompat berirama halus dengan ayunan kaki + tangan alami!
+        const stride = stepProgress * Math.PI * 2;
+        const jumpArc = Math.sin(localStepT * Math.PI);
+        player.mesh.position.set(pt.x, pt.y + jumpArc * 0.72, pt.z);
+        player.mesh.rotation.set(0.08 * env + slopePitch * 0.4, curYaw, bankRoll * 0.7);
+        const sy = 1 + jumpArc * 0.16 - (localStepT > 0.85 ? (localStepT - 0.85) * 0.8 : 0);
+        const sxz = 1 / Math.sqrt(Math.max(0.8, sy));
+        player.mesh.scale.set(baseScale * sxz, baseScale * sy, baseScale * sxz);
+
+        if (ud.legL && ud.legR) {
+          ud.legL.rotation.x = Math.sin(stride) * 0.72 * env;
+          ud.legR.rotation.x = -Math.sin(stride) * 0.72 * env;
+        }
+        if (ud.armL && ud.armR) {
+          ud.armL.rotation.x = -Math.sin(stride) * 0.58 * env;
+          ud.armR.rotation.x =  Math.sin(stride) * 0.58 * env;
+        }
+        if (isPokemon && now - lastTrail > 45) { lastTrail = now; spawnMoveTrail(player.mesh.position.clone().add(new THREE.Vector3(0, 0.35, 0)), backward, player.char.element || 'star'); }
+        else if (player.char.isSpongebob && now - lastTrail > 45) { lastTrail = now; spawnMoveTrail(player.mesh.position.clone().add(new THREE.Vector3(0, 0.45, 0)), backward, 'bubble'); }
+      }
+
+      if (t < 1) requestAnimationFrame(step);
+      else {
+        player.mesh.position.copy(endPos);
+        player.mesh.rotation.set(0, curYaw, 0);
+        player.mesh.scale.setScalar(baseScale);
+        if (isGugu && ud.snowboard) ud.snowboard.visible = false;
+        if (ud.armL) ud.armL.rotation.set(0, 0, 0);
+        if (ud.armR) ud.armR.rotation.set(0, 0, 0);
+        if (ud.legL) ud.legL.rotation.set(0, 0, 0);
+        if (ud.legR) ud.legR.rotation.set(0, 0, 0);
+        if (ud.bandTail) ud.bandTail.rotation.set(0, 0, 0);
         resolve();
       }
     }
@@ -2084,20 +2292,37 @@ async function handleRollDice(forcedRoll = null) {
 
     const dueledIds = new Set();
     let duelCountThisTurn = 0;
+    let segStart = 0;
 
     for (let i = 0; i < steps.length; i++) {
       const nextTile = steps[i];
-      if (nextTile > 1 && duelCountThisTurn < 2) {
-        const rival = players.find(o => o.id !== player.id && o.tile === nextTile && !dueledIds.has(o.id));
-        if (rival) {
-          dueledIds.add(rival.id); duelCountThisTurn++;
-          player.stats.duels++;
-          await animateOvertakeDuel(player, rival);
-          await sleep(150);
+      const rival = (nextTile > 1 && duelCountThisTurn < 2)
+        ? players.find(o => o.id !== player.id && o.tile === nextTile && !dueledIds.has(o.id))
+        : null;
+      const isTurnAround = (i > 0 && nextTile === 100 && i < steps.length - 1);
+
+      if (rival) {
+        if (i > segStart) {
+          const preSeg = steps.slice(segStart, i);
+          player.tile = preSeg[preSeg.length - 1];
+          await animateSmoothPath(player, preSeg);
         }
+        dueledIds.add(rival.id); duelCountThisTurn++;
+        player.stats.duels++;
+        await animateOvertakeDuel(player, rival);
+        await sleep(150);
+        segStart = i;
+      } else if (isTurnAround) {
+        const upSeg = steps.slice(segStart, i + 1);
+        player.tile = 100;
+        await animateSmoothPath(player, upSeg);
+        segStart = i + 1;
       }
-      player.tile = nextTile;
-      await animateHop(player, getPlayerSlotPosition(nextTile, currentPlayerIdx), 240, i, steps.length);
+    }
+    if (segStart < steps.length) {
+      const restSeg = steps.slice(segStart);
+      player.tile = restSeg[restSeg.length - 1];
+      await animateSmoothPath(player, restSeg);
     }
     rearrangeTileOccupants(oldTile);
     rearrangeTileOccupants(player.tile);
@@ -2333,14 +2558,20 @@ function animate() {
       if (!isVictimInDuel) {
         const isWinner = isGameOver && p.tile === 100;
         const baseY = getTilePosition(p.tile).y;
+        const bSc = p.evoLevel >= 2 ? 1.24 : (p.evoLevel === 1 ? 1.15 : 1.0);
         if (isWinner) {
           p.mesh.position.y = baseY + Math.abs(Math.sin(elapsed * 8 + p.bobOffset)) * 0.45;
           p.mesh.rotation.y += dt * 4;
+          p.mesh.scale.setScalar(bSc);
         } else if (isDragonFlyer || isHoverHero) {
           p.mesh.position.y = baseY + 0.34 + Math.sin(elapsed * 2.8 + p.bobOffset) * 0.13;
+          p.mesh.scale.setScalar(bSc);
         } else {
-          const height = p.char.isCar ? 0.025 : 0.055;
-          p.mesh.position.y = baseY + Math.abs(Math.sin(elapsed * 3.2 + p.bobOffset)) * height;
+          const breath = Math.sin(elapsed * 2.8 + p.bobOffset);
+          p.mesh.position.y = baseY + (p.char.isCar ? Math.abs(breath) * 0.015 : 0);
+          const sy = 1 + breath * (p.char.isCar ? 0.012 : 0.026);
+          const sxz = 1 / Math.sqrt(sy);
+          p.mesh.scale.set(bSc * sxz, bSc * sy, bSc * sxz);
         }
       }
     }
@@ -2351,12 +2582,14 @@ function animate() {
       p.mesh.userData.wingL.rotation.z = fa; p.mesh.userData.wingR.rotation.z = -fa;
     }
     if (p.mesh.userData.armL && p.mesh.userData.armR) {
-      const isActiveNinjaRun = isAnimating && idx === currentPlayerIdx && p.char.isNaruto;
-      if (!isActiveNinjaRun) {
-        const ws = (isAnimating && idx === currentPlayerIdx) ? 12 : 5.0;
-        const wa = Math.sin(elapsed * ws + p.bobOffset) * ((p.char.isAvenger || p.char.isNaruto) ? 0.15 : 0.35);
-        if (p.char.isAvenger || p.char.isNaruto) { p.mesh.userData.armL.rotation.x = wa; p.mesh.userData.armR.rotation.x = -wa; }
-        else { p.mesh.userData.armL.rotation.z = wa; p.mesh.userData.armR.rotation.z = -wa; }
+      const isActiveMover = isAnimating && idx === currentPlayerIdx;
+      if (!isActiveMover) {
+        const wa = Math.sin(elapsed * 3.0 + p.bobOffset) * ((p.char.isAvenger || p.char.isNaruto || p.char.isSpongebob) ? 0.12 : 0.26);
+        if (p.char.isAvenger || p.char.isNaruto || p.char.isSpongebob) {
+          p.mesh.userData.armL.rotation.x = wa; p.mesh.userData.armR.rotation.x = -wa;
+        } else {
+          p.mesh.userData.armL.rotation.z = wa; p.mesh.userData.armR.rotation.z = -wa;
+        }
       }
     }
     if (p.mesh.userData.bandTail && !(isAnimating && idx === currentPlayerIdx && p.char.isNaruto)) {
@@ -2438,13 +2671,15 @@ function animate() {
   });
 
   if (isCameraLerping) {
-    camera.position.lerp(cameraTargetPos, isChaseCam ? 0.11 : 0.042);
-    controls.target.lerp(controlsTargetPos, isChaseCam ? 0.14 : 0.055);
-    if (!isChaseCam && camera.position.distanceTo(cameraTargetPos) < 0.15) isCameraLerping = false;
+    const posAlpha = 1 - Math.exp(-(isChaseCam ? 7.5 : 3.4) * dt);
+    const tgtAlpha = 1 - Math.exp(-(isChaseCam ? 9.5 : 4.4) * dt);
+    camera.position.lerp(cameraTargetPos, posAlpha);
+    controls.target.lerp(controlsTargetPos, tgtAlpha);
+    if (!isChaseCam && camera.position.distanceTo(cameraTargetPos) < 0.12) isCameraLerping = false;
   }
 
   if (Math.abs(camera.fov - targetFov) > 0.05) {
-    camera.fov = THREE.MathUtils.lerp(camera.fov, targetFov, 0.08);
+    camera.fov = THREE.MathUtils.lerp(camera.fov, targetFov, 1 - Math.exp(-6.0 * dt));
     camera.updateProjectionMatrix();
   }
 

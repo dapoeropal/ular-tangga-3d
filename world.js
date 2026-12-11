@@ -1,5 +1,6 @@
 // =========================================================================
 // 2 MODE PAPAN (KLASIK 10x10 & PETUALANGAN 3D) + MEGA TANGGA + ULAR BOS
+// + STUDIO ENVIRONMENT MAP & ACES FILMIC TONE MAPPING
 // =========================================================================
 const CUP_HOME = new THREE.Vector3(13.6, 0.22, 5.6);
 let currentBoardMode = 'petualangan'; // 'klasik' atau 'petualangan'
@@ -7,6 +8,47 @@ let tilePositions = [];
 let currentPathCurve = null;
 let actionTiles = {}; // { tileNum: { type: 'turbo'|'trap', delta: +4|-3 } }
 let gatesGroup = new THREE.Group();
+
+function createStudioEnvMap(rendererInstance) {
+  try {
+    if (!rendererInstance || typeof THREE.PMREMGenerator === 'undefined') return null;
+    const pmrem = new THREE.PMREMGenerator(rendererInstance);
+    pmrem.compileEquirectangularShader();
+    const envScene = new THREE.Scene();
+    // Studio cerah khusus karakter agar warna logam, tangan & kulit tetap hidup
+    envScene.background = new THREE.Color(0x94a3b8);
+
+    const topLight = new THREE.Mesh(
+      new THREE.PlaneGeometry(22, 22),
+      new THREE.MeshBasicMaterial({ color: 0xffffff, side: THREE.DoubleSide })
+    );
+    topLight.position.set(0, 11, 0);
+    topLight.rotation.x = Math.PI / 2;
+    envScene.add(topLight);
+
+    const warmPanel = new THREE.Mesh(
+      new THREE.PlaneGeometry(14, 10),
+      new THREE.MeshBasicMaterial({ color: 0xfff7e6, side: THREE.DoubleSide })
+    );
+    warmPanel.position.set(11, 6, 10);
+    warmPanel.lookAt(0, 0, 0);
+    envScene.add(warmPanel);
+
+    const coolPanel = new THREE.Mesh(
+      new THREE.PlaneGeometry(14, 10),
+      new THREE.MeshBasicMaterial({ color: 0xbae6fd, side: THREE.DoubleSide })
+    );
+    coolPanel.position.set(-11, 5, -10);
+    coolPanel.lookAt(0, 0, 0);
+    envScene.add(coolPanel);
+
+    const envRT = pmrem.fromScene(envScene, 0.04);
+    pmrem.dispose();
+    return envRT.texture;
+  } catch (e) {
+    return null;
+  }
+}
 
 function makeSerpentineCurve(lanes, xSpan, zSpan, waveAmp, waveFreq, elevFn, vertical = false, circularClip = false) {
   const pts = [];
@@ -81,11 +123,9 @@ function buildPathLayout(themeId) {
   let curve;
   switch (themeId) {
     case 'bikinibottom':
-      // Jalan berliku berpasir khas kota Bikini Bottom!
       curve = makeSerpentineCurve(5, 10.2, 9.4, 0.78, 2.0, (u) => 0.28 + Math.sin(u * Math.PI * 3) * 0.24 + 0.15);
       break;
     case 'konoha':
-      // Jalur Desa Konoha melingkar mulus menanjak ke Tebing Patung Hokage!
       curve = makeSerpentineCurve(5, 10.0, 9.4, 0.70, 2.0, (u) => 0.28 + u * 1.15);
       break;
     case 'balap':
@@ -172,9 +212,12 @@ function initThree() {
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-  renderer.toneMapping = THREE.NoToneMapping;
-  renderer.toneMappingExposure = 1.0;
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 1.06;
   container.appendChild(renderer.domElement);
+
+  // Simpan EnvMap khusus untuk karakter (tidak dipasang ke scene.environment biar arena tidak pucat!)
+  window.charEnvMap = createStudioEnvMap(renderer);
 
   controls = new THREE.OrbitControls(camera, renderer.domElement);
   controls.enableDamping = true;
@@ -185,13 +228,13 @@ function initThree() {
   controls.target.set(0, 0, 0);
   controls.addEventListener('start', () => { isCameraLerping = false; });
 
-  ambientLight = new THREE.AmbientLight(0xffffff, 0.20);
+  ambientLight = new THREE.AmbientLight(0xffffff, 0.22);
   scene.add(ambientLight);
-  hemiLight = new THREE.HemisphereLight(0xffffff, 0x86efac, 0.44);
+  hemiLight = new THREE.HemisphereLight(0xffffff, 0x86efac, 0.48);
   hemiLight.position.set(0, 28, 0);
   scene.add(hemiLight);
 
-  dirLight = new THREE.DirectionalLight(0xfffbeb, 0.84);
+  dirLight = new THREE.DirectionalLight(0xfffbeb, 0.90);
   dirLight.position.set(14, 24, 16);
   dirLight.castShadow = true;
   dirLight.shadow.mapSize.width = 2048;
@@ -202,11 +245,12 @@ function initThree() {
   dirLight.shadow.camera.left = -d; dirLight.shadow.camera.right = d;
   dirLight.shadow.camera.top = d; dirLight.shadow.camera.bottom = -d;
   dirLight.shadow.bias = -0.0005;
+  dirLight.shadow.normalBias = 0.025;
   scene.add(dirLight);
 
-  const fillLight = new THREE.DirectionalLight(0xe0f2fe, 0.14);
-  fillLight.position.set(-14, 16, -12);
-  scene.add(fillLight);
+  const rimLight = new THREE.DirectionalLight(0xbae6fd, 0.26);
+  rimLight.position.set(-14, 16, -14);
+  scene.add(rimLight);
 
   scene.add(worldGroup, boardGroup, gatesGroup, laddersGroup, snakesGroup, mysteryBoxGroup);
 
@@ -227,8 +271,6 @@ function updateTrophyPosition() {
   trophyGroup.position.set(pos.x, pos.y + 0.06, pos.z);
 }
 
-
-
 let skyDomeMesh = null;
 
 function createSkyGradientTexture(topHex, midHex, botHex) {
@@ -248,18 +290,18 @@ function createSkyGradientTexture(topHex, midHex, botHex) {
 
 function updateSkyDome(themeId) {
   const palettes = {
-    bikinibottom: ['#06b6d4', '#2dd4bf', '#fef08a'], // Langit bawah laut toska cerah khas Bikini Bottom
-    konoha:  ['#1d4ed8', '#60a5fa', '#fef3c7'], // Langit anime cerah + cakrawala hangat
-    balap:   ['#0369a1', '#38bdf8', '#fde68a'], // Langit sirkuit cerah keemasan
-    kota:    ['#020617', '#1e1b4b', '#0c4a6e'], // Langit malam metropolis neon
-    laut:    ['#082f49', '#0369a1', '#0e7490'], // Kedalaman laut biru-toska
-    pantai:  ['#0284c7', '#38bdf8', '#ffedd5'], // Langit tropis pantai
-    purba:   ['#052e16', '#14532d', '#713f12'], // Atmosfer rimba purba berkabut
-    naga:    ['#1c0707', '#450a0a', '#9a3412'], // Langit merah bara gunung api
-    taman:   ['#0284c7', '#7dd3fc', '#ecfccb'], // Langit pagi segar
-    permen:  ['#f472b6', '#fbcfe8', '#fef3c7'], // Langit pastel permen
-    salju:   ['#38bdf8', '#bae6fd', '#f8fafc'], // Langit musim dingin jernih
-    angkasa: ['#020617', '#1e1b4b', '#3b0764']  // Luar angkasa galaksi
+    bikinibottom: ['#06b6d4', '#2dd4bf', '#fef08a'],
+    konoha:  ['#1d4ed8', '#60a5fa', '#fef3c7'],
+    balap:   ['#0369a1', '#38bdf8', '#fde68a'],
+    kota:    ['#020617', '#1e1b4b', '#0c4a6e'],
+    laut:    ['#082f49', '#0369a1', '#0e7490'],
+    pantai:  ['#0284c7', '#38bdf8', '#ffedd5'],
+    purba:   ['#052e16', '#14532d', '#713f12'],
+    naga:    ['#1c0707', '#450a0a', '#9a3412'],
+    taman:   ['#0284c7', '#7dd3fc', '#ecfccb'],
+    permen:  ['#f472b6', '#fbcfe8', '#fef3c7'],
+    salju:   ['#38bdf8', '#bae6fd', '#f8fafc'],
+    angkasa: ['#020617', '#1e1b4b', '#3b0764']
   };
   const [topC, midC, botC] = palettes[themeId] || palettes.konoha;
   const tex = createSkyGradientTexture(topC, midC, botC);
@@ -283,9 +325,9 @@ function applyTheme(themeId) {
   const isDark = ['angkasa', 'naga', 'kota', 'purba', 'laut'].includes(themeId);
   scene.background = new THREE.Color(theme.skyHex);
   updateSkyDome(themeId);
-  scene.fog = new THREE.Fog(theme.fogHex, 56, 128);
-  ambientLight.intensity = isDark ? 0.30 : 0.20;
-  hemiLight.intensity = isDark ? 0.50 : 0.44;
+  scene.fog = new THREE.Fog(theme.fogHex, 78, 175);
+  ambientLight.intensity = isDark ? 0.34 : 0.26;
+  hemiLight.intensity = isDark ? 0.56 : 0.50;
   hemiLight.color.setHex(theme.ambientColor);
   hemiLight.groundColor.setHex(theme.ambientGround);
   dirLight.color.setHex(theme.dirColor);
@@ -463,60 +505,43 @@ function addPalmTree(x, z, rotY = 0) {
 }
 
 // =========================================================================
-// 10 LINGKUNGAN ARENA 3D
+// 12 LINGKUNGAN ARENA 3D
 // =========================================================================
 function createHokageFaceStoneTexture(index) {
   const c = document.createElement('canvas'); c.width = 128; c.height = 128;
   const ctx = c.getContext('2d');
-  // Warna batu tebing gradasi hangat
   const g = ctx.createLinearGradient(0, 0, 0, 128);
   g.addColorStop(0, '#c8b69e'); g.addColorStop(1, '#8c7862');
   ctx.fillStyle = g; ctx.fillRect(0, 0, 128, 128);
 
-  // Bayangan pahatan wajah & hidung
-  ctx.fillStyle = '#6b5a47';
-  ctx.fillRect(58, 52, 12, 30); // Batang hidung
-  ctx.fillStyle = '#524334';
-  ctx.fillRect(46, 94, 36, 5); // Mulut tegas
+  ctx.fillStyle = '#6b5a47'; ctx.fillRect(58, 52, 12, 30);
+  ctx.fillStyle = '#524334'; ctx.fillRect(46, 94, 36, 5);
+  ctx.fillStyle = '#47392b'; ctx.fillRect(28, 48, 26, 6); ctx.fillRect(74, 48, 26, 6);
+  ctx.fillStyle = '#382c21'; ctx.fillRect(32, 58, 18, 9); ctx.fillRect(78, 58, 18, 9);
+  ctx.fillStyle = '#d6c7b2'; ctx.fillRect(36, 60, 10, 4); ctx.fillRect(82, 60, 10, 4);
 
-  // Alis & mata pahatan batu
-  ctx.fillStyle = '#47392b';
-  ctx.fillRect(28, 48, 26, 6); ctx.fillRect(74, 48, 26, 6);
-  ctx.fillStyle = '#382c21';
-  ctx.fillRect(32, 58, 18, 9); ctx.fillRect(78, 58, 18, 9);
-  ctx.fillStyle = '#d6c7b2';
-  ctx.fillRect(36, 60, 10, 4); ctx.fillRect(82, 60, 10, 4);
-
-  // Ciri khas masing-masing 7 Hokage!
   if (index === 0) {
-    // 1st Hashirama: Ikat kepala lebar
     ctx.fillStyle = '#7c6a56'; ctx.fillRect(0, 14, 128, 24);
     ctx.strokeStyle = '#47392b'; ctx.lineWidth = 4; ctx.strokeRect(36, 18, 56, 16);
   } else if (index === 1) {
-    // 2nd Tobirama: Pelindung wajah samping (happuri) + garis merah pahatan
     ctx.fillStyle = '#7c6a56';
     ctx.fillRect(0, 16, 128, 22); ctx.fillRect(0, 38, 18, 72); ctx.fillRect(110, 38, 18, 72);
     ctx.fillStyle = '#524334'; ctx.fillRect(26, 74, 14, 5); ctx.fillRect(88, 74, 14, 5);
   } else if (index === 2) {
-    // 3rd Hiruzen: Jenggot lancip di dagu & garis kerut
     ctx.fillStyle = '#5c4b3a';
     ctx.beginPath(); ctx.moveTo(46, 104); ctx.lineTo(82, 104); ctx.lineTo(64, 126); ctx.closePath(); ctx.fill();
   } else if (index === 3) {
-    // 4th Minato: Poni belah tengah
     ctx.fillStyle = '#9e8b74';
     ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(54, 0); ctx.lineTo(28, 46); ctx.lineTo(0, 42); ctx.closePath(); ctx.fill();
     ctx.beginPath(); ctx.moveTo(128, 0); ctx.lineTo(74, 0); ctx.lineTo(100, 46); ctx.lineTo(128, 42); ctx.closePath(); ctx.fill();
   } else if (index === 4) {
-    // 5th Tsunade: Segel belah ketupat (Byakugou) di dahi
     ctx.fillStyle = '#47392b';
     ctx.beginPath(); ctx.moveTo(64, 24); ctx.lineTo(72, 34); ctx.lineTo(64, 44); ctx.lineTo(56, 34); ctx.closePath(); ctx.fill();
   } else if (index === 5) {
-    // 6th Kakashi: Masker batu menutupi bawah mata + ikat kepala
     ctx.fillStyle = '#7c6a56'; ctx.fillRect(0, 16, 128, 22);
     ctx.fillStyle = '#635342'; ctx.fillRect(0, 74, 128, 54);
     ctx.strokeStyle = '#47392b'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(34, 46); ctx.lineTo(42, 74); ctx.stroke();
   } else if (index === 6) {
-    // 7th Naruto: Ikat kepala + 3 garis kumis di pipi kiri & kanan
     ctx.fillStyle = '#7c6a56'; ctx.fillRect(0, 16, 128, 22);
     ctx.strokeStyle = '#47392b'; ctx.lineWidth = 3;
     [72, 80, 88].forEach(y => {
@@ -557,7 +582,6 @@ function buildEnvironment(theme) {
   const spots = [[-11.8,-10.8],[11.6,-10.6],[-14.4,-2.5],[14.2,-3.5],[-11.2,10.8],[4.5,-14.2],[-4.8,-14.2],[-14.2,4.8]];
 
   if (theme.id === 'bikinibottom') {
-    // 1. Papan Pelampung Oranye "BIKINI BOTTOM" di pojok kanan-depan (sesuai gambar!)
     const signG = new THREE.Group();
     const poleMat = new THREE.MeshStandardMaterial({ color: 0xd6c79c, roughness: 0.7 });
     const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.18, 4.6, 12), poleMat); pole.position.y = 2.3;
@@ -574,7 +598,6 @@ function buildEnvironment(theme) {
     signG.position.set(11.6, -0.05, 10.6); signG.rotation.y = -0.65; signG.rotation.z = -0.14;
     worldGroup.add(signG);
 
-    // 2. Rumah Nanas SpongeBob + Rumah Moai Squidward + Batu Patrick di sisi belakang!
     const pineapple = new THREE.Group();
     const pBody = new THREE.Mesh(new THREE.SphereGeometry(1.65, 22, 22), new THREE.MeshStandardMaterial({ color: 0xf97316, roughness: 0.45 }));
     pBody.scale.set(0.95, 1.38, 0.95); pBody.position.y = 2.05; pBody.castShadow = true;
@@ -600,7 +623,6 @@ function buildEnvironment(theme) {
     const pRock = new THREE.Mesh(new THREE.SphereGeometry(1.65, 18, 14, 0, Math.PI * 2, 0, Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0x7c2d12, roughness: 0.85 }));
     pRock.position.set(-4.8, -0.05, -14.2); worldGroup.add(pRock);
 
-    // 3. Rumah Kaleng/Pipa Knalpot (Muffler Houses), Mercusuar & Jangkar Raksasa (sesuai gambar!)
     const metalCols = [0x94a3b8, 0x60a5fa, 0x818cf8, 0xc084fc];
     [[-12.2,-10.2,2.6],[11.8,-10.2,3.1],[-14.2,-2.2,2.4],[14.0,-3.2,2.8],[-11.6,10.2,2.5]].forEach(([mx, mz, mh], idx) => {
       const mhG = new THREE.Group();
@@ -612,7 +634,6 @@ function buildEnvironment(theme) {
       worldGroup.add(mhG);
     });
 
-    // Mercusuar Merah-Putih + Jangkar Raksasa
     const lh = new THREE.Group();
     for (let s = 0; s < 4; s++) {
       const seg = new THREE.Mesh(new THREE.CylinderGeometry(0.65 - s * 0.08, 0.73 - s * 0.08, 0.95, 16), new THREE.MeshStandardMaterial({ color: s % 2 === 0 ? 0xef4444 : 0xffffff }));
@@ -627,7 +648,6 @@ function buildEnvironment(theme) {
     const ring = new THREE.Mesh(new THREE.TorusGeometry(0.42, 0.10, 10, 20), ancMat); ring.position.y = 5.0;
     anchor.add(shank, cross, ring); anchor.position.set(9.4, -0.05, -12.4); anchor.rotation.z = 0.22; worldGroup.add(anchor);
 
-    // 4. Karang Merah, Batu Karang Ungu-Biru & Rumput Laut Hijau (Kelp)
     const purpleRockMat = new THREE.MeshStandardMaterial({ color: 0x6d28d9, roughness: 0.8 });
     const redCoralMat = new THREE.MeshStandardMaterial({ color: 0xe11d48, roughness: 0.45 });
     const kelpMat = new THREE.MeshStandardMaterial({ color: 0x65a30d, roughness: 0.55 });
@@ -638,7 +658,6 @@ function buildEnvironment(theme) {
       coral.position.set(rx, 1.8, rz); coral.rotation.z = idx % 2 === 0 ? 0.22 : -0.18; worldGroup.add(coral);
     });
 
-    // 5. Awan Bunga Khas Langit Bikini Bottom!
     const flowerCols = [0xf472b6, 0x38bdf8, 0xa3e635, 0xfacc15, 0xc084fc];
     for (let i = 0; i < 7; i++) {
       const fc = new THREE.Group(), fMat = new THREE.MeshBasicMaterial({ color: flowerCols[i % flowerCols.length], transparent: true, opacity: 0.65 });
@@ -652,7 +671,6 @@ function buildEnvironment(theme) {
       worldGroup.add(fc); floatingObjects.push(fc);
     }
 
-    // 6. Ubur-ubur Pink Mengorbit + Gelembung Air!
     const jfMat = new THREE.MeshStandardMaterial({ color: 0xf472b6, emissive: 0xdb2777, emissiveIntensity: 0.3, roughness: 0.25 });
     for (let i = 0; i < 5; i++) {
       const jf = new THREE.Group();
@@ -667,14 +685,12 @@ function buildEnvironment(theme) {
     }
     addAmbientParticleField('bubbles', 240, 0xe0f2fe, 0.28);
   } else if (theme.id === 'konoha') {
-    // 1. TEBING 7 PATUNG HOKAGE MEGAH (SESUAI GAMBAR REFERENSI!)
     const rockMat = new THREE.MeshStandardMaterial({ color: 0xa69076, roughness: 0.92 });
     const rockDarkMat = new THREE.MeshStandardMaterial({ color: 0x7c6954, roughness: 0.95 });
     const forestMat = new THREE.MeshStandardMaterial({ color: 0x15803d, roughness: 0.78 });
     const forestLightMat = new THREE.MeshStandardMaterial({ color: 0x22c55e, roughness: 0.75 });
     const cliff = new THREE.Group();
 
-    // Dinding tebing berundak & pilar batu bergerigi
     const mainWall = new THREE.Mesh(new THREE.BoxGeometry(22.5, 7.6, 4.2), rockMat);
     mainWall.position.set(0, 3.8, 0); mainWall.castShadow = true;
     cliff.add(mainWall);
@@ -684,21 +700,19 @@ function buildEnvironment(theme) {
       const ridge = new THREE.Mesh(new THREE.CylinderGeometry(0.95, 1.35, h, 6), i % 2 === 0 ? rockMat : rockDarkMat);
       ridge.position.set(i, h / 2, 1.6 + Math.sin(i) * 0.35);
       cliff.add(ridge);
-      // Hutan hijau di puncak tebing
       const topBush = new THREE.Mesh(new THREE.SphereGeometry(1.15, 10, 10), i % 2 === 0 ? forestMat : forestLightMat);
       topBush.scale.set(1.2, 0.65, 1.0); topBush.position.set(i, h + 0.25, 0.6);
       cliff.add(topBush);
     }
 
-    // 7 Pahatan Wajah Hokage (Hashirama, Tobirama, Hiruzen, Minato agak bawah di tengah, Tsunade, Kakashi, Naruto)
     const hokageSpecs = [
-      { x: -8.6, y: 4.5, spikes: 0, longHair: true },  // 1st Hashirama
-      { x: -5.8, y: 4.2, spikes: 5, longHair: false }, // 2nd Tobirama
-      { x: -3.0, y: 5.1, spikes: 6, longHair: false }, // 3rd Hiruzen
-      { x:  0.0, y: 3.1, spikes: 6, longHair: false }, // 4th Minato (tengah bawah)
-      { x:  3.0, y: 5.0, spikes: 0, longHair: true },  // 5th Tsunade
-      { x:  5.8, y: 4.3, spikes: 6, longHair: false }, // 6th Kakashi
-      { x:  8.6, y: 4.6, spikes: 7, longHair: false }  // 7th Naruto
+      { x: -8.6, y: 4.5, spikes: 0, longHair: true },
+      { x: -5.8, y: 4.2, spikes: 5, longHair: false },
+      { x: -3.0, y: 5.1, spikes: 6, longHair: false },
+      { x:  0.0, y: 3.1, spikes: 6, longHair: false },
+      { x:  3.0, y: 5.0, spikes: 0, longHair: true },
+      { x:  5.8, y: 4.3, spikes: 6, longHair: false },
+      { x:  8.6, y: 4.6, spikes: 7, longHair: false }
     ];
 
     hokageSpecs.forEach((hk, idx) => {
@@ -713,7 +727,6 @@ function buildEnvironment(theme) {
       head.castShadow = true;
       faceG.add(head);
 
-      // Rambut pahatan batu 3D tiap Hokage
       if (hk.longHair) {
         [-1.12, 1.12].forEach(sx => {
           const sideHair = new THREE.Mesh(new THREE.BoxGeometry(0.42, 2.85, 0.95), rockDarkMat);
@@ -734,7 +747,6 @@ function buildEnvironment(theme) {
       cliff.add(faceG);
     });
 
-    // Rumah kecil beratap merah menempel di kaki tebing (seperti di gambar!)
     const miniWallMat = new THREE.MeshStandardMaterial({ color: 0xfef3c7, roughness: 0.7 });
     const miniRoofMat = new THREE.MeshStandardMaterial({ color: 0xb91c1c, roughness: 0.55 });
     [[-4.4, 1.0, 2.7], [3.2, 1.5, 2.7], [7.8, 1.0, 2.7]].forEach(([mx, my, mz]) => {
@@ -749,13 +761,11 @@ function buildEnvironment(theme) {
     cliff.position.set(0, -0.05, -16.8);
     worldGroup.add(cliff);
 
-    // 2. GEDUNG HOKAGE BUNDAR MERAH BERATAP KUNING + SIMBOL 火 DI DEPAN TEBING!
     const mansion = new THREE.Group();
     const redWall = new THREE.MeshStandardMaterial({ color: 0xc83e54, roughness: 0.45 });
     const yellowRoof = new THREE.MeshStandardMaterial({ color: 0xeab308, roughness: 0.42 });
     const whiteMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.35 });
 
-    // 3 Tingkat menara bundar merah + atap genteng kuning
     const t1 = new THREE.Mesh(new THREE.CylinderGeometry(2.35, 2.65, 1.45, 24), redWall); t1.position.y = 0.72; t1.castShadow = true;
     const r1 = new THREE.Mesh(new THREE.CylinderGeometry(2.25, 2.85, 0.55, 24), yellowRoof); r1.position.y = 1.65;
     const t2 = new THREE.Mesh(new THREE.CylinderGeometry(1.75, 2.05, 1.15, 24), redWall); t2.position.y = 2.45;
@@ -763,14 +773,12 @@ function buildEnvironment(theme) {
     const t3 = new THREE.Mesh(new THREE.CylinderGeometry(1.30, 1.45, 0.95, 24), redWall); t3.position.y = 3.90;
     mansion.add(t1, r1, t2, r2, t3);
 
-    // Kubah sayap kiri & kanan Gedung Hokage
     [-2.8, 2.8].forEach(wx => {
       const wing = new THREE.Mesh(new THREE.CylinderGeometry(0.95, 1.25, 1.65, 18), redWall); wing.position.set(wx, 0.82, -0.35);
       const wTop = new THREE.Mesh(new THREE.SphereGeometry(0.95, 16, 12, 0, Math.PI * 2, 0, Math.PI / 2), forestMat); wTop.position.set(wx, 1.65, -0.35);
       mansion.add(wing, wTop);
     });
 
-    // Sirip putih di puncak Gedung Hokage + Medali Kanji 火!
     for (let f = -2; f <= 2; f++) {
       const fin = new THREE.Mesh(new THREE.ConeGeometry(0.16, f === 0 ? 1.15 : 0.78, 8), whiteMat);
       fin.position.set(f * 0.42, 4.75, 0.2); mansion.add(fin);
@@ -785,13 +793,11 @@ function buildEnvironment(theme) {
     mansion.position.set(0, -0.05, -13.1);
     worldGroup.add(mansion);
 
-    // 3. Hutan Hijau Rimbun di kanan-kiri Gedung Hokage + Rumah Konoha Atap Kuning + Tangki Air
     [[-6.5,-13.4],[-4.6,-13.6],[4.6,-13.6],[6.5,-13.4],[-9.2,-12.5],[9.2,-12.5]].forEach(([bx, bz], i) => {
       const bush = new THREE.Mesh(new THREE.SphereGeometry(1.55 + (i % 2) * 0.35, 14, 14), i % 2 === 0 ? forestMat : forestLightMat);
       bush.scale.set(1.2, 0.85, 1.1); bush.position.set(bx, 0.85, bz); worldGroup.add(bush);
     });
 
-    // Rumah Khas Konoha (dinding krem + atap kuning/hijau + tangki air perak)
     const wallCream = new THREE.MeshStandardMaterial({ color: 0xfef3c7, roughness: 0.7 });
     const greenRoof = new THREE.MeshStandardMaterial({ color: 0x16a34a, roughness: 0.5 });
     const tankMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, metalness: 0.45, roughness: 0.3 });
@@ -809,7 +815,6 @@ function buildEnvironment(theme) {
       worldGroup.add(house);
     });
 
-    // Hutan Pohon Rimbun & Pohon Sakura Mengelilingi Seluruh Arena Desa Konoha!
     const sakuraMat = new THREE.MeshStandardMaterial({ color: 0xf9a8d4, roughness: 0.65 });
     const sakuraDeepMat = new THREE.MeshStandardMaterial({ color: 0xf472b6, roughness: 0.65 });
     const pineMat = new THREE.MeshStandardMaterial({ color: 0x166534, roughness: 0.75 });
@@ -820,8 +825,14 @@ function buildEnvironment(theme) {
     const pineGeo2 = new THREE.ConeGeometry(0.85, 1.55, 8);
 
     function placeKonohaTree(x, z, type, sc = 1.0) {
-      // Hindari area cangkir dadu di sisi kanan-depan agar tidak menghalangi
-      if (x > 10.6 && z > 2.2 && z < 8.8) return;
+      // 1. Kosongkan sisi depan kamera (z > 4.5) & area cangkir dadu agar tidak menghalangi!
+      if (z > 4.5) return;
+      if (x > 10.2 && z > 1.5) return;
+      // 2. Pastikan pohon tidak terlalu dekat/menutupi petak papan mana pun
+      for (let i = 0; i < tilePositions.length; i++) {
+        if (Math.hypot(tilePositions[i].x - x, tilePositions[i].z - z) < 2.75) return;
+      }
+
       const tree = new THREE.Group();
       const tr = new THREE.Mesh(trunkGeo, trunkMat); tr.position.y = 0.75; tr.castShadow = true;
       tree.add(tr);
@@ -834,9 +845,8 @@ function buildEnvironment(theme) {
         const mat1 = type === 'sakura' ? sakuraMat : (type === 'sakura2' ? sakuraDeepMat : forestLightMat);
         const mat2 = type === 'sakura' ? sakuraDeepMat : forestMat;
         const c1 = new THREE.Mesh(crownGeo, mat1); c1.position.y = 2.25; c1.castShadow = true;
-        const c2 = new THREE.Mesh(crownGeo, mat2); c2.scale.setScalar(0.74); c2.position.set(0.68, 2.0, 0.42);
-        const c3 = new THREE.Mesh(crownGeo, mat1); c3.scale.setScalar(0.68); c3.position.set(-0.62, 1.92, -0.35);
-        tree.add(c1, c2, c3);
+        const c2 = new THREE.Mesh(crownGeo, mat2); c2.scale.setScalar(0.70); c2.position.set(0.62, 2.0, 0.36);
+        tree.add(c1, c2);
       }
       tree.position.set(x, -0.05, z);
       tree.scale.setScalar(sc);
@@ -844,24 +854,14 @@ function buildEnvironment(theme) {
       worldGroup.add(tree);
     }
 
-    // Lingkaran luar rimbun 26 pohon (hutan hijau, cemara & sakura berselang-seling)
-    const treeTypes = ['sakura', 'green', 'pine', 'sakura2', 'green', 'pine'];
-    for (let i = 0; i < 26; i++) {
-      const a = (i / 26) * Math.PI * 2;
-      const rad = 14.3 + (i % 3) * 0.85;
-      const tx = Math.cos(a) * rad;
-      const tz = Math.sin(a) * rad;
-      // Beri ruang pandang bersih di depan Gedung Hokage (-4..4, z < -10)
-      if (Math.abs(tx) < 5.2 && tz < -10.5) continue;
-      placeKonohaTree(tx, tz, treeTypes[i % treeTypes.length], 0.85 + (i % 4) * 0.14);
-    }
-
-    // Tambahan rumpun pohon peneduh di sudut-sudut & dekat tebing Hokage
+    // Bingkai pohon rapi hanya di tepi belakang & samping belakang (depan bersih total!)
     [
-      [-11.8, -11.4, 'sakura', 1.18], [11.8, -11.4, 'sakura2', 1.15],
-      [-8.5, -13.2, 'pine', 1.25], [8.5, -13.2, 'pine', 1.25],
-      [-12.2, 9.6, 'sakura', 1.15], [10.4, 11.4, 'green', 1.05],
-      [-7.4, 12.8, 'sakura2', 1.0], [6.6, 12.8, 'pine', 1.08]
+      [-15.6,  2.8, 'sakura',  0.88], [ 15.6,  0.5, 'sakura2', 0.85],
+      [-15.8, -1.8, 'pine',    0.92], [ 15.8, -4.6, 'pine',    0.92],
+      [-15.2, -6.2, 'green',   0.86], [ 15.2, -7.8, 'sakura',  0.90],
+      [-13.8, -10.4,'sakura2', 0.94], [ 13.8, -10.4,'green',   0.88],
+      [-11.2, -12.6,'pine',    1.02], [ 11.2, -12.6,'pine',    1.02],
+      [ -8.2, -14.0,'sakura',  0.96], [  8.2, -14.0,'sakura2', 0.96]
     ].forEach(([tx, tz, tp, sc]) => placeKonohaTree(tx, tz, tp, sc));
 
     addClouds(0xffffff);
@@ -1107,7 +1107,6 @@ function buildBoard(theme) {
 
   if (currentBoardMode === 'klasik') {
     clearGroup(gatesGroup);
-    // Bingkai Papan 10x10 Klasik
     const frameMat = theme.id === 'balap'
       ? new THREE.MeshStandardMaterial({ map: createKerbTexture(14), roughness: 0.35 })
       : new THREE.MeshStandardMaterial({ color: theme.frameHex, roughness: 0.3 });
@@ -1127,7 +1126,6 @@ function buildBoard(theme) {
     return;
   }
 
-  // MODE PETUALANGAN 3D: Pita Jalan + Pilar + 100 Pijakan Bulat Cerah + Gapura Zona
   const roadGeo = createRoadRibbonGeometry(currentPathCurve, 220, 0.80, 0.18);
   const roadMesh = new THREE.Mesh(roadGeo, new THREE.MeshStandardMaterial({ map: createRoadRibbonTexture(theme), roughness: 0.45 }));
   roadMesh.receiveShadow = true; roadMesh.castShadow = true;
@@ -1162,7 +1160,7 @@ function buildBoard(theme) {
 
 function buildTrophyOn100() {
   trophyGroup = new THREE.Group();
-  const goldMat = new THREE.MeshStandardMaterial({ color: 0xfacc15, metalness: 0.65, roughness: 0.2 });
+  const goldMat = new THREE.MeshStandardMaterial({ color: 0xfacc15, metalness: 0.78, roughness: 0.18 });
   const base = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.4, 0.18, 18), goldMat); base.position.y = 0.09;
   const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.14, 0.35, 14), goldMat); stem.position.y = 0.35;
   const cup = new THREE.Mesh(new THREE.CylinderGeometry(0.38, 0.16, 0.48, 18), goldMat); cup.position.y = 0.72;
@@ -1172,7 +1170,7 @@ function buildTrophyOn100() {
 }
 
 // =========================================================================
-// TANGGA BIASA + 🌈 MEGA TANGGA LANGIT (MELENGKUNG TINGGI DI UDARA!)
+// TANGGA BIASA + 🌈 MEGA TANGGA LANGIT + 💎 TANGGA SEKALI PAKAI
 // =========================================================================
 function buildLadders(theme) {
   clearGroup(laddersGroup); ladderPaths = {};
@@ -1198,7 +1196,6 @@ function buildLadders(theme) {
     const useRail = isMega ? megaRailMat : (isOneTime ? oneTimeRailMat : railMat);
     const useRung = isMega ? megaRungMat : (isOneTime ? oneTimeRungMat : rungMat);
 
-    // Tangga Mega, Overpass, atau Jembatan Gantung Melengkung
     if (isMega || arcH > 0.35) {
       const mid = new THREE.Vector3().addVectors(start, end).multiplyScalar(0.5);
       mid.y += arcH;
@@ -1265,13 +1262,12 @@ function buildLadders(theme) {
 }
 
 // =========================================================================
-// ULAR GRADASI HALUS + 👑 ULAR BOS (BESAR, BERMAHKOTA & MATA MENYALA!)
+// ULAR GRADASI MOTIF DIAMOND + 👑 ULAR BOS
 // =========================================================================
 function createSnakeGradientTexture(colorA, colorB, isBoss = false) {
   const c = document.createElement('canvas'); c.width = 256; c.height = 128;
   const ctx = c.getContext('2d');
 
-  // Gradasi dasar badan ular
   const g = ctx.createLinearGradient(0, 0, 0, 128);
   g.addColorStop(0, colorA);
   g.addColorStop(0.5, colorB);
@@ -1279,26 +1275,17 @@ function createSnakeGradientTexture(colorA, colorB, isBoss = false) {
   ctx.fillStyle = g;
   ctx.fillRect(0, 0, 256, 128);
 
-  // Motif belah ketupat (diamond) lembut di punggung ular biar tidak polos!
   ctx.fillStyle = isBoss ? 'rgba(250, 204, 21, 0.52)' : 'rgba(255, 255, 255, 0.34)';
   for (let x = 16; x < 256; x += 42) {
     ctx.beginPath();
-    ctx.moveTo(x, 38);
-    ctx.lineTo(x + 15, 64);
-    ctx.lineTo(x, 90);
-    ctx.lineTo(x - 15, 64);
-    ctx.closePath();
-    ctx.fill();
+    ctx.moveTo(x, 38); ctx.lineTo(x + 15, 64); ctx.lineTo(x, 90); ctx.lineTo(x - 15, 64);
+    ctx.closePath(); ctx.fill();
 
-    // Titik tengah kecil di dalam motif diamond
     ctx.fillStyle = isBoss ? 'rgba(127, 29, 29, 0.55)' : 'rgba(15, 23, 42, 0.22)';
-    ctx.beginPath();
-    ctx.arc(x, 64, 5, 0, Math.PI * 2);
-    ctx.fill();
+    ctx.beginPath(); ctx.arc(x, 64, 5, 0, Math.PI * 2); ctx.fill();
     ctx.fillStyle = isBoss ? 'rgba(250, 204, 21, 0.52)' : 'rgba(255, 255, 255, 0.34)';
   }
 
-  // Bintik sisik halus di sisi kiri-kanan perut
   ctx.fillStyle = 'rgba(255, 255, 255, 0.18)';
   for (let x = 36; x < 256; x += 42) {
     ctx.beginPath(); ctx.arc(x, 22, 6, 0, Math.PI * 2); ctx.fill();
@@ -1306,10 +1293,8 @@ function createSnakeGradientTexture(colorA, colorB, isBoss = false) {
   }
 
   const tex = new THREE.CanvasTexture(c);
-  tex.wrapS = THREE.RepeatWrapping;
-  tex.wrapT = THREE.RepeatWrapping;
-  tex.repeat.set(3, 1);
-  tex.anisotropy = 4;
+  tex.wrapS = THREE.RepeatWrapping; tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(3, 1); tex.anisotropy = 4;
   return tex;
 }
 
@@ -1347,7 +1332,6 @@ function buildSnakes(theme) {
     const perp = new THREE.Vector3(-dir.z, 0, dir.x);
     if (perp.lengthSq() < 0.001) perp.set(1, 0, 0); else perp.normalize();
 
-    // Kelokan S ganda acak (2 sampai 3.5 liukan) + ketinggian overpass
     const swayDir = snake.swayDir || (idx % 2 === 0 ? 1 : -1);
     const waves = snake.waves || (isBoss ? 3.0 : (2.0 + (idx % 3) * 0.5));
     const swayAmp = swayDir * Math.min(1.45, Math.max(0.72, len * 0.16));
@@ -1378,12 +1362,12 @@ function buildSnakes(theme) {
     const eyeCol = isBoss ? 0xfef08a : 0xffffff;
     const pupCol = isBoss ? 0xef4444 : 0x0f172a;
     [-0.12 * hScale, 0.12 * hScale].forEach(ex => {
-      const eye = new THREE.Mesh(new THREE.SphereGeometry(0.09 * hScale, 14, 14), new THREE.MeshBasicMaterial({ color: eyeCol })); eye.position.set(ex, 0.14 * hScale, 0.12 * hScale);
-      const pupil = new THREE.Mesh(new THREE.SphereGeometry(0.05 * hScale, 12, 12), new THREE.MeshBasicMaterial({ color: pupCol })); pupil.position.set(ex, 0.16 * hScale, 0.19 * hScale);
+      const eye = new THREE.Mesh(new THREE.SphereGeometry(0.09 * hScale, 14, 14), new THREE.MeshStandardMaterial({ color: eyeCol, roughness: 0.12 })); eye.position.set(ex, 0.14 * hScale, 0.12 * hScale);
+      const pupil = new THREE.Mesh(new THREE.SphereGeometry(0.05 * hScale, 12, 12), new THREE.MeshStandardMaterial({ color: pupCol, roughness: 0.08 })); pupil.position.set(ex, 0.16 * hScale, 0.19 * hScale);
       headGroup.add(eye, pupil);
     });
     if (isBoss) {
-      const crown = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.13, 0.18, 12), new THREE.MeshStandardMaterial({ color: 0xfacc15, metalness: 0.7, roughness: 0.2 }));
+      const crown = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.13, 0.18, 12), new THREE.MeshStandardMaterial({ color: 0xfacc15, metalness: 0.78, roughness: 0.18 }));
       crown.position.set(0, 0.34, 0.02); headGroup.add(crown);
     }
     const tB = new THREE.Mesh(new THREE.BoxGeometry(0.05 * hScale, 0.018, 0.22 * hScale), new THREE.MeshBasicMaterial({ color: 0xef4444 }));
@@ -1432,9 +1416,9 @@ function buildDice() {
   if (shakerGroup) scene.remove(shakerGroup);
 
   shakerGroup = new THREE.Group(); shakerGroup.position.copy(CUP_HOME); shakerGroup.scale.setScalar(0.75);
-  const cupOuterMat = new THREE.MeshStandardMaterial({ color: 0xea580c, roughness: 0.22, metalness: 0.18 });
+  const cupOuterMat = new THREE.MeshStandardMaterial({ color: 0xea580c, roughness: 0.22, metalness: 0.22 });
   const cupInnerMat = new THREE.MeshStandardMaterial({ color: 0x450a0a, roughness: 0.85, side: THREE.BackSide });
-  const goldMat = new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.2, metalness: 0.6 });
+  const goldMat = new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.18, metalness: 0.72 });
   const cupOuter = new THREE.Mesh(new THREE.CylinderGeometry(1.48, 1.18, 2.3, 32, 1, true), cupOuterMat); cupOuter.position.y = 1.15;
   const cupInner = new THREE.Mesh(new THREE.CylinderGeometry(1.44, 1.14, 2.28, 32, 1, true), cupInnerMat); cupInner.position.y = 1.15;
   const cupBase = new THREE.Mesh(new THREE.CylinderGeometry(1.22, 1.28, 0.22, 32), goldMat); cupBase.position.y = 0.11;
@@ -1448,7 +1432,7 @@ function buildDice() {
 
   const faceNumbers = [3, 4, 1, 6, 2, 5], roundedDiceGeo = createRoundedCubeGeometry(0.86, 0.15, 6);
   [-0.42, 0.42].forEach((ox, idx) => {
-    const mats = faceNumbers.map(n => new THREE.MeshStandardMaterial({ map: createDiceFaceTexture(n), roughness: 0.18, metalness: 0.06 }));
+    const mats = faceNumbers.map(n => new THREE.MeshStandardMaterial({ map: createDiceFaceTexture(n), roughness: 0.16, metalness: 0.08 }));
     const mesh = new THREE.Mesh(roundedDiceGeo, mats);
     mesh.position.set(CUP_HOME.x + ox * 0.65, CUP_HOME.y + 0.52, CUP_HOME.z);
     mesh.rotation.set(idx * 0.4, idx * 0.6, 0); mesh.castShadow = true;
@@ -1499,19 +1483,16 @@ function createSurpriseBoxTexture() {
 }
 
 function rollRandomSurpriseEffect() {
-  // 20% peluang memicu event dramatis: GEMPA PAPAN (acak ulang semua ular & tangga!)
   if (Math.random() < 0.20) {
     return { effect: 'quake', value: 1 };
   }
   const isGood = Math.random() < 0.5;
   if (isGood) {
-    // Kategori 1 (Untung): Maju 2-5 langkah ATAU Kocok Dadu Lagi
     if (Math.random() < 0.55) {
       return { effect: 'forward', value: 2 + Math.floor(Math.random() * 4) };
     }
     return { effect: 'reroll', value: 1 };
   }
-  // Kategori 2 (Zonk): Mundur 2-5 langkah ATAU Skip 1-2x putaran
   if (Math.random() < 0.55) {
     return { effect: 'backward', value: 2 + Math.floor(Math.random() * 4) };
   }
@@ -1540,7 +1521,7 @@ function buildMysteryBoxes(presetItems = null) {
     }
 
     const evoCount = (LEVELS[currentLevelId] && LEVELS[currentLevelId].mysteryCount) || 7;
-    const surpriseCount = 6; // 6 Kotak Kejutan Ungu-Biru Neon acak
+    const surpriseCount = 6;
 
     candidates.slice(0, evoCount).forEach(tile => {
       chosenItems.push({ tile, kind: 'evo' });
@@ -1551,7 +1532,7 @@ function buildMysteryBoxes(presetItems = null) {
     });
   }
 
-  const evoMat = new THREE.MeshStandardMaterial({ map: createMysteryBoxTexture(), roughness: 0.22, metalness: 0.2 });
+  const evoMat = new THREE.MeshStandardMaterial({ map: createMysteryBoxTexture(), roughness: 0.22, metalness: 0.22 });
   const surpriseMat = new THREE.MeshStandardMaterial({ map: createSurpriseBoxTexture(), roughness: 0.2, metalness: 0.28 });
   const evoHaloMat = new THREE.MeshBasicMaterial({ color: 0xfef08a, transparent: true, opacity: 0.85 });
   const surpriseHaloMat = new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.9 });

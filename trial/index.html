@@ -1,0 +1,422 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#38bdf8" />
+  <meta name="description" content="Game Ular Tangga 3D Bahasa Indonesia seru untuk 2-5 pemain dengan Mode Klasik 10x10 & Mode Petualangan 3D, Mega Tangga Langit, Ular Bos, Kotak Turbo, dan 30 Karakter 3D!" />
+  <title>Ular Tangga 3D 🎲🛡️⚡🐉</title>
+
+  <link rel="icon" type="image/png" href="./icon.png" />
+  <link rel="apple-touch-icon" href="./icon.png" />
+  <link rel="manifest" href="./manifest.json" />
+
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@600;700;800;900&display=swap" rel="stylesheet" />
+
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+  <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+
+  <link rel="stylesheet" href="./style.css?v=33" />
+</head>
+<body class="in-setup">
+  <div id="canvas-container"></div>
+
+  <!-- Banner Aksi Ramping di Atas -->
+  <div id="action-banner" class="hidden fixed top-14 sm:top-16 left-1/2 z-30 pointer-events-none px-4 py-1.5 sm:px-5 sm:py-2 rounded-full border-2 border-white shadow-xl text-center max-w-[88vw]">
+    <div id="action-banner-text" class="font-display text-sm sm:text-lg font-bold text-white drop-shadow-sm leading-tight"></div>
+    <div id="action-banner-sub" class="text-[11px] sm:text-xs font-extrabold text-white/95 leading-tight"></div>
+  </div>
+
+  <!-- Toast Notifikasi -->
+  <div id="toast-box" class="hidden fixed top-20 left-1/2 -translate-x-1/2 z-[60] bg-gradient-to-r from-amber-400 to-orange-500 text-white px-5 py-2.5 rounded-full font-extrabold text-sm shadow-xl border-4 border-white transition-all">
+    Pesan
+  </div>
+
+  <!-- Bar Melayang Mode "Intip Arena 3D" -->
+  <div id="peek-arena-bar" class="hidden fixed bottom-4 left-1/2 -translate-x-1/2 z-50 w-[94vw] max-w-md bg-slate-900/88 backdrop-blur-md text-white p-3 rounded-3xl border-2 border-sky-300 shadow-2xl space-y-2.5">
+    <div class="flex items-center justify-between gap-2">
+      <button id="btn-peek-prev" type="button" class="btn-juicy w-10 h-10 rounded-2xl bg-white/15 hover:bg-white/25 border border-white/40 font-black text-base flex items-center justify-center shrink-0">◀</button>
+      <div class="text-center min-w-0 flex-1">
+        <div id="peek-arena-name" class="font-display text-base sm:text-lg font-bold text-amber-300 truncate">🏙️ Kota Pahlawan</div>
+        <div id="peek-arena-desc" class="text-[11px] font-bold text-sky-100 truncate">Geser layar untuk putar 3D & cubit untuk zoom!</div>
+      </div>
+      <button id="btn-peek-next" type="button" class="btn-juicy w-10 h-10 rounded-2xl bg-white/15 hover:bg-white/25 border border-white/40 font-black text-base flex items-center justify-center shrink-0">▶</button>
+    </div>
+    <button id="btn-peek-close" type="button" class="btn-juicy w-full bg-gradient-to-r from-emerald-400 to-green-500 text-white font-display font-bold text-sm py-2 rounded-2xl border-2 border-white">
+      ✅ Pakai Arena Ini & Kembali ke Menu
+    </button>
+  </div>
+
+  <!-- Saran Mode Landscape (Hanya muncul saat In-Game) -->
+  <div id="rotate-hint" class="fixed bottom-3 left-1/2 -translate-x-1/2 z-30 w-[92vw] max-w-sm bg-indigo-900/92 backdrop-blur-md text-white px-3.5 py-2 rounded-2xl border-2 border-sky-300 shadow-2xl items-center justify-between gap-2">
+    <div class="flex items-center gap-2 min-w-0">
+      <span class="text-lg shrink-0">📱↻</span>
+      <span class="text-xs font-extrabold leading-tight">Lebih seru layar miring (Landscape)!</span>
+    </div>
+    <div class="flex items-center gap-1.5 shrink-0">
+      <button id="btn-rotate-now" type="button" class="bg-amber-400 hover:bg-amber-300 text-indigo-950 font-black text-xs px-2.5 py-1 rounded-xl">Putar</button>
+      <button id="btn-rotate-close" type="button" title="Tutup" class="bg-white/20 hover:bg-white/30 text-white font-black text-xs w-7 h-7 rounded-xl flex items-center justify-center">✕</button>
+    </div>
+  </div>
+
+  <!-- HUD IN-GAME -->
+  <div id="game-hud" class="hidden fixed inset-0 z-20 pointer-events-none flex flex-col justify-between p-3 sm:p-4">
+    <div class="flex items-start justify-between gap-2">
+      <div id="hud-turn-card" class="pointer-events-auto bg-gradient-to-r from-amber-50 via-white to-sky-50 backdrop-blur-md rounded-3xl border-4 border-amber-300 shadow-xl px-3.5 py-2.5 sm:px-4 sm:py-3 flex items-center gap-3 max-w-[62vw] sm:max-w-sm">
+        <div id="hud-turn-avatar" class="w-11 h-11 sm:w-12 sm:h-12 rounded-2xl flex items-center justify-center text-2xl sm:text-3xl shadow-md border-2 border-white shrink-0">🦾</div>
+        <div class="min-w-0">
+          <div class="flex items-center gap-1.5">
+            <span class="text-[11px] sm:text-xs font-black uppercase tracking-wider text-orange-500">✨ Giliran</span>
+            <span id="hud-level-pill" class="text-[10px] font-black bg-emerald-100 text-emerald-800 px-1.5 py-0.5 rounded-full">🌱 Lv.1 Mudah</span>
+          </div>
+          <div id="hud-turn-name" class="font-display text-base sm:text-xl font-bold text-indigo-900 truncate">Iron Man</div>
+          <div id="hud-turn-status" class="text-xs font-extrabold text-sky-600 truncate">Tekan Lempar Dadu!</div>
+        </div>
+      </div>
+
+      <div class="pointer-events-auto flex flex-wrap justify-end gap-1.5 sm:gap-2">
+        <button id="btn-landscape" title="Mode Layar Penuh / Landscape" class="btn-juicy bg-gradient-to-b from-indigo-400 to-blue-600 text-white px-2.5 sm:px-3.5 h-10 sm:h-11 rounded-2xl border-2 border-white flex items-center gap-1 font-extrabold text-xs sm:text-sm">
+          <span>📱</span><span class="hidden sm:inline">Landscape</span>
+        </button>
+        <button id="btn-theme-quick" title="Ganti Arena 3D" class="btn-juicy bg-gradient-to-b from-fuchsia-400 to-purple-500 text-white px-2.5 sm:px-3.5 h-10 sm:h-11 rounded-2xl border-2 border-white flex items-center gap-1 font-extrabold text-xs sm:text-sm">
+          <span>🎨</span><span class="hidden sm:inline">Arena</span>
+        </button>
+        <button id="btn-sound" title="Suara On/Off" class="btn-juicy bg-gradient-to-b from-amber-300 to-yellow-400 text-amber-950 w-10 h-10 sm:w-11 sm:h-11 rounded-2xl border-2 border-white flex items-center justify-center text-lg sm:text-xl">🔊</button>
+        <button id="btn-autocam" title="Ikuti Pemain (POV & Auto Kamera)" class="btn-juicy bg-gradient-to-b from-emerald-400 to-green-500 text-white px-2.5 sm:px-3.5 h-10 sm:h-11 rounded-2xl border-2 border-white flex items-center gap-1 font-extrabold text-xs sm:text-sm">
+          <span>🎥</span><span class="hidden sm:inline">Ikuti</span>
+        </button>
+        <button id="btn-resetcam" title="Reset Sudut Kamera" class="btn-juicy bg-gradient-to-b from-sky-400 to-blue-500 text-white px-2.5 sm:px-3.5 h-10 sm:h-11 rounded-2xl border-2 border-white flex items-center gap-1 font-extrabold text-xs sm:text-sm">
+          <span>🧭</span><span class="hidden sm:inline">Reset</span>
+        </button>
+        <button id="btn-restart" title="Kembali ke Home / Ulang dari Awal" class="btn-juicy bg-gradient-to-b from-rose-400 to-pink-500 text-white px-2.5 sm:px-3.5 h-10 sm:h-11 rounded-2xl border-2 border-white flex items-center gap-1 font-extrabold text-xs sm:text-sm">
+          <span>🏠</span><span>Home</span>
+        </button>
+      </div>
+    </div>
+
+    <div class="flex items-end justify-between gap-2 mt-auto">
+      <div class="pointer-events-auto flex flex-col items-start gap-1.5">
+        <div id="hud-players-list" class="bg-white/92 backdrop-blur-md rounded-3xl border-4 border-sky-300 shadow-xl p-2 sm:p-2.5 flex flex-col gap-1.5 max-w-[165px] sm:max-w-[220px]"></div>
+        <button id="btn-toggle-players" type="button" class="btn-juicy bg-white/95 text-indigo-900 border-2 border-sky-300 px-3 h-9 rounded-2xl font-extrabold text-xs flex items-center gap-1.5 shadow-md">
+          <span>👥</span><span id="toggle-players-label">Sembunyikan</span>
+        </button>
+      </div>
+
+      <div class="pointer-events-auto flex flex-col items-center gap-1.5 ml-auto mr-auto sm:mr-4">
+        <div id="single-die-banner" class="hidden bg-gradient-to-r from-rose-500 to-orange-500 text-white font-extrabold text-[11px] sm:text-xs px-3.5 py-1 rounded-full border-2 border-white shadow-lg animate-pulse">
+          🎯 ZONA 91–100 • MODE 1 DADU AKTIF!
+        </div>
+        <div id="dice-result-pill" class="hidden bg-gradient-to-r from-yellow-300 via-amber-400 to-orange-400 text-amber-950 font-display font-bold text-sm sm:text-base px-4 py-1 rounded-full border-2 border-white shadow-lg">Dadu: 6</div>
+        <button id="btn-roll" class="btn-juicy bg-gradient-to-b from-yellow-400 via-amber-400 to-orange-500 text-white font-display font-bold text-lg sm:text-2xl px-7 sm:px-10 py-3.5 sm:py-4 rounded-full border-4 border-white flex items-center gap-2.5 tracking-wide drop-shadow">
+          <span id="btn-roll-icon" class="text-2xl sm:text-3xl">🎲</span>
+          <span id="btn-roll-text" class="drop-shadow-sm">LEMPAR 2 DADU!</span>
+        </button>
+        <div class="hidden sm:block text-[11px] font-extrabold text-sky-900 bg-white/90 border-2 border-sky-200 px-3 py-0.5 rounded-full shadow-sm">
+          Spasi: Lempar Dadu • Kotak 91–100: Otomatis 1 Dadu!
+        </div>
+      </div>
+      <!-- Bar Emote Melayang 3D -->
+      <div id="emote-bar" class="pointer-events-auto bg-white/92 backdrop-blur-md rounded-2xl border-2 border-sky-300 shadow-lg p-1.5 flex sm:flex-col lg:flex-row items-center gap-1">
+        <button type="button" data-emote="😂" class="btn-emote btn-juicy w-9 h-9 rounded-xl bg-amber-50 hover:bg-amber-100 border border-amber-200 text-lg flex items-center justify-center" title="Ketawa">😂</button>
+        <button type="button" data-emote="😱" class="btn-emote btn-juicy w-9 h-9 rounded-xl bg-sky-50 hover:bg-sky-100 border border-sky-200 text-lg flex items-center justify-center" title="Kaget">😱</button>
+        <button type="button" data-emote="🔥" class="btn-emote btn-juicy w-9 h-9 rounded-xl bg-orange-50 hover:bg-orange-100 border border-orange-200 text-lg flex items-center justify-center" title="Semangat">🔥</button>
+        <button type="button" data-emote="👏" class="btn-emote btn-juicy w-9 h-9 rounded-xl bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 text-lg flex items-center justify-center" title="Mantap">👏</button>
+        <button type="button" data-emote="😈" class="btn-emote btn-juicy w-9 h-9 rounded-xl bg-purple-50 hover:bg-purple-100 border border-purple-200 text-lg flex items-center justify-center" title="Iseng">😈</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL HOME / PENGATURAN AWAL -->
+  <div id="setup-modal" class="setup-backdrop fixed inset-0 z-40 flex items-center justify-center p-2.5 sm:p-4">
+    <div class="glass-panel w-full max-w-2xl max-h-[94vh] rounded-[1.75rem] border border-white/80 flex flex-col overflow-hidden">
+      <!-- Header Modern Deep Slate + Aksen Emas/Biru -->
+      <div class="px-4 sm:px-5 py-3.5 text-white flex items-center justify-between gap-3 shrink-0 bg-gradient-to-r from-slate-900 via-indigo-950 to-sky-900 border-b border-white/10">
+        <div class="flex items-center gap-3 min-w-0">
+          <div class="w-11 h-11 rounded-2xl bg-gradient-to-br from-amber-400 to-orange-500 flex items-center justify-center text-2xl shadow-lg border border-white/30 shrink-0">🎲</div>
+          <div class="min-w-0">
+            <h1 class="font-display text-xl sm:text-2xl font-extrabold tracking-tight leading-tight text-white">Ular Tangga 3D</h1>
+            <p class="text-xs font-semibold text-sky-200 truncate">Klasik 10×10 & Petualangan 3D • 40 Karakter • 12 Arena</p>
+          </div>
+        </div>
+        <button id="btn-setup-rotate" type="button" class="btn-juicy bg-white/15 hover:bg-white/25 text-white border border-white/25 px-3 py-1.5 rounded-xl font-bold text-xs flex items-center gap-1.5 shrink-0">
+          <span>📱↻</span><span>Putar</span>
+        </button>
+      </div>
+
+      <!-- Segmented Tab Bar Modern -->
+      <div class="px-3.5 pt-3 pb-2 bg-slate-50/90 border-b border-slate-200/80 shrink-0">
+        <div class="grid grid-cols-4 gap-1.5 p-1 bg-slate-200/75 rounded-2xl">
+          <button type="button" data-tab="arena" class="setup-tab-btn tab-active py-2 rounded-xl font-display font-bold text-[11px] sm:text-sm border transition">
+            🌍 Arena
+          </button>
+          <button type="button" data-tab="pemain" class="setup-tab-btn py-2 rounded-xl font-display font-bold text-[11px] sm:text-sm border transition">
+            👥 Pemain
+          </button>
+          <button type="button" data-tab="hadiah" class="setup-tab-btn py-2 rounded-xl font-display font-bold text-[11px] sm:text-sm border transition">
+            🎁 Hadiah
+          </button>
+          <button type="button" data-tab="mabar" class="setup-tab-btn py-2 rounded-xl font-display font-bold text-[11px] sm:text-sm border transition">
+            🌐 Mabar
+          </button>
+        </div>
+      </div>
+
+      <div class="p-3 sm:p-4 overflow-y-auto custom-scroll flex-1">
+        <!-- TAB 1: PILIH MODE PAPAN, LEVEL & ARENA -->
+        <div id="tab-arena" class="space-y-3">
+          <!-- Pilihan 2 Mode Papan (Klasik 10x10 vs Petualangan 3D) -->
+          <div class="bg-white/95 border-2 border-sky-200 rounded-2xl p-2.5 space-y-2 shadow-sm">
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-xs sm:text-sm font-black text-indigo-900">🗺️ Pilih Mode Papan:</span>
+              <span id="selected-board-badge" class="text-[11px] font-black bg-indigo-100 text-indigo-800 px-2.5 py-0.5 rounded-full">🎢 Petualangan 3D</span>
+            </div>
+            <div class="grid grid-cols-2 gap-2">
+              <button id="btn-mode-klasik" type="button" class="btn-juicy p-2.5 rounded-2xl border-2 text-left flex items-center gap-2 transition bg-slate-50 text-indigo-950 border-slate-200">
+                <span class="text-2xl shrink-0">🟩</span>
+                <div class="min-w-0">
+                  <div class="font-display font-bold text-xs sm:text-sm leading-tight">Klasik 10×10</div>
+                  <div class="text-[10px] font-extrabold opacity-80 leading-tight">Papan kotak ikonik</div>
+                </div>
+              </button>
+              <button id="btn-mode-petualangan" type="button" class="btn-juicy p-2.5 rounded-2xl border-2 text-left flex items-center gap-2 transition bg-gradient-to-br from-indigo-500 to-sky-500 text-white border-white ring-2 ring-amber-300">
+                <span class="text-2xl shrink-0">🎢</span>
+                <div class="min-w-0">
+                  <div class="font-display font-bold text-xs sm:text-sm leading-tight">Petualangan 3D</div>
+                  <div class="text-[10px] font-extrabold opacity-90 leading-tight">Lintasan berkelok + Turbo</div>
+                </div>
+              </button>
+            </div>
+          </div>
+
+          <!-- Kartu Sorotan Arena + Intip 3D -->
+          <div id="arena-hero-card" class="relative overflow-hidden rounded-2xl border-3 border-white shadow-lg p-3 text-white bg-gradient-to-r from-slate-800 via-blue-700 to-cyan-500">
+            <div class="flex items-center justify-between gap-2.5">
+              <div class="flex items-center gap-2.5 min-w-0">
+                <div id="arena-hero-icon" class="w-12 h-12 rounded-2xl bg-white/25 backdrop-blur-sm border-2 border-white/60 flex items-center justify-center text-3xl shadow shrink-0">🏙️</div>
+                <div class="min-w-0">
+                  <div class="text-[10px] font-black uppercase tracking-wider text-white/90">✨ Arena & Lintasan Aktif</div>
+                  <div id="arena-hero-title" class="font-display text-lg sm:text-xl font-bold leading-tight truncate drop-shadow-sm">Kota Pahlawan</div>
+                  <div id="arena-hero-desc" class="text-[11px] font-extrabold text-white/95 leading-snug line-clamp-2">Metropolis gedung kaca & jalan layang berkelok</div>
+                </div>
+              </div>
+              <button id="btn-peek-arena" type="button" class="btn-juicy bg-white text-indigo-950 border-2 border-amber-200 px-3 py-2 rounded-2xl font-black text-xs flex flex-col items-center justify-center leading-tight shrink-0 shadow-md">
+                <span class="text-base">👁️</span>
+                <span>Intip 3D</span>
+              </button>
+            </div>
+            <div id="arena-hero-tags" class="flex flex-wrap gap-1.5 mt-2"></div>
+          </div>
+
+          <div class="bg-white/90 border-2 border-amber-200 rounded-2xl p-2.5 space-y-2 shadow-sm">
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-xs sm:text-sm font-black text-indigo-900">🎯 Pilih Level Tantangan:</span>
+              <span id="selected-level-badge" class="text-[11px] font-black bg-emerald-100 text-emerald-800 px-2.5 py-0.5 rounded-full">🌱 Lv.1 Mudah</span>
+            </div>
+            <div id="level-selector" class="grid grid-cols-2 sm:grid-cols-4 gap-2"></div>
+          </div>
+
+          <div class="space-y-2">
+            <div class="flex items-center justify-between">
+              <span class="text-xs sm:text-sm font-black text-indigo-900">🌍 Pilih 12 Dunia 3D:</span>
+              <span id="selected-arena-badge" class="text-[11px] font-black bg-amber-200 text-amber-950 px-2.5 py-0.5 rounded-full">🏙️ Kota Pahlawan</span>
+            </div>
+            <div id="theme-selector" class="grid grid-cols-2 sm:grid-cols-3 gap-2.5"></div>
+          </div>
+        </div>
+
+        <!-- TAB 2: PILIH PEMAIN & KARAKTER -->
+        <div id="tab-pemain" class="hidden space-y-3">
+          <div>
+            <label class="block text-xs sm:text-sm font-black text-indigo-900 mb-1.5">Jumlah Pemain:</label>
+            <div id="player-count-btns" class="grid grid-cols-4 gap-2"></div>
+          </div>
+
+          <div>
+            <div class="flex items-center justify-between gap-2 mb-1.5">
+              <label class="text-xs sm:text-sm font-black text-indigo-900">Paket Cepat:</label>
+              <span class="text-[11px] font-extrabold text-sky-600">Tap karakter untuk lihat 3D!</span>
+            </div>
+            <div class="flex flex-wrap items-center gap-1.5 mb-2.5">
+              <button id="btn-preset-spongebob" type="button" class="btn-juicy bg-gradient-to-r from-yellow-400 via-cyan-500 to-pink-500 text-white text-[11px] font-black px-2.5 py-1 rounded-full border-2 border-white">🧽 SpongeBob</button>
+              <button id="btn-preset-naruto" type="button" class="btn-juicy bg-gradient-to-r from-orange-500 via-amber-500 to-yellow-500 text-white text-[11px] font-black px-2.5 py-1 rounded-full border-2 border-white">🍥 Naruto</button>
+              <button id="btn-preset-avengers" type="button" class="btn-juicy bg-gradient-to-r from-red-600 via-blue-600 to-indigo-700 text-white text-[11px] font-black px-2.5 py-1 rounded-full border-2 border-white">🛡️ Avengers</button>
+              <button id="btn-preset-pokemon" type="button" class="btn-juicy bg-gradient-to-r from-yellow-400 via-amber-500 to-red-500 text-white text-[11px] font-black px-2.5 py-1 rounded-full border-2 border-white">⚡ Pokémon</button>
+              <button id="btn-preset-gugu" type="button" class="btn-juicy bg-gradient-to-r from-slate-800 via-pink-500 to-sky-400 text-white text-[11px] font-black px-2.5 py-1 rounded-full border-2 border-white">🐧 GuGu</button>
+              <button id="btn-preset-dragons" type="button" class="btn-juicy bg-gradient-to-r from-rose-600 via-orange-500 to-amber-500 text-white text-[11px] font-black px-2.5 py-1 rounded-full border-2 border-white">🐉 Naga</button>
+              <button id="btn-preset-cars" type="button" class="btn-juicy bg-gradient-to-r from-red-500 to-orange-500 text-white text-[11px] font-black px-2.5 py-1 rounded-full border-2 border-white">🏎️ Mobil</button>
+              <button id="btn-preset-animals" type="button" class="btn-juicy bg-gradient-to-r from-emerald-400 to-teal-500 text-white text-[11px] font-black px-2.5 py-1 rounded-full border-2 border-white">🐾 Hewan</button>
+            </div>
+            <div id="player-inputs-container" class="grid grid-cols-1 sm:grid-cols-2 gap-2"></div>
+          </div>
+        </div>
+
+        <!-- TAB 3: HADIAH & RINGKASAN -->
+        <div id="tab-hadiah" class="hidden space-y-3">
+          <div class="bg-amber-50 border-2 border-amber-300 rounded-2xl p-3.5">
+            <label for="input-prize" class="block text-sm font-black text-amber-900 mb-1.5">🎁 Hadiah untuk Juara (Opsional):</label>
+            <input id="input-prize" type="text" maxlength="80" placeholder="Contoh: Dapat uang 5.000 dari Ayah Bayu" class="w-full font-extrabold text-indigo-950 bg-white border-2 border-amber-200 focus:border-amber-400 px-3 py-2.5 rounded-xl outline-none text-sm shadow-inner" />
+            <p class="text-[11px] font-bold text-amber-800/80 mt-1.5">Hadiah akan muncul meriah di layar saat ada pemain yang sampai Kotak 100! 🏆</p>
+          </div>
+          <div id="setup-summary-box" class="bg-sky-50 border-2 border-sky-200 rounded-2xl p-3.5 space-y-1.5 text-xs font-extrabold text-indigo-900"></div>
+        </div>
+
+        <!-- TAB 4: MABAR ONLINE ANTAR-HP (PEERJS) -->
+        <div id="tab-mabar" class="hidden space-y-3">
+          <!-- Profil Pemain di HP Ini -->
+          <div class="bg-white border-2 border-sky-200 rounded-2xl p-3 space-y-2 shadow-sm">
+            <div class="text-xs font-black text-indigo-900">👤 Profil & Karakter Kamu:</div>
+            <div class="flex items-center gap-2.5">
+              <button id="mabar-my-avatar" type="button" class="btn-juicy bg-orange-200 w-12 h-12 rounded-2xl flex items-center justify-center text-3xl border-2 border-white shrink-0">🍥</button>
+              <div class="flex-1 min-w-0">
+                <input id="mabar-my-name" type="text" maxlength="16" placeholder="Ketik Namamu" class="w-full font-extrabold text-indigo-950 bg-sky-50 focus:bg-white border-2 border-sky-200 focus:border-sky-400 px-2.5 py-1.5 rounded-xl outline-none text-sm" />
+                <div id="mabar-my-char-label" class="text-[11px] font-extrabold text-slate-500 mt-0.5 truncate">✨ Naruto Uzumaki</div>
+              </div>
+              <button id="btn-mabar-pick-char" type="button" class="btn-juicy bg-white text-indigo-900 border-2 border-sky-300 px-2.5 py-1.5 rounded-xl font-black text-[11px] shrink-0">Pilih Karakter</button>
+            </div>
+          </div>
+
+          <!-- Pilihan Buat Room / Gabung Room -->
+          <div id="mabar-menu-box" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            <div class="bg-gradient-to-br from-amber-50 to-orange-50 border-2 border-amber-300 rounded-2xl p-3.5 space-y-2">
+              <div class="font-display font-bold text-sm text-amber-950">👑 Buat Room (Host)</div>
+              <p class="text-[11px] font-bold text-amber-900/80 leading-snug">Pilih Arena & Level di Tab 1, lalu buat room dan bagikan kodenya ke HP teman.</p>
+              <button id="btn-mabar-host" type="button" class="btn-juicy w-full bg-gradient-to-r from-amber-400 to-orange-500 text-white font-display font-bold text-sm py-2.5 rounded-xl border-2 border-white">
+                ➕ Buat Room Baru
+              </button>
+            </div>
+
+            <div class="bg-gradient-to-br from-sky-50 to-indigo-50 border-2 border-sky-300 rounded-2xl p-3.5 space-y-2">
+              <div class="font-display font-bold text-sm text-indigo-950">🎮 Gabung Room (Tamu)</div>
+              <input id="mabar-join-code" type="text" maxlength="5" placeholder="KODE 5 HURUF" class="w-full text-center tracking-widest uppercase font-display font-black text-lg text-indigo-950 bg-white border-2 border-sky-300 focus:border-indigo-500 px-3 py-1.5 rounded-xl outline-none" />
+              <button id="btn-mabar-join" type="button" class="btn-juicy w-full bg-gradient-to-r from-sky-500 to-indigo-600 text-white font-display font-bold text-sm py-2.5 rounded-xl border-2 border-white">
+                🔗 Masuk Room
+              </button>
+            </div>
+          </div>
+
+          <!-- Ruang Tunggu Lobby Aktif -->
+          <div id="mabar-lobby-box" class="hidden bg-sky-50 border-2 border-sky-300 rounded-2xl p-3.5 space-y-3">
+            <div class="flex items-center justify-between gap-2">
+              <span id="mabar-role-badge" class="text-[11px] font-black bg-amber-200 text-amber-950 px-2.5 py-0.5 rounded-full">👑 HOST ROOM</span>
+              <button id="btn-mabar-leave" type="button" class="text-xs font-black text-rose-600 hover:underline">✕ Keluar Room</button>
+            </div>
+
+            <div class="bg-white border-2 border-dashed border-sky-400 rounded-2xl p-3 flex items-center justify-between gap-2">
+              <div class="min-w-0">
+                <div class="text-[10px] font-black uppercase text-slate-400">Kode Room Mabar</div>
+                <div id="mabar-room-code-display" class="font-display text-2xl sm:text-3xl font-black tracking-widest text-indigo-950">-----</div>
+              </div>
+              <div class="flex items-center gap-1.5 shrink-0">
+                <button id="btn-mabar-copy" type="button" class="btn-juicy bg-sky-100 hover:bg-sky-200 text-sky-900 font-black text-xs px-2.5 py-2 rounded-xl border border-sky-300">
+                  📋 Salin
+                </button>
+                <button id="btn-mabar-wa" type="button" class="btn-juicy bg-gradient-to-r from-emerald-500 to-green-500 text-white font-black text-xs px-2.5 py-2 rounded-xl border border-emerald-400">
+                  💬 Kirim WA
+                </button>
+              </div>
+            </div>
+
+            <div id="mabar-lobby-info" class="text-[11px] font-extrabold text-indigo-900 bg-white/80 px-3 py-1.5 rounded-xl border border-sky-200"></div>
+            <div id="mabar-players-list" class="space-y-1.5"></div>
+
+            <button id="btn-mabar-start" type="button" class="btn-juicy w-full bg-gradient-to-r from-emerald-500 to-teal-500 text-white font-display font-bold text-base py-3 rounded-2xl border-2 border-white">
+              🚀 MULAI MABAR!
+            </button>
+            <div id="mabar-wait-text" class="hidden text-center text-xs font-extrabold text-indigo-700 animate-pulse py-1">
+              ⏳ Menunggu Host memulai permainan...
+            </div>
+            <p class="text-[10px] font-bold text-slate-500 text-center">💡 HP Host harus tetap membuka tab game selama sesi mabar berlangsung.</p>
+          </div>
+        </div>
+      </div>
+
+      <div class="px-4 py-3 bg-white border-t border-slate-200/80 shrink-0">
+        <button id="btn-start-game" type="button" class="btn-juicy w-full bg-gradient-to-r from-emerald-500 via-green-500 to-teal-500 text-white font-display font-extrabold text-lg sm:text-xl py-3.5 rounded-2xl border border-emerald-300/60 tracking-wide shadow-lg">
+          🚀 MULAI MAIN!
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL PEMILIH KARAKTER 3D INTERAKTIF -->
+  <div id="char-picker-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-2.5 sm:p-4 bg-indigo-950/60 backdrop-blur-sm">
+    <div class="bg-gradient-to-b from-sky-50 via-white to-amber-50 w-full max-w-md max-h-[94vh] rounded-[1.8rem] border-4 border-sky-300 shadow-2xl flex flex-col overflow-hidden">
+      <div class="bg-gradient-to-r from-indigo-500 via-sky-500 to-cyan-400 px-4 py-2.5 text-white flex items-center justify-between shrink-0">
+        <h2 id="char-picker-title" class="font-display text-lg font-bold">Pilih Karakter Pemain 1</h2>
+        <button id="btn-close-picker" type="button" class="w-8 h-8 rounded-xl bg-white/25 hover:bg-white/35 font-black text-sm flex items-center justify-center">✕</button>
+      </div>
+
+      <div id="picker-cat-tabs" class="flex items-center gap-1.5 px-3 py-2 overflow-x-auto bg-sky-50/80 border-b border-sky-100 shrink-0"></div>
+
+      <div class="p-3 overflow-y-auto custom-scroll space-y-2.5">
+        <div class="relative w-full h-48 sm:h-52 rounded-2xl bg-gradient-to-b from-sky-200 via-sky-100 to-amber-100 border-3 border-white shadow-inner overflow-hidden">
+          <canvas id="char-preview-canvas" class="w-full h-full block"></canvas>
+
+          <button id="btn-preview-prev" type="button" class="btn-juicy absolute left-2 top-1/2 -translate-y-1/2 w-10 h-10 rounded-full bg-white/90 text-indigo-900 font-black text-lg border-2 border-sky-300 flex items-center justify-center shadow">◀</button>
+          <button id="btn-preview-next" type="button" class="btn-juicy absolute right-2 top-1/2 -translate-y-1/2 w-10 h-10 rounded-full bg-white/90 text-indigo-900 font-black text-lg border-2 border-sky-300 flex items-center justify-center shadow">▶</button>
+
+          <button id="btn-preview-evo" type="button" class="btn-juicy absolute top-2 right-2 bg-gradient-to-r from-amber-400 to-orange-500 text-white text-[11px] font-black px-2.5 py-1 rounded-full border-2 border-white shadow">
+            ⚡ Lihat Evolusi
+          </button>
+
+          <div id="picker-counter-badge" class="absolute bottom-2 left-2 bg-indigo-950/70 text-white text-[11px] font-black px-2.5 py-0.5 rounded-full">1 / 30</div>
+        </div>
+
+        <div class="bg-white rounded-2xl border-2 border-sky-200 p-2.5 text-center space-y-1 shadow-sm">
+          <div id="picker-char-name" class="font-display text-lg font-bold text-indigo-950">🦾 Iron Man</div>
+          <div id="picker-char-skill" class="text-xs font-extrabold text-sky-700">🚀 Gaya Jalan: Terbang Jet Repulsor</div>
+          <div id="picker-char-evo" class="text-[11px] font-black text-orange-600">🌟 Evolusi Mystery Box: Iron Man Mark 85 Nano-Wings</div>
+        </div>
+
+        <div id="picker-thumbs" class="grid grid-cols-5 gap-1.5"></div>
+      </div>
+
+      <div class="px-3 py-2.5 bg-white border-t border-sky-100 shrink-0">
+        <button id="btn-confirm-char" type="button" class="btn-juicy w-full bg-gradient-to-r from-emerald-400 to-green-500 text-white font-display font-bold text-base py-2.5 rounded-2xl border-3 border-white">
+          ✅ Pilih Karakter Ini
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL PODIUM KEMENANGAN & STATISTIK -->
+  <div id="win-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-slate-900/55 backdrop-blur-sm">
+    <div class="bg-gradient-to-b from-yellow-50 via-white to-sky-50 w-full max-w-lg max-h-[94vh] overflow-y-auto custom-scroll rounded-[2rem] border-4 border-amber-400 shadow-2xl p-4 sm:p-6 text-center space-y-3.5">
+      <div class="flex items-center justify-center gap-2">
+        <span class="text-4xl animate-bounce">🏆</span>
+        <h2 class="font-display text-2xl sm:text-3xl font-extrabold text-orange-500 drop-shadow-sm">PODIUM JUARA!</h2>
+      </div>
+
+      <!-- Podium 3D Style (2 - 1 - 3) -->
+      <div id="win-podium" class="flex items-end justify-center gap-2 sm:gap-3 pt-2 pb-1"></div>
+
+      <!-- Peringkat 4 & 5 (Jika main >3 orang) -->
+      <div id="win-others-list" class="hidden flex flex-wrap items-center justify-center gap-1.5 text-xs font-extrabold text-slate-600"></div>
+
+      <!-- Hadiah Juara 1 (Opsional) -->
+      <div id="win-prize-box" class="hidden bg-gradient-to-r from-amber-200 via-yellow-100 to-orange-200 border-3 border-amber-400 rounded-2xl px-4 py-2.5 shadow-md">
+        <div class="text-[11px] font-black uppercase tracking-wider text-orange-600">🎁 Hadiah Spesial Juara 1!</div>
+        <div id="win-prize-text" class="font-display text-base sm:text-lg font-bold text-indigo-950 mt-0.5 leading-snug"></div>
+      </div>
+
+      <!-- Statistik & Gelar Kocak -->
+      <div id="win-stats-box" class="bg-sky-50 border-2 border-sky-200 rounded-2xl p-3 text-left space-y-1.5"></div>
+
+      <div class="pt-1 flex gap-2.5">
+        <button id="btn-play-again" class="btn-juicy flex-1 bg-gradient-to-r from-emerald-400 to-lime-500 text-white font-display font-bold text-base sm:text-lg py-3 rounded-2xl border-3 border-white">🔄 Main Lagi</button>
+        <button id="btn-open-setup" class="btn-juicy flex-1 bg-gradient-to-r from-sky-400 to-indigo-500 text-white font-display font-bold text-base sm:text-lg py-3 rounded-2xl border-3 border-white">🏠 Home</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="./data.js?v=33"></script>
+  <script src="./world.js?v=33"></script>
+  <script src="./characters.js?v=33"></script>
+  <script src="./game.js?v=33"></script>
+  <script src="./mabar.js?v=33"></script>
+</body>
+</html>
