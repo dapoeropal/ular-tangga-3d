@@ -1,6 +1,6 @@
 // =========================================================================
 // 2 MODE PAPAN (KLASIK 10x10 & PETUALANGAN 3D) + MEGA TANGGA + ULAR BOS
-// + ULAR MELATA HIDUP + TANGGA BERGERAK + BENJOLAN MANGSA + STUDIO ENV
+// + ULAR MELATA HIDUP + TANGGA BERGERAK + UBIN TEMATIK NYATU + STUDIO ENV
 // =========================================================================
 const CUP_HOME = new THREE.Vector3(13.6, 0.22, 5.6);
 let currentBoardMode = 'petualangan'; // 'klasik' atau 'petualangan'
@@ -361,7 +361,7 @@ function applyLevel(levelId) {
 }
 
 // =========================================================================
-// TEKSTUR PROSEDURAL & PITA JALAN KALEM BERSIH
+// TEKSTUR PROSEDURAL & PITA JALAN TEMATIK
 // =========================================================================
 function createKerbTexture(repeats = 14) {
   const c = document.createElement('canvas'); c.width = 256; c.height = 32;
@@ -404,7 +404,7 @@ function createRoadRibbonTexture(theme) {
   const c = document.createElement('canvas'); c.width = 128; c.height = 128;
   const ctx = c.getContext('2d');
   const roadColors = {
-    bikinibottom: ['#94a3b8', '#f97316'],
+    bikinibottom: ['#cbd5e1', '#f97316'],
     konoha: ['#d6d3d1', '#b91c1c'],
     balap: ['#334155', '#ef4444'], kota: ['#1e293b', '#38bdf8'], laut: ['#0369a1', '#fde68a'],
     pantai: ['#d97706', '#78350f'], purba: ['#44403c', '#65a30d'], naga: ['#292524', '#f97316'],
@@ -413,13 +413,13 @@ function createRoadRibbonTexture(theme) {
   };
   const [bg, edge] = roadColors[theme.id] || ['#475569', '#facc15'];
   ctx.fillStyle = bg; ctx.fillRect(0, 0, 128, 128);
-  ctx.fillStyle = edge; ctx.fillRect(0, 0, 12, 128); ctx.fillRect(116, 0, 12, 128);
+  ctx.fillStyle = edge; ctx.fillRect(0, 0, 14, 128); ctx.fillRect(114, 0, 14, 128);
   const tex = new THREE.CanvasTexture(c);
   tex.wrapS = tex.wrapT = THREE.RepeatWrapping; tex.repeat.set(1, 30);
   return tex;
 }
 
-function createRoadRibbonGeometry(curve, segments = 220, halfWidth = 0.78, thickness = 0.18) {
+function createRoadRibbonGeometry(curve, segments = 220, halfWidth = 0.86, thickness = 0.20) {
   const pts = curve.getSpacedPoints(segments);
   const positions = [], uvs = [], indices = [];
   for (let i = 0; i <= segments; i++) {
@@ -427,7 +427,7 @@ function createRoadRibbonGeometry(curve, segments = 220, halfWidth = 0.78, thick
     let tx = next.x - prev.x, tz = next.z - prev.z;
     const len = Math.hypot(tx, tz) || 1;
     tx /= len; tz /= len;
-    const rx = -tz, rz = tx, yTop = p.y - 0.08, yBot = yTop - thickness, vCoord = i / segments;
+    const rx = -tz, rz = tx, yTop = p.y - 0.05, yBot = yTop - thickness, vCoord = i / segments;
     positions.push(
       p.x - rx * halfWidth, yTop, p.z - rz * halfWidth,
       p.x + rx * halfWidth, yTop, p.z + rz * halfWidth,
@@ -1001,7 +1001,7 @@ function buildEnvironment(theme) {
 }
 
 // =========================================================================
-// PAPAN 10x10 (MODE KLASIK) ATAU LINTASAN BERKELOK (MODE PETUALANGAN) + GAPURA
+// PAPAN 10x10 (MODE KLASIK) ATAU UBIN TEMATIK NYATU (MODE PETUALANGAN)
 // =========================================================================
 function createTileTexture(num, theme, isSquare = false) {
   const canvas = document.createElement('canvas'); canvas.width = 256; canvas.height = 256;
@@ -1018,20 +1018,20 @@ function createTileTexture(num, theme, isSquare = false) {
 
   const isZone1Die = num >= 91 && num <= 99;
   const isDarkTile = ['angkasa', 'naga', 'purba', 'laut', 'balap', 'kota'].includes(theme.id) || !!act;
-  const borderCol = num === 100 ? '#ffffff' : (isZone1Die ? '#facc15' : (act ? '#fef08a' : (isDarkTile ? 'rgba(255,255,255,0.85)' : '#ffffff')));
+  const borderCol = num === 100 ? '#ffffff' : (isZone1Die ? '#facc15' : (act ? '#fef08a' : (isDarkTile ? 'rgba(255,255,255,0.75)' : 'rgba(255,255,255,0.9)')));
 
   if (isSquare) {
     ctx.strokeStyle = borderCol; ctx.lineWidth = isZone1Die ? 18 : 14; ctx.strokeRect(8, 8, 240, 240);
   } else {
-    ctx.beginPath(); ctx.arc(128, 128, 118, 0, Math.PI * 2);
-    ctx.lineWidth = isZone1Die ? 18 : 14; ctx.strokeStyle = borderCol; ctx.stroke();
+    ctx.strokeStyle = borderCol; ctx.lineWidth = isZone1Die ? 16 : 10;
+    ctx.strokeRect(16, 16, 224, 224);
   }
 
-  ctx.font = 'bold 100px Fredoka, Nunito, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-  ctx.fillStyle = isDarkTile ? 'rgba(2,6,23,0.72)' : 'rgba(255,255,255,0.82)';
-  ctx.fillText(String(num), 130, 122);
+  ctx.font = 'bold 104px Fredoka, Nunito, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.fillStyle = isDarkTile ? 'rgba(2,6,23,0.72)' : 'rgba(255,255,255,0.85)';
+  ctx.fillText(String(num), 130, 120);
   ctx.fillStyle = num === 100 ? '#78350f' : (num === 1 ? '#052e16' : (act ? '#ffffff' : theme.tileText));
-  ctx.fillText(String(num), 128, 116);
+  ctx.fillText(String(num), 128, 114);
 
   ctx.font = 'bold 34px Nunito, sans-serif';
   if (num === 1) { ctx.fillStyle = '#052e16'; ctx.fillText('START', 128, 194); }
@@ -1113,7 +1113,8 @@ function buildBoard(theme) {
     return;
   }
 
-  const roadGeo = createRoadRibbonGeometry(currentPathCurve, 220, 0.80, 0.18);
+  // Pita jalan utama tematik yang utuh
+  const roadGeo = createRoadRibbonGeometry(currentPathCurve, 220, 0.88, 0.20);
   const roadMesh = new THREE.Mesh(roadGeo, new THREE.MeshStandardMaterial({ map: createRoadRibbonTexture(theme), roughness: 0.45 }));
   roadMesh.receiveShadow = true; roadMesh.castShadow = true;
   boardGroup.add(roadMesh);
@@ -1128,18 +1129,29 @@ function buildBoard(theme) {
     }
   }
 
-  const normalGeo = new THREE.CylinderGeometry(0.62, 0.67, 0.14, 24);
-  const bigGeo = new THREE.CylinderGeometry(0.82, 0.88, 0.18, 28);
-  const sideMat = new THREE.MeshStandardMaterial({ color: ['angkasa','naga','purba','kota'].includes(theme.id) ? 0x1e293b : 0xffffff, roughness: 0.35 });
-  const goldSideMat = new THREE.MeshStandardMaterial({ color: 0xfacc15, metalness: 0.5, roughness: 0.22 });
+  // Ubin pipih yang menyatu rata dengan permukaan jalan (bukan silinder "koin" menonjol)
+  const flatTileGeo = new THREE.BoxGeometry(1.18, 0.05, 1.18);
+  const bigFlatTileGeo = new THREE.BoxGeometry(1.52, 0.08, 1.52);
+  const sideMat = new THREE.MeshStandardMaterial({ color: ['angkasa','naga','purba','kota'].includes(theme.id) ? 0x1e293b : 0xf8fafc, roughness: 0.4 });
+  const goldSideMat = new THREE.MeshStandardMaterial({ color: 0xfacc15, metalness: 0.45, roughness: 0.25 });
 
   for (let i = 1; i <= 100; i++) {
     const pos = getTilePosition(i);
+    const nextPos = getTilePosition(Math.min(100, i + 1));
     const isSpecial = i === 1 || i === 100;
-    const isGoldSide = i >= 91 || !!actionTiles[i];
-    const topMat = new THREE.MeshStandardMaterial({ map: createTileTexture(i, theme, false), roughness: i === 100 ? 0.22 : 0.34 });
-    const mesh = new THREE.Mesh(isSpecial ? bigGeo : normalGeo, [isGoldSide ? goldSideMat : sideMat, topMat, sideMat]);
-    mesh.position.set(pos.x, pos.y - (isSpecial ? 0.09 : 0.07), pos.z); mesh.receiveShadow = true;
+    const isGoldSide = i >= 91 || !!actionTiles[i] || isSpecial;
+    const topMat = new THREE.MeshStandardMaterial({ map: createTileTexture(i, theme, false), roughness: i === 100 ? 0.25 : 0.38 });
+    const mesh = new THREE.Mesh(isSpecial ? bigFlatTileGeo : flatTileGeo, [
+      isGoldSide ? goldSideMat : sideMat,
+      isGoldSide ? goldSideMat : sideMat,
+      topMat,
+      sideMat,
+      sideMat,
+      sideMat
+    ]);
+    mesh.position.set(pos.x, pos.y - 0.04, pos.z);
+    if (i < 100) mesh.lookAt(nextPos.x, pos.y - 0.04, nextPos.z);
+    mesh.receiveShadow = true;
     boardGroup.add(mesh);
   }
   buildZoneGates();
