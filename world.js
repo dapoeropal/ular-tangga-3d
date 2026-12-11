@@ -1,11 +1,12 @@
 // =========================================================================
 // 2 MODE PAPAN (KLASIK 10x10 & PETUALANGAN 3D) + MEGA TANGGA + ULAR BOS
-// + ULAR MELATA HIDUP + TANGGA BERGERAK + UBIN RAPI NYATU + STUDIO ENV
+// + ULAR MELATA HIDUP + TANGGA BERGERAK + UBIN ZIGZAG & BULAT SPIRAL
 // =========================================================================
 const CUP_HOME = new THREE.Vector3(13.6, 0.22, 5.6);
 let currentBoardMode = 'petualangan'; // 'klasik' atau 'petualangan'
 let tilePositions = [];
 let currentPathCurve = null;
+let isSpiralLayout = false;
 let actionTiles = {}; // { tileNum: { type: 'turbo'|'trap', delta: +4|-3 } }
 let gatesGroup = new THREE.Group();
 let animatedSnakes = [];
@@ -110,6 +111,7 @@ function makeSpiralCurve(turns, rStart, rEnd, lobeAmp, lobeFreq, stretchX, stret
 function buildPathLayout(themeId) {
   if (currentBoardMode === 'klasik') {
     currentPathCurve = null;
+    isSpiralLayout = false;
     tilePositions = [];
     for (let i = 1; i <= 100; i++) {
       const idx = i - 1;
@@ -122,6 +124,8 @@ function buildPathLayout(themeId) {
   }
 
   let curve;
+  isSpiralLayout = false;
+
   switch (themeId) {
     case 'bikinibottom':
       curve = makeSerpentineCurve(5, 10.2, 9.4, 0.78, 2.0, (u) => 0.28 + Math.sin(u * Math.PI * 3) * 0.24 + 0.15);
@@ -139,6 +143,7 @@ function buildPathLayout(themeId) {
       });
       break;
     case 'laut':
+      isSpiralLayout = true;
       curve = makeSpiralCurve(3.25, 11.8, 0.0, 0.0, 1, 1.0, 1.0, (u) => 0.28 + u * 1.15);
       break;
     case 'pantai':
@@ -148,18 +153,22 @@ function buildPathLayout(themeId) {
       curve = makeSerpentineCurve(5, 9.8, 9.6, 0.75, 2.0, (u) => 0.28 + u * 1.55);
       break;
     case 'naga':
+      isSpiralLayout = true;
       curve = makeSpiralCurve(3.25, 11.8, 0.0, 0.45, 5, 1.0, 1.0, (u) => 0.28 + u * 1.35);
       break;
     case 'taman':
+      isSpiralLayout = true;
       curve = makeSpiralCurve(3.2, 11.6, 0.0, 0.62, 4, 1.0, 1.0, (u) => 0.28 + Math.sin(u * Math.PI * 2) * 0.20 + 0.20);
       break;
     case 'permen':
+      isSpiralLayout = true;
       curve = makeSpiralCurve(3.25, 0.0, 11.6, 0.20, 6, 1.0, 1.0, (u) => 1.25 - u * 0.95);
       break;
     case 'salju':
       curve = makeSerpentineCurve(5, 10.0, 9.4, 0.88, 1.0, (u) => 0.28 + u * 0.95 + Math.sin(u * Math.PI * 5) * 0.18);
       break;
     case 'angkasa':
+      isSpiralLayout = true;
       curve = makeSpiralCurve(3.25, 11.6, 0.0, 0.30, 3, 1.05, 0.96, (u, th) => 0.42 + u * 1.25 + Math.sin(th * 2) * 0.25);
       break;
     default:
@@ -1001,9 +1010,9 @@ function buildEnvironment(theme) {
 }
 
 // =========================================================================
-// PAPAN 10x10 (MODE KLASIK) ATAU UBIN RAPI NYATU (MODE PETUALANGAN)
+// PAPAN 10x10 (KLASIK), UBIN (ZIGZAG) & BULAT (SPIRAL MELINGKAR)
 // =========================================================================
-function createTileTexture(num, theme, isSquare = false) {
+function createTileTexture(num, theme, modeShape = 'tile') {
   const canvas = document.createElement('canvas'); canvas.width = 256; canvas.height = 256;
   const ctx = canvas.getContext('2d');
   const act = actionTiles[num];
@@ -1018,13 +1027,15 @@ function createTileTexture(num, theme, isSquare = false) {
 
   const isZone1Die = num >= 91 && num <= 99;
   const isDarkTile = ['angkasa', 'naga', 'purba', 'laut', 'balap', 'kota'].includes(theme.id) || !!act;
-  const borderCol = num === 100 ? '#ffffff' : (isZone1Die ? '#facc15' : (act ? '#fef08a' : (isDarkTile ? 'rgba(255,255,255,0.75)' : 'rgba(255,255,255,0.9)')));
+  const borderCol = num === 100 ? '#ffffff' : (isZone1Die ? '#facc15' : (act ? '#fef08a' : (isDarkTile ? 'rgba(255,255,255,0.78)' : 'rgba(255,255,255,0.92)')));
 
-  if (isSquare) {
+  if (modeShape === 'circle') {
+    ctx.beginPath(); ctx.arc(128, 128, 118, 0, Math.PI * 2);
+    ctx.lineWidth = isZone1Die ? 18 : 13; ctx.strokeStyle = borderCol; ctx.stroke();
+  } else if (modeShape === 'square') {
     ctx.strokeStyle = borderCol; ctx.lineWidth = isZone1Die ? 18 : 14; ctx.strokeRect(8, 8, 240, 240);
   } else {
-    ctx.strokeStyle = borderCol; ctx.lineWidth = isZone1Die ? 16 : 10;
-    ctx.strokeRect(18, 18, 220, 220);
+    ctx.strokeStyle = borderCol; ctx.lineWidth = isZone1Die ? 16 : 10; ctx.strokeRect(18, 18, 220, 220);
   }
 
   ctx.font = 'bold 104px Fredoka, Nunito, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
@@ -1105,7 +1116,7 @@ function buildBoard(theme) {
     const sideMat = new THREE.MeshStandardMaterial({ color: ['angkasa','naga','purba','kota'].includes(theme.id) ? 0x1e293b : 0xffffff, roughness: 0.35 });
     for (let i = 1; i <= 100; i++) {
       const pos = getTilePosition(i);
-      const topMat = new THREE.MeshStandardMaterial({ map: createTileTexture(i, theme, true), roughness: i === 100 ? 0.22 : 0.34 });
+      const topMat = new THREE.MeshStandardMaterial({ map: createTileTexture(i, theme, 'square'), roughness: i === 100 ? 0.22 : 0.34 });
       const mesh = new THREE.Mesh(tileGeo, [sideMat, sideMat, topMat, sideMat, sideMat, sideMat]);
       mesh.position.set(pos.x, 0.1, pos.z); mesh.receiveShadow = true;
       boardGroup.add(mesh);
@@ -1113,7 +1124,6 @@ function buildBoard(theme) {
     return;
   }
 
-  // Pita jalan utama tematik yang utuh & cukup lebar
   const roadGeo = createRoadRibbonGeometry(currentPathCurve, 220, 0.94, 0.22);
   const roadMesh = new THREE.Mesh(roadGeo, new THREE.MeshStandardMaterial({ map: createRoadRibbonTexture(theme), roughness: 0.45 }));
   roadMesh.receiveShadow = true; roadMesh.castShadow = true;
@@ -1129,31 +1139,53 @@ function buildBoard(theme) {
     }
   }
 
-  // Ubin tipis & pas di tengah jalan supaya tidak menyembul keluar saat belok
-  const flatTileGeo = new THREE.BoxGeometry(0.96, 0.03, 0.96);
-  const bigFlatTileGeo = new THREE.BoxGeometry(1.24, 0.05, 1.24);
   const sideMat = new THREE.MeshStandardMaterial({ color: ['angkasa','naga','purba','kota'].includes(theme.id) ? 0x1e293b : 0xf8fafc, roughness: 0.4 });
   const goldSideMat = new THREE.MeshStandardMaterial({ color: 0xfacc15, metalness: 0.45, roughness: 0.25 });
 
-  for (let i = 1; i <= 100; i++) {
-    const pos = getTilePosition(i);
-    const nextPos = getTilePosition(Math.min(100, i + 1));
-    const isSpecial = i === 1 || i === 100;
-    const isGoldSide = i >= 91 || !!actionTiles[i] || isSpecial;
-    const topMat = new THREE.MeshStandardMaterial({ map: createTileTexture(i, theme, false), roughness: i === 100 ? 0.25 : 0.38 });
-    const mesh = new THREE.Mesh(isSpecial ? bigFlatTileGeo : flatTileGeo, [
-      isGoldSide ? goldSideMat : sideMat,
-      isGoldSide ? goldSideMat : sideMat,
-      topMat,
-      sideMat,
-      sideMat,
-      sideMat
-    ]);
-    mesh.position.set(pos.x, pos.y - 0.035, pos.z);
-    if (i < 100) mesh.lookAt(nextPos.x, pos.y - 0.035, nextPos.z);
-    mesh.receiveShadow = true;
-    boardGroup.add(mesh);
+  // Tipe melingkar (spiral) pakai bulat tipis; tipe zigzag pakai ubin tipis yang sekarang
+  if (isSpiralLayout) {
+    const normalCircleGeo = new THREE.CylinderGeometry(0.56, 0.60, 0.05, 24);
+    const bigCircleGeo = new THREE.CylinderGeometry(0.74, 0.78, 0.08, 28);
+
+    for (let i = 1; i <= 100; i++) {
+      const pos = getTilePosition(i);
+      const isSpecial = i === 1 || i === 100;
+      const isGoldSide = i >= 91 || !!actionTiles[i] || isSpecial;
+      const topMat = new THREE.MeshStandardMaterial({ map: createTileTexture(i, theme, 'circle'), roughness: i === 100 ? 0.22 : 0.34 });
+      const mesh = new THREE.Mesh(isSpecial ? bigCircleGeo : normalCircleGeo, [
+        isGoldSide ? goldSideMat : sideMat,
+        topMat,
+        sideMat
+      ]);
+      mesh.position.set(pos.x, pos.y - (isSpecial ? 0.04 : 0.025), pos.z);
+      mesh.receiveShadow = true;
+      boardGroup.add(mesh);
+    }
+  } else {
+    const flatTileGeo = new THREE.BoxGeometry(0.96, 0.03, 0.96);
+    const bigFlatTileGeo = new THREE.BoxGeometry(1.24, 0.05, 1.24);
+
+    for (let i = 1; i <= 100; i++) {
+      const pos = getTilePosition(i);
+      const nextPos = getTilePosition(Math.min(100, i + 1));
+      const isSpecial = i === 1 || i === 100;
+      const isGoldSide = i >= 91 || !!actionTiles[i] || isSpecial;
+      const topMat = new THREE.MeshStandardMaterial({ map: createTileTexture(i, theme, 'tile'), roughness: i === 100 ? 0.25 : 0.38 });
+      const mesh = new THREE.Mesh(isSpecial ? bigFlatTileGeo : flatTileGeo, [
+        isGoldSide ? goldSideMat : sideMat,
+        isGoldSide ? goldSideMat : sideMat,
+        topMat,
+        sideMat,
+        sideMat,
+        sideMat
+      ]);
+      mesh.position.set(pos.x, pos.y - 0.035, pos.z);
+      if (i < 100) mesh.lookAt(nextPos.x, pos.y - 0.035, nextPos.z);
+      mesh.receiveShadow = true;
+      boardGroup.add(mesh);
+    }
   }
+
   buildZoneGates();
 }
 
