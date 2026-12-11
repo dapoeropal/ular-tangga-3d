@@ -58,7 +58,7 @@
       return (!saved || saved === 'Pemain') ? '' : saved;
     })(),
     myCharIndex: Number(localStorage.getItem('ut3d_mabar_char') || 30),
-    roomPlayers: [], // [{ clientId, peerId, name, charIndex, connected }]
+    roomPlayers: [], // [{ clientId, peerId, name, charIndex, connected, micOn }]
     roomPeerIds: [],
     activeMatchId: null,
     seenEvents: new Set(),
@@ -68,10 +68,13 @@
     roomRef: null,
     actionsRef: null,
     eventsRef: null,
-    // Voice Chat WebRTC
+    // Voice Chat WebRTC + Loopback Test Mic
     peer: null,
     localStream: null,
     micEnabled: false,
+    testingMic: false,
+    loopbackAudio: null,
+    voiceSyncInterval: null,
     mediaCalls: {},
     remoteAudios: {}
   };
@@ -113,13 +116,56 @@
     return `${currentBoardMode === 'klasik' ? '🟩 Klasik' : '🎢 Petualangan'} • ${th.icon} ${th.name} • ${lv.icon} Lv.${lv.num}`;
   }
 
+  function syncMyMicStatusToFirebase() {
+    if (!isActive() || !fbDb || !state.roomCode) return;
+    const activeMic = !!(state.localStream && state.micEnabled);
+    fbDb.ref(`rooms/${state.roomCode}/players/${state.mySlot}/micOn`).set(activeMic).catch(() => {});
+  }
+
   // =========================================================================
-  // VOICE CHAT PEERJS (OPEN MIC + MUTE/UNMUTE)
+  // VOICE CHAT PEERJS (OPEN MIC + MUTE/UNMUTE + TEST MIC + AUTO RETRY)
   // =========================================================================
+  function startVoiceSyncLoop() {
+    if (state.voiceSyncInterval) clearInterval(state.voiceSyncInterval);
+    state.voiceSyncInterval = setInterval(() => {
+      if (!isActive()) return;
+      resumeAllRemoteAudios();
+      if (state.localStream && state.micEnabled) {
+        if (!state.peer || state.peer.destroyed) {
+          if (state.roomCode) initVoicePeer(state.roomCode);
+        } else if (state.peer.disconnected) {
+          try { state.peer.reconnect(); } catch (e) {}
+        } else if (state.peer.open) {
+          syncVoiceCalls();
+        }
+      }
+    }, 3000);
+  }
+
+  function stopVoiceSyncLoop() {
+    if (state.voiceSyncInterval) {
+      clearInterval(state.voiceSyncInterval);
+      state.voiceSyncInterval = null;
+    }
+  }
+
+  function stopLoopbackTest() {
+    state.testingMic = false;
+    if (state.loopbackAudio) {
+      try {
+        state.loopbackAudio.pause();
+        state.loopbackAudio.srcObject = null;
+        state.loopbackAudio.remove();
+      } catch (e) {}
+      state.loopbackAudio = null;
+    }
+  }
+
   function updateVoiceUI() {
     const active = isActive();
     const hudBtn = document.getElementById('btn-mabar-mic');
     const lobbyBtn = document.getElementById('btn-lobby-mic');
+    const testBtn = document.getElementById('btn-lobby-test-mic');
 
     if (hudBtn) {
       hudBtn.classList.toggle('hidden', !active);
@@ -143,6 +189,15 @@
       }`;
       lobbyBtn.textContent = state.micEnabled ? '🎙️ Mic On' : '🔇 Mic Off';
     }
+
+    if (testBtn) {
+      testBtn.className = `btn-juicy text-[11px] font-black px-2.5 py-1 rounded-full border ${
+        state.testingMic
+          ? 'bg-amber-400 text-amber-950 border-amber-300 animate-pulse shadow'
+          : 'bg-sky-100 text-sky-900 border-sky-300'
+      }`;
+      testBtn.textContent = state.testingMic ? '⏹️ Stop Test' : '🎧 Test Mic';
+    }
   }
 
   function attachRemoteStream(peerId, remoteStream) {
@@ -151,21 +206,35 @@
     if (!audio) {
       audio = document.createElement('audio');
       audio.autoplay = true;
+      audio.muted = false;
+      audio.volume = 1.0;
       audio.setAttribute('playsinline', '');
-      audio.style.display = 'none';
+      audio.style.position = 'fixed';
+      audio.style.left = '-9999px';
+      audio.style.width = '1px';
+      audio.style.height = '1px';
       document.body.appendChild(audio);
       state.remoteAudios[peerId] = audio;
     }
     if (audio.srcObject !== remoteStream) {
       audio.srcObject = remoteStream;
     }
+    audio.muted = false;
+    audio.volume = 1.0;
     audio.play().catch(() => {});
   }
 
   function resumeAllRemoteAudios() {
     Object.values(state.remoteAudios).forEach(a => {
-      if (a && a.paused && a.srcObject) a.play().catch(() => {});
+      if (a && a.srcObject) {
+        a.muted = false;
+        a.volume = 1.0;
+        if (a.paused) a.play().catch(() => {});
+      }
     });
+    if (state.testingMic && state.loopbackAudio && state.loopbackAudio.paused) {
+      state.loopbackAudio.play().catch(() => {});
+    }
   }
 
   function cleanupVoicePeer(peerId) {
@@ -176,6 +245,7 @@
     }
     if (state.remoteAudios[peerId]) {
       try {
+        state.remoteAudios[peerId].pause();
         state.remoteAudios[peerId].srcObject = null;
         state.remoteAudios[peerId].remove();
       } catch (e) {}
@@ -184,6 +254,8 @@
   }
 
   function cleanupAllVoice() {
+    stopVoiceSyncLoop();
+    stopLoopbackTest();
     Object.keys(state.mediaCalls).forEach(cleanupVoicePeer);
     Object.keys(state.remoteAudios).forEach(cleanupVoicePeer);
     if (state.localStream) {
@@ -200,7 +272,7 @@
   }
 
   function callPeer(targetPeerId) {
-    if (!state.peer || state.peer.destroyed || !state.localStream) return;
+    if (!state.peer || state.peer.destroyed || !state.peer.open || !state.localStream) return;
     if (!targetPeerId || targetPeerId === state.peer.id) return;
     try {
       const call = state.peer.call(targetPeerId, state.localStream);
@@ -224,12 +296,17 @@
     Object.keys(state.remoteAudios).forEach(pid => {
       if (!validSet.has(pid)) cleanupVoicePeer(pid);
     });
-    if (!state.localStream || !state.peer || state.peer.destroyed) return;
+    if (!state.localStream || !state.micEnabled || !state.peer || state.peer.destroyed || !state.peer.open) return;
     const myId = state.peer.id;
     (state.roomPeerIds || []).forEach(pid => {
       if (pid && pid !== myId) {
         const existing = state.mediaCalls[pid];
-        if (!existing || !existing._hasLocalAudio) {
+        const isDead = !existing || existing.open === false;
+        if (isDead || !existing._hasLocalAudio) {
+          if (existing) {
+            try { existing.close(); } catch (e) {}
+            delete state.mediaCalls[pid];
+          }
           callPeer(pid);
         }
       }
@@ -269,7 +346,7 @@
         if (isActive() && state.peer && !state.peer.destroyed) {
           setTimeout(() => {
             if (isActive() && state.peer && state.peer.disconnected && !state.peer.destroyed) {
-              state.peer.reconnect();
+              try { state.peer.reconnect(); } catch (e) {}
             }
           }, 1200);
         }
@@ -279,42 +356,88 @@
     } catch (e) {}
   }
 
+  async function ensureLocalStream() {
+    if (state.localStream) return state.localStream;
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+      showToast('Fitur suara hanya jalan di link HTTPS (GitHub Pages)! 🔒');
+      return null;
+    }
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({
+        audio: {
+          echoCancellation: true,
+          noiseSuppression: true,
+          autoGainControl: true
+        },
+        video: false
+      });
+      state.localStream = stream;
+      return stream;
+    } catch (err) {
+      console.error('Mic error:', err);
+      showToast('Izin mikrofon ditolak! Cek izin Mic di pengaturan browser HP 🎙️');
+      return null;
+    }
+  }
+
   async function toggleMic() {
     if (!isActive()) return;
     resumeAllRemoteAudios();
+    startVoiceSyncLoop();
     if (state.roomCode) initVoicePeer(state.roomCode);
 
     if (!state.localStream) {
-      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-        showToast('Fitur suara hanya jalan di link HTTPS (GitHub Pages)! 🔒');
-        return;
-      }
-      try {
-        const stream = await navigator.mediaDevices.getUserMedia({
-          audio: {
-            echoCancellation: true,
-            noiseSuppression: true,
-            autoGainControl: true
-          },
-          video: false
-        });
-        state.localStream = stream;
-        state.micEnabled = true;
-        syncVoiceCalls();
-        updateVoiceUI();
-        showToast('🎙️ Voice Chat AKTIF! Kamu sudah bisa ngobrol!');
-      } catch (err) {
-        console.error('Mic error:', err);
-        showToast('Izin mikrofon ditolak! Aktifkan izin mic di browser ya 🎙️');
-      }
+      const stream = await ensureLocalStream();
+      if (!stream) return;
+      state.micEnabled = true;
+      syncMyMicStatusToFirebase();
+      syncVoiceCalls();
+      updateVoiceUI();
+      showToast('🎙️ Mic AKTIF! Kamu bisa test mic atau ngobrol dengan pemain lain.');
       return;
     }
 
     state.micEnabled = !state.micEnabled;
     state.localStream.getAudioTracks().forEach(t => { t.enabled = state.micEnabled; });
+    if (!state.micEnabled && state.testingMic) stopLoopbackTest();
+    syncMyMicStatusToFirebase();
     if (state.micEnabled) syncVoiceCalls();
     updateVoiceUI();
     showToast(state.micEnabled ? '🎙️ Mic AKTIF' : '🔇 Mic DIMATIKAN (Mute)');
+  }
+
+  async function toggleTestMic() {
+    if (!isActive()) return;
+    if (state.testingMic) {
+      stopLoopbackTest();
+      updateVoiceUI();
+      showToast('⏹️ Test Mic dihentikan');
+      return;
+    }
+
+    const stream = await ensureLocalStream();
+    if (!stream) return;
+
+    state.micEnabled = true;
+    stream.getAudioTracks().forEach(t => { t.enabled = true; });
+    startVoiceSyncLoop();
+    if (state.roomCode) initVoicePeer(state.roomCode);
+    syncMyMicStatusToFirebase();
+    syncVoiceCalls();
+
+    const audio = document.createElement('audio');
+    audio.srcObject = stream;
+    audio.muted = false;
+    audio.volume = 0.85;
+    audio.setAttribute('playsinline', '');
+    audio.style.display = 'none';
+    document.body.appendChild(audio);
+    state.loopbackAudio = audio;
+    state.testingMic = true;
+    updateVoiceUI();
+
+    audio.play().catch(() => {});
+    showToast('🎧 Test Mic aktif! Coba bicara—klik Stop Test kalau sudah selesai.');
   }
 
   // =========================================================================
@@ -387,6 +510,7 @@
         const c = CHARACTERS[p.charIndex] || CHARACTERS[0];
         const isMe = idx === state.mySlot;
         const canKick = state.mode === 'host' && idx > 0;
+        const isMicOn = isMe ? !!(state.localStream && state.micEnabled) : !!p.micOn;
         const row = document.createElement('div');
         row.className = `flex items-center justify-between gap-2 px-3 py-2 rounded-xl border-2 text-xs font-extrabold ${
           isMe ? 'bg-sky-100 border-sky-400 text-indigo-950' : 'bg-white border-slate-200 text-slate-800'
@@ -401,7 +525,12 @@
 
         const rightDiv = document.createElement('div');
         rightDiv.className = 'flex items-center gap-1.5 shrink-0';
+        const micBadge = isMicOn
+          ? `<span class="text-[10px] font-black px-2 py-0.5 rounded-full bg-emerald-500 text-white shadow-sm">🎙️ Mic On</span>`
+          : `<span class="text-[10px] font-black px-2 py-0.5 rounded-full bg-slate-100 text-slate-500">🔇 Off</span>`;
+
         rightDiv.innerHTML = `
+          ${micBadge}
           <span class="text-[10px] font-black px-2 py-0.5 rounded-full ${p.connected !== false ? 'bg-emerald-100 text-emerald-800' : 'bg-rose-100 text-rose-700'}">
             ${p.connected !== false ? 'Siap' : 'Terputus'}
           </span>
@@ -454,8 +583,7 @@
         return;
       }
 
-      if (state.mode === 'host') return; // Host sudah eksekusi lokal
-
+      if (state.mode === 'host') return;
       if (ev.matchId && state.activeMatchId && ev.matchId !== state.activeMatchId) return;
 
       if (ev.type === 'roll_exec') {
@@ -551,7 +679,8 @@
       peerId: getMyVoicePeerId(code),
       name: (state.myName || '').trim() || 'Host',
       charIndex: state.myCharIndex,
-      connected: true
+      connected: true,
+      micOn: false
     };
 
     try { sessionStorage.setItem('ut3d_active_host_room', code); } catch (e) {}
@@ -594,9 +723,9 @@
     }
 
     roomRef.child('players/0/connected').onDisconnect().set(false);
+    roomRef.child('players/0/micOn').onDisconnect().set(false);
     initVoicePeer(code);
 
-    // Dengarkan perubahan daftar pemain di room
     roomRef.child('players').on('value', (snap) => {
       if (state.mode !== 'host') return;
       const prevPlayers = [...state.roomPlayers];
@@ -607,7 +736,6 @@
       state.roomPeerIds = nextList.filter(p => p.connected !== false).map(p => p.peerId).filter(Boolean);
       syncVoiceCalls();
 
-      // Cek apakah ada tamu yang terputus saat permainan sedang berjalan
       if (isInGame()) {
         nextList.forEach((p, idx) => {
           if (idx > 0 && p.connected === false && prevPlayers[idx] && prevPlayers[idx].connected !== false) {
@@ -620,7 +748,6 @@
       renderMabarUI();
     });
 
-    // Dengarkan permintaan masuk / lempar dadu dari tamu
     state.actionsRef = roomRef.child('actions');
     state.actionsRef.on('child_added', (snap) => {
       if (state.mode !== 'host') return;
@@ -655,7 +782,6 @@
     const reqName = (msg.name || '').trim();
     const list = [...state.roomPlayers];
 
-    // Cek apakah pemain ini sudah punya slot (misal reload/reconnect)
     const alreadyIdx = list.findIndex(p => p.clientId === msg.clientId);
     if (alreadyIdx !== -1) {
       list[alreadyIdx].connected = true;
@@ -671,7 +797,7 @@
       if (rejoinIdx === -1) {
         rejoinIdx = list.findIndex((p, i) => i > 0 && p.connected === false);
       }
-      if (rejoinIdx === -1) return; // Tidak ada slot kosong saat game berjalan
+      if (rejoinIdx === -1) return;
 
       list[rejoinIdx].clientId = msg.clientId;
       list[rejoinIdx].peerId = msg.peerId;
@@ -683,7 +809,7 @@
       return;
     }
 
-    if (list.length >= 5) return; // Room penuh maksimal 5 pemain
+    if (list.length >= 5) return;
 
     const slot = list.length;
     const newPlayer = {
@@ -691,7 +817,8 @@
       peerId: msg.peerId,
       name: reqName || `Pemain ${slot + 1}`,
       charIndex: Number.isInteger(msg.charIndex) ? msg.charIndex : (slot % CHARACTERS.length),
-      connected: true
+      connected: true,
+      micOn: false
     };
     fbDb.ref(`rooms/${state.roomCode}/players/${slot}`).set(newPlayer);
     showToast(`🎉 ${newPlayer.name} bergabung ke room!`);
@@ -742,7 +869,6 @@
       }
     }, 20000);
 
-    // Kirim permintaan gabung ke Firebase
     roomRef.child('actions').push({
       type: 'join_req',
       clientId: myClientId,
@@ -774,7 +900,9 @@
           clearTimeout(joinTimeout);
           state.mySlot = slot;
           const connRef = roomRef.child(`players/${slot}/connected`);
+          const micRef = roomRef.child(`players/${slot}/micOn`);
           connRef.onDisconnect().set(false);
+          micRef.onDisconnect().set(false);
           connRef.set(true);
           initVoicePeer(code);
           showToast(`✅ Berhasil masuk Room ${code}!`);
@@ -1090,7 +1218,10 @@
       if (state.mode === 'host') {
         fbDb.ref(`rooms/${state.roomCode}`).remove().catch(() => {});
       } else if (state.mode === 'guest' && state.mySlot > 0) {
-        fbDb.ref(`rooms/${state.roomCode}/players/${state.mySlot}/connected`).set(false).catch(() => {});
+        fbDb.ref(`rooms/${state.roomCode}/players/${state.mySlot}`).update({
+          connected: false,
+          micOn: false
+        }).catch(() => {});
       }
     }
 
@@ -1135,8 +1266,10 @@
 
     const btnHudMic = document.getElementById('btn-mabar-mic');
     const btnLobbyMic = document.getElementById('btn-lobby-mic');
+    const btnLobbyTestMic = document.getElementById('btn-lobby-test-mic');
     if (btnHudMic) btnHudMic.onclick = () => { sfx.playClick(); toggleMic(); };
     if (btnLobbyMic) btnLobbyMic.onclick = () => { sfx.playClick(); toggleMic(); };
+    if (btnLobbyTestMic) btnLobbyTestMic.onclick = () => { sfx.playClick(); toggleTestMic(); };
 
     const btnHost = document.getElementById('btn-mabar-host');
     if (btnHost) btnHost.onclick = () => { sfx.playClick(); createRoom(); };
@@ -1208,6 +1341,7 @@
       resumeAllRemoteAudios();
       fbDb.goOnline();
       fbDb.ref(`rooms/${state.roomCode}/players/${state.mySlot}/connected`).set(true).catch(() => {});
+      syncMyMicStatusToFirebase();
     }
   });
 
@@ -1216,6 +1350,7 @@
     get mySlot() { return state.mySlot; },
     get mode() { return state.mode; },
     toggleMic,
+    toggleTestMic,
     requestRoll,
     sendEmote,
     playAgain,
