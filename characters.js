@@ -1579,16 +1579,27 @@ function upgradeCharacterRealism(group, charData, envTexOverride = null) {
     const origColor = mat.color ? mat.color.clone() : new THREE.Color(0xffffff);
     const vividColor = origColor.clone();
 
+    const isSb = !!charData.isSpongebob;
+
     if (!mat.map && mat.color) {
       const hsl = { h: 0, s: 0, l: 0 };
       vividColor.getHSL(hsl);
-      if (isTargetGroup) {
+      if (isSb) {
         if (hsl.s > 0.08) {
-          const isSb = !!charData.isSpongebob;
           vividColor.setHSL(
             hsl.h,
-            Math.min(1.0, hsl.s * (isSb ? 1.12 : 1.16)),
-            Math.min(isSb ? 0.62 : 0.54, Math.max(isSb ? 0.24 : 0.18, hsl.l * (isSb ? 1.04 : 0.94)))
+            Math.min(1.0, hsl.s * 1.10),
+            Math.min(0.76, Math.max(0.32, hsl.l * 1.14))
+          );
+        } else {
+          vividColor.setHSL(hsl.h, hsl.s, Math.min(0.96, hsl.l + 0.08));
+        }
+      } else if (isTargetGroup) {
+        if (hsl.s > 0.08) {
+          vividColor.setHSL(
+            hsl.h,
+            Math.min(1.0, hsl.s * 1.16),
+            Math.min(0.54, Math.max(0.18, hsl.l * 0.94))
           );
         }
       } else if (hsl.s > 0.12) {
@@ -1600,7 +1611,8 @@ function upgradeCharacterRealism(group, charData, envTexOverride = null) {
       }
     }
 
-    const emissiveMult = charData.isSpongebob ? 0.06 : (isTargetGroup ? 0.025 : 0.05);
+    const emissiveMult = isSb ? 0.14 : (isTargetGroup ? 0.025 : 0.05);
+    const sbEmissiveIntensity = isSb ? 0.65 : 0.45;
     const envMult = isTargetGroup ? 0.22 : 0.35;
     const wantClearcoat = (isGlossyChar && mat.roughness < 0.35) || mat.metalness >= 0.55;
     let outMat = mat;
