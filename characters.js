@@ -1562,53 +1562,76 @@ function createCuteSpongebobMesh(charData, isEvolved = false) {
 function upgradeCharacterRealism(group, charData, envTexOverride = null) {
   const envTex = envTexOverride || window.charEnvMap || null;
   const isGlossyChar = !!(charData.isCar || charData.id === 'ironman' || charData.isDragon);
+  const isTargetGroup = !!(
+    charData.isSpongebob ||
+    charData.isNaruto ||
+    charData.isDragon ||
+    charData.isCar ||
+    charData.isPokemon ||
+    (!charData.isAvenger && !charData.isGugu)
+  );
   const tunedCache = new Map();
 
   function tuneMaterial(mat) {
     if (!mat || !mat.isMeshStandardMaterial) return mat;
-    // Cegah material yang sama di-boost berulang kali (biar badan & tangan rata cerahnya!)
     if (tunedCache.has(mat)) return tunedCache.get(mat);
 
-    const newColor = mat.color ? mat.color.clone() : new THREE.Color(0xffffff);
+    const origColor = mat.color ? mat.color.clone() : new THREE.Color(0xffffff);
+    const vividColor = origColor.clone();
+
     if (!mat.map && mat.color) {
       const hsl = { h: 0, s: 0, l: 0 };
-      newColor.getHSL(hsl);
-      if (hsl.s > 0.08) {
-        newColor.setHSL(hsl.h, Math.min(0.95, hsl.s * 0.96), Math.min(0.82, Math.max(hsl.l * 1.16, hsl.l + 0.07)));
-      } else {
-        newColor.setHSL(hsl.h, hsl.s, Math.min(0.94, hsl.l + 0.06));
+      vividColor.getHSL(hsl);
+      if (isTargetGroup) {
+        if (hsl.s > 0.08) {
+          const isSb = !!charData.isSpongebob;
+          vividColor.setHSL(
+            hsl.h,
+            Math.min(1.0, hsl.s * (isSb ? 1.12 : 1.16)),
+            Math.min(isSb ? 0.62 : 0.54, Math.max(isSb ? 0.24 : 0.18, hsl.l * (isSb ? 1.04 : 0.94)))
+          );
+        }
+      } else if (hsl.s > 0.12) {
+        vividColor.setHSL(
+          hsl.h,
+          Math.min(1.0, hsl.s * 1.08),
+          Math.min(0.68, Math.max(0.20, hsl.l * 1.02))
+        );
       }
     }
 
+    const emissiveMult = charData.isSpongebob ? 0.06 : (isTargetGroup ? 0.025 : 0.05);
+    const envMult = isTargetGroup ? 0.22 : 0.35;
     const wantClearcoat = (isGlossyChar && mat.roughness < 0.35) || mat.metalness >= 0.55;
     let outMat = mat;
+
     if (wantClearcoat && typeof THREE.MeshPhysicalMaterial !== 'undefined') {
       outMat = new THREE.MeshPhysicalMaterial({
-        color: newColor,
+        color: vividColor,
         map: mat.map || null,
-        roughness: Math.max(0.16, mat.roughness * 0.9),
-        metalness: Math.min(0.65, mat.metalness),
-        emissive: mat.emissive ? mat.emissive.clone() : new THREE.Color(0x000000),
-        emissiveIntensity: mat.emissiveIntensity || 0,
+        roughness: Math.max(0.18, mat.roughness),
+        metalness: Math.min(0.50, mat.metalness * 0.75),
+        emissive: (!mat.map && vividColor) ? vividColor.clone().multiplyScalar(emissiveMult) : new THREE.Color(0x000000),
+        emissiveIntensity: 0.45,
         transparent: mat.transparent,
         opacity: mat.opacity,
         side: mat.side,
-        clearcoat: charData.isCar ? 0.92 : 0.70,
-        clearcoatRoughness: charData.isCar ? 0.10 : 0.16
+        clearcoat: charData.isCar ? 0.85 : 0.55,
+        clearcoatRoughness: charData.isCar ? 0.12 : 0.18
       });
       if (envTex) {
         outMat.envMap = envTex;
-        outMat.envMapIntensity = outMat.metalness > 0.4 ? 1.35 : 0.90;
+        outMat.envMapIntensity = outMat.metalness > 0.35 ? 0.75 : envMult;
       }
     } else {
-      mat.color.copy(newColor);
-      if ((!mat.emissive || mat.emissive.getHex() === 0x000000) && !mat.map) {
-        mat.emissive = newColor.clone().multiplyScalar(0.11);
-        mat.emissiveIntensity = 0.65;
+      mat.color.copy(vividColor);
+      if (!mat.map && (!mat.emissive || mat.emissive.getHex() === 0x000000)) {
+        mat.emissive = vividColor.clone().multiplyScalar(emissiveMult);
+        mat.emissiveIntensity = 0.45;
       }
       if (envTex) {
         mat.envMap = envTex;
-        mat.envMapIntensity = mat.metalness > 0.35 ? 1.35 : 0.75;
+        mat.envMapIntensity = mat.metalness > 0.35 ? 0.70 : envMult;
       }
       mat.needsUpdate = true;
     }
@@ -1621,7 +1644,6 @@ function upgradeCharacterRealism(group, charData, envTexOverride = null) {
     if (!obj.isMesh) return;
     if (obj.position.y <= 0.03 && obj.rotation.x < -1.4) return;
     obj.castShadow = true;
-    // Matikan self-shadow antar anggota badan agar kepala/bahu tidak bikin tangan jadi kusam!
     obj.receiveShadow = false;
 
     if (Array.isArray(obj.material)) {
