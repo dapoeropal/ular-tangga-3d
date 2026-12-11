@@ -1,6 +1,6 @@
 // =========================================================================
 // 2 MODE PAPAN (KLASIK 10x10 & PETUALANGAN 3D) + MEGA TANGGA + ULAR BOS
-// + ULAR MELATA HIDUP + BENJOLAN MANGSA + STUDIO ENVIRONMENT MAP
+// + ULAR MELATA HIDUP + TANGGA BERGERAK + BENJOLAN MANGSA + STUDIO ENV
 // =========================================================================
 const CUP_HOME = new THREE.Vector3(13.6, 0.22, 5.6);
 let currentBoardMode = 'petualangan'; // 'klasik' atau 'petualangan'
@@ -9,6 +9,7 @@ let currentPathCurve = null;
 let actionTiles = {}; // { tileNum: { type: 'turbo'|'trap', delta: +4|-3 } }
 let gatesGroup = new THREE.Group();
 let animatedSnakes = [];
+let animatedLadders = [];
 
 function createStudioEnvMap(rendererInstance) {
   try {
@@ -1035,7 +1036,8 @@ function createTileTexture(num, theme, isSquare = false) {
   ctx.font = 'bold 34px Nunito, sans-serif';
   if (num === 1) { ctx.fillStyle = '#052e16'; ctx.fillText('START', 128, 194); }
   else if (num === 100) { ctx.fillStyle = '#78350f'; ctx.fillText('FINISH!', 128, 194); }
-  else if (act && act.type === 'turbo') { ctx.fillStyle = '#fef08a'; ctx.fillText(`⚡+${act.delta}`, 128, 194); } else if (act && act.type === 'trap') { ctx.fillStyle = '#fbcfe8'; ctx.fillText(`🌀${act.delta}`, 128, 194); }
+  else if (act && act.type === 'turbo') { ctx.fillStyle = '#fef08a'; ctx.fillText(`⚡+${act.delta}`, 128, 194); }
+  else if (act && act.type === 'trap') { ctx.fillStyle = '#fbcfe8'; ctx.fillText(`🌀${act.delta}`, 128, 194); }
   else if (LADDER_MAP[num]) {
     const ld = LADDER_MAP[num];
     ctx.fillText(ld.isMega ? '🌈🪜' : (ld.oneTime ? '💎🪜' : '🪜'), 128, 196);
@@ -1155,10 +1157,13 @@ function buildTrophyOn100() {
 }
 
 // =========================================================================
-// TANGGA BIASA + 🌈 MEGA TANGGA LANGIT + 💎 TANGGA SEKALI PAKAI
+// TANGGA BIASA + 🌈 MEGA TANGGA LANGIT + 💎 TANGGA SEKALI PAKAI + EFEK GERAK
 // =========================================================================
 function buildLadders(theme) {
-  clearGroup(laddersGroup); ladderPaths = {};
+  clearGroup(laddersGroup);
+  ladderPaths = {};
+  animatedLadders = [];
+
   const railMat = new THREE.MeshStandardMaterial({ color: theme.ladderRail, roughness: 0.28, metalness: 0.12 });
   const rungMat = new THREE.MeshStandardMaterial({ color: theme.ladderRung, roughness: 0.3 });
   const megaRailMat = new THREE.MeshStandardMaterial({ color: 0xfacc15, emissive: 0xd97706, emissiveIntensity: 0.35, metalness: 0.65, roughness: 0.2 });
@@ -1167,7 +1172,7 @@ function buildLadders(theme) {
   const oneTimeRungMat = new THREE.MeshBasicMaterial({ color: 0xfef08a });
   const up = new THREE.Vector3(0, 1, 0);
 
-  LADDERS.forEach(ladder => {
+  LADDERS.forEach((ladder, lIdx) => {
     const start = getTilePosition(ladder.start), end = getTilePosition(ladder.end);
     start.y += 0.06; end.y += 0.10;
     const isMega = !!ladder.isMega;
@@ -1180,6 +1185,15 @@ function buildLadders(theme) {
 
     const useRail = isMega ? megaRailMat : (isOneTime ? oneTimeRailMat : railMat);
     const useRung = isMega ? megaRungMat : (isOneTime ? oneTimeRungMat : rungMat);
+    const ladderSubGroup = new THREE.Group();
+    const rungMeshes = [];
+    let portalMesh = null;
+
+    const pulseOrb = new THREE.Mesh(
+      new THREE.SphereGeometry(isMega ? 0.16 : 0.11, 12, 12),
+      new THREE.MeshBasicMaterial({ color: isMega ? 0xfef08a : (isOneTime ? 0xf472b6 : 0x38bdf8) })
+    );
+    ladderSubGroup.add(pulseOrb);
 
     if (isMega || arcH > 0.35) {
       const mid = new THREE.Vector3().addVectors(start, end).multiplyScalar(0.5);
@@ -1196,7 +1210,7 @@ function buildLadders(theme) {
       }
       const lCurve = new THREE.CatmullRomCurve3(leftPts), rCurve = new THREE.CatmullRomCurve3(rightPts);
       const railRad = isMega ? 0.075 : 0.058;
-      laddersGroup.add(
+      ladderSubGroup.add(
         new THREE.Mesh(new THREE.TubeGeometry(lCurve, 28, railRad, 10, false), useRail),
         new THREE.Mesh(new THREE.TubeGeometry(rCurve, 28, railRad, 10, false), useRail)
       );
@@ -1208,16 +1222,30 @@ function buildLadders(theme) {
         const rung = new THREE.Mesh(new THREE.CylinderGeometry(isMega ? 0.05 : 0.042, isMega ? 0.05 : 0.042, v.length(), 8), useRung);
         rung.position.copy(pA).addScaledVector(v, 0.5);
         rung.quaternion.setFromUnitVectors(up, v.clone().normalize());
-        laddersGroup.add(rung);
+        ladderSubGroup.add(rung);
+        rungMeshes.push({ mesh: rung, tNorm: t });
       }
       if (isMega || isOneTime) {
-        const portal = new THREE.Mesh(
+        portalMesh = new THREE.Mesh(
           new THREE.TorusGeometry(0.65, 0.05, 10, 24),
           new THREE.MeshBasicMaterial({ color: isMega ? 0xfacc15 : 0xf472b6 })
         );
-        portal.rotation.x = Math.PI / 2; portal.position.set(start.x, start.y + 0.05, start.z);
-        laddersGroup.add(portal);
+        portalMesh.rotation.x = Math.PI / 2; portalMesh.position.set(start.x, start.y + 0.05, start.z);
+        ladderSubGroup.add(portalMesh);
       }
+      laddersGroup.add(ladderSubGroup);
+      animatedLadders.push({
+        group: ladderSubGroup,
+        curve,
+        startPos: start.clone(),
+        endPos: end.clone(),
+        pulseOrb,
+        rungMeshes,
+        portalMesh,
+        isMega,
+        isOneTime,
+        phase: lIdx * 1.1
+      });
       return;
     }
 
@@ -1232,18 +1260,62 @@ function buildLadders(theme) {
       cyl.quaternion.setFromUnitVectors(up, v.clone().normalize()); cyl.castShadow = true;
       return cyl;
     }
-    laddersGroup.add(cylBetween(lS, lE, 0.055, useRail), cylBetween(rS, rE, 0.055, useRail));
+    ladderSubGroup.add(cylBetween(lS, lE, 0.055, useRail), cylBetween(rS, rE, 0.055, useRail));
     const rungCount = Math.max(4, Math.floor(length / 0.65));
     for (let i = 1; i < rungCount; i++) {
       const t = i / rungCount;
-      laddersGroup.add(cylBetween(new THREE.Vector3().lerpVectors(lS, lE, t), new THREE.Vector3().lerpVectors(rS, rE, t), 0.04, useRung));
+      const rung = cylBetween(new THREE.Vector3().lerpVectors(lS, lE, t), new THREE.Vector3().lerpVectors(rS, rE, t), 0.04, useRung);
+      ladderSubGroup.add(rung);
+      rungMeshes.push({ mesh: rung, tNorm: t });
     }
     if (isOneTime) {
-      const portal = new THREE.Mesh(new THREE.TorusGeometry(0.60, 0.045, 10, 24), new THREE.MeshBasicMaterial({ color: 0xf472b6 }));
-      portal.rotation.x = Math.PI / 2; portal.position.set(start.x, start.y + 0.05, start.z);
-      laddersGroup.add(portal);
+      portalMesh = new THREE.Mesh(new THREE.TorusGeometry(0.60, 0.045, 10, 24), new THREE.MeshBasicMaterial({ color: 0xf472b6 }));
+      portalMesh.rotation.x = Math.PI / 2; portalMesh.position.set(start.x, start.y + 0.05, start.z);
+      ladderSubGroup.add(portalMesh);
     }
+    laddersGroup.add(ladderSubGroup);
+    animatedLadders.push({
+      group: ladderSubGroup,
+      curve: null,
+      startPos: start.clone(),
+      endPos: end.clone(),
+      pulseOrb,
+      rungMeshes,
+      portalMesh,
+      isMega: false,
+      isOneTime,
+      phase: lIdx * 1.1
+    });
   });
+}
+
+function updateLaddersAnimation(elapsed) {
+  for (let i = 0; i < animatedLadders.length; i++) {
+    const ld = animatedLadders[i];
+    const prog = (elapsed * 1.15 + ld.phase) % 1.0;
+
+    if (ld.pulseOrb) {
+      const p = ld.curve
+        ? ld.curve.getPointAt(prog)
+        : new THREE.Vector3().lerpVectors(ld.startPos, ld.endPos, prog);
+      ld.pulseOrb.position.set(p.x, p.y + 0.14, p.z);
+      ld.pulseOrb.scale.setScalar(0.85 + Math.sin(elapsed * 8 + ld.phase) * 0.25);
+    }
+
+    if (ld.rungMeshes && ld.rungMeshes.length) {
+      for (let r = 0; r < ld.rungMeshes.length; r++) {
+        const rm = ld.rungMeshes[r];
+        const wave = Math.sin((rm.tNorm * Math.PI * 3.0) - elapsed * 4.5 + ld.phase);
+        const sc = 1.0 + wave * 0.09;
+        rm.mesh.scale.set(sc, 1.0, sc);
+      }
+    }
+
+    if (ld.portalMesh) {
+      ld.portalMesh.rotation.z += 0.03;
+      ld.portalMesh.scale.setScalar(1.0 + Math.sin(elapsed * 5 + ld.phase) * 0.10);
+    }
+  }
 }
 
 // =========================================================================
@@ -1445,8 +1517,6 @@ function updateSnakesAnimation(elapsed, dt) {
     const baseArr = sn.basePositions;
     const uArr = sn.uValues;
     const cPts = sn.centerPts;
-    const nArr = sn.normArr;
-    const bArr = sn.binormArr;
     const rSeg = sn.radialSegments;
     const px = sn.perp.x, pz = sn.perp.z;
     const speed = sn.isBoss ? 4.2 : 3.2;
@@ -1471,9 +1541,9 @@ function updateSnakesAnimation(elapsed, dt) {
 
       if (hasBulge) {
         const distU = Math.abs(u - bulgeU);
-        if (distU < 0.14) {
-          const bell = Math.cos((distU / 0.14) * (Math.PI * 0.5));
-          const swell = bulgeAmp * bell * bell * (0.45 + 0.55 * (1 - u * 0.5));
+        if (distU < 0.15) {
+          const bell = Math.cos((distU / 0.15) * (Math.PI * 0.5));
+          const swell = bulgeAmp * bell * bell * (0.55 + 0.45 * (1 - u * 0.45));
           const ringIdx = Math.floor(i / (rSeg + 1));
           const r3 = ringIdx * 3;
           const cx = cPts[r3] + px * w;
