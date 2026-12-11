@@ -18,11 +18,10 @@
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
-  <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
 
-  <link rel="stylesheet" href="./style.css?v=42" />
+  <link rel="stylesheet" href="./style.css?v=43" />
 </head>
 <body class="in-setup">
   <div id="canvas-container"></div>
@@ -88,8 +87,9 @@
           <span>🎨</span><span class="hidden sm:inline">Arena</span>
         </button>
         <button id="btn-sound" title="Suara On/Off" class="btn-juicy bg-gradient-to-b from-amber-300 to-yellow-400 text-amber-950 w-10 h-10 sm:w-11 sm:h-11 rounded-2xl border-2 border-white flex items-center justify-center text-lg sm:text-xl">🔊</button>
-        <button id="btn-mabar-mic" title="Giliran Bicara Mic" class="hidden btn-juicy bg-gradient-to-b from-slate-500 to-slate-600 text-white px-2.5 sm:px-3.5 h-10 sm:h-11 rounded-2xl border-2 border-white flex items-center gap-1 font-extrabold text-xs sm:text-sm">
-          <span>🎙️</span><span class="hidden sm:inline">Ambil Mic</span>
+        <button id="btn-mabar-chat" title="Chat Mabar" class="hidden relative btn-juicy bg-gradient-to-b from-sky-400 to-indigo-600 text-white px-2.5 sm:px-3.5 h-10 sm:h-11 rounded-2xl border-2 border-white flex items-center gap-1 font-extrabold text-xs sm:text-sm">
+          <span>💬</span><span class="hidden sm:inline">Chat</span>
+          <span id="mabar-chat-badge" class="hidden -top-1.5 -right-1.5 absolute bg-rose-500 text-white text-[10px] font-black px-1.5 py-0.5 rounded-full border border-white">0</span>
         </button>
         <button id="btn-autocam" title="Ikuti Pemain (POV & Auto Kamera)" class="btn-juicy bg-gradient-to-b from-emerald-400 to-green-500 text-white px-2.5 sm:px-3.5 h-10 sm:h-11 rounded-2xl border-2 border-white flex items-center gap-1 font-extrabold text-xs sm:text-sm">
           <span>🎥</span><span class="hidden sm:inline">Ikuti</span>
@@ -101,6 +101,19 @@
           <span>🏠</span><span>Home</span>
         </button>
       </div>
+    </div>
+
+    <!-- Panel Chat Mabar di Dalam Game -->
+    <div id="mabar-chat-panel" class="hidden pointer-events-auto self-end my-auto w-72 sm:w-80 max-h-56 sm:max-h-64 bg-slate-900/92 backdrop-blur-md text-white rounded-2xl border-2 border-sky-300 shadow-2xl flex flex-col overflow-hidden">
+      <div class="px-3 py-2 bg-indigo-950/90 border-b border-white/15 flex items-center justify-between">
+        <span class="text-xs font-black text-amber-300">💬 Chat Room Mabar</span>
+        <button id="btn-mabar-chat-close" type="button" class="text-xs font-black text-white/80 hover:text-white px-1.5">✕</button>
+      </div>
+      <div id="mabar-chat-messages" class="flex-1 overflow-y-auto custom-scroll p-2.5 space-y-1.5 text-xs"></div>
+      <form id="mabar-chat-form" class="p-2 bg-slate-950/80 border-t border-white/10 flex items-center gap-1.5">
+        <input id="mabar-chat-input" type="text" maxlength="120" autocomplete="off" placeholder="Ketik pesan..." class="flex-1 min-w-0 bg-white/10 focus:bg-white/15 text-white placeholder-slate-400 text-xs font-bold px-2.5 py-1.5 rounded-xl border border-white/20 outline-none" />
+        <button type="submit" class="btn-juicy bg-gradient-to-r from-emerald-400 to-green-500 text-white font-black text-xs px-3 py-1.5 rounded-xl shrink-0">Kirim</button>
+      </form>
     </div>
 
     <div class="flex items-end justify-between gap-2 mt-auto">
@@ -124,6 +137,7 @@
           Spasi: Lempar Dadu • Kotak 91–100: Otomatis 1 Dadu!
         </div>
       </div>
+
       <!-- Bar Emote Melayang 3D -->
       <div id="emote-bar" class="pointer-events-auto bg-white/92 backdrop-blur-md rounded-2xl border-2 border-sky-300 shadow-lg p-1.5 flex sm:flex-col lg:flex-row items-center gap-1">
         <button type="button" data-emote="😂" class="btn-emote btn-juicy w-9 h-9 rounded-xl bg-amber-50 hover:bg-amber-100 border border-amber-200 text-lg flex items-center justify-center" title="Ketawa">😂</button>
@@ -265,7 +279,7 @@
           <div id="setup-summary-box" class="bg-sky-50 border-2 border-sky-200 rounded-2xl p-3.5 space-y-1.5 text-xs font-extrabold text-indigo-900"></div>
         </div>
 
-        <!-- TAB 4: MABAR ONLINE JARAK JAUH (FIREBASE + GILIRAN BICARA) -->
+        <!-- TAB 4: MABAR ONLINE JARAK JAUH (FIREBASE + CHAT) -->
         <div id="tab-mabar" class="hidden space-y-3">
           <div class="bg-white border-2 border-sky-200 rounded-2xl p-3 space-y-2 shadow-sm">
             <div class="text-xs font-black text-indigo-900">👤 Profil & Karakter Kamu:</div>
@@ -298,17 +312,9 @@
           </div>
 
           <div id="mabar-lobby-box" class="hidden bg-sky-50 border-2 border-sky-300 rounded-2xl p-3.5 space-y-3">
-            <div class="flex items-center justify-between gap-2 flex-wrap">
+            <div class="flex items-center justify-between gap-2">
               <span id="mabar-role-badge" class="text-[11px] font-black bg-amber-200 text-amber-950 px-2.5 py-0.5 rounded-full">👑 HOST ROOM</span>
-              <div class="flex items-center gap-1.5">
-                <button id="btn-lobby-mic" type="button" class="btn-juicy bg-slate-200 text-slate-700 text-[11px] font-black px-2.5 py-1 rounded-full border border-slate-300">🎙️ Ambil Mic</button>
-                <button id="btn-lobby-test-mic" type="button" class="btn-juicy bg-sky-100 text-sky-900 text-[11px] font-black px-2.5 py-1 rounded-full border border-sky-300">🎧 Test Mic</button>
-                <button id="btn-mabar-leave" type="button" class="text-xs font-black text-rose-600 hover:underline ml-1">✕ Keluar</button>
-              </div>
-            </div>
-
-            <div id="mabar-speaker-banner" class="text-[11px] font-black text-indigo-900 bg-white px-3 py-1.5 rounded-xl border border-sky-200">
-              🎙️ Mic bebas — klik Ambil Mic untuk bicara bergantian.
+              <button id="btn-mabar-leave" type="button" class="text-xs font-black text-rose-600 hover:underline">✕ Keluar Room</button>
             </div>
 
             <div class="bg-white border-2 border-dashed border-sky-400 rounded-2xl p-3 flex items-center justify-between gap-2">
@@ -335,7 +341,7 @@
             <div id="mabar-wait-text" class="hidden text-center text-xs font-extrabold text-indigo-700 animate-pulse py-1">
               ⏳ Menunggu Host memulai permainan...
             </div>
-            <p class="text-[10px] font-bold text-slate-500 text-center">🎙️ Mode Giliran Bicara: cuma 1 orang yang pegang mic aktif supaya tidak saling potong.</p>
+            <p class="text-[10px] font-bold text-slate-500 text-center">💬 Saat main mabar, tekan tombol Chat di pojok kanan atas untuk ngobrol teks!</p>
           </div>
         </div>
       </div>
@@ -414,10 +420,10 @@
     </div>
   </div>
 
-  <script src="./data.js?v=42"></script>
-  <script src="./world.js?v=42"></script>
-  <script src="./characters.js?v=42"></script>
-  <script src="./game.js?v=42"></script>
-  <script src="./mabar.js?v=42"></script>
+  <script src="./data.js?v=43"></script>
+  <script src="./world.js?v=43"></script>
+  <script src="./characters.js?v=43"></script>
+  <script src="./game.js?v=43"></script>
+  <script src="./mabar.js?v=43"></script>
 </body>
 </html>
