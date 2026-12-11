@@ -1,5 +1,5 @@
 // =========================================================================
-// AUTO-UPDATE + 2 MODE PAPAN + MEGA TANGGA + ULAR BOS + KOTAK AKSI + DUEL 3D
+// AUTO-UPDATE + 2 MODE PAPAN + MEGA TANGGA + ULAR BOS + ULAR PINDAH + DUEL 3D
 // =========================================================================
 (function setupAutoUpdate() {
   const isWeb = location.protocol === 'https:' || location.protocol === 'http:';
@@ -88,6 +88,7 @@ function segmentsIntersect2D(a, b, c, d) {
 }
 
 let boardSeed = String(Date.now());
+let snakeMoveRound = 0;
 
 function generateExcitingBoardLayout(themeId, levelId) {
   const lv = LEVELS[levelId] || LEVELS.mudah;
@@ -146,7 +147,7 @@ function generateExcitingBoardLayout(themeId, levelId) {
     }
   }
 
-  // 2. Pasang 1–2 MEGA TANGGA LANGIT (melengkung tinggi di udara)
+  // 2. Pasang 1–2 MEGA TANGGA LANGIT
   const megaCount = (levelId === 'mudah' || levelId === 'sedang') ? 2 : 1;
   const megaPresets = [
     { start: 6 + Math.floor(rng() * 9), jump: 32 + Math.floor(rng() * 13) },
@@ -162,7 +163,7 @@ function generateExcitingBoardLayout(themeId, levelId) {
     }
   }
 
-  // 3. Pasang 1 Ular Jebakan di zona 78–90 biar menjelang finish makin tegang!
+  // 3. Pasang 1 Ular Jebakan di zona 78–90
   if (chosenSnakes.length < wantSnakes) {
     for (let tries = 0; tries < 25; tries++) {
       const st = 78 + Math.floor(rng() * 12);
@@ -175,7 +176,7 @@ function generateExcitingBoardLayout(themeId, levelId) {
     }
   }
 
-  // 4. Generator Variatif: Diagonal Serong Kiri/Kanan + 3 Kelas Jarak + Overpass Ketinggian Beda!
+  // 4. Generator Variatif
   function evaluatePlacement(a, b, minGap, allowCross) {
     if (a < 4 || b > 90 || a >= b) return null;
     for (const ut of usedTiles) {
@@ -259,7 +260,7 @@ function generateExcitingBoardLayout(themeId, levelId) {
     }
   }
 
-  // 5. Tandai 1–2 Tangga Normal terpanjang sebagai 💎 TANGGA SEKALI PAKAI (Rebutan!)
+  // 5. Tandai 1–2 Tangga Normal terpanjang sebagai 💎 TANGGA SEKALI PAKAI
   const normalLadders = chosenLadders
     .filter(l => !l.isMega)
     .sort((a, b) => (b.end - b.start) - (a.end - a.start));
@@ -292,6 +293,85 @@ function generateExcitingBoardLayout(themeId, levelId) {
       actionTiles[freeTiles[idx]] = { type: 'trap', delta: -3 };
     }
   }
+}
+
+// =========================================================================
+// ULAR BERPINDAH LOKASI KOTAK SETELAH 1 PUTARAN PENUH (SINKRON MABAR P2P!)
+// =========================================================================
+async function relocateOneSnakeAfterRound() {
+  if (!SNAKES || !SNAKES.length || isGameOver) return;
+  snakeMoveRound++;
+
+  const rng = seededRand(`${boardSeed}_snkmove_${snakeMoveRound}`);
+  const snakeIdx = (snakeMoveRound - 1) % SNAKES.length;
+  const snake = SNAKES[snakeIdx];
+  if (!snake) return;
+
+  const blocked = new Set([1, 25, 50, 75, 91, 100]);
+  LADDERS.forEach(l => { blocked.add(l.start); blocked.add(l.end); });
+  SNAKES.forEach((s, i) => {
+    if (i !== snakeIdx) { blocked.add(s.start); blocked.add(s.end); }
+  });
+  Object.keys(actionTiles).forEach(k => blocked.add(Number(k)));
+  mysteryBoxes.forEach(mb => { if (!mb.collected) blocked.add(mb.tile); });
+  players.forEach(p => { if (!p.finishedRank) blocked.add(p.tile); });
+
+  const oldStart = snake.start;
+  const oldEnd = snake.end;
+  const isBoss = !!snake.isBoss;
+  let newStart = null, newEnd = null;
+
+  for (let tries = 0; tries < 80; tries++) {
+    const candStart = isBoss
+      ? (82 + Math.floor(rng() * 17))   // Ular Bos tetap menjaga zona atas (82–98)
+      : (22 + Math.floor(rng() * 68));  // Ular biasa menyebar di 22–89
+    if (candStart === oldStart || blocked.has(candStart)) continue;
+
+    const drop = isBoss
+      ? (24 + Math.floor(rng() * 24))
+      : (12 + Math.floor(rng() * 22));
+    const candEnd = candStart - drop;
+    if (candEnd < (isBoss ? 36 : 4) || blocked.has(candEnd)) continue;
+
+    const d = distXZ(tilePositions[candStart - 1], tilePositions[candEnd - 1]);
+    if (d >= 2.2 && d <= 11.5) {
+      newStart = candStart;
+      newEnd = candEnd;
+      break;
+    }
+  }
+
+  if (newStart === null || newEnd === null) return;
+
+  const oldHeadPos = getTilePosition(oldStart);
+  const newHeadPos = getTilePosition(newStart);
+
+  // Efek asap & suara di posisi lama
+  spawnBurstParticles(oldHeadPos, 'snake', 18);
+  spawnShockwaveRing(oldHeadPos, 0xc084fc, 2.4, 0.48);
+
+  snake.start = newStart;
+  snake.end = newEnd;
+  snake.swayDir = rng() < 0.5 ? 1 : -1;
+  SNAKE_MAP = Object.fromEntries(SNAKES.map(s => [s.start, s]));
+
+  const th = THEMES[currentThemeId] || THEMES.balap;
+  buildBoard(th);
+  buildSnakes(th);
+
+  // Efek muncul di posisi baru
+  sfx.playStartled();
+  spawnBurstParticles(newHeadPos, 'snake', 26);
+  spawnShockwaveRing(newHeadPos, isBoss ? 0xef4444 : 0xc084fc, 3.0, 0.58);
+
+  showActionBanner(
+    isBoss ? `👑🐍 ULAR BOS BERPINDAH!` : `🐍 ULAR MERAYAP PINDAH!`,
+    `Putaran baru: Kotak ${oldStart} → kini mengintai di Kotak ${newStart}! 👀`,
+    isBoss ? 'from-red-600 via-rose-600 to-purple-700' : 'from-purple-600 via-fuchsia-500 to-rose-500'
+  );
+  updateHUD(`🐍 Ular pindah ke Kotak ${newStart}!`);
+  if (autoCamera) focusCameraOn(newHeadPos, new THREE.Vector3(0, 9.2, 10.5));
+  await sleep(1150);
 }
 
 // Kaitkan generator ke applyTheme & applyLevel milik world.js
@@ -859,6 +939,7 @@ function startGame(mabarData = null) {
   clearGroup(duelEffectsGroup);
   clearTimeout(botTurnTimer);
   clearFloatingEmotes();
+  snakeMoveRound = 0;
   finishOrder = Array.isArray(mabarData?.finishOrder) ? [...mabarData.finishOrder] : [];
   resetDiceToCup(false);
   players.forEach(p => { if (p.mesh) scene.remove(p.mesh); });
@@ -2097,8 +2178,11 @@ function rearrangeTileOccupants(tileNum) {
 
 async function advanceToNextActivePlayer() {
   let safety = 0;
+  let wrappedRound = false;
   do {
-    currentPlayerIdx = (currentPlayerIdx + 1) % players.length;
+    const nextIdx = (currentPlayerIdx + 1) % players.length;
+    if (nextIdx <= currentPlayerIdx) wrappedRound = true;
+    currentPlayerIdx = nextIdx;
     const cand = players[currentPlayerIdx];
     if (cand.finishedRank > 0) {
       safety++;
@@ -2119,6 +2203,11 @@ async function advanceToNextActivePlayer() {
       break;
     }
   } while (safety < players.length * 4);
+
+  // Setelah semua pemain selesai 1 putaran penuh, pindahkan 1 ular ke lokasi kotak baru!
+  if (wrappedRound && !isGameOver) {
+    await relocateOneSnakeAfterRound();
+  }
 }
 
 function showPodiumModal() {
@@ -2466,6 +2555,11 @@ function animate() {
   const dt = Math.min(clock.getDelta(), 0.05);
   const elapsed = clock.getElapsedTime();
 
+  // Animasikan ular meliuk-liuk melata & lidah menjulur!
+  if (typeof updateSnakesAnimation === 'function') {
+    updateSnakesAnimation(elapsed, dt);
+  }
+
   if (isCharPickerOpen && previewRenderer && previewScene && previewCamera) {
     if (previewMesh) {
       previewMesh.rotation.y += dt * 1.25;
@@ -2719,7 +2813,7 @@ function returnToHome(keepMabarRoom = false) {
   document.getElementById('peek-arena-bar').classList.add('hidden');
   document.body.classList.add('in-setup');
   closeCharPicker();
-  clearConfetti(); clearGroup(mysteryBoxGroup); clearGroup(duelEffectsGroup); clearTimeout(botTurnTimer); clearFloatingEmotes(); finishOrder = []; mysteryBoxes = [];
+  clearConfetti(); clearGroup(mysteryBoxGroup); clearGroup(duelEffectsGroup); clearTimeout(botTurnTimer); clearFloatingEmotes(); finishOrder = []; mysteryBoxes = []; snakeMoveRound = 0;
   isAnimating = false; isGameOver = false; isShakingDice = false; screenShake = 0;
   if (shakerLid) { shakerLid.visible = false; shakerLid.position.y = 2.45; }
   players.forEach(p => { if (p.mesh) scene.remove(p.mesh); }); players = [];
