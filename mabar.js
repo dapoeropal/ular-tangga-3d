@@ -1406,3 +1406,191 @@
     toggleVoiceMic
   };
 })();
+
+// =========================================================================
+// PANEL TES MIC & METER SUARA DI LOBBY MABAR
+// =========================================================================
+(function initLobbyMicTest() {
+  let testStream = null;
+  let audioCtx = null;
+  let analyser = null;
+  let gainNode = null;
+  let rafId = null;
+  let isTesting = false;
+  let hearSelf = false;
+  let detectedVoice = false;
+
+  function buildMicTestUI() {
+    const lobbyBox = document.getElementById('mabar-lobby-box');
+    if (!lobbyBox || document.getElementById('mabar-mic-test-box')) return;
+
+    const wrap = document.createElement('div');
+    wrap.id = 'mabar-mic-test-box';
+    wrap.className = 'mt-2 p-2.5 rounded-2xl bg-slate-900/80 border border-white/25 text-white';
+    wrap.innerHTML = `
+      <div class="flex items-center justify-between gap-2">
+        <button id="btn-mic-test-toggle" type="button" class="btn-juicy bg-gradient-to-r from-cyan-500 to-blue-600 text-white text-[11px] font-black px-3 py-1.5 rounded-xl border border-white/60">
+          🎤 Tes Mic
+        </button>
+        <button id="btn-mic-test-hear" type="button" class="btn-juicy hidden bg-slate-700 text-slate-200 text-[11px] font-black px-2.5 py-1.5 rounded-xl border border-white/40">
+          🔈 Dengar: OFF
+        </button>
+        <span id="mic-test-status" class="text-[10px] font-bold text-slate-300 flex-1 text-right truncate">
+          Cek suara sebelum main
+        </span>
+      </div>
+      <div id="mic-test-meter-wrap" class="hidden mt-2">
+        <div class="w-full h-2.5 bg-slate-800 rounded-full overflow-hidden border border-white/20">
+          <div id="mic-test-bar" class="h-full w-0 rounded-full transition-all duration-75 bg-emerald-400"></div>
+        </div>
+      </div>
+    `;
+
+    lobbyBox.appendChild(wrap);
+
+    const btnToggle = document.getElementById('btn-mic-test-toggle');
+    const btnHear = document.getElementById('btn-mic-test-hear');
+
+    btnToggle.onclick = () => {
+      if (typeof sfx !== 'undefined') sfx.playClick();
+      if (isTesting) stopMicTest();
+      else startMicTest();
+    };
+
+    btnHear.onclick = () => {
+      if (typeof sfx !== 'undefined') sfx.playClick();
+      hearSelf = !hearSelf;
+      if (gainNode) gainNode.gain.value = hearSelf ? 0.9 : 0.0;
+      btnHear.textContent = hearSelf ? '🔊 Dengar: ON' : '🔈 Dengar: OFF';
+      btnHear.className = `btn-juicy text-[11px] font-black px-2.5 py-1.5 rounded-xl border border-white/40 ${
+        hearSelf ? 'bg-amber-500 text-slate-950' : 'bg-slate-700 text-slate-200'
+      }`;
+      if (hearSelf && typeof showToast === 'function') {
+        showToast('🔊 Mode dengar suara sendiri aktif (pakai headset biar tidak gema)');
+      }
+    };
+
+    // Otomatis matikan Tes Mic jika tombol Mic Mabar / Mulai / Keluar ditekan
+    ['btn-mabar-mic-lobby', 'btn-mabar-start', 'btn-mabar-leave'].forEach(id => {
+      const el = document.getElementById(id);
+      if (el) el.addEventListener('click', () => stopMicTest(true), true);
+    });
+  }
+
+  async function startMicTest() {
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+      if (typeof showToast === 'function') showToast('Browser HP tidak mendukung tes mic. ❌');
+      return;
+    }
+
+    const statusEl = document.getElementById('mic-test-status');
+    const meterWrap = document.getElementById('mic-test-meter-wrap');
+    const barEl = document.getElementById('mic-test-bar');
+    const btnToggle = document.getElementById('btn-mic-test-toggle');
+    const btnHear = document.getElementById('btn-mic-test-hear');
+
+    try {
+      testStream = await navigator.mediaDevices.getUserMedia({
+        audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
+        video: false
+      });
+    } catch (e) {
+      if (statusEl) statusEl.textContent = '❌ Izin mic ditolak browser';
+      if (typeof showToast === 'function') showToast('Izinkan akses mikrofon di browser HP dulu ya! 🎙️');
+      return;
+    }
+
+    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    audioCtx = new AudioCtx();
+    if (audioCtx.state === 'suspended') await audioCtx.resume();
+
+    const source = audioCtx.createMediaStreamSource(testStream);
+    analyser = audioCtx.createAnalyser();
+    analyser.fftSize = 256;
+
+    gainNode = audioCtx.createGain();
+    gainNode.gain.value = 0.0; // Default OFF biar tidak berdenging di speaker HP
+
+    source.connect(analyser);
+    source.connect(gainNode);
+    gainNode.connect(audioCtx.destination);
+
+    isTesting = true;
+    hearSelf = false;
+    detectedVoice = false;
+
+    if (meterWrap) meterWrap.classList.remove('hidden');
+    if (btnHear) {
+      btnHear.classList.remove('hidden');
+      btnHear.textContent = '🔈 Dengar: OFF';
+      btnHear.className = 'btn-juicy bg-slate-700 text-slate-200 text-[11px] font-black px-2.5 py-1.5 rounded-xl border border-white/40';
+    }
+    if (btnToggle) {
+      btnToggle.textContent = '⏹️ Stop Tes';
+      btnToggle.className = 'btn-juicy bg-gradient-to-r from-rose-500 to-red-600 text-white text-[11px] font-black px-3 py-1.5 rounded-xl border border-white/60';
+    }
+    if (statusEl) statusEl.textContent = 'Ngomong "Tes 1 2 3"...';
+
+    const dataArr = new Uint8Array(analyser.fftSize);
+    function loopMeter() {
+      if (!isTesting || !analyser) return;
+      rafId = requestAnimationFrame(loopMeter);
+      analyser.getByteTimeDomainData(dataArr);
+
+      let sum = 0;
+      for (let i = 0; i < dataArr.length; i++) {
+        const v = (dataArr[i] - 128) / 128;
+        sum += v * v;
+      }
+      const rms = Math.sqrt(sum / dataArr.length);
+      const pct = Math.min(100, Math.round(rms * 380));
+
+      if (barEl) {
+        barEl.style.width = `${pct}%`;
+        barEl.className = `h-full rounded-full transition-all duration-75 ${
+          pct > 75 ? 'bg-rose-500' : (pct > 40 ? 'bg-amber-400' : 'bg-emerald-400')
+        }`;
+      }
+
+      if (pct > 12 && !detectedVoice) {
+        detectedVoice = true;
+        if (statusEl) statusEl.textContent = '✅ Mic Bagus! Suara masuk';
+      }
+    }
+    loopMeter();
+  }
+
+  function stopMicTest(silent = false) {
+    isTesting = false;
+    hearSelf = false;
+    if (rafId) { cancelAnimationFrame(rafId); rafId = null; }
+    if (testStream) {
+      testStream.getTracks().forEach(t => { try { t.stop(); } catch (e) {} });
+      testStream = null;
+    }
+    if (audioCtx) {
+      try { audioCtx.close(); } catch (e) {}
+      audioCtx = null;
+    }
+    analyser = null;
+    gainNode = null;
+
+    const statusEl = document.getElementById('mic-test-status');
+    const meterWrap = document.getElementById('mic-test-meter-wrap');
+    const barEl = document.getElementById('mic-test-bar');
+    const btnToggle = document.getElementById('btn-mic-test-toggle');
+    const btnHear = document.getElementById('btn-mic-test-hear');
+
+    if (barEl) barEl.style.width = '0%';
+    if (meterWrap) meterWrap.classList.add('hidden');
+    if (btnHear) btnHear.classList.add('hidden');
+    if (btnToggle) {
+      btnToggle.textContent = '🎤 Tes Mic';
+      btnToggle.className = 'btn-juicy bg-gradient-to-r from-cyan-500 to-blue-600 text-white text-[11px] font-black px-3 py-1.5 rounded-xl border border-white/60';
+    }
+    if (statusEl && !silent) statusEl.textContent = 'Cek suara sebelum main';
+  }
+
+  window.addEventListener('load', () => setTimeout(buildMicTestUI, 250));
+})();
+
