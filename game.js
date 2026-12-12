@@ -1,5 +1,5 @@
 // =========================================================================
-// AUTO-UPDATE + BATTLE VS + MOBIL DRIFT + JETPACK WORMS 3D + LUBANG JURANG
+// AUTO-UPDATE + BATTLE VS + MOBIL DRIFT + JETPACK RANSEL BERBELOK + JURANG
 // =========================================================================
 (function setupAutoUpdate() {
   const isWeb = location.protocol === 'https:' || location.protocol === 'http:';
@@ -334,7 +334,6 @@ async function relocateOneSnakeAfterRound() {
 
   let movedJetpackInfo = null;
 
-  // Di arena Jetpack & Lubang Jurang, 1 Jetpack juga ikut berpindah tempat!
   if (useJetpackChasm && LADDERS.length > 0) {
     const ladIdx = (snakeMoveRound - 1) % LADDERS.length;
     const lad = LADDERS[ladIdx];
@@ -454,7 +453,6 @@ function getPassingObstacleAction(pt, tileNum) {
   const useJetpackChasm = typeof isJetpackChasmArena === 'function' && isJetpackChasmArena(currentThemeId);
 
   if (useJetpackChasm) {
-    // Saat melintasi lubang jurang (bukan berhenti di lubang itu), karakter melompat melangkahi jurang!
     for (let i = 0; i < SNAKES.length; i++) {
       const sn = SNAKES[i];
       if (sn.start === tileNum) continue;
@@ -1684,7 +1682,7 @@ function animateDiceRoll(results) {
 }
 
 // =========================================================================
-// ANIMASI JALAN, MOBIL DRIFT, JETPACK WORMS 3D, TEROWONGAN JURANG & ULAR
+// ANIMASI JALAN, MOBIL DRIFT, JETPACK RANSEL BERBELOK, JURANG & ULAR
 // =========================================================================
 function animateHop(player, targetPos, duration = 240, stepIdx = 0, totalSteps = 1) {
   return new Promise(resolve => {
@@ -2146,7 +2144,7 @@ async function animateSurpriseBox(player, boxObj) {
 }
 
 // =========================================================================
-// TANGGA KLASIK 3D ATAU JETPACK TERBANG ALA WORMS 3D
+// TANGGA KLASIK 3D ATAU JETPACK RANSEL TERBANG BERBELOK-BELOK (WORMS 3D)
 // =========================================================================
 function animateLadderClimb(player, ladder) {
   return new Promise(resolve => {
@@ -2163,82 +2161,148 @@ function animateLadderClimb(player, ladder) {
     const climbYaw = Math.atan2(flatFwd.x, flatFwd.z);
     const baseScale = player.evoLevel >= 2 ? 1.24 : (player.evoLevel === 1 ? 1.15 : 1.0);
 
-    // MODE JETPACK TERBANG ALA WORMS 3D
+    // MODE JETPACK RANSEL TERBANG BERBELOK-BELOK + API ROKET GANDA
     if (useJetpack) {
       sfx.playRepulsor();
       showActionBanner(
         isMega
-          ? `🌈🚀 MEGA JETPACK! ${player.name} TERBANG TINGGI!`
+          ? `🌈🚀 MEGA JETPACK! ${player.name} TERBANG MELIUK!`
           : (isOneTime
-            ? `💎🚀 JETPACK SEKALI PAKAI! ${player.name} Meluncur!`
-            : `🚀 JETPACK WORMS 3D! ${player.name} Terbang!`),
-        `Meluncur di udara dari Kotak ${ladder.start} → Kotak ${ladder.end}! 🔥`,
+            ? `💎🚀 JETPACK SEKALI PAKAI! ${player.name} Lepas Landas!`
+            : `🚀 JETPACK WORMS 3D! ${player.name} Pakai Ransel Roket!`),
+        `Terbang berbelok-belok dari Kotak ${ladder.start} → Kotak ${ladder.end}! 🔥`,
         isMega
           ? 'from-yellow-400 via-cyan-500 to-indigo-600'
           : 'from-sky-500 via-blue-600 to-orange-500'
       );
 
+      // Sembunyikan Jetpack di kotak start seolah-olah diambil & dipakai di punggung
+      let padJetpackRef = null;
+      if (typeof animatedLadders !== 'undefined' && Array.isArray(animatedLadders)) {
+        const found = animatedLadders.find(a => a.isJetpack && a.startPos.distanceTo(startPos) < 1.2);
+        if (found && found.jetpackMesh) {
+          padJetpackRef = found.jetpackMesh;
+          padJetpackRef.visible = false;
+        }
+      }
+
+      // Pasang Jetpack di punggung karakter lengkap dengan tali ransel & 2 titik nosel roket
       let wornJetpack = null;
+      const nozzleL = new THREE.Object3D();
+      const nozzleR = new THREE.Object3D();
+      const isCarType = !!player.char.isCar || !!player.char.isHotWheels;
+
       if (typeof createJetpack3D === 'function') {
         wornJetpack = createJetpack3D(isMega, isOneTime);
-        wornJetpack.position.set(0, 0.56, -0.34);
-        wornJetpack.scale.setScalar(0.92);
+        const strapMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.65 });
+        [-0.16, 0.16].forEach(sx => {
+          const strap = new THREE.Mesh(new THREE.BoxGeometry(0.055, 0.30, 0.28), strapMat);
+          strap.position.set(sx, 0.08, 0.14);
+          wornJetpack.add(strap);
+        });
+        nozzleL.position.set(-0.14, -0.32, 0);
+        nozzleR.position.set( 0.14, -0.32, 0);
+        wornJetpack.add(nozzleL, nozzleR);
+
+        if (isCarType) {
+          // Untuk mobil/Hot Wheels: pasang sebagai twin rocket booster di atap/belakang
+          wornJetpack.position.set(0, 0.44, -0.38);
+          wornJetpack.rotation.x = 0.45;
+          wornJetpack.scale.setScalar(0.95);
+        } else {
+          // Untuk karakter berdiri: pasang di punggung seperti ransel!
+          wornJetpack.position.set(0, 0.58, -0.30);
+          wornJetpack.scale.setScalar(0.96);
+        }
         player.mesh.add(wornJetpack);
       }
 
+      // Buat lintasan terbang berbelok-belok (S-curve slalom 3D, tidak lurus!)
+      const dist = Math.max(2.5, startPos.distanceTo(endPos));
+      const swayAmp = Math.min(3.6, Math.max(1.9, dist * 0.34));
+      const peakH = isMega ? 5.2 : 3.7;
+      const flightPts = [];
+      const segs = 12;
+      for (let i = 0; i <= segs; i++) {
+        const u = i / segs;
+        const p = new THREE.Vector3().lerpVectors(startPos, endPos, u);
+        const env = Math.sin(u * Math.PI);
+        // Belok kiri - kanan - kiri dengan lengkungan mulus
+        const slalom = Math.sin(u * Math.PI * 3.0) * swayAmp * env;
+        const waveY = Math.sin(u * Math.PI * 2.5) * 0.65 * env;
+        p.addScaledVector(rightVec, slalom);
+        p.y += env * peakH + waveY + (u > 0.05 && u < 0.95 ? 0.45 : 0);
+        flightPts.push(p);
+      }
+      const flightCurve = new THREE.CatmullRomCurve3(flightPts, false, 'centripetal', 0.5);
+
       player.mesh.rotation.order = 'YXZ';
-      const duration = isMega ? 3100 : 2700;
+      const duration = isMega ? 3400 : 2950;
       let startTime = null, lastTrail = 0, lastJetSfx = 0, landDone = false;
-      spawnShockwaveRing(startPos, 0x38bdf8, 2.8, 0.52);
+      const worldNozL = new THREE.Vector3();
+      const worldNozR = new THREE.Vector3();
+      const exhaustDir = new THREE.Vector3();
+      spawnShockwaveRing(startPos, 0xf97316, 2.8, 0.52);
+
+      function emitRocketExhaust() {
+        if (!wornJetpack) return;
+        nozzleL.getWorldPosition(worldNozL);
+        nozzleR.getWorldPosition(worldNozR);
+        exhaustDir.set(0, -1, -0.35).applyQuaternion(player.mesh.quaternion).normalize();
+        spawnFireBreath(worldNozL, exhaustDir, 1.05, 2);
+        spawnFireBreath(worldNozR, exhaustDir, 1.05, 2);
+        spawnMoveTrail(worldNozL, exhaustDir, 'dust');
+        spawnMoveTrail(worldNozR, exhaustDir, isMega ? 'nos' : 'fire');
+      }
 
       function stepJet(now) {
         if (startTime === null) startTime = now;
         const t = Math.max(0, Math.min(1, (now - startTime) / duration));
 
         if (wornJetpack && wornJetpack.userData.flames) {
-          const fl = 0.8 + Math.sin(now * 0.04) * 0.45;
-          wornJetpack.userData.flames.forEach(f => f.scale.set(1.1, fl * 1.4, 1.1));
+          const fl = 0.85 + Math.sin(now * 0.055) * 0.55;
+          wornJetpack.userData.flames.forEach(f => f.scale.set(1.25, fl * 1.8, 1.25));
         }
 
-        if (t < 0.18) {
-          // Lepas landas vertikal ala Worms 3D
-          const p = t / 0.18;
-          player.mesh.position.set(startPos.x, startPos.y + p * 1.45, startPos.z);
-          player.mesh.rotation.set(0.22 * p, climbYaw, Math.sin(p * Math.PI * 4) * 0.08);
-          if (now - lastTrail > 30) {
-            lastTrail = now;
-            spawnMoveTrail(player.mesh.position.clone().add(new THREE.Vector3(0, 0.15, 0)), new THREE.Vector3(0, -1, 0), 'fire');
-            spawnMoveTrail(player.mesh.position.clone(), new THREE.Vector3(0, -1, 0), 'dust');
-          }
+        if (t < 0.14) {
+          // 1. Persiapan & lepas landas roket vertikal
+          const p = t / 0.14;
+          player.mesh.position.set(startPos.x, startPos.y + p * 1.15, startPos.z);
+          player.mesh.rotation.set(0.24 * p, climbYaw, Math.sin(p * Math.PI * 4) * 0.08);
+          if (now - lastTrail > 24) { lastTrail = now; emitRocketExhaust(); }
           if (autoCamera) updateChaseCamera(player, flatFwd, 6);
-        } else if (t < 0.86) {
-          // Terbang melengkung dengan goyangan khas Jetpack Worms 3D
-          const p = (t - 0.18) / 0.68;
+        } else if (t < 0.88) {
+          // 2. Terbang berbelok-belok mengikuti kurva S + bodi miring (banking)
+          const p = (t - 0.14) / 0.74;
           const ease = p < 0.5 ? 2 * p * p : 1 - Math.pow(-2 * p + 2, 2) / 2;
-          const basePt = (path && path.curve)
-            ? path.curve.getPointAt(ease)
-            : new THREE.Vector3().lerpVectors(startPos, endPos, ease);
+          const curPt = flightCurve.getPointAt(ease);
+          const tan = flightCurve.getTangentAt(ease).normalize();
+          const tanNext = flightCurve.getTangentAt(Math.min(1, ease + 0.035)).normalize();
 
-          const sway = Math.sin(p * Math.PI * 4) * 0.42 * Math.sin(p * Math.PI);
-          const bob = Math.sin(p * Math.PI * 6) * 0.18;
-          player.mesh.position.copy(basePt).addScaledVector(rightVec, sway);
-          player.mesh.position.y += 0.75 + bob;
-          player.mesh.rotation.set(0.38, climbYaw + sway * 0.35, -sway * 0.55);
+          const yaw = Math.atan2(tan.x, tan.z);
+          const nextYaw = Math.atan2(tanNext.x, tanNext.z);
+          const turnRate = Math.atan2(Math.sin(nextYaw - yaw), Math.cos(nextYaw - yaw));
+          const bankRoll = THREE.MathUtils.clamp(-turnRate * 4.2, -0.68, 0.68);
+          const pitch = THREE.MathUtils.clamp(0.42 - tan.y * 0.45, 0.08, 0.68);
 
-          if (now - lastJetSfx > 280) { lastJetSfx = now; sfx.playRepulsor(); }
-          if (now - lastTrail > 24) {
-            lastTrail = now;
-            const exhaust = player.mesh.position.clone().addScaledVector(flatFwd, -0.32);
-            spawnMoveTrail(exhaust, new THREE.Vector3(0, -1, 0), isMega ? 'nos' : 'fire');
-            spawnMoveTrail(exhaust, flatFwd.clone().negate(), 'dust');
+          player.mesh.position.copy(curPt);
+          player.mesh.rotation.set(pitch, yaw, bankRoll);
+
+          if (now - lastJetSfx > 240) { lastJetSfx = now; sfx.playRepulsor(); }
+          if (now - lastTrail > 22) { lastTrail = now; emitRocketExhaust(); }
+          if (autoCamera) {
+            const camFwd = new THREE.Vector3(tan.x, 0, tan.z);
+            if (camFwd.lengthSq() < 0.001) camFwd.copy(flatFwd); else camFwd.normalize();
+            updateChaseCamera(player, camFwd, isMega ? 12 : 9);
           }
-          if (autoCamera) updateChaseCamera(player, flatFwd, isMega ? 12 : 9);
         } else {
-          // Mendarat mulus di landasan tujuan
-          const p = (t - 0.86) / 0.14;
-          player.mesh.position.set(endPos.x, endPos.y + (1 - p) * 0.95, endPos.z);
-          player.mesh.rotation.set(0.38 * (1 - p), climbYaw, 0);
-          if (p > 0.80 && !landDone) {
+          // 3. Mendarat & melepas ransel Jetpack
+          const p = (t - 0.88) / 0.12;
+          const curY = THREE.MathUtils.lerp(flightCurve.getPointAt(1).y + 0.45, endPos.y, p);
+          player.mesh.position.set(endPos.x, curY, endPos.z);
+          player.mesh.rotation.set(0.32 * (1 - p), climbYaw, 0);
+          if (p < 0.7 && now - lastTrail > 30) { lastTrail = now; emitRocketExhaust(); }
+          if (p > 0.78 && !landDone) {
             landDone = true;
             sfx.playShockwave();
             spawnShockwaveRing(endPos, 0x38bdf8, 3.6, 0.58);
@@ -2250,6 +2314,7 @@ function animateLadderClimb(player, ladder) {
         if (t < 1) requestAnimationFrame(stepJet);
         else {
           if (wornJetpack) player.mesh.remove(wornJetpack);
+          if (padJetpackRef) padJetpackRef.visible = true;
           player.mesh.position.copy(endPos);
           player.mesh.rotation.set(0, climbYaw, 0);
           player.mesh.scale.setScalar(baseScale);
@@ -2365,7 +2430,6 @@ function animateSnakeSlide(player, snake) {
     const dizzyRing = player.mesh.userData.dizzyRing;
     if (dizzyRing) dizzyRing.visible = true;
 
-    // MODE LUBANG JURANG (JATUH BERPUTAR BERKELOK-KELOK KE TEROWONGAN)
     if (useChasm) {
       sfx.playStartled();
       showActionBanner(
@@ -2385,7 +2449,6 @@ function animateSnakeSlide(player, snake) {
         const t = Math.max(0, Math.min(1, (now - startTime) / duration));
 
         if (t < 0.20) {
-          // 1. Terhisap berputar jatuh ke dalam lubang pusaran
           const p = t / 0.20;
           if (!whistlePlayed) { whistlePlayed = true; sfx.playSlideWhistle(); }
           const spiralR = (1 - p) * 0.42;
@@ -2402,7 +2465,6 @@ function animateSnakeSlide(player, snake) {
             spawnMoveTrail(pitEntry.clone().add(new THREE.Vector3(0, 0.15, 0)), new THREE.Vector3(0, 1, 0), 'snake');
           }
         } else if (t < 0.78) {
-          // 2. Meluncur jatuh berkelok-kelok di sepanjang terowongan jurang
           const p = (t - 0.20) / 0.58;
           const pt = curve ? curve.getPointAt(p) : new THREE.Vector3().lerpVectors(pitEntry, pitExit, p);
           player.mesh.position.copy(pt);
@@ -2414,7 +2476,6 @@ function animateSnakeSlide(player, snake) {
             spawnMoveTrail(pt.clone(), new THREE.Vector3(0, 1, 0), isBoss ? 'fire' : 'snake');
           }
         } else if (t < 0.90) {
-          // 3. Terlontar keluar dari lubang jurang tujuan
           const p = (t - 0.78) / 0.12;
           if (!popPlayed) {
             popPlayed = true;
@@ -2427,7 +2488,6 @@ function animateSnakeSlide(player, snake) {
           player.mesh.scale.setScalar(baseScale * Math.min(1, 0.45 + p * 0.65));
           if (autoCamera) focusCameraOn(player.mesh.position, new THREE.Vector3(0, 6.2, 7.2));
         } else {
-          // 4. Mendarat gubrak
           const p = (t - 0.90) / 0.10;
           if (!gubrakPlayed) {
             gubrakPlayed = true; sfx.playGubrak(); screenShake = Math.max(screenShake, isBoss ? 0.42 : 0.30);
@@ -2453,7 +2513,6 @@ function animateSnakeSlide(player, snake) {
       return;
     }
 
-    // MODE ULAR KLASIK 3D (DIMAKAN DARI MULUT -> PERUT GENDUT -> KELUAR DI EKOR)
     sfx.playStartled();
     showActionBanner(
       isBoss ? `👑 TERTELAN ULAR BOS! ${player.name} Masuk Mulut! 🐍💥` : `WADUH! ${player.name} Dimakan Ular! 🐍💫`,
