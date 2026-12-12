@@ -1751,214 +1751,263 @@ function clearConfetti() {
 }
 
 // =========================================================================
-// MODEL 3D UNIK 5 MOBIL HOT WHEELS (TWIN MILL, BONE SHAKER, SHARK, DEORA, CYBER)
+// 6 MOBIL HOT WHEELS 3D (+ MOBIL BANTENG) & EVOLUSI MONSTER CAR 4x4
 // =========================================================================
 function createHotWheelsMesh(charData, isEvolved = false, customEnvMap = null) {
   const g = new THREE.Group();
+  const bodyG = new THREE.Group();
   const envMap = customEnvMap || window.charEnvMap || null;
 
   const paintMat = new THREE.MeshStandardMaterial({
     color: charData.color || 0xf97316,
-    metalness: 0.72,
-    roughness: 0.20,
+    metalness: 0.78,
+    roughness: 0.16,
+    envMap,
+    envMapIntensity: 1.15
+  });
+  const accentMat = new THREE.MeshStandardMaterial({
+    color: charData.accentColor || 0xfacc15,
+    metalness: 0.35,
+    roughness: 0.18,
     envMap
   });
   const chromeMat = new THREE.MeshStandardMaterial({
     color: isEvolved ? 0xfacc15 : 0xe2e8f0,
-    metalness: 0.92,
+    metalness: 0.90,
     roughness: 0.12,
-    envMap
+    envMap,
+    envMapIntensity: 1.2
   });
-  const darkMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.45, metalness: 0.25 });
+  const darkMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.52, metalness: 0.20 });
   const glassMat = new THREE.MeshStandardMaterial({
     color: 0x38bdf8,
     metalness: 0.65,
-    roughness: 0.12,
+    roughness: 0.10,
     transparent: true,
     opacity: 0.85,
     envMap
   });
-  const glowMat = new THREE.MeshBasicMaterial({ color: isEvolved ? 0xfef08a : 0x38bdf8 });
   const flameMat = new THREE.MeshBasicMaterial({ color: 0xf97316 });
+  const fireCoreMat = new THREE.MeshBasicMaterial({ color: 0xfef08a });
+  const headLightMat = new THREE.MeshBasicMaterial({ color: 0xfef08a });
+  const tailLightMat = new THREE.MeshBasicMaterial({ color: 0xef4444 });
 
-  function addWheel(x, z, radius = 0.17, width = 0.12, rimColor = 0xfacc15) {
+  if (typeof addPedestal === 'function') {
+    addPedestal(g, charData.hex || charData.color || 0xf97316, isEvolved ? 0.54 : 0.46);
+  }
+
+  function addHWWheel(x, z, radius = 0.17, width = 0.12, rimColor = 0xfacc15, isMonster = false) {
     const wg = new THREE.Group();
-    const tire = new THREE.Mesh(new THREE.CylinderGeometry(radius, radius, width, 16), darkMat);
-    tire.rotation.z = Math.PI / 2;
-    tire.castShadow = true;
+    const tire = new THREE.Mesh(new THREE.CylinderGeometry(radius, radius, width, 18), darkMat);
+    tire.rotation.z = Math.PI / 2; tire.castShadow = true;
     const rim = new THREE.Mesh(
-      new THREE.CylinderGeometry(radius * 0.56, radius * 0.56, width + 0.015, 12),
-      new THREE.MeshStandardMaterial({ color: rimColor, metalness: 0.85, roughness: 0.18, envMap })
+      new THREE.CylinderGeometry(radius * 0.56, radius * 0.56, width + 0.02, 12),
+      new THREE.MeshStandardMaterial({ color: rimColor, metalness: 0.85, roughness: 0.16, envMap })
     );
     rim.rotation.z = Math.PI / 2;
-    wg.add(tire, rim);
+    const hub = new THREE.Mesh(new THREE.CylinderGeometry(radius * 0.22, radius * 0.22, width + 0.04, 10), darkMat);
+    hub.rotation.z = Math.PI / 2;
+    wg.add(tire, rim, hub);
+
+    if (isMonster) {
+      const treadGeo = new THREE.BoxGeometry(width * 0.94, 0.055, 0.08);
+      for (let k = 0; k < 10; k++) {
+        const a = (k / 10) * Math.PI * 2;
+        const lug = new THREE.Mesh(treadGeo, darkMat);
+        lug.position.set(0, Math.sin(a) * radius, Math.cos(a) * radius);
+        lug.rotation.x = -a;
+        wg.add(lug);
+      }
+    }
     wg.position.set(x, radius, z);
     g.add(wg);
   }
 
-  // 1. TWIN MILL: Supercar rendah dengan 2 mesin V8 Chrome kembar di kap depan
+  let rimCol = 0xfacc15;
+
   if (charData.id === 'hw_twinmill') {
-    const body = new THREE.Mesh(new THREE.BoxGeometry(0.64, 0.22, 1.18), paintMat);
-    body.position.set(0, 0.24, 0); body.castShadow = true;
-    const nose = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.14, 0.36), paintMat);
-    nose.position.set(0, 0.20, 0.56); nose.rotation.x = 0.18;
-    const cabin = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.20, 0.42), glassMat);
-    cabin.position.set(0, 0.41, -0.22);
-    const wing = new THREE.Mesh(new THREE.BoxGeometry(0.66, 0.05, 0.18), chromeMat);
-    wing.position.set(0, 0.46, -0.54);
-    g.add(body, nose, cabin, wing);
+    rimCol = 0xfacc15;
+    const lower = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.16, 1.24), paintMat); lower.position.set(0, 0.21, 0); lower.castShadow = true;
+    const upper = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.12, 1.04), paintMat); upper.position.set(0, 0.31, -0.02); upper.castShadow = true;
+    const nose = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.11, 0.36), paintMat); nose.position.set(0, 0.19, 0.54); nose.rotation.x = 0.22;
+    const stripe = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.02, 1.18), accentMat); stripe.position.set(0, 0.38, 0);
+    const cabin = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.19, 0.44), glassMat); cabin.position.set(0, 0.43, -0.24);
+    const wing = new THREE.Mesh(new THREE.BoxGeometry(0.72, 0.05, 0.18), chromeMat); wing.position.set(0, 0.50, -0.56);
+    bodyG.add(lower, upper, nose, stripe, cabin, wing);
 
-    // 2 Mesin Supercharger Kembar menonjol di kiri-kanan kap depan
-    [-0.17, 0.17].forEach(ex => {
-      const eng = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.20, 0.34), chromeMat);
-      eng.position.set(ex, 0.40, 0.26);
-      const intake = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, 0.24, 10), darkMat);
-      intake.rotation.x = Math.PI / 2; intake.position.set(ex, 0.52, 0.28);
-      const pipe = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.032, 0.48, 8), chromeMat);
-      pipe.rotation.x = Math.PI / 2; pipe.position.set(ex * 2.1, 0.24, -0.10);
-      g.add(eng, intake, pipe);
+    [-0.18, 0.18].forEach(ex => {
+      const eng = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.22, 0.38), chromeMat); eng.position.set(ex, 0.42, 0.24);
+      const scoop = new THREE.Mesh(new THREE.BoxGeometry(0.13, 0.09, 0.20), new THREE.MeshStandardMaterial({ color: 0xef4444, roughness: 0.2 })); scoop.position.set(ex, 0.56, 0.26);
+      const sidePipe = new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.036, 0.58, 8), chromeMat); sidePipe.rotation.x = Math.PI / 2; sidePipe.position.set(ex * 2.05, 0.22, -0.10);
+      const hl = new THREE.Mesh(new THREE.BoxGeometry(0.13, 0.05, 0.04), headLightMat); hl.position.set(ex * 1.25, 0.22, 0.70);
+      bodyG.add(eng, scoop, sidePipe, hl);
     });
 
-    addWheel(-0.34,  0.38, 0.16, 0.11, 0xfacc15);
-    addWheel( 0.34,  0.38, 0.16, 0.11, 0xfacc15);
-    addWheel(-0.35, -0.36, 0.20, 0.15, 0xfacc15);
-    addWheel( 0.35, -0.36, 0.20, 0.15, 0xfacc15);
-
-  // 2. BONE SHAKER: Hot Rod klasik hitam-merah dengan gril tengkorak chrome & ban belakang gede
   } else if (charData.id === 'hw_boneshaker') {
-    const rodMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.55, roughness: 0.30, envMap });
-    const chassis = new THREE.Mesh(new THREE.BoxGeometry(0.50, 0.22, 1.10), rodMat);
-    chassis.position.set(0, 0.24, -0.02); chassis.castShadow = true;
-    const cabin = new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.28, 0.44), paintMat);
-    cabin.position.set(0, 0.45, -0.22); cabin.castShadow = true;
-    const roof = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.06, 0.42), chromeMat);
-    roof.position.set(0, 0.60, -0.22);
+    rimCol = 0xef4444;
+    const rodBlack = new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.65, roughness: 0.26, envMap });
+    const chassis = new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.20, 1.18), rodBlack); chassis.position.set(0, 0.23, 0); chassis.castShadow = true;
+    const sideTrim = new THREE.Mesh(new THREE.BoxGeometry(0.54, 0.08, 0.85), paintMat); sideTrim.position.set(0, 0.22, -0.10);
+    const cabin = new THREE.Mesh(new THREE.BoxGeometry(0.52, 0.30, 0.48), paintMat); cabin.position.set(0, 0.46, -0.22); cabin.castShadow = true;
+    const windshield = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.16, 0.06), glassMat); windshield.position.set(0, 0.48, 0.03);
+    const roof = new THREE.Mesh(new THREE.BoxGeometry(0.54, 0.06, 0.46), chromeMat); roof.position.set(0, 0.62, -0.22);
+    const engBlock = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.22, 0.36), chromeMat); engBlock.position.set(0, 0.38, 0.26);
 
-    // Tengkorak Chrome di depan gril
-    const skull = new THREE.Mesh(new THREE.SphereGeometry(0.18, 14, 14), chromeMat);
-    skull.scale.set(1.0, 1.15, 0.85); skull.position.set(0, 0.32, 0.54);
-    const eyeMat = new THREE.MeshBasicMaterial({ color: 0xef4444 });
-    [-0.06, 0.06].forEach(ex => {
-      const eye = new THREE.Mesh(new THREE.SphereGeometry(0.035, 8, 8), eyeMat);
-      eye.position.set(ex, 0.35, 0.68); g.add(eye);
+    const skull = new THREE.Mesh(new THREE.SphereGeometry(0.19, 14, 14), chromeMat); skull.scale.set(1.05, 1.12, 0.88); skull.position.set(0, 0.34, 0.56);
+    const jaw = new THREE.Mesh(new THREE.BoxGeometry(0.20, 0.10, 0.14), chromeMat); jaw.position.set(0, 0.20, 0.58);
+    [-0.07, 0.07].forEach(ex => {
+      const eye = new THREE.Mesh(new THREE.SphereGeometry(0.04, 8, 8), tailLightMat); eye.position.set(ex, 0.36, 0.71); bodyG.add(eye);
     });
-    // Knalpot samping naik ke atas
     [-0.28, 0.28].forEach(ex => {
-      const exPipe = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 0.52, 8), chromeMat);
-      exPipe.rotation.x = -0.35; exPipe.position.set(ex, 0.42, 0.02); g.add(exPipe);
+      for (let p = 0; p < 3; p++) {
+        const zPipe = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.032, 0.38, 8), chromeMat);
+        zPipe.rotation.x = -0.45; zPipe.rotation.z = ex > 0 ? -0.35 : 0.35;
+        zPipe.position.set(ex, 0.38, 0.34 - p * 0.11);
+        bodyG.add(zPipe);
+      }
     });
-    g.add(chassis, cabin, roof, skull);
+    bodyG.add(chassis, sideTrim, cabin, windshield, roof, engBlock, skull, jaw);
 
-    addWheel(-0.34,  0.40, 0.15, 0.10, 0xef4444);
-    addWheel( 0.34,  0.40, 0.15, 0.10, 0xef4444);
-    addWheel(-0.36, -0.35, 0.23, 0.17, 0xef4444);
-    addWheel( 0.36, -0.35, 0.23, 0.17, 0xef4444);
-
-  // 3. SHARKRUISER: Mobil Hiu dengan moncong tajam, gigi putih & sirip punggung
   } else if (charData.id === 'hw_shark') {
-    const body = new THREE.Mesh(new THREE.SphereGeometry(0.42, 18, 14), paintMat);
-    body.scale.set(0.82, 0.62, 1.55); body.position.set(0, 0.30, 0); body.castShadow = true;
-    const dorsalFin = new THREE.Mesh(new THREE.ConeGeometry(0.14, 0.44, 4), paintMat);
-    dorsalFin.scale.set(0.35, 1.0, 1.2); dorsalFin.rotation.x = -0.38; dorsalFin.position.set(0, 0.62, -0.05);
-    const tailFin = new THREE.Mesh(new THREE.ConeGeometry(0.18, 0.38, 4), chromeMat);
-    tailFin.scale.set(0.28, 1.0, 1.0); tailFin.rotation.x = -0.45; tailFin.position.set(0, 0.50, -0.58);
-    g.add(body, dorsalFin, tailFin);
+    rimCol = 0x38bdf8;
+    const body = new THREE.Mesh(new THREE.SphereGeometry(0.42, 20, 16), paintMat); body.scale.set(0.84, 0.62, 1.60); body.position.set(0, 0.30, 0); body.castShadow = true;
+    const belly = new THREE.Mesh(new THREE.SphereGeometry(0.36, 16, 12), new THREE.MeshStandardMaterial({ color: 0xe0f2fe, roughness: 0.22 })); belly.scale.set(0.76, 0.35, 1.38); belly.position.set(0, 0.18, 0.05);
+    const dorsalFin = new THREE.Mesh(new THREE.ConeGeometry(0.15, 0.48, 4), paintMat); dorsalFin.scale.set(0.32, 1.0, 1.35); dorsalFin.rotation.x = -0.42; dorsalFin.position.set(0, 0.65, -0.06);
+    const tailFin = new THREE.Mesh(new THREE.ConeGeometry(0.20, 0.42, 4), chromeMat); tailFin.scale.set(0.26, 1.0, 1.1); tailFin.rotation.x = -0.48; tailFin.position.set(0, 0.52, -0.60);
+    const cockpit = new THREE.Mesh(new THREE.SphereGeometry(0.22, 14, 10, 0, Math.PI * 2, 0, Math.PI / 2), glassMat); cockpit.scale.set(0.9, 0.65, 1.4); cockpit.position.set(0, 0.46, 0.05);
+    bodyG.add(body, belly, dorsalFin, tailFin, cockpit);
 
-    // Gigi tajam & mata hiu di depan
-    const toothMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.2 });
+    const toothMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.18 });
     for (let t = -2; t <= 2; t++) {
-      const tooth = new THREE.Mesh(new THREE.ConeGeometry(0.032, 0.10, 6), toothMat);
-      tooth.rotation.x = Math.PI; tooth.position.set(t * 0.08, 0.22, 0.56 - Math.abs(t) * 0.04);
-      g.add(tooth);
+      const tooth = new THREE.Mesh(new THREE.ConeGeometry(0.036, 0.12, 6), toothMat);
+      tooth.rotation.x = Math.PI; tooth.position.set(t * 0.085, 0.23, 0.58 - Math.abs(t) * 0.04); bodyG.add(tooth);
     }
-    const sharkEyeMat = new THREE.MeshBasicMaterial({ color: 0xfacc15 });
     [-0.22, 0.22].forEach(ex => {
-      const eye = new THREE.Mesh(new THREE.SphereGeometry(0.048, 10, 10), sharkEyeMat);
-      eye.position.set(ex, 0.38, 0.38); g.add(eye);
+      const eye = new THREE.Mesh(new THREE.SphereGeometry(0.055, 10, 10), headLightMat); eye.position.set(ex, 0.39, 0.40);
+      const gill = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.12, 0.22), chromeMat); gill.position.set(ex * 1.55, 0.32, 0.08);
+      bodyG.add(eye, gill);
     });
 
-    addWheel(-0.34,  0.34, 0.16, 0.12, 0x38bdf8);
-    addWheel( 0.34,  0.34, 0.16, 0.12, 0x38bdf8);
-    addWheel(-0.35, -0.34, 0.20, 0.14, 0x38bdf8);
-    addWheel( 0.35, -0.34, 0.20, 0.14, 0x38bdf8);
-
-  // 4. DEORA II: Mobil pantai futuristik dengan kaca gelembung depan & 2 papan selancar di bak belakang
   } else if (charData.id === 'hw_deora') {
-    const body = new THREE.Mesh(new THREE.BoxGeometry(0.66, 0.24, 1.16), paintMat);
-    body.position.set(0, 0.25, 0); body.castShadow = true;
-    const bubbleGlass = new THREE.Mesh(new THREE.SphereGeometry(0.32, 16, 12, 0, Math.PI * 2, 0, Math.PI / 2), glassMat);
-    bubbleGlass.scale.set(0.95, 0.72, 1.15); bubbleGlass.position.set(0, 0.34, 0.22);
-    g.add(body, bubbleGlass);
+    rimCol = 0x22d3ee;
+    const body = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.24, 1.22), paintMat); body.position.set(0, 0.25, 0); body.castShadow = true;
+    const frontBumper = new THREE.Mesh(new THREE.BoxGeometry(0.70, 0.10, 0.14), chromeMat); frontBumper.position.set(0, 0.18, 0.60);
+    const bubbleGlass = new THREE.Mesh(new THREE.SphereGeometry(0.33, 18, 12, 0, Math.PI * 2, 0, Math.PI / 2), glassMat);
+    bubbleGlass.scale.set(0.98, 0.76, 1.15); bubbleGlass.position.set(0, 0.35, 0.24);
+    const neonStrip = new THREE.Mesh(new THREE.BoxGeometry(0.70, 0.04, 1.16), new THREE.MeshBasicMaterial({ color: 0x38bdf8 })); neonStrip.position.set(0, 0.16, 0);
+    bodyG.add(body, frontBumper, bubbleGlass, neonStrip);
 
-    // 2 Papan selancar warna cerah di bak belakang
-    const surfColors = [0xfacc15, 0xf43f5e];
-    [-0.14, 0.14].forEach((sx, i) => {
-      const board = new THREE.Mesh(
-        new THREE.BoxGeometry(0.16, 0.04, 0.64),
-        new THREE.MeshStandardMaterial({ color: surfColors[i], roughness: 0.25 })
-      );
-      board.position.set(sx, 0.42, -0.24); board.rotation.x = 0.14;
-      g.add(board);
+    [-0.15, 0.15].forEach((sx, i) => {
+      const board = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.045, 0.68), new THREE.MeshStandardMaterial({ color: i === 0 ? 0xfacc15 : 0xf43f5e, roughness: 0.22 }));
+      board.position.set(sx, 0.44, -0.24); board.rotation.x = 0.15;
+      const fin = new THREE.Mesh(new THREE.ConeGeometry(0.04, 0.10, 4), new THREE.MeshStandardMaterial({ color: 0xffffff }));
+      fin.position.set(sx, 0.50, -0.48); fin.rotation.x = -0.2;
+      bodyG.add(board, fin);
     });
 
-    addWheel(-0.35,  0.36, 0.17, 0.13, 0x22d3ee);
-    addWheel( 0.35,  0.36, 0.17, 0.13, 0x22d3ee);
-    addWheel(-0.35, -0.36, 0.19, 0.14, 0x22d3ee);
-    addWheel( 0.35, -0.36, 0.19, 0.14, 0x22d3ee);
+  } else if (charData.id === 'hw_bull') {
+    // MOBIL BANTENG (BULL RAMPAGE): Tanduk Melengkung + Cincin Hidung Emas + Mata Merah
+    rimCol = 0xfacc15;
+    const bullArmor = new THREE.MeshStandardMaterial({ color: 0x7f1d1d, metalness: 0.65, roughness: 0.22, envMap });
+    const hornMat = new THREE.MeshStandardMaterial({ color: 0xfef3c7, roughness: 0.20 });
+    const goldRingMat = new THREE.MeshStandardMaterial({ color: 0xfacc15, metalness: 0.85, roughness: 0.14, envMap });
 
-  // 5. NITRO CYBER: Hypercar neon tajam dengan lightbar menyala & sirip kembar
+    const lower = new THREE.Mesh(new THREE.BoxGeometry(0.74, 0.24, 1.24), paintMat); lower.position.set(0, 0.26, 0); lower.castShadow = true;
+    const hood = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.18, 0.54), bullArmor); hood.position.set(0, 0.40, 0.26); hood.castShadow = true;
+    const cabin = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.24, 0.48), glassMat); cabin.position.set(0, 0.48, -0.18);
+    const roof = new THREE.Mesh(new THREE.BoxGeometry(0.58, 0.07, 0.46), paintMat); roof.position.set(0, 0.62, -0.18);
+    const snout = new THREE.Mesh(new THREE.BoxGeometry(0.52, 0.20, 0.22), bullArmor); snout.position.set(0, 0.28, 0.64);
+    const noseRing = new THREE.Mesh(new THREE.TorusGeometry(0.11, 0.028, 10, 20), goldRingMat); noseRing.position.set(0, 0.20, 0.76);
+
+    [-1, 1].forEach(side => {
+      const hornG = new THREE.Group();
+      const hBase = new THREE.Mesh(new THREE.ConeGeometry(0.085, 0.34, 10), hornMat);
+      hBase.rotation.z = -side * 1.15; hBase.position.set(side * 0.14, 0.05, 0);
+      const hTip = new THREE.Mesh(new THREE.ConeGeometry(0.055, 0.34, 10), hornMat);
+      hTip.rotation.x = 0.55; hTip.rotation.z = -side * 0.35; hTip.position.set(side * 0.28, 0.22, 0.12);
+      hornG.add(hBase, hTip);
+      hornG.position.set(side * 0.26, 0.48, 0.42);
+      bodyG.add(hornG);
+
+      const angryEye = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.065, 0.05), tailLightMat);
+      angryEye.position.set(side * 0.22, 0.38, 0.63); angryEye.rotation.z = -side * 0.22;
+      const sideEx = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 0.56, 8), chromeMat);
+      sideEx.rotation.x = Math.PI / 2; sideEx.position.set(side * 0.40, 0.24, -0.08);
+      bodyG.add(angryEye, sideEx);
+    });
+
+    const spoiler = new THREE.Mesh(new THREE.BoxGeometry(0.74, 0.06, 0.20), bullArmor);
+    spoiler.position.set(0, 0.52, -0.56); spoiler.rotation.x = 0.18;
+    bodyG.add(lower, hood, cabin, roof, snout, noseRing, spoiler);
+
   } else {
-    const wedge = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.18, 1.22), paintMat);
-    wedge.position.set(0, 0.22, 0); wedge.castShadow = true;
-    const canopy = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.18, 0.56), glassMat);
-    canopy.position.set(0, 0.38, -0.04);
-    const frontBar = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.05, 0.06), glowMat);
-    frontBar.position.set(0, 0.24, 0.61);
-    const rearBar = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.06, 0.06), new THREE.MeshBasicMaterial({ color: 0xf43f5e }));
-    rearBar.position.set(0, 0.26, -0.61);
-    [-0.26, 0.26].forEach(fx => {
-      const fin = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.24, 0.34), chromeMat);
-      fin.position.set(fx, 0.40, -0.44); fin.rotation.z = fx > 0 ? -0.25 : 0.25; g.add(fin);
+    rimCol = 0x22d3ee;
+    const wedge = new THREE.Mesh(new THREE.BoxGeometry(0.72, 0.18, 1.26), paintMat); wedge.position.set(0, 0.22, 0); wedge.castShadow = true;
+    const canopy = new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.20, 0.58), glassMat); canopy.position.set(0, 0.39, -0.04);
+    const frontBar = new THREE.Mesh(new THREE.BoxGeometry(0.66, 0.055, 0.06), new THREE.MeshBasicMaterial({ color: 0x22d3ee })); frontBar.position.set(0, 0.24, 0.64);
+    const rearBar = new THREE.Mesh(new THREE.BoxGeometry(0.66, 0.06, 0.06), tailLightMat); rearBar.position.set(0, 0.26, -0.64);
+    [-0.28, 0.28].forEach(fx => {
+      const fin = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.26, 0.36), chromeMat); fin.position.set(fx, 0.42, -0.46); fin.rotation.z = fx > 0 ? -0.25 : 0.25; bodyG.add(fin);
     });
-    g.add(wedge, canopy, frontBar, rearBar);
-
-    addWheel(-0.36,  0.38, 0.17, 0.13, 0xa855f7);
-    addWheel( 0.36,  0.38, 0.17, 0.13, 0xa855f7);
-    addWheel(-0.36, -0.38, 0.19, 0.15, 0x22d3ee);
-    addWheel( 0.36, -0.38, 0.19, 0.15, 0x22d3ee);
+    bodyG.add(wedge, canopy, frontBar, rearBar);
   }
 
-  // Booster NOS belakang (makin besar saat Evolusi)
-  [-0.14, 0.14].forEach(bx => {
-    const boost = new THREE.Mesh(new THREE.ConeGeometry(isEvolved ? 0.09 : 0.06, isEvolved ? 0.32 : 0.18, 8), flameMat);
-    boost.rotation.x = -Math.PI / 2;
-    boost.position.set(bx, 0.24, -0.68);
-    g.add(boost);
+  // Booster NOS belakang
+  [-0.16, 0.16].forEach(bx => {
+    const boost = new THREE.Mesh(new THREE.ConeGeometry(isEvolved ? 0.11 : 0.065, isEvolved ? 0.38 : 0.20, 8), flameMat);
+    boost.rotation.x = -Math.PI / 2; boost.position.set(bx, 0.24, -0.72);
+    const core = new THREE.Mesh(new THREE.ConeGeometry(isEvolved ? 0.06 : 0.035, isEvolved ? 0.22 : 0.11, 8), fireCoreMat);
+    core.rotation.x = -Math.PI / 2; core.position.set(bx, 0.24, -0.68);
+    bodyG.add(boost, core);
   });
 
-  // Aura Evolusi
+  // EVOLUSI MONSTER CAR 4x4 (BODI TERANGKAT + SUSPENSI + 4 BAN MONSTER BERGERIGI)
   if (isEvolved) {
-    const aura = new THREE.Mesh(
-      new THREE.TorusGeometry(0.68, 0.04, 8, 24),
-      new THREE.MeshBasicMaterial({ color: 0xfacc15, transparent: true, opacity: 0.85 })
-    );
-    aura.rotation.x = Math.PI / 2;
-    aura.position.y = 0.08;
-    g.add(aura);
-    g.userData.evoAura = aura;
+    bodyG.position.y = 0.32;
+    bodyG.scale.set(1.06, 1.08, 1.04);
+
+    const frameMat = new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.65, roughness: 0.30, envMap });
+    const shockMat = new THREE.MeshStandardMaterial({ color: 0xfacc15, metalness: 0.40, roughness: 0.20 });
+    const subFrame = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.12, 0.92), frameMat); subFrame.position.set(0, 0.36, 0);
+    const frontAxle = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, 0.88, 10), chromeMat);
+    frontAxle.rotation.z = Math.PI / 2; frontAxle.position.set(0, 0.30, 0.40);
+    const rearAxle = frontAxle.clone(); rearAxle.position.z = -0.40;
+    g.add(subFrame, frontAxle, rearAxle);
+
+    [[-0.28, 0.40], [0.28, 0.40], [-0.28, -0.40], [0.28, -0.40]].forEach(([sx, sz]) => {
+      const shock = new THREE.Mesh(new THREE.CylinderGeometry(0.042, 0.042, 0.32, 8), shockMat);
+      shock.position.set(sx, 0.44, sz); shock.rotation.z = sx > 0 ? 0.22 : -0.22; g.add(shock);
+    });
+
+    const bullBar = new THREE.Mesh(new THREE.TorusGeometry(0.28, 0.036, 8, 16, Math.PI), chromeMat);
+    bullBar.position.set(0, 0.24, 0.66);
+    const lightBarFrame = new THREE.Mesh(new THREE.BoxGeometry(0.50, 0.05, 0.06), darkMat);
+    lightBarFrame.position.set(0, 0.66, -0.10);
+    bodyG.add(bullBar, lightBarFrame);
+    [-0.18, -0.06, 0.06, 0.18].forEach(lx => {
+      const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.048, 8, 8), headLightMat);
+      lamp.position.set(lx, 0.69, -0.07); bodyG.add(lamp);
+    });
+
+    g.add(bodyG);
+    addHWWheel(-0.48,  0.40, 0.30, 0.23, rimCol, true);
+    addHWWheel( 0.48,  0.40, 0.30, 0.23, rimCol, true);
+    addHWWheel(-0.48, -0.40, 0.31, 0.24, rimCol, true);
+    addHWWheel( 0.48, -0.40, 0.31, 0.24, rimCol, true);
+
+    if (typeof addEvolutionAura === 'function') addEvolutionAura(g, 0xfacc15, 1.38, false);
+    if (typeof addDizzyRing === 'function') addDizzyRing(g, 1.56);
+    return g;
   }
 
-  // Dizzy ring (dipakai saat kena ular / stun)
-  const dizzyRing = new THREE.Mesh(
-    new THREE.TorusGeometry(0.32, 0.035, 8, 18),
-    new THREE.MeshBasicMaterial({ color: 0xfacc15 })
-  );
-  dizzyRing.rotation.x = Math.PI / 2;
-  dizzyRing.position.y = 1.15;
-  dizzyRing.visible = false;
-  g.add(dizzyRing);
-  g.userData.dizzyRing = dizzyRing;
+  g.add(bodyG);
+  const rearRad = (charData.id === 'hw_boneshaker' || charData.id === 'hw_bull') ? 0.22 : 0.20;
+  addHWWheel(-0.37,  0.38, 0.16, 0.12, rimCol, false);
+  addHWWheel( 0.37,  0.38, 0.16, 0.12, rimCol, false);
+  addHWWheel(-0.38, -0.36, rearRad, 0.16, rimCol, false);
+  addHWWheel( 0.38, -0.36, rearRad, 0.16, rimCol, false);
 
+  if (typeof addDizzyRing === 'function') addDizzyRing(g, 1.18);
   return g;
 }
 
@@ -1972,77 +2021,6 @@ if (typeof createCuteCharacterMesh === 'function') {
   };
 }
 
-// =========================================================================
-// UPGRADE WARNA CERAH & GLOSSY UNTUK SEMUA KARAKTER (ALA MAINAN 3D)
-// =========================================================================
-function polishCharacterMaterials(rootGroup, customEnvMap = null) {
-  if (!rootGroup) return;
-  const envMap = customEnvMap || window.charEnvMap || null;
-  const hsl = { h: 0, s: 0, l: 0 };
+    
+  
 
-  function enhanceMat(mat) {
-    if (!mat || !mat.isMeshStandardMaterial) return;
-    if (mat.userData && mat.userData._polished) return;
-    mat.userData = mat.userData || {};
-    mat.userData._polished = true;
-
-    // Pasang pantulan cahaya studio seperti Hot Wheels & Naga
-    if (envMap && !mat.envMap) {
-      mat.envMap = envMap;
-      mat.envMapIntensity = 0.72;
-    }
-
-    // Kurangi kesan doff/kusam supaya permukaan lebih cerah & mengilap halus
-    if (mat.roughness > 0.34) {
-      mat.roughness = Math.max(0.24, mat.roughness * 0.55);
-    }
-    if (mat.metalness < 0.08) {
-      mat.metalness = 0.08;
-    }
-
-    // Naikkan kecerahan & saturasi warna agar tidak abu-abu/kusam di bayangan
-    if (mat.map) {
-      if (!mat.emissiveMap && mat.emissive && mat.emissive.getHex() === 0) {
-        mat.emissive.setHex(0xffffff);
-        mat.emissiveMap = mat.map;
-        mat.emissiveIntensity = 0.18;
-      }
-    } else if (mat.color) {
-      mat.color.getHSL(hsl);
-      if (hsl.s > 0.08) {
-        mat.color.setHSL(
-          hsl.h,
-          Math.min(1.0, hsl.s * 1.18),
-          Math.min(0.70, hsl.l * 1.07)
-        );
-      }
-      if (mat.emissive && mat.emissive.getHex() === 0) {
-        mat.emissive.copy(mat.color);
-        mat.emissiveIntensity = 0.16;
-      }
-    }
-
-    mat.needsUpdate = true;
-  }
-
-  rootGroup.traverse(obj => {
-    if (!obj.isMesh || !obj.material) return;
-    if (Array.isArray(obj.material)) {
-      obj.material.forEach(enhanceMat);
-    } else {
-      enhanceMat(obj.material);
-    }
-  });
-}
-
-if (typeof createCuteCharacterMesh === 'function' && !window._charPolishWrapped) {
-  window._charPolishWrapped = true;
-  const _origCreateCharForPolish = createCuteCharacterMesh;
-  createCuteCharacterMesh = function (charData, isEvolved = false, customEnvMap = null) {
-    const mesh = _origCreateCharForPolish(charData, isEvolved, customEnvMap);
-    if (charData && !charData.isHotWheels && !charData.isDragon) {
-      polishCharacterMaterials(mesh, customEnvMap);
-    }
-    return mesh;
-  };
-}
