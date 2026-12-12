@@ -2666,3 +2666,128 @@ function buildMysteryBoxes(presetItems = null) {
 
   return chosenItems;
 }
+
+// =========================================================================
+// FIX KOTAK EVOLUSI (?) & KOTAK BIRU (?!) SELALU MUNCUL & MENYALA TERANG
+// =========================================================================
+buildMysteryBoxes = function (presetItems = null) {
+  clearGroup(mysteryBoxGroup);
+  mysteryBoxes = [];
+  let chosenItems = [];
+
+  if (Array.isArray(presetItems) && presetItems.length > 0) {
+    chosenItems = presetItems.map(it =>
+      typeof it === 'number' ? { tile: it, kind: 'evo' } : it
+    );
+  } else {
+    const blocked = new Set([1, 100]);
+    LADDERS.forEach(l => { blocked.add(l.start); blocked.add(l.end); });
+    SNAKES.forEach(s => { blocked.add(s.start); blocked.add(s.end); });
+    Object.keys(actionTiles).forEach(k => blocked.add(Number(k)));
+
+    const candidates = [];
+    for (let t = 5; t <= 90; t++) if (!blocked.has(t)) candidates.push(t);
+
+    // Cadangan jika kotak bebas sedikit agar kotak evolusi & biru selalu lengkap
+    if (candidates.length < 14) {
+      for (let t = 5; t <= 90; t++) {
+        if (!candidates.includes(t) && !LADDER_MAP[t] && !SNAKE_MAP[t]) candidates.push(t);
+      }
+    }
+
+    for (let i = candidates.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [candidates[i], candidates[j]] = [candidates[j], candidates[i]];
+    }
+
+    const evoCount = (LEVELS[currentLevelId] && LEVELS[currentLevelId].mysteryCount) || 7;
+    const surpriseCount = 6;
+
+    candidates.slice(0, evoCount).forEach(tile => {
+      chosenItems.push({ tile, kind: 'evo' });
+    });
+    candidates.slice(evoCount, evoCount + surpriseCount).forEach(tile => {
+      const fx = rollRandomSurpriseEffect();
+      chosenItems.push({ tile, kind: 'surprise', effect: fx.effect, value: fx.value });
+    });
+  }
+
+  const evoTex = createMysteryBoxTexture();
+  const surpriseTex = createSurpriseBoxTexture();
+  const evoMat = new THREE.MeshStandardMaterial({
+    map: evoTex,
+    emissive: 0xffffff,
+    emissiveMap: evoTex,
+    emissiveIntensity: 0.45,
+    roughness: 0.20,
+    metalness: 0.16
+  });
+  const surpriseMat = new THREE.MeshStandardMaterial({
+    map: surpriseTex,
+    emissive: 0xffffff,
+    emissiveMap: surpriseTex,
+    emissiveIntensity: 0.48,
+    roughness: 0.18,
+    metalness: 0.20
+  });
+  const evoHaloMat = new THREE.MeshBasicMaterial({ color: 0xfef08a, transparent: true, opacity: 0.92 });
+  const surpriseHaloMat = new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.95 });
+  const boxGeo = createRoundedCubeGeometry(0.74, 0.11, 4);
+
+  chosenItems.forEach((item, idx) => {
+    const isSurprise = item.kind === 'surprise';
+    const pos = getTilePosition(item.tile);
+    const grp = new THREE.Group();
+    const cube = new THREE.Mesh(boxGeo, isSurprise ? surpriseMat : evoMat);
+    cube.position.y = 0.72;
+    cube.castShadow = true;
+    const halo = new THREE.Mesh(
+      new THREE.TorusGeometry(0.50, 0.048, 10, 24),
+      isSurprise ? surpriseHaloMat : evoHaloMat
+    );
+    halo.rotation.x = Math.PI / 2;
+    halo.position.y = 0.08;
+    grp.add(cube, halo);
+    grp.position.set(pos.x, pos.y + 0.12, pos.z);
+    grp.userData = { cube, halo, offset: idx * 0.9 };
+    mysteryBoxGroup.add(grp);
+    mysteryBoxes.push({
+      tile: item.tile,
+      kind: item.kind || 'evo',
+      effect: item.effect || null,
+      value: item.value || 0,
+      mesh: grp,
+      collected: false
+    });
+  });
+
+  return chosenItems;
+};
+
+// Pastikan saat ganti arena di tengah main, kotak evolusi & biru tidak tertimpa Jetpack/Jurang
+const _origApplyThemeBoxSafe = applyTheme;
+applyTheme = function (themeId) {
+  _origApplyThemeBoxSafe(themeId);
+  if (Array.isArray(mysteryBoxes) && mysteryBoxes.length > 0) {
+    const blocked = new Set([1, 100]);
+    LADDERS.forEach(l => { blocked.add(l.start); blocked.add(l.end); });
+    SNAKES.forEach(s => { blocked.add(s.start); blocked.add(s.end); });
+    Object.keys(actionTiles).forEach(k => blocked.add(Number(k)));
+    const usedTiles = new Set();
+
+    mysteryBoxes.forEach(mb => {
+      if (mb.collected || !mb.mesh) return;
+      if (blocked.has(mb.tile) || usedTiles.has(mb.tile)) {
+        for (let t = 5; t <= 90; t++) {
+          if (!blocked.has(t) && !usedTiles.has(t)) {
+            mb.tile = t;
+            break;
+          }
+        }
+      }
+      usedTiles.add(mb.tile);
+      const mp = getTilePosition(mb.tile);
+      mb.mesh.position.set(mp.x, mp.y + 0.12, mp.z);
+    });
+  }
+};
