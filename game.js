@@ -11619,6 +11619,1089 @@ window.onload = function () {
   }
   requestAnimationFrame(v5AliveLoop);
 })();
+// =========================================================================
+// UPGRADE KARAKTER 3D V6: REMASTER WAJAH, RAMBUT & DETAIL NARUTO + AVENGERS
+// (DENGAN TEKSTUR KANVAS HD: SHARINGAN, LOGO KONOHA, JARING SPIDEY, PERISAI)
+// =========================================================================
+(function applyNarutoAvengersV6Remaster() {
+  if (window.__UT3D_CHAR_UPGRADE_V6) return;
+  window.__UT3D_CHAR_UPGRADE_V6 = true;
+
+  // Cache tekstur kanvas ringan agar 60fps tetap enteng di HP
+  const texCache = {};
+  function getTex(key, drawFn, w = 128, h = 128) {
+    if (texCache[key]) return texCache[key];
+    const c = document.createElement('canvas');
+    c.width = w; c.height = h;
+    drawFn(c.getContext('2d'), w, h);
+    const t = new THREE.CanvasTexture(c);
+    t.needsUpdate = true;
+    texCache[key] = t;
+    return t;
+  }
+
+  function getKonohaPlateTex() {
+    return getTex('konoha_plate', (ctx, w, h) => {
+      const grd = ctx.createLinearGradient(0, 0, w, h);
+      grd.addColorStop(0, '#e2e8f0'); grd.addColorStop(0.5, '#f8fafc'); grd.addColorStop(1, '#94a3b8');
+      ctx.fillStyle = grd; ctx.fillRect(0, 0, w, h);
+      ctx.strokeStyle = '#334155'; ctx.lineWidth = 4; ctx.strokeRect(4, 4, w - 8, h - 8);
+      // 3 baut kecil kiri-kanan
+      ctx.fillStyle = '#475569';
+      [18, w - 18].forEach(bx => [22, h / 2, h - 22].forEach(by => { ctx.beginPath(); ctx.arc(bx, by, 4, 0, Math.PI * 2); ctx.fill(); }));
+      // Lambang spiral daun Konoha
+      ctx.strokeStyle = '#0f172a'; ctx.lineWidth = 6; ctx.lineCap = 'round';
+      ctx.beginPath();
+      for (let a = 0; a < Math.PI * 3.1; a += 0.15) {
+        const r = 4 + a * 3.1;
+        const x = w / 2 + Math.cos(a) * r;
+        const y = h / 2 + Math.sin(a) * r;
+        if (a === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+      }
+      ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(w / 2 - 26, h / 2 + 22); ctx.lineTo(w / 2 - 42, h / 2 + 24); ctx.stroke();
+    }, 192, 96);
+  }
+
+  function getAnimeEyeTex(type, irisHex) {
+    return getTex(`eye_${type}_${irisHex}`, (ctx, w, h) => {
+      ctx.clearRect(0, 0, w, h);
+      // Putih mata bentuk oval anime
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath(); ctx.ellipse(w / 2, h / 2 + 4, w * 0.44, h * 0.36, 0, 0, Math.PI * 2); ctx.fill();
+
+      const cx = w / 2, cy = h / 2 + 4, ir = w * 0.27;
+      if (type === 'sharingan' || type === 'mangekyou') {
+        ctx.fillStyle = '#dc2626';
+        ctx.beginPath(); ctx.arc(cx, cy, ir, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = '#111827'; ctx.lineWidth = 3;
+        ctx.beginPath(); ctx.arc(cx, cy, ir * 0.62, 0, Math.PI * 2); ctx.stroke();
+        ctx.fillStyle = '#09090b';
+        ctx.beginPath(); ctx.arc(cx, cy, ir * 0.26, 0, Math.PI * 2); ctx.fill();
+        for (let i = 0; i < 3; i++) {
+          const a = (i / 3) * Math.PI * 2 - Math.PI / 2;
+          ctx.beginPath(); ctx.arc(cx + Math.cos(a) * ir * 0.62, cy + Math.sin(a) * ir * 0.62, type === 'mangekyou' ? 7 : 5, 0, Math.PI * 2); ctx.fill();
+        }
+      } else if (type === 'rinnegan') {
+        ctx.fillStyle = '#c084fc';
+        ctx.beginPath(); ctx.arc(cx, cy, ir, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = '#1e1b4b'; ctx.lineWidth = 3.5;
+        [0.82, 0.56, 0.30].forEach(r => { ctx.beginPath(); ctx.arc(cx, cy, ir * r, 0, Math.PI * 2); ctx.stroke(); });
+        ctx.fillStyle = '#09090b'; ctx.beginPath(); ctx.arc(cx, cy, 4, 0, Math.PI * 2); ctx.fill();
+      } else {
+        const g = ctx.createRadialGradient(cx, cy - 6, 4, cx, cy, ir);
+        g.addColorStop(0, irisHex); g.addColorStop(1, '#0f172a');
+        ctx.fillStyle = g;
+        ctx.beginPath(); ctx.arc(cx, cy, ir, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#09090b';
+        ctx.beginPath(); ctx.arc(cx, cy, ir * 0.46, 0, Math.PI * 2); ctx.fill();
+        // Highlight kilau mata anime
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath(); ctx.arc(cx + ir * 0.34, cy - ir * 0.34, ir * 0.25, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.arc(cx - ir * 0.28, cy + ir * 0.28, ir * 0.13, 0, Math.PI * 2); ctx.fill();
+      }
+      // Garis bulu mata atas tebal melengkung
+      ctx.strokeStyle = '#0f172a'; ctx.lineWidth = 10; ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.arc(cx, cy + 8, w * 0.42, Math.PI * 1.12, Math.PI * 1.88); ctx.stroke();
+    }, 128, 128);
+  }
+
+  function getSpideyWebTex() {
+    return getTex('spidey_web', (ctx, w, h) => {
+      ctx.fillStyle = '#dc2626'; ctx.fillRect(0, 0, w, h);
+      ctx.strokeStyle = '#111827'; ctx.lineWidth = 2.5;
+      for (let i = 0; i <= 8; i++) {
+        ctx.beginPath(); ctx.moveTo(0, (i / 8) * h); ctx.lineTo(w, (i / 8) * h); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo((i / 8) * w, 0); ctx.lineTo((i / 8) * w, h); ctx.stroke();
+      }
+    }, 128, 128);
+  }
+
+  function getCapShieldTex() {
+    return getTex('cap_shield', (ctx, w, h) => {
+      const cx = w / 2, cy = h / 2;
+      const rings = [
+        [w * 0.49, '#dc2626'], [w * 0.39, '#f8fafc'],
+        [w * 0.29, '#dc2626'], [w * 0.19, '#1d4ed8']
+      ];
+      rings.forEach(([r, col]) => { ctx.fillStyle = col; ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.fill(); });
+      // Bintang 5 sudut tajam
+      ctx.fillStyle = '#f8fafc';
+      ctx.beginPath();
+      for (let i = 0; i < 10; i++) {
+        const r = i % 2 === 0 ? w * 0.175 : w * 0.072;
+        const a = (i * Math.PI) / 5 - Math.PI / 2;
+        const x = cx + Math.cos(a) * r, y = cy + Math.sin(a) * r;
+        if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+      }
+      ctx.closePath(); ctx.fill();
+    }, 256, 256);
+  }
+
+  function getCapATex() {
+    return getTex('cap_a', (ctx, w, h) => {
+      ctx.clearRect(0, 0, w, h);
+      ctx.fillStyle = '#ffffff';
+      ctx.font = '900 84px sans-serif';
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText('A', w / 2, h / 2 + 4);
+    }, 128, 128);
+  }
+
+  function getGaaraKanjiTex() {
+    return getTex('gaara_love', (ctx, w, h) => {
+      ctx.clearRect(0, 0, w, h);
+      ctx.fillStyle = '#dc2626';
+      ctx.font = '900 84px serif';
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText('愛', w / 2, h / 2 + 4);
+    }, 128, 128);
+  }
+
+  function applySkinV6(mesh, skinHex) {
+    if (!mesh || skinHex === null || skinHex === undefined) return;
+    const col = new THREE.Color(skinHex);
+    mesh.traverse(o => {
+      if (o.isMesh && o.userData && o.userData.skinPart && o.material && o.material.color) {
+        o.material = o.material.clone();
+        o.material.color.copy(col);
+        o.material.needsUpdate = true;
+      }
+    });
+  }
+
+  function makeDizzyV6(yPos = 1.54) {
+    const ring = new THREE.Group();
+    const mat = new THREE.MeshBasicMaterial({ color: 0xfacc15 });
+    const geo = new THREE.OctahedronGeometry(0.075, 0);
+    for (let i = 0; i < 4; i++) {
+      const a = (i / 4) * Math.PI * 2;
+      const s = new THREE.Mesh(geo, mat);
+      s.position.set(Math.cos(a) * 0.34, 0, Math.sin(a) * 0.34);
+      ring.add(s);
+    }
+    ring.position.y = yPos;
+    ring.visible = false;
+    return ring;
+  }
+
+  function makeAnimeEyePatch(type, irisHexStr, size = 0.115, sideSign = 1) {
+    const mat = new THREE.MeshBasicMaterial({
+      map: getAnimeEyeTex(type, irisHexStr),
+      transparent: true,
+      alphaTest: 0.15
+    });
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(size, size * 0.92), mat);
+    m.rotation.y = sideSign * 0.18;
+    return m;
+  }
+
+  function addSculptedCapeV6(parent, yTop, zBack, colorHex, trimHex) {
+    const pivot = new THREE.Group();
+    pivot.position.set(0, yTop, zBack);
+    const cloth = new THREE.Mesh(
+      new THREE.BoxGeometry(0.46, 0.58, 0.028),
+      new THREE.MeshStandardMaterial({ color: colorHex, roughness: 0.52, side: THREE.DoubleSide })
+    );
+    cloth.position.set(0, -0.29, -0.045);
+    cloth.rotation.x = 0.17;
+    pivot.add(cloth);
+    if (trimHex !== undefined) {
+      const trim = new THREE.Mesh(
+        new THREE.BoxGeometry(0.47, 0.055, 0.034),
+        new THREE.MeshStandardMaterial({ color: trimHex, roughness: 0.25, metalness: 0.55 })
+      );
+      trim.position.set(0, -0.56, -0.095);
+      trim.rotation.x = 0.17;
+      pivot.add(trim);
+    }
+    parent.add(pivot);
+    return pivot;
+  }
+
+  // Helper bikin helaian rambut tajam melengkung (bukan kerucut kaku)
+  function addHairLock(parent, mat, x, y, z, rx, ry, rz, rad = 0.052, len = 0.20, sx = 1.0, sz = 0.72) {
+    const lock = new THREE.Mesh(new THREE.ConeGeometry(rad, len, 7), mat);
+    lock.scale.set(sx, 1.0, sz);
+    lock.position.set(x, y, z);
+    lock.rotation.set(rx, ry, rz);
+    parent.add(lock);
+    return lock;
+  }
+
+  // =======================================================================
+  // 1. REMASTER NARUTO DKK (WAJAH ANIME + RAMBUT BERLAPIS + PELAT KONOHA)
+  // =======================================================================
+  function detectNarutoWhoV6(char) {
+    const txt = `${char.id || ''} ${char.label || ''} ${char.defaultName || ''} ${char.evoLabel || ''}`.toLowerCase();
+    if (/sasuke|uchiha|chidori|susanoo/.test(txt)) return 'sasuke';
+    if (/kakashi|hatake|raikiri|copy/.test(txt)) return 'kakashi';
+    if (/sakura|haruno|byakugou/.test(txt)) return 'sakura';
+    if (/itachi|akatsuki|amaterasu/.test(txt)) return 'itachi';
+    if (/gaara|pasir|sand|shukaku/.test(txt)) return 'gaara';
+    if (/minato|hokage|yondaime/.test(txt)) return 'minato';
+    if (/hinata|byakugan|hyuga/.test(txt)) return 'hinata';
+    if (/naruto|uzumaki|kurama|rasengan/.test(txt)) return 'naruto';
+
+    const list = Array.isArray(CHARACTERS) ? CHARACTERS.filter(c => c && c.isNaruto) : [];
+    const idx = list.findIndex(c => c.id === char.id);
+    return ['naruto', 'sasuke', 'kakashi', 'sakura', 'itachi'][Math.max(0, idx) % 5];
+  }
+
+  function buildNarutoV6Mesh(char, isEvolved, envMap) {
+    const who = detectNarutoWhoV6(char);
+    const g = new THREE.Group();
+    const bodyPivot = new THREE.Group();
+    g.add(bodyPivot);
+
+    const isKurama = who === 'naruto' && isEvolved;
+    const skinMat = new THREE.MeshStandardMaterial({
+      color: isKurama ? 0xfde68a : 0xffe0c4,
+      emissive: isKurama ? 0xf59e0b : 0x000000,
+      emissiveIntensity: isKurama ? 0.25 : 0,
+      roughness: 0.42
+    });
+    const darkMat = new THREE.MeshStandardMaterial({ color: 0x111827, roughness: 0.55 });
+    const whiteMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.28 });
+    const metalMat = new THREE.MeshStandardMaterial({ color: 0xdbeafe, roughness: 0.2, metalness: 0.82, envMap });
+
+    const presets = {
+      naruto:  { top: isKurama ? 0xfbbf24 : 0xf97316, sub: 0x111827, pants: isKurama ? 0xf59e0b : 0xf97316, hair: 0xfde047, eye: isKurama ? '#ef4444' : '#0284c7', band: 0x1e293b, glow: 0x38bdf8 },
+      sasuke:  { top: 0xe2e8f0, sub: 0x581c87, pants: 0x1e293b, hair: 0x111827, eye: '#dc2626', band: 0x1e3a8a, glow: 0x38bdf8 },
+      kakashi: { top: 0x15803d, sub: 0x1e293b, pants: 0x1e293b, hair: 0xe2e8f0, eye: '#1e293b', band: 0x1e293b, glow: 0x38bdf8 },
+      sakura:  { top: 0xe11d48, sub: 0xf8fafc, pants: 0x1e293b, hair: 0xf472b6, eye: '#16a34a', band: 0xe11d48, glow: 0xf472b6 },
+      itachi:  { top: 0x0f172a, sub: 0xdc2626, pants: 0x0f172a, hair: 0x090d16, eye: '#dc2626', band: 0x1e293b, glow: 0xef4444 },
+      gaara:   { top: 0x7f1d1d, sub: 0xd6d3d1, pants: 0x450a0a, hair: 0xb91c1c, eye: '#14b8a6', band: 0x7f1d1d, glow: 0xd97706 },
+      minato:  { top: 0xf8fafc, sub: 0xdc2626, pants: 0x1e3a8a, hair: 0xfde047, eye: '#0284c7', band: 0x1e3a8a, glow: 0x38bdf8 },
+      hinata:  { top: 0xc4b5fd, sub: 0xfef3c7, pants: 0x1e3a8a, hair: 0x1e1b4b, eye: '#e0e7ff', band: 0x1e293b, glow: 0x38bdf8 }
+    };
+    const cfg = presets[who] || presets.naruto;
+
+    const topMat = new THREE.MeshStandardMaterial({
+      color: cfg.top,
+      emissive: isKurama ? 0xf97316 : 0x000000,
+      emissiveIntensity: isKurama ? 0.45 : 0,
+      roughness: 0.36,
+      envMap
+    });
+    const subMat = new THREE.MeshStandardMaterial({ color: cfg.sub, roughness: 0.46 });
+    const pantsMat = new THREE.MeshStandardMaterial({ color: cfg.pants, roughness: 0.48 });
+    const hairMat = new THREE.MeshStandardMaterial({ color: cfg.hair, roughness: 0.42 });
+    const bandMat = new THREE.MeshStandardMaterial({ color: cfg.band, roughness: 0.42 });
+    const glowMat = new THREE.MeshStandardMaterial({ color: cfg.glow, emissive: cfg.glow, emissiveIntensity: 0.95, roughness: 0.1 });
+
+    // 1. Kaki & Sandal Shinobi
+    const legL = new THREE.Group(); legL.position.set(-0.105, 0.38, 0);
+    const legR = new THREE.Group(); legR.position.set( 0.105, 0.38, 0);
+    [legL, legR].forEach((lg, idx) => {
+      const thigh = new THREE.Mesh(new THREE.CylinderGeometry(0.068, 0.060, 0.24, 10), who === 'sakura' ? skinMat : pantsMat);
+      thigh.position.y = -0.11;
+      if (who === 'sakura') {
+        const sh = new THREE.Mesh(new THREE.CylinderGeometry(0.072, 0.070, 0.10, 10), darkMat);
+        sh.position.y = -0.05; lg.add(sh);
+      } else if (idx === 1) {
+        const wrap = new THREE.Mesh(new THREE.CylinderGeometry(0.072, 0.070, 0.055, 10), whiteMat);
+        wrap.position.y = -0.09;
+        const pouch = new THREE.Mesh(new THREE.BoxGeometry(0.045, 0.085, 0.075), darkMat);
+        pouch.position.set(0.072, -0.09, 0);
+        lg.add(wrap, pouch);
+      }
+      const sandal = new THREE.Mesh(new THREE.BoxGeometry(0.125, 0.095, 0.21), darkMat);
+      sandal.position.set(0, -0.28, 0.03);
+      const toe = new THREE.Mesh(new THREE.BoxGeometry(0.10, 0.048, 0.055), skinMat);
+      toe.position.set(0, -0.30, 0.135);
+      lg.add(thigh, sandal, toe);
+      bodyPivot.add(lg);
+    });
+
+    // 2. Tubuh & Kostum Shinobi
+    const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.175, 0.19, 0.40, 14), topMat);
+    torso.position.y = 0.58;
+    torso.userData.skinPart = true;
+    const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.072, 0.085, 0.10, 10), skinMat);
+    neck.position.y = 0.80;
+    bodyPivot.add(torso, neck);
+
+    if (who === 'naruto') {
+      const shBar = new THREE.Mesh(new THREE.CylinderGeometry(0.19, 0.188, 0.12, 14), subMat);
+      shBar.position.y = 0.72;
+      const collar = new THREE.Mesh(new THREE.TorusGeometry(0.145, 0.038, 8, 16), whiteMat);
+      collar.rotation.x = Math.PI / 2; collar.position.y = 0.78;
+      const zip = new THREE.Mesh(new THREE.BoxGeometry(0.035, 0.36, 0.38), subMat);
+      zip.position.y = 0.58;
+      const uzu = new THREE.Mesh(new THREE.TorusGeometry(0.068, 0.016, 8, 16), new THREE.MeshBasicMaterial({ color: 0xdc2626 }));
+      uzu.position.set(0, 0.59, -0.195);
+      bodyPivot.add(shBar, collar, zip, uzu);
+    } else if (who === 'sasuke') {
+      const hiCollar = new THREE.Mesh(new THREE.CylinderGeometry(0.165, 0.178, 0.12, 14, 1, true), topMat);
+      hiCollar.position.y = 0.80;
+      const rope = new THREE.Mesh(new THREE.TorusGeometry(0.20, 0.045, 8, 18), subMat);
+      rope.rotation.x = Math.PI / 2; rope.position.y = 0.44;
+      const knot = new THREE.Mesh(new THREE.SphereGeometry(0.08, 8, 8), subMat);
+      knot.position.set(0, 0.44, -0.22);
+      const fanR = new THREE.Mesh(new THREE.CircleGeometry(0.065, 12, 0, Math.PI), new THREE.MeshBasicMaterial({ color: 0xdc2626, side: THREE.DoubleSide }));
+      fanR.position.set(0, 0.64, -0.195);
+      const fanW = new THREE.Mesh(new THREE.CircleGeometry(0.065, 12, Math.PI, Math.PI), new THREE.MeshBasicMaterial({ color: 0xffffff, side: THREE.DoubleSide }));
+      fanW.position.set(0, 0.64, -0.195);
+      bodyPivot.add(hiCollar, rope, knot, fanR, fanW);
+    } else if (who === 'kakashi') {
+      const vest = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.36, 0.34), topMat);
+      vest.position.y = 0.59; vest.userData.skinPart = true;
+      const collar = new THREE.Mesh(new THREE.TorusGeometry(0.16, 0.044, 8, 16), topMat);
+      collar.rotation.x = Math.PI / 2; collar.position.y = 0.77;
+      [-0.10, 0.10].forEach(px => {
+        const pock = new THREE.Mesh(new THREE.BoxGeometry(0.10, 0.10, 0.045), new THREE.MeshStandardMaterial({ color: 0x166534 }));
+        pock.position.set(px, 0.55, 0.18); bodyPivot.add(pock);
+      });
+      bodyPivot.add(vest, collar);
+    } else if (who === 'sakura') {
+      const trim = new THREE.Mesh(new THREE.TorusGeometry(0.17, 0.028, 8, 16), whiteMat);
+      trim.rotation.x = Math.PI / 2; trim.position.y = 0.77;
+      const skirt = new THREE.Mesh(new THREE.CylinderGeometry(0.19, 0.25, 0.18, 14), topMat);
+      skirt.position.y = 0.40; skirt.userData.skinPart = true;
+      bodyPivot.add(trim, skirt);
+    } else if (who === 'itachi') {
+      const cloak = new THREE.Mesh(new THREE.CylinderGeometry(0.20, 0.27, 0.56, 14), topMat);
+      cloak.position.y = 0.51;
+      const collar = new THREE.Mesh(new THREE.CylinderGeometry(0.19, 0.20, 0.15, 14, 1, true), topMat);
+      collar.position.y = 0.82;
+      [[-0.12, 0.54, 0.21], [0.13, 0.40, 0.22], [0, 0.56, -0.22]].forEach(([cx, cy, cz]) => {
+        const cl = new THREE.Mesh(new THREE.SphereGeometry(0.06, 8, 8), subMat);
+        cl.scale.set(1.4, 0.72, 0.4); cl.position.set(cx, cy, cz); bodyPivot.add(cl);
+      });
+      bodyPivot.add(cloak, collar);
+    } else if (who === 'gaara') {
+      const gourd = new THREE.Group();
+      gourd.position.set(0, 0.62, -0.27); gourd.rotation.z = 0.22;
+      const gMat = new THREE.MeshStandardMaterial({ color: 0xd6b286, roughness: 0.7 });
+      const b1 = new THREE.Mesh(new THREE.SphereGeometry(0.16, 12, 10), gMat); b1.position.y = -0.09;
+      const b2 = new THREE.Mesh(new THREE.SphereGeometry(0.12, 12, 10), gMat); b2.position.y = 0.13;
+      gourd.add(b1, b2); bodyPivot.add(gourd);
+    } else if (who === 'minato') {
+      g.userData._cape = addSculptedCapeV6(bodyPivot, 0.77, -0.17, 0xf8fafc, 0xdc2626);
+    }
+
+    // 3. Lengan + Jurus Tangan
+    const armL = new THREE.Group(); armL.position.set(-0.23, 0.72, 0);
+    const armR = new THREE.Group(); armR.position.set( 0.23, 0.72, 0);
+    let spinOrb = null;
+    [armL, armR].forEach((ar, idx) => {
+      const slMat = (who === 'kakashi') ? subMat : ((who === 'sakura') ? skinMat : topMat);
+      const sl = new THREE.Mesh(new THREE.CylinderGeometry(0.054, 0.048, 0.24, 10), slMat);
+      sl.position.y = -0.12;
+      const hand = new THREE.Mesh(new THREE.SphereGeometry(0.058, 10, 10), (who === 'sakura' || who === 'kakashi') ? darkMat : skinMat);
+      hand.position.y = -0.25;
+      ar.add(sl, hand);
+
+      if ((who === 'naruto' || who === 'minato') && idx === 1) {
+        const orb = new THREE.Group(); orb.position.set(0.04, -0.27, 0.12);
+        orb.add(new THREE.Mesh(new THREE.SphereGeometry(isEvolved ? 0.115 : 0.09, 12, 12), glowMat));
+        orb.add(new THREE.Mesh(new THREE.TorusGeometry(isEvolved ? 0.145 : 0.11, 0.016, 6, 16), whiteMat));
+        if (isEvolved) {
+          for (let b = 0; b < 4; b++) {
+            const bl = new THREE.Mesh(new THREE.BoxGeometry(0.075, 0.015, 0.36), glowMat);
+            bl.rotation.y = (b / 4) * Math.PI; orb.add(bl);
+          }
+        }
+        ar.add(orb); spinOrb = orb;
+      } else if (who === 'sasuke') {
+        if (idx === 0) {
+          const chidori = new THREE.Group(); chidori.position.set(-0.03, -0.27, 0.10);
+          chidori.add(new THREE.Mesh(new THREE.OctahedronGeometry(0.095, 0), glowMat));
+          chidori.add(new THREE.Mesh(new THREE.TorusGeometry(0.115, 0.016, 6, 12), whiteMat));
+          ar.add(chidori); spinOrb = chidori;
+        } else {
+          const hilt = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.15, 8), darkMat);
+          hilt.rotation.x = Math.PI / 2; hilt.position.set(0, -0.24, 0.06);
+          const katana = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.044, 0.56), isEvolved ? glowMat : metalMat);
+          katana.position.set(0, -0.24, 0.37);
+          ar.add(hilt, katana);
+        }
+      } else if (who === 'kakashi' && (idx === 1 || isEvolved)) {
+        const rai = new THREE.Group(); rai.position.set(0, -0.27, 0.10);
+        rai.add(new THREE.Mesh(new THREE.OctahedronGeometry(0.09, 0), glowMat));
+        ar.add(rai); if (idx === 1) spinOrb = rai;
+      } else if (who === 'sakura' && isEvolved) {
+        const cf = new THREE.Mesh(new THREE.SphereGeometry(0.092, 10, 10), glowMat);
+        cf.position.set(0, -0.25, 0.04); ar.add(cf);
+      }
+      bodyPivot.add(ar);
+    });
+
+    // Efek Evolusi Punggung (9 Ekor Kurama / Susanoo)
+    if (isEvolved && who === 'naruto') {
+      const kMat = new THREE.MeshStandardMaterial({ color: 0xf97316, emissive: 0xf59e0b, emissiveIntensity: 0.78, transparent: true, opacity: 0.88 });
+      const tails = new THREE.Group(); tails.position.set(0, 0.45, -0.21);
+      for (let i = -4; i <= 4; i++) {
+        const tc = new THREE.Mesh(new THREE.ConeGeometry(0.042, 0.60 - Math.abs(i) * 0.03, 6), kMat);
+        tc.position.set(i * 0.072, 0.22 - Math.abs(i) * 0.03, -0.17);
+        tc.rotation.set(-0.65, 0, -i * 0.22); tails.add(tc);
+      }
+      bodyPivot.add(tails); g.userData._tail = tails;
+    } else if (isEvolved && who === 'sasuke') {
+      const sMat = new THREE.MeshStandardMaterial({ color: 0x9333ea, emissive: 0x7e22ce, emissiveIntensity: 0.72, transparent: true, opacity: 0.72 });
+      [-1, 1].forEach(s => {
+        for (let r = 0; r < 3; r++) {
+          const rib = new THREE.Mesh(new THREE.BoxGeometry(0.052, 0.42 - r * 0.06, 0.13), sMat);
+          rib.position.set(s * (0.27 + r * 0.09), 0.75 - r * 0.11, -0.19);
+          rib.rotation.z = s * -(0.35 + r * 0.18); bodyPivot.add(rib);
+        }
+      });
+    }
+
+    // 4. KEPALA & WAJAH ANIME DIPAHAT ULANG (PROPORSIONAL, EKSPRESIF, MIRIP ASLINYA!)
+    const headPivot = new THREE.Group();
+    headPivot.position.set(0, 1.03, 0.01);
+    bodyPivot.add(headPivot);
+
+    // Bentuk kepala anime sedikit oval + dagu halus + telinga kanan-kiri
+    const skull = new THREE.Mesh(new THREE.SphereGeometry(0.245, 22, 20), skinMat);
+    skull.scale.set(0.98, 1.02, 0.96);
+    headPivot.add(skull);
+
+    [-0.24, 0.24].forEach(ex => {
+      const ear = new THREE.Mesh(new THREE.SphereGeometry(0.052, 10, 8), skinMat);
+      ear.scale.set(0.55, 1.1, 0.72);
+      ear.position.set(ex, -0.02, -0.01);
+      headPivot.add(ear);
+    });
+
+    // Hidung anime mungil & mulut ekspresif (kecuali Kakashi yang bermasker)
+    if (who === 'kakashi') {
+      const mask = new THREE.Mesh(
+        new THREE.SphereGeometry(0.252, 18, 14, 0, Math.PI * 2, Math.PI * 0.50, Math.PI * 0.50),
+        new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.58 })
+      );
+      mask.scale.set(0.99, 1.03, 0.98);
+      headPivot.add(mask);
+    } else {
+      const nose = new THREE.Mesh(new THREE.ConeGeometry(0.018, 0.042, 6), skinMat);
+      nose.rotation.x = Math.PI / 2 - 0.15;
+      nose.position.set(0, -0.045, 0.242);
+      headPivot.add(nose);
+
+      if (who === 'naruto' || who === 'sakura') {
+        // Senyum ceria Naruto / Sakura
+        const smile = new THREE.Mesh(
+          new THREE.TorusGeometry(0.052, 0.009, 6, 14, Math.PI),
+          new THREE.MeshBasicMaterial({ color: 0x7c2d12 })
+        );
+        smile.rotation.z = Math.PI;
+        smile.position.set(0, -0.105, 0.222);
+        headPivot.add(smile);
+      } else {
+        // Mulut serius / cool Sasuke, Itachi, Gaara
+        const mouthLine = new THREE.Mesh(new THREE.BoxGeometry(0.075, 0.012, 0.01), new THREE.MeshBasicMaterial({ color: 0x7c2d12 }));
+        mouthLine.position.set(0, -0.115, 0.222);
+        headPivot.add(mouthLine);
+      }
+    }
+
+    // Mata Anime HD (Kanvas) + Alis Tegas!
+    [-0.088, 0.088].forEach((ex, idx) => {
+      if (who === 'kakashi' && idx === 0 && !isEvolved) return; // Mata kiri tertutup ikat kepala
+      let eyeType = 'normal';
+      if (who === 'sasuke') eyeType = (isEvolved && idx === 0) ? 'rinnegan' : 'sharingan';
+      else if (who === 'itachi') eyeType = 'sharingan';
+      else if (who === 'kakashi' && idx === 0 && isEvolved) eyeType = 'mangekyou';
+
+      if (who === 'gaara') {
+        const ring = new THREE.Mesh(new THREE.RingGeometry(0.042, 0.062, 14), new THREE.MeshBasicMaterial({ color: 0x1e293b, side: THREE.DoubleSide }));
+        ring.position.set(ex, -0.01, 0.232);
+        ring.rotation.y = ex < 0 ? -0.22 : 0.22;
+        headPivot.add(ring);
+      }
+
+      const eye = makeAnimeEyePatch(eyeType, cfg.eye, 0.118, ex < 0 ? -1 : 1);
+      eye.position.set(ex, -0.01, 0.234);
+      headPivot.add(eye);
+
+      // Alis sesuai karakter
+      const brow = new THREE.Mesh(new THREE.BoxGeometry(0.088, 0.018, 0.014), hairMat);
+      brow.position.set(ex, 0.056, 0.234);
+      brow.rotation.y = ex < 0 ? -0.18 : 0.18;
+      brow.rotation.z = (who === 'sasuke' || who === 'itachi' || who === 'naruto')
+        ? (ex < 0 ? -0.20 : 0.20)
+        : (ex < 0 ? 0.08 : -0.08);
+      headPivot.add(brow);
+    });
+
+    // Detail Wajah Khas: Kumis Naruto / Garis Itachi / Kanji Gaara / Segel Sakura
+    if (who === 'naruto') {
+      const whMat = new THREE.MeshBasicMaterial({ color: 0x7c2d12 });
+      [-1, 1].forEach(side => {
+        [-0.022, 0, 0.022].forEach(wy => {
+          const wh = new THREE.Mesh(new THREE.BoxGeometry(0.064, 0.008, 0.01), whMat);
+          wh.position.set(side * 0.155, -0.072 + wy, 0.195);
+          wh.rotation.y = side * 0.52;
+          headPivot.add(wh);
+        });
+      });
+    } else if (who === 'itachi') {
+      const lineMat = new THREE.MeshBasicMaterial({ color: 0x475569 });
+      [-0.088, 0.088].forEach(lx => {
+        const tear = new THREE.Mesh(new THREE.BoxGeometry(0.012, 0.075, 0.01), lineMat);
+        tear.position.set(lx, -0.078, 0.228);
+        headPivot.add(tear);
+      });
+    } else if (who === 'gaara') {
+      const kPatch = new THREE.Mesh(new THREE.PlaneGeometry(0.085, 0.085), new THREE.MeshBasicMaterial({ map: getGaaraKanjiTex(), transparent: true }));
+      kPatch.position.set(0.065, 0.11, 0.232);
+      headPivot.add(kPatch);
+    } else if (who === 'sakura' && isEvolved) {
+      const seal = new THREE.Mesh(new THREE.OctahedronGeometry(0.025, 0), new THREE.MeshStandardMaterial({ color: 0x9333ea, emissive: 0xa855f7, emissiveIntensity: 0.9 }));
+      seal.position.set(0, 0.095, 0.242);
+      headPivot.add(seal);
+    }
+
+    // 5. RAMBUT ANIME BERLAPIS (RAPI, PENUH & MIRIP ASLINYA!)
+    const hairShell = new THREE.Mesh(new THREE.SphereGeometry(0.258, 18, 14, 0, Math.PI * 2, 0, Math.PI * 0.62), hairMat);
+    hairShell.rotation.x = -0.26;
+    headPivot.add(hairShell);
+
+    if (who === 'naruto' || who === 'minato') {
+      // Poni kuning menyamping yang jatuh di sisi pelat ikat kepala!
+      [-0.17, 0.17].forEach(bx => {
+        addHairLock(headPivot, hairMat, bx, 0.02, 0.18, Math.PI - 0.18, 0, bx < 0 ? 0.18 : -0.18, 0.044, who === 'minato' ? 0.30 : 0.20, 0.9, 0.6);
+      });
+      // Mahkota duri Naruto berlapis (depan-atas, samping, belakang)
+      const spikes = [
+        [0, 0.28, 0.10, 0.38, 0, 0, 0.068, 0.24],
+        [-0.12, 0.26, 0.08, 0.32, 0, 0.42, 0.062, 0.22],
+        [ 0.12, 0.26, 0.08, 0.32, 0, -0.42, 0.062, 0.22],
+        [-0.20, 0.20, -0.02, 0.08, 0, 0.78, 0.058, 0.21],
+        [ 0.20, 0.20, -0.02, 0.08, 0, -0.78, 0.058, 0.21],
+        [0, 0.26, -0.14, -0.55, 0, 0, 0.072, 0.25],
+        [-0.13, 0.21, -0.16, -0.65, 0, 0.38, 0.065, 0.23],
+        [ 0.13, 0.21, -0.16, -0.65, 0, -0.38, 0.065, 0.23],
+        [0, 0.12, -0.24, -1.05, 0, 0, 0.068, 0.22]
+      ];
+      spikes.forEach(s => addHairLock(headPivot, hairMat, ...s));
+    } else if (who === 'sasuke') {
+      // Poni panjang ikonik Sasuke membingkai kedua sisi wajah!
+      [-0.155, 0.155].forEach(bx => {
+        addHairLock(headPivot, hairMat, bx, -0.02, 0.19, Math.PI - 0.12, 0, bx < 0 ? 0.14 : -0.14, 0.050, 0.28, 0.9, 0.55);
+      });
+      // Poni tipis di tengah dahi
+      addHairLock(headPivot, hairMat, -0.04, 0.10, 0.22, Math.PI - 0.35, 0, 0.18, 0.032, 0.15, 0.8, 0.5);
+      addHairLock(headPivot, hairMat,  0.05, 0.10, 0.22, Math.PI - 0.35, 0, -0.22, 0.032, 0.15, 0.8, 0.5);
+      // Duri belakang "duck-butt" khas Sasuke!
+      [
+        [0, 0.16, -0.26, -1.18, 0, 0, 0.082, 0.32],
+        [-0.11, 0.18, -0.23, -1.08, 0, 0.35, 0.074, 0.29],
+        [ 0.11, 0.18, -0.23, -1.08, 0, -0.35, 0.074, 0.29],
+        [-0.18, 0.08, -0.20, -1.25, 0, 0.58, 0.064, 0.26],
+        [ 0.18, 0.08, -0.20, -1.25, 0, -0.58, 0.064, 0.26],
+        [0, 0.25, -0.14, -0.62, 0, 0, 0.076, 0.24]
+      ].forEach(s => addHairLock(headPivot, hairMat, ...s));
+    } else if (who === 'kakashi') {
+      // Rambut perak tebal berdiri miring ke kiri atas (khas Kakashi!)
+      [
+        [-0.08, 0.32, 0.04, 0.12, 0, 0.45, 0.078, 0.32],
+        [-0.18, 0.28, 0.02, 0.10, 0, 0.68, 0.070, 0.28],
+        [ 0.04, 0.31, 0.02, 0.15, 0, 0.32, 0.074, 0.30],
+        [ 0.14, 0.26, -0.02, 0.08, 0, 0.12, 0.066, 0.26],
+        [-0.10, 0.26, -0.14, -0.45, 0, 0.52, 0.076, 0.30],
+        [ 0.06, 0.24, -0.16, -0.55, 0, 0.28, 0.070, 0.26],
+        [-0.21, 0.14, -0.10, -0.35, 0, 0.85, 0.060, 0.24]
+      ].forEach(s => addHairLock(headPivot, hairMat, ...s));
+    } else if (who === 'sakura' || who === 'hinata' || who === 'itachi') {
+      // Rambut bob halus Sakura / rambut panjang Itachi & Hinata
+      const backHair = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.25, 0.275, who === 'sakura' ? 0.28 : 0.38, 16, 1, true, Math.PI * 0.62, Math.PI * 1.76),
+        hairMat
+      );
+      backHair.position.set(0, -0.06, -0.02);
+      headPivot.add(backHair);
+      [-0.16, 0.16].forEach(bx => {
+        addHairLock(headPivot, hairMat, bx, -0.02, 0.18, Math.PI - 0.10, 0, bx < 0 ? 0.12 : -0.12, 0.052, 0.26, 0.9, 0.55);
+      });
+      if (who === 'itachi') {
+        const pony = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.055, 0.26, 8), hairMat);
+        pony.position.set(0, -0.14, -0.25); pony.rotation.x = 0.25;
+        headPivot.add(pony);
+      }
+    } else {
+      // Rambut runcing rapi Gaara
+      for (let i = 0; i < 7; i++) {
+        const a = (i / 7) * Math.PI * 2;
+        addHairLock(headPivot, hairMat, Math.sin(a) * 0.16, 0.22, Math.cos(a) * 0.16, Math.cos(a) * 0.45, 0, -Math.sin(a) * 0.45, 0.06, 0.19);
+      }
+    }
+
+    // 6. IKAT KEPALA KONOHA BERUKIR LOGO DAUN + TALI BERKIBAR
+    if (who !== 'gaara') {
+      const bandGroup = new THREE.Group();
+      bandGroup.position.y = who === 'sakura' ? 0.14 : 0.095;
+      if (who === 'kakashi' && !isEvolved) bandGroup.rotation.z = 0.24;
+
+      const strap = new THREE.Mesh(new THREE.TorusGeometry(0.248, 0.026, 8, 24), bandMat);
+      strap.rotation.x = Math.PI / 2;
+      bandGroup.add(strap);
+
+      if (who !== 'sakura') {
+        const plate = new THREE.Mesh(
+          new THREE.BoxGeometry(0.185, 0.078, 0.026),
+          new THREE.MeshStandardMaterial({ map: getKonohaPlateTex(), roughness: 0.22, metalness: 0.72, envMap })
+        );
+        plate.position.set(0, 0, 0.248);
+        bandGroup.add(plate);
+      }
+
+      const bandTail = new THREE.Group();
+      bandTail.position.set(0, -0.01, -0.255);
+      [-0.032, 0.032].forEach((tx, i) => {
+        const rib = new THREE.Mesh(new THREE.BoxGeometry(0.038, 0.26, 0.014), bandMat);
+        rib.position.set(tx, -0.12, -0.02); rib.rotation.z = i === 0 ? -0.16 : 0.16;
+        bandTail.add(rib);
+      });
+      bandGroup.add(bandTail);
+      headPivot.add(bandGroup);
+      g.userData.bandTail = bandTail;
+    }
+
+    if (typeof addPedestal === 'function') addPedestal(g, isKurama ? 0xf59e0b : cfg.top, 0.42);
+    const dizzy = makeDizzyV6(1.56);
+    g.add(dizzy);
+
+    g.userData.dizzyRing = dizzy;
+    g.userData._animType = 'naruto_v6';
+    g.userData._bodyPivot = bodyPivot;
+    g.userData._head = headPivot;
+    g.userData._spinOrb = spinOrb;
+    g.userData.armL = armL; g.userData.armR = armR;
+    g.userData.legL = legL; g.userData.legR = legR;
+    return g;
+  }
+
+  // =======================================================================
+  // 2. REMASTER AVENGERS DKK (HELM, WAJAH, RAMBUT, PERISAI & JARING HD!)
+  // =======================================================================
+  function detectAvengerWhoV6(char) {
+    const txt = `${char.id || ''} ${char.label || ''} ${char.defaultName || ''} ${char.evoLabel || ''}`.toLowerCase();
+    if (/iron|stark|mark/.test(txt)) return 'ironman';
+    if (/cap|america|shield|perisai/.test(txt)) return 'captain';
+    if (/thor|mjolnir|storm|petir|thunder/.test(txt)) return 'thor';
+    if (/hulk|banner|gamma|smash/.test(txt)) return 'hulk';
+    if (/spid|peter|web|laba/.test(txt)) return 'spiderman';
+    if (/panther|wakanda|tchalla/.test(txt)) return 'panther';
+
+    const list = Array.isArray(CHARACTERS) ? CHARACTERS.filter(c => c && c.isAvenger) : [];
+    const idx = list.findIndex(c => c.id === char.id);
+    return ['ironman', 'captain', 'thor', 'hulk', 'spiderman'][Math.max(0, idx) % 5];
+  }
+
+  function buildAvengerV6Mesh(char, isEvolved, envMap) {
+    const who = detectAvengerWhoV6(char);
+    const g = new THREE.Group();
+    const bodyPivot = new THREE.Group();
+    g.add(bodyPivot);
+
+    const isHulk = who === 'hulk';
+    const scW = isHulk ? 1.32 : 1.0;
+    const scH = isHulk ? 1.12 : 1.0;
+
+    const skinMat = new THREE.MeshStandardMaterial({ color: isHulk ? 0x22c55e : 0xfde2c4, roughness: 0.44 });
+    const whiteMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.25 });
+    const darkMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.5 });
+    const brownMat = new THREE.MeshStandardMaterial({ color: 0x78350f, roughness: 0.6 });
+    const metalMat = new THREE.MeshStandardMaterial({ color: 0xdbeafe, roughness: 0.20, metalness: 0.85, envMap });
+    const goldMat = new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.20, metalness: 0.84, envMap });
+    const cyanGlow = new THREE.MeshStandardMaterial({ color: 0x38bdf8, emissive: 0x38bdf8, emissiveIntensity: 1.05, roughness: 0.1 });
+
+    let primaryHex = char.primaryColor || 0xdc2626;
+    if (who === 'ironman') primaryHex = 0xb91c1c;
+    else if (who === 'captain') primaryHex = 0x1d4ed8;
+    else if (who === 'thor') primaryHex = 0x1e293b;
+    else if (who === 'hulk') primaryHex = 0x16a34a;
+    else if (who === 'spiderman') primaryHex = 0xdc2626;
+    else if (who === 'panther') primaryHex = 0x111827;
+
+    const pMat = new THREE.MeshStandardMaterial({
+      color: primaryHex,
+      map: who === 'spiderman' ? getSpideyWebTex() : null,
+      roughness: (who === 'ironman' || who === 'panther') ? 0.18 : 0.36,
+      metalness: (who === 'ironman') ? 0.76 : (who === 'thor' || who === 'panther' ? 0.48 : 0.12),
+      envMap
+    });
+    const blueSuitMat = new THREE.MeshStandardMaterial({ color: 0x1d4ed8, roughness: 0.36, envMap });
+    const redMat = new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.34, envMap });
+    const purpleMat = new THREE.MeshStandardMaterial({ color: 0x7e22ce, roughness: 0.62 });
+
+    // 1. Kaki Hero
+    const legL = new THREE.Group(); legL.position.set(-0.12 * scW, 0.40 * scH, 0);
+    const legR = new THREE.Group(); legR.position.set( 0.12 * scW, 0.40 * scH, 0);
+    [legL, legR].forEach(lg => {
+      const thMat = isHulk ? purpleMat : (who === 'spiderman' ? blueSuitMat : pMat);
+      const btMat = (who === 'captain' || who === 'spiderman') ? redMat : (who === 'ironman' ? goldMat : (isHulk ? pMat : darkMat));
+      const th = new THREE.Mesh(new THREE.CylinderGeometry(0.078 * scW, 0.070 * scW, 0.24 * scH, 10), thMat);
+      th.position.y = -0.11 * scH;
+      const bt = new THREE.Mesh(new THREE.BoxGeometry(0.15 * scW, 0.14 * scH, 0.23 * scW), btMat);
+      bt.position.set(0, -0.28 * scH, 0.03);
+      lg.add(th, bt); bodyPivot.add(lg);
+    });
+
+    // 2. Dada / Armor Hero
+    const torso = new THREE.Mesh(
+      isHulk ? new THREE.BoxGeometry(0.56, 0.48, 0.36) : new THREE.CylinderGeometry(0.20, 0.18, 0.42, 14),
+      pMat
+    );
+    torso.position.y = 0.60 * scH;
+    torso.userData.skinPart = true;
+    bodyPivot.add(torso);
+
+    if (who === 'ironman') {
+      const chestGold = new THREE.Mesh(new THREE.BoxGeometry(0.30, 0.12, 0.06), goldMat);
+      chestGold.position.set(0, 0.72, 0.18);
+      const arcRim = new THREE.Mesh(new THREE.TorusGeometry(0.072, 0.014, 8, 18), metalMat);
+      arcRim.position.set(0, 0.63, 0.205);
+      const arcCore = new THREE.Mesh(new THREE.CircleGeometry(0.062, 16), cyanGlow);
+      arcCore.position.set(0, 0.63, 0.212);
+      bodyPivot.add(chestGold, arcRim, arcCore);
+      if (isEvolved) {
+        [-1, 1].forEach(s => [0, 1].forEach(k => {
+          const wing = new THREE.Mesh(new THREE.BoxGeometry(0.068, 0.48 - k * 0.10, 0.095), pMat);
+          wing.position.set(s * (0.30 + k * 0.14), 0.78 - k * 0.14, -0.22);
+          wing.rotation.z = s * -(0.42 + k * 0.24);
+          const tip = new THREE.Mesh(new THREE.BoxGeometry(0.048, 0.12, 0.105), cyanGlow);
+          tip.position.set(0, 0.22 - k * 0.04, 0); wing.add(tip);
+          bodyPivot.add(wing);
+        }));
+      }
+    } else if (who === 'captain') {
+      const star = new THREE.Mesh(new THREE.OctahedronGeometry(0.074, 0), whiteMat);
+      star.scale.set(1.1, 1.1, 0.3); star.position.set(0, 0.67, 0.20);
+      const stripeW = new THREE.Mesh(new THREE.CylinderGeometry(0.188, 0.188, 0.14, 14), whiteMat);
+      stripeW.position.y = 0.48;
+      [-0.075, 0.075].forEach(sx => {
+        const sR = new THREE.Mesh(new THREE.BoxGeometry(0.048, 0.14, 0.38), redMat);
+        sR.position.set(sx, 0.48, 0); bodyPivot.add(sR);
+      });
+      const belt = new THREE.Mesh(new THREE.CylinderGeometry(0.195, 0.195, 0.055, 14), brownMat);
+      belt.position.y = 0.41;
+      bodyPivot.add(star, stripeW, belt);
+    } else if (who === 'thor') {
+      [[-0.09, 0.71], [0.09, 0.71], [-0.08, 0.59], [0.08, 0.59], [-0.07, 0.48], [0.07, 0.48]].forEach(([dx, dy]) => {
+        const d = new THREE.Mesh(new THREE.CylinderGeometry(0.038, 0.038, 0.025, 12), metalMat);
+        d.rotation.x = Math.PI / 2; d.position.set(dx, dy, 0.20); bodyPivot.add(d);
+      });
+      g.userData._cape = addSculptedCapeV6(bodyPivot, 0.79, -0.18, 0xdc2626, 0xfacc15);
+    } else if (who === 'hulk') {
+      // Otot dada & bahu kekar Hulk
+      [-0.14, 0.14].forEach(px => {
+        const pec = new THREE.Mesh(new THREE.SphereGeometry(0.14, 12, 10), pMat);
+        pec.scale.set(1.1, 0.85, 0.65); pec.position.set(px, 0.72 * scH, 0.16);
+        bodyPivot.add(pec);
+      });
+      const shorts = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.18, 0.38), purpleMat);
+      shorts.position.y = 0.42 * scH; bodyPivot.add(shorts);
+      if (isEvolved) {
+        const pauldron = new THREE.Mesh(new THREE.SphereGeometry(0.20, 10, 10), metalMat);
+        pauldron.position.set(-0.36, 0.84 * scH, 0);
+        const strap = new THREE.Mesh(new THREE.BoxGeometry(0.58, 0.09, 0.40), brownMat);
+        strap.position.y = 0.64 * scH; strap.rotation.z = 0.55;
+        bodyPivot.add(pauldron, strap);
+      }
+    } else if (who === 'spiderman') {
+      const sideBlue = new THREE.Mesh(new THREE.BoxGeometry(0.41, 0.24, 0.22), blueSuitMat);
+      sideBlue.position.y = 0.52;
+      const spBody = new THREE.Mesh(new THREE.SphereGeometry(0.048, 8, 8), isEvolved ? goldMat : darkMat);
+      spBody.scale.set(0.85, 1.35, 0.35); spBody.position.set(0, 0.65, 0.20);
+      bodyPivot.add(sideBlue, spBody);
+      if (isEvolved) {
+        const spiderLegs = [];
+        [-1, 1].forEach(s => [0, 1].forEach(k => {
+          const legG = new THREE.Group(); legG.position.set(s * 0.16, 0.72 - k * 0.12, -0.18);
+          const s1 = new THREE.Mesh(new THREE.CylinderGeometry(0.024, 0.032, 0.48, 8), goldMat);
+          s1.position.set(s * 0.18, 0.18 - k * 0.08, -0.08); s1.rotation.z = s * -(0.65 + k * 0.28);
+          const s2 = new THREE.Mesh(new THREE.ConeGeometry(0.026, 0.44, 8), goldMat);
+          s2.position.set(s * 0.42, 0.10 - k * 0.18, 0.05); s2.rotation.z = s * -2.25;
+          legG.add(s1, s2); bodyPivot.add(legG); spiderLegs.push(legG);
+        }));
+        g.userData._spiderLegs = spiderLegs;
+      }
+    } else if (who === 'panther') {
+      const nk = new THREE.Mesh(new THREE.TorusGeometry(0.17, 0.026, 8, 18), isEvolved
+        ? new THREE.MeshStandardMaterial({ color: 0xa855f7, emissive: 0x9333ea, emissiveIntensity: 0.9 }) : metalMat);
+      nk.rotation.x = Math.PI / 2; nk.position.y = 0.77; bodyPivot.add(nk);
+    }
+
+    // 3. Lengan + Senjata Ikonik (Perisai Cap HD, Mjolnir, Stormbreaker)
+    const armL = new THREE.Group(); armL.position.set(-0.26 * scW, 0.74 * scH, 0);
+    const armR = new THREE.Group(); armR.position.set( 0.26 * scW, 0.74 * scH, 0);
+    [armL, armR].forEach((ar, idx) => {
+      const upMat = (who === 'ironman') ? goldMat : (who === 'thor' ? skinMat : pMat);
+      const glMat = (who === 'captain') ? redMat : (who === 'ironman' ? pMat : (who === 'thor' ? darkMat : (isHulk ? pMat : redMat)));
+      const armS = new THREE.Mesh(new THREE.CylinderGeometry(0.062 * scW, 0.056 * scW, 0.26 * scH, 10), upMat);
+      armS.position.y = -0.12 * scH;
+      const fist = new THREE.Mesh(new THREE.SphereGeometry(isHulk ? 0.125 : 0.070, 10, 10), glMat);
+      fist.position.y = -0.27 * scH;
+      ar.add(armS, fist);
+
+      if (who === 'ironman') {
+        const shPad = new THREE.Mesh(new THREE.SphereGeometry(0.088, 10, 8), pMat);
+        shPad.position.y = 0.01;
+        const rep = new THREE.Mesh(new THREE.SphereGeometry(0.038, 8, 8), cyanGlow);
+        rep.position.set(0, -0.28, 0.06);
+        ar.add(shPad, rep);
+      } else if (who === 'captain' && idx === 0) {
+        // Perisai Vibranium HD dengan tekstur cincin & bintang tajam!
+        const shield = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.25, 0.25, 0.036, 28),
+          [
+            redMat,
+            new THREE.MeshStandardMaterial({ map: getCapShieldTex(), roughness: 0.22, metalness: 0.72, envMap }),
+            metalMat
+          ]
+        );
+        shield.rotation.x = Math.PI / 2;
+        shield.rotation.z = -Math.PI / 2.2;
+        shield.position.set(-0.08, -0.22, 0.10);
+        ar.add(shield);
+      } else if ((who === 'thor' || (who === 'captain' && isEvolved)) && idx === 1) {
+        const isStorm = who === 'thor' && isEvolved;
+        const handle = new THREE.Mesh(new THREE.CylinderGeometry(0.024, 0.026, isStorm ? 0.62 : 0.34, 8), brownMat);
+        handle.rotation.x = Math.PI / 2; handle.position.set(0, -0.26, isStorm ? 0.20 : 0.10);
+        ar.add(handle);
+        if (isStorm) {
+          const axe = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.28, 0.22), metalMat);
+          axe.position.set(0, -0.26, 0.46);
+          const edge = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.30, 0.05), cyanGlow);
+          edge.position.set(0, -0.26, 0.56);
+          ar.add(axe, edge);
+        } else {
+          const headM = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.14, 0.22), isEvolved ? cyanGlow : metalMat);
+          headM.position.set(0, -0.26, 0.26); ar.add(headM);
+        }
+      }
+      bodyPivot.add(ar);
+    });
+
+    // 4. KEPALA, WAJAH, HELM & RAMBUT AVENGERS DIPAHAT ULANG BIAR MIRIP ASLINYA!
+    const headPivot = new THREE.Group();
+    headPivot.position.set(0, 1.04 * scH, 0.01);
+    bodyPivot.add(headPivot);
+
+    if (who === 'ironman') {
+      // Helm Iron Man dipahat: tengkorak merah aerodinamis + pelat wajah emas berahang + alis tajam + mata LED cekung!
+      const dome = new THREE.Mesh(new THREE.SphereGeometry(0.242, 22, 20), pMat);
+      dome.scale.set(0.94, 1.06, 1.02); dome.userData.skinPart = true;
+      const goldFace = new THREE.Mesh(new THREE.SphereGeometry(0.236, 18, 16, -Math.PI * 0.32, Math.PI * 0.64, Math.PI * 0.20, Math.PI * 0.68), goldMat);
+      goldFace.rotation.y = Math.PI / 2;
+      goldFace.position.set(0, -0.01, 0.025);
+      // Pelindung dagu & garis mulut merah
+      const chinGuard = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.075, 0.10), pMat);
+      chinGuard.position.set(0, -0.17, 0.19);
+      const mouthSlit = new THREE.Mesh(new THREE.BoxGeometry(0.13, 0.018, 0.04), darkMat);
+      mouthSlit.position.set(0, -0.115, 0.235);
+      // Puncak dahi merah khas Iron Man
+      const foreheadCrest = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.085, 0.12), pMat);
+      foreheadCrest.position.set(0, 0.16, 0.185);
+      headPivot.add(dome, goldFace, chinGuard, mouthSlit, foreheadCrest);
+
+      [-0.076, 0.076].forEach(ex => {
+        const brow = new THREE.Mesh(new THREE.BoxGeometry(0.10, 0.032, 0.05), goldMat);
+        brow.position.set(ex, 0.056, 0.235); brow.rotation.z = ex < 0 ? -0.14 : 0.14;
+        const eyeLED = new THREE.Mesh(new THREE.BoxGeometry(0.086, 0.028, 0.03), cyanGlow);
+        eyeLED.position.set(ex, 0.026, 0.244); eyeLED.rotation.z = ex < 0 ? -0.12 : 0.12;
+        headPivot.add(brow, eyeLED);
+      });
+    } else if (who === 'spiderman') {
+      // Topeng Spider-Man bertekstur jaring + lensa mata putih besar bersudut tajam!
+      const mask = new THREE.Mesh(new THREE.SphereGeometry(0.242, 22, 20), pMat);
+      mask.scale.set(0.96, 1.05, 1.0); mask.userData.skinPart = true;
+      headPivot.add(mask);
+      [-0.088, 0.088].forEach(ex => {
+        const rim = new THREE.Mesh(new THREE.SphereGeometry(0.082, 12, 10), darkMat);
+        rim.scale.set(1.22, 0.92, 0.36); rim.position.set(ex, 0.015, 0.222);
+        rim.rotation.set(0, ex < 0 ? -0.22 : 0.22, ex < 0 ? -0.32 : 0.32);
+        const lens = new THREE.Mesh(new THREE.SphereGeometry(0.064, 12, 10), isEvolved ? cyanGlow : whiteMat);
+        lens.scale.set(1.18, 0.84, 0.38); lens.position.set(ex, 0.015, 0.234);
+        lens.rotation.set(0, ex < 0 ? -0.22 : 0.22, ex < 0 ? -0.32 : 0.32);
+        headPivot.add(rim, lens);
+      });
+    } else if (who === 'captain') {
+      // Wajah tegas Steve Rogers + Helm Biru berlogo "A" tajam + Tali Dagu Cokelat + Sayap Samping!
+      const face = new THREE.Mesh(new THREE.SphereGeometry(0.232, 20, 18), skinMat);
+      face.scale.set(0.98, 1.02, 0.96);
+      const helmet = new THREE.Mesh(new THREE.SphereGeometry(0.248, 20, 16, 0, Math.PI * 2, 0, Math.PI * 0.56), pMat);
+      helmet.userData.skinPart = true;
+      const chinStrap = new THREE.Mesh(new THREE.TorusGeometry(0.215, 0.018, 8, 20, Math.PI), brownMat);
+      chinStrap.rotation.x = Math.PI / 2 + 0.35; chinStrap.position.set(0, -0.06, 0.06);
+      const aLogo = new THREE.Mesh(new THREE.PlaneGeometry(0.11, 0.11), new THREE.MeshBasicMaterial({ map: getCapATex(), transparent: true }));
+      aLogo.position.set(0, 0.135, 0.244);
+      const nose = new THREE.Mesh(new THREE.ConeGeometry(0.020, 0.046, 6), skinMat);
+      nose.rotation.x = Math.PI / 2 - 0.15; nose.position.set(0, -0.04, 0.238);
+      const mouth = new THREE.Mesh(new THREE.BoxGeometry(0.075, 0.014, 0.01), new THREE.MeshBasicMaterial({ color: 0x9a3412 }));
+      mouth.position.set(0, -0.11, 0.218);
+
+      [-0.255, 0.255].forEach(wx => {
+        const wing = new THREE.Mesh(new THREE.BoxGeometry(0.025, 0.095, 0.14), whiteMat);
+        wing.position.set(wx, 0.09, -0.02); wing.rotation.z = wx < 0 ? 0.22 : -0.22;
+        headPivot.add(wing);
+      });
+      [-0.082, 0.082].forEach(ex => {
+        const eye = makeAnimeEyePatch('normal', '#0284c7', 0.10, ex < 0 ? -1 : 1);
+        eye.position.set(ex, -0.005, 0.228);
+        headPivot.add(eye);
+      });
+      headPivot.add(face, helmet, chinStrap, aLogo, nose, mouth);
+    } else if (who === 'thor') {
+      // Wajah Thor gagah + Jenggot Pirang + Rambut Gondrong Berlapis + Helm Bersayap!
+      const blondeMat = new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.45 });
+      const face = new THREE.Mesh(new THREE.SphereGeometry(0.232, 20, 18), skinMat);
+      const beard = new THREE.Mesh(new THREE.SphereGeometry(0.236, 16, 12, 0, Math.PI * 2, Math.PI * 0.64, Math.PI * 0.36), blondeMat);
+      beard.position.set(0, -0.01, 0.012);
+      const nose = new THREE.Mesh(new THREE.ConeGeometry(0.022, 0.048, 6), skinMat);
+      nose.rotation.x = Math.PI / 2 - 0.15; nose.position.set(0, -0.035, 0.24);
+      // Rambut pirang panjang berlapis di belakang & samping bahu
+      const hairBack = new THREE.Mesh(new THREE.CylinderGeometry(0.242, 0.26, 0.34, 16, 1, true, Math.PI * 0.62, Math.PI * 1.76), blondeMat);
+      hairBack.position.set(0, -0.05, -0.02);
+      [-0.18, 0.18].forEach(hx => addHairLock(headPivot, blondeMat, hx, -0.06, 0.14, Math.PI - 0.1, 0, hx < 0 ? 0.15 : -0.15, 0.052, 0.30));
+
+      const helm = new THREE.Mesh(new THREE.SphereGeometry(0.248, 18, 14, 0, Math.PI * 2, 0, Math.PI * 0.50), metalMat);
+      [-0.265, 0.265].forEach(wx => {
+        const wing = new THREE.Mesh(new THREE.BoxGeometry(0.032, 0.20, 0.14), whiteMat);
+        wing.position.set(wx, 0.15, -0.03); wing.rotation.z = wx < 0 ? 0.35 : -0.35;
+        headPivot.add(wing);
+      });
+      [-0.082, 0.082].forEach(ex => {
+        if (isEvolved) {
+          const glowEye = new THREE.Mesh(new THREE.SphereGeometry(0.044, 10, 10), cyanGlow);
+          glowEye.scale.set(1.2, 0.72, 0.5); glowEye.position.set(ex, 0.005, 0.228);
+          headPivot.add(glowEye);
+        } else {
+          const eye = makeAnimeEyePatch('normal', '#38bdf8', 0.105, ex < 0 ? -1 : 1);
+          eye.position.set(ex, 0.005, 0.230); headPivot.add(eye);
+        }
+        const brow = new THREE.Mesh(new THREE.BoxGeometry(0.085, 0.022, 0.02), blondeMat);
+        brow.position.set(ex, 0.062, 0.230); brow.rotation.z = ex < 0 ? -0.18 : 0.18;
+        headPivot.add(brow);
+      });
+      headPivot.add(face, beard, nose, hairBack, helm);
+    } else if (who === 'hulk') {
+      // Wajah Hulk Garang: Rahang Kuat + Tulang Alis Menonjol + Gigi Menyeringai + Rambut Acak Berlapis!
+      const skull = new THREE.Mesh(new THREE.SphereGeometry(0.245, 18, 16), skinMat);
+      skull.scale.set(1.04, 1.06, 0.98);
+      const jaw = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.16, 0.26), skinMat);
+      jaw.position.set(0, -0.12, 0.07);
+      const browRidge = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.068, 0.12), skinMat);
+      browRidge.position.set(0, 0.075, 0.20);
+      const mouthOpen = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.075, 0.05), darkMat);
+      mouthOpen.position.set(0, -0.105, 0.20);
+      const teeth = new THREE.Mesh(new THREE.BoxGeometry(0.155, 0.042, 0.056), whiteMat);
+      teeth.position.set(0, -0.105, 0.205);
+      headPivot.add(skull, jaw, browRidge, mouthOpen, teeth);
+
+      // Rambut hitam tebal acak berlapis khas Hulk (bukan kotak rata!)
+      const hHairMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.65 });
+      const hCap = new THREE.Mesh(new THREE.SphereGeometry(0.255, 16, 12, 0, Math.PI * 2, 0, Math.PI * 0.54), hHairMat);
+      hCap.rotation.x = -0.22; headPivot.add(hCap);
+      [[-0.12, 0.18, 0.18], [0, 0.19, 0.20], [0.12, 0.18, 0.18], [-0.18, 0.22, 0.04], [0.18, 0.22, 0.04]].forEach(([hx, hy, hz]) => {
+        const tuft = new THREE.Mesh(new THREE.SphereGeometry(0.085, 8, 8), hHairMat);
+        tuft.scale.set(1.1, 0.85, 0.9); tuft.position.set(hx, hy, hz); headPivot.add(tuft);
+      });
+
+      [-0.088, 0.088].forEach(ex => {
+        const eye = makeAnimeEyePatch('normal', '#84cc16', 0.098, ex < 0 ? -1 : 1);
+        eye.position.set(ex, 0.015, 0.236);
+        headPivot.add(eye);
+      });
+      if (isEvolved) {
+        const gHelm = new THREE.Mesh(new THREE.SphereGeometry(0.265, 16, 12, 0, Math.PI * 2, 0, Math.PI * 0.50), metalMat);
+        gHelm.position.y = 0.05;
+        const plume = new THREE.Mesh(new THREE.BoxGeometry(0.055, 0.22, 0.34), redMat);
+        plume.position.set(0, 0.30, -0.02);
+        headPivot.add(gHelm, plume);
+      }
+    } else {
+      // Black Panther
+      const mask = new THREE.Mesh(new THREE.SphereGeometry(0.242, 20, 18), pMat);
+      mask.userData.skinPart = true; headPivot.add(mask);
+      [-0.14, 0.14].forEach(ex => {
+        const ear = new THREE.Mesh(new THREE.ConeGeometry(0.052, 0.14, 6), pMat);
+        ear.position.set(ex, 0.23, 0.01); headPivot.add(ear);
+        const eye = new THREE.Mesh(new THREE.BoxGeometry(0.085, 0.030, 0.03), whiteMat);
+        eye.position.set(ex * 0.60, 0.02, 0.236); eye.rotation.z = ex < 0 ? -0.18 : 0.18;
+        headPivot.add(eye);
+      });
+    }
+
+    if (typeof addPedestal === 'function') addPedestal(g, primaryHex, isHulk ? 0.48 : 0.42);
+    const dizzy = makeDizzyV6(1.56 * scH);
+    g.add(dizzy);
+
+    g.userData.dizzyRing = dizzy;
+    g.userData._animType = 'avenger_v6';
+    g.userData._bodyPivot = bodyPivot;
+    g.userData._head = headPivot;
+    g.userData.armL = armL; g.userData.armR = armR;
+    g.userData.legL = legL; g.userData.legR = legR;
+    return g;
+  }
+
+  // =======================================================================
+  // 3. PASANG KE createCuteCharacterMesh (KHUSUS NARUTO & AVENGERS V6)
+  // =======================================================================
+  if (typeof createCuteCharacterMesh === 'function') {
+    const _prevCreateV6 = createCuteCharacterMesh;
+    createCuteCharacterMesh = function (char, isEvolved = false, envMap = null) {
+      let mesh;
+      if (char && char.isNaruto) {
+        mesh = buildNarutoV6Mesh(char, isEvolved, envMap);
+      } else if (char && char.isAvenger) {
+        mesh = buildAvengerV6Mesh(char, isEvolved, envMap);
+      } else {
+        mesh = _prevCreateV6(char, isEvolved, envMap);
+      }
+      if (char && char._overrideSkinHex !== undefined && char._overrideSkinHex !== null) {
+        applySkinV6(mesh, char._overrideSkinHex);
+      }
+      return mesh;
+    };
+  }
+
+  // =======================================================================
+  // 4. ANIMASI HIDUP 60FPS UNTUK V6 (RASENGAN, CHIDORI, JUBAH, IRON SPIDER)
+  // =======================================================================
+  function animateAliveV6(mesh, t, dt, seed = 0) {
+    if (!mesh || !mesh.userData) return;
+    const ud = mesh.userData;
+    if (ud._animType !== 'naruto_v6' && ud._animType !== 'avenger_v6') return;
+
+    if (ud._spinOrb) {
+      ud._spinOrb.rotation.y += dt * 7.8;
+      ud._spinOrb.rotation.z += dt * 5.4;
+      ud._spinOrb.scale.setScalar(0.92 + Math.sin(t * 14 + seed) * 0.14);
+    }
+    if (ud._cape) ud._cape.rotation.x = 0.15 + Math.sin(t * 4.2 + seed) * 0.12;
+    if (ud._tail) ud._tail.rotation.y = Math.sin(t * 5.2 + seed) * 0.25;
+    if (ud._spiderLegs) {
+      ud._spiderLegs.forEach((lg, idx) => { lg.rotation.x = Math.sin(t * 3.8 + idx * 1.4 + seed) * 0.15; });
+    }
+    if (ud._bodyPivot && !ud._isMoving) {
+      ud._bodyPivot.position.y = Math.sin(t * 3.0 + seed) * 0.018;
+    }
+  }
+
+  let lastV6Now = performance.now();
+  function v6AliveLoop(now) {
+    requestAnimationFrame(v6AliveLoop);
+    const dt = Math.min(0.05, (now - lastV6Now) / 1000);
+    lastV6Now = now;
+    const t = now * 0.001;
+
+    if (Array.isArray(players)) {
+      for (let i = 0; i < players.length; i++) {
+        if (players[i] && players[i].mesh) animateAliveV6(players[i].mesh, t, dt, i * 1.5);
+      }
+    }
+    if (typeof isCharPickerOpen !== 'undefined' && isCharPickerOpen && typeof previewMesh !== 'undefined' && previewMesh) {
+      animateAliveV6(previewMesh, t, dt, 0.3);
+    }
+  }
+  requestAnimationFrame(v6AliveLoop);
+})();
 
 
 
