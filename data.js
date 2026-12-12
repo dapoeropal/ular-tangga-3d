@@ -1,6 +1,6 @@
 // =========================================================================
 // DATA.JS FULL — 12 ARENA 3D, 4 LEVEL, 45 KARAKTER (+5 HOT WHEELS),
-// VARIABEL GLOBAL THREE.JS, WEB AUDIO SFX & EFEK PARTIKEL
+// FIX WARNA POKEMON/MOBIL/NAGA/HEWAN, SFX & EFEK PARTIKEL
 // =========================================================================
 const TILE_SIZE = 2.0;
 const BOARD_SIZE = TILE_SIZE * 10;
@@ -287,72 +287,97 @@ function setActiveLevel(levelId) {
   if (LEVELS[levelId]) currentLevelId = levelId;
 }
 
+// Helper agar semua nama properti warna yang dibaca characters.js selalu terisi!
+function makeCharColors(mainHex, accentHex, bellyHex = null) {
+  const sec = accentHex !== undefined ? accentHex : mainHex;
+  const bel = bellyHex !== null ? bellyHex : sec;
+  return {
+    color: mainHex,
+    hex: mainHex,
+    colorHex: mainHex,
+    bodyHex: mainHex,
+    bodyColor: mainHex,
+    mainHex: mainHex,
+    primaryHex: mainHex,
+    accent: sec,
+    accentColor: sec,
+    accentHex: sec,
+    secondaryHex: sec,
+    trimHex: sec,
+    stripeHex: sec,
+    wingHex: sec,
+    earHex: sec,
+    bellyHex: bel,
+    bellyColor: bel
+  };
+}
+
 // =========================================================================
 // 45 KARAKTER 3D (MOBIL, HEWAN, NAGA, GUGU, POKEMON, AVENGERS, NARUTO, SPONGEBOB, HOT WHEELS)
 // =========================================================================
 const CHARACTERS = [
   // 0–4: 5 Mobil Balap
-  { id: 'car_red', label: 'Ferrari Merah', defaultName: 'Merah', evoLabel: 'Hyper Red GT', emoji: '🏎️', isCar: true, color: 0xef4444, accentColor: 0xfacc15, bg: 'bg-red-200', cardClass: 'bg-red-50 border-red-300', turnBorder: 'border-red-500' },
-  { id: 'car_blue', label: 'Turbo Biru', defaultName: 'Biru', evoLabel: 'Blue Nitro X', emoji: '🚙', isCar: true, color: 0x3b82f6, accentColor: 0x38bdf8, bg: 'bg-blue-200', cardClass: 'bg-blue-50 border-blue-300', turnBorder: 'border-blue-500' },
-  { id: 'car_yellow', label: 'Bumble Kuning', defaultName: 'Kuning', evoLabel: 'Gold Racer V12', emoji: '🚕', isCar: true, color: 0xfacc15, accentColor: 0x0f172a, bg: 'bg-yellow-200', cardClass: 'bg-yellow-50 border-yellow-300', turnBorder: 'border-yellow-500' },
-  { id: 'car_green', label: 'Drift Hijau', defaultName: 'Hijau', evoLabel: 'Emerald Drift', emoji: '🚗', isCar: true, color: 0x22c55e, accentColor: 0xffffff, bg: 'bg-emerald-200', cardClass: 'bg-emerald-50 border-emerald-300', turnBorder: 'border-emerald-500' },
-  { id: 'car_purple', label: 'Phantom Ungu', defaultName: 'Ungu', evoLabel: 'Phantom Cyber', emoji: '🚘', isCar: true, color: 0xa855f7, accentColor: 0x22d3ee, bg: 'bg-purple-200', cardClass: 'bg-purple-50 border-purple-300', turnBorder: 'border-purple-500' },
+  { id: 'car_red', label: 'Ferrari Merah', defaultName: 'Merah', evoLabel: 'Hyper Red GT', emoji: '🏎️', isCar: true, ...makeCharColors(0xef4444, 0xfacc15, 0x1e293b), bg: 'bg-red-200', cardClass: 'bg-red-50 border-red-300', turnBorder: 'border-red-500' },
+  { id: 'car_blue', label: 'Turbo Biru', defaultName: 'Biru', evoLabel: 'Blue Nitro X', emoji: '🚙', isCar: true, ...makeCharColors(0x3b82f6, 0x38bdf8, 0x1e293b), bg: 'bg-blue-200', cardClass: 'bg-blue-50 border-blue-300', turnBorder: 'border-blue-500' },
+  { id: 'car_yellow', label: 'Bumble Kuning', defaultName: 'Kuning', evoLabel: 'Gold Racer V12', emoji: '🚕', isCar: true, ...makeCharColors(0xfacc15, 0x0f172a, 0x1e293b), bg: 'bg-yellow-200', cardClass: 'bg-yellow-50 border-yellow-300', turnBorder: 'border-yellow-500' },
+  { id: 'car_green', label: 'Drift Hijau', defaultName: 'Hijau', evoLabel: 'Emerald Drift', emoji: '🚗', isCar: true, ...makeCharColors(0x22c55e, 0xffffff, 0x1e293b), bg: 'bg-emerald-200', cardClass: 'bg-emerald-50 border-emerald-300', turnBorder: 'border-emerald-500' },
+  { id: 'car_purple', label: 'Phantom Ungu', defaultName: 'Ungu', evoLabel: 'Phantom Cyber', emoji: '🚘', isCar: true, ...makeCharColors(0xa855f7, 0x22d3ee, 0x1e293b), bg: 'bg-purple-200', cardClass: 'bg-purple-50 border-purple-300', turnBorder: 'border-purple-500' },
 
   // 5–9: 5 Hewan Chibi
-  { id: 'cat', label: 'Kucing Oren', defaultName: 'Meong', evoLabel: 'Super Kucing Emas', emoji: '🐱', isAnimal: true, color: 0xf97316, accentColor: 0xffedd5, bg: 'bg-orange-200', cardClass: 'bg-orange-50 border-orange-300', turnBorder: 'border-orange-500' },
-  { id: 'bunny', label: 'Kelinci Pink', defaultName: 'Mochi', evoLabel: 'Starlight Bunny', emoji: '🐰', isAnimal: true, color: 0xf472b6, accentColor: 0xffffff, bg: 'bg-pink-200', cardClass: 'bg-pink-50 border-pink-300', turnBorder: 'border-pink-500' },
-  { id: 'panda', label: 'Panda Chibi', defaultName: 'Panda', evoLabel: 'Kungfu Panda', emoji: '🐼', isAnimal: true, color: 0xf8fafc, accentColor: 0x0f172a, bg: 'bg-slate-200', cardClass: 'bg-slate-50 border-slate-300', turnBorder: 'border-slate-500' },
-  { id: 'fox', label: 'Rubah Ceria', defaultName: 'Rubah', evoLabel: 'Nine-Tail Fox', emoji: '🦊', isAnimal: true, color: 0xea580c, accentColor: 0xfef3c7, bg: 'bg-amber-200', cardClass: 'bg-amber-50 border-amber-300', turnBorder: 'border-amber-500' },
-  { id: 'bear', label: 'Beruang Madu', defaultName: 'Bobo', evoLabel: 'King Grizzly', emoji: '🐻', isAnimal: true, color: 0x92400e, accentColor: 0xfde68a, bg: 'bg-amber-200', cardClass: 'bg-amber-50 border-amber-400', turnBorder: 'border-amber-600' },
+  { id: 'cat', label: 'Kucing Oren', defaultName: 'Meong', evoLabel: 'Super Kucing Emas', emoji: '🐱', isAnimal: true, ...makeCharColors(0xf97316, 0xffedd5, 0xfef3c7), bg: 'bg-orange-200', cardClass: 'bg-orange-50 border-orange-300', turnBorder: 'border-orange-500' },
+  { id: 'bunny', label: 'Kelinci Pink', defaultName: 'Mochi', evoLabel: 'Starlight Bunny', emoji: '🐰', isAnimal: true, ...makeCharColors(0xf472b6, 0xfbcfe8, 0xffffff), bg: 'bg-pink-200', cardClass: 'bg-pink-50 border-pink-300', turnBorder: 'border-pink-500' },
+  { id: 'panda', label: 'Panda Chibi', defaultName: 'Panda', evoLabel: 'Kungfu Panda', emoji: '🐼', isAnimal: true, ...makeCharColors(0xf8fafc, 0x1e293b, 0xffffff), bg: 'bg-slate-200', cardClass: 'bg-slate-50 border-slate-300', turnBorder: 'border-slate-500' },
+  { id: 'fox', label: 'Rubah Ceria', defaultName: 'Rubah', evoLabel: 'Nine-Tail Fox', emoji: '🦊', isAnimal: true, ...makeCharColors(0xea580c, 0xfef3c7, 0xfff7ed), bg: 'bg-amber-200', cardClass: 'bg-amber-50 border-amber-300', turnBorder: 'border-amber-500' },
+  { id: 'bear', label: 'Beruang Madu', defaultName: 'Bobo', evoLabel: 'King Grizzly', emoji: '🐻', isAnimal: true, ...makeCharColors(0x92400e, 0xfde68a, 0xfef3c7), bg: 'bg-amber-200', cardClass: 'bg-amber-50 border-amber-400', turnBorder: 'border-amber-600' },
 
   // 10–14: 5 Naga 3D
-  { id: 'dragon_fire', label: 'Naga Api', defaultName: 'Draco', evoLabel: 'Inferno Dragon', emoji: '🐉', isDragon: true, color: 0xdc2626, accentColor: 0xfacc15, bg: 'bg-red-200', cardClass: 'bg-red-50 border-red-300', turnBorder: 'border-red-600' },
-  { id: 'dragon_ice', label: 'Naga Es', defaultName: 'Frost', evoLabel: 'Glacier Dragon', emoji: '🐲', isDragon: true, color: 0x0ea5e9, accentColor: 0xe0f2fe, bg: 'bg-sky-200', cardClass: 'bg-sky-50 border-sky-300', turnBorder: 'border-sky-500' },
-  { id: 'dragon_gold', label: 'Naga Emas', defaultName: 'Aurelia', evoLabel: 'Solar Emperor Dragon', emoji: '✨', isDragon: true, color: 0xeab308, accentColor: 0xfef08a, bg: 'bg-yellow-200', cardClass: 'bg-yellow-50 border-yellow-400', turnBorder: 'border-yellow-500' },
-  { id: 'dragon_emerald', label: 'Naga Zamrud', defaultName: 'Verde', evoLabel: 'Emerald Sky Dragon', emoji: '🦎', isDragon: true, color: 0x16a34a, accentColor: 0x86efac, bg: 'bg-emerald-200', cardClass: 'bg-emerald-50 border-emerald-300', turnBorder: 'border-emerald-500' },
-  { id: 'dragon_shadow', label: 'Naga Bayangan', defaultName: 'Shadow', evoLabel: 'Night Fury Alpha', emoji: '🦇', isDragon: true, color: 0x581c87, accentColor: 0xc084fc, bg: 'bg-purple-200', cardClass: 'bg-purple-50 border-purple-400', turnBorder: 'border-purple-600' },
+  { id: 'dragon_fire', label: 'Naga Api', defaultName: 'Draco', evoLabel: 'Inferno Dragon', emoji: '🐉', isDragon: true, ...makeCharColors(0xdc2626, 0xfacc15, 0xfde047), bg: 'bg-red-200', cardClass: 'bg-red-50 border-red-300', turnBorder: 'border-red-600' },
+  { id: 'dragon_ice', label: 'Naga Es', defaultName: 'Frost', evoLabel: 'Glacier Dragon', emoji: '🐲', isDragon: true, ...makeCharColors(0x0ea5e9, 0xbae6fd, 0xe0f2fe), bg: 'bg-sky-200', cardClass: 'bg-sky-50 border-sky-300', turnBorder: 'border-sky-500' },
+  { id: 'dragon_gold', label: 'Naga Emas', defaultName: 'Aurelia', evoLabel: 'Solar Emperor Dragon', emoji: '✨', isDragon: true, ...makeCharColors(0xeab308, 0xfef08a, 0xfffbeb), bg: 'bg-yellow-200', cardClass: 'bg-yellow-50 border-yellow-400', turnBorder: 'border-yellow-500' },
+  { id: 'dragon_emerald', label: 'Naga Zamrud', defaultName: 'Verde', evoLabel: 'Emerald Sky Dragon', emoji: '🦎', isDragon: true, ...makeCharColors(0x16a34a, 0x86efac, 0xdcfce7), bg: 'bg-emerald-200', cardClass: 'bg-emerald-50 border-emerald-300', turnBorder: 'border-emerald-500' },
+  { id: 'dragon_shadow', label: 'Naga Bayangan', defaultName: 'Shadow', evoLabel: 'Night Fury Alpha', emoji: '🦇', isDragon: true, ...makeCharColors(0x581c87, 0xc084fc, 0x9333ea), bg: 'bg-purple-200', cardClass: 'bg-purple-50 border-purple-400', turnBorder: 'border-purple-600' },
 
   // 15–19: 5 GuGu Gaga 3D
-  { id: 'gugu_classic', label: 'GuGu Klasik', defaultName: 'GuGu', evoLabel: 'Super GuGu Snow', emoji: '🐧', isGugu: true, color: 0x1e293b, accentColor: 0x38bdf8, bg: 'bg-slate-200', cardClass: 'bg-slate-50 border-slate-300', turnBorder: 'border-slate-600' },
-  { id: 'gugu_pink', label: 'Gaga Pink', defaultName: 'Gaga', evoLabel: 'Princess Gaga', emoji: '🎀', isGugu: true, color: 0xec4899, accentColor: 0xfbcfe8, bg: 'bg-pink-200', cardClass: 'bg-pink-50 border-pink-300', turnBorder: 'border-pink-500' },
-  { id: 'gugu_sky', label: 'GuGu Biru', defaultName: 'Bubu', evoLabel: 'Frost Rider GuGu', emoji: '❄️', isGugu: true, color: 0x0284c7, accentColor: 0xbae6fd, bg: 'bg-sky-200', cardClass: 'bg-sky-50 border-sky-300', turnBorder: 'border-sky-500' },
-  { id: 'gugu_gold', label: 'GuGu Emas', defaultName: 'Gogo', evoLabel: 'King GuGu Gold', emoji: '👑', isGugu: true, color: 0xf59e0b, accentColor: 0xfef08a, bg: 'bg-amber-200', cardClass: 'bg-amber-50 border-amber-300', turnBorder: 'border-amber-500' },
-  { id: 'gugu_ninja', label: 'GuGu Ninja', defaultName: 'Kuro', evoLabel: 'Shadow GuGu', emoji: '🥷', isGugu: true, color: 0x0f172a, accentColor: 0xef4444, bg: 'bg-indigo-200', cardClass: 'bg-indigo-50 border-indigo-300', turnBorder: 'border-indigo-600' },
+  { id: 'gugu_classic', label: 'GuGu Klasik', defaultName: 'GuGu', evoLabel: 'Super GuGu Snow', emoji: '🐧', isGugu: true, ...makeCharColors(0x1e293b, 0x38bdf8, 0xf8fafc), bg: 'bg-slate-200', cardClass: 'bg-slate-50 border-slate-300', turnBorder: 'border-slate-600' },
+  { id: 'gugu_pink', label: 'Gaga Pink', defaultName: 'Gaga', evoLabel: 'Princess Gaga', emoji: '🎀', isGugu: true, ...makeCharColors(0xec4899, 0xfbcfe8, 0xfff1f2), bg: 'bg-pink-200', cardClass: 'bg-pink-50 border-pink-300', turnBorder: 'border-pink-500' },
+  { id: 'gugu_sky', label: 'GuGu Biru', defaultName: 'Bubu', evoLabel: 'Frost Rider GuGu', emoji: '❄️', isGugu: true, ...makeCharColors(0x0284c7, 0xbae6fd, 0xf0f9ff), bg: 'bg-sky-200', cardClass: 'bg-sky-50 border-sky-300', turnBorder: 'border-sky-500' },
+  { id: 'gugu_gold', label: 'GuGu Emas', defaultName: 'Gogo', evoLabel: 'King GuGu Gold', emoji: '👑', isGugu: true, ...makeCharColors(0xf59e0b, 0xfef08a, 0xfffbeb), bg: 'bg-amber-200', cardClass: 'bg-amber-50 border-amber-300', turnBorder: 'border-amber-500' },
+  { id: 'gugu_ninja', label: 'GuGu Ninja', defaultName: 'Kuro', evoLabel: 'Shadow GuGu', emoji: '🥷', isGugu: true, ...makeCharColors(0x0f172a, 0xef4444, 0x334155), bg: 'bg-indigo-200', cardClass: 'bg-indigo-50 border-indigo-300', turnBorder: 'border-indigo-600' },
 
   // 20–24: 5 Pokémon 3D
-  { id: 'pikachu', label: 'Pikachu', defaultName: 'Pikachu', evoLabel: 'Raichu Petir', emoji: '⚡', isPokemon: true, color: 0xfacc15, accentColor: 0xef4444, bg: 'bg-yellow-200', cardClass: 'bg-yellow-50 border-yellow-400', turnBorder: 'border-yellow-500' },
-  { id: 'charmander', label: 'Charmander', defaultName: 'Charmander', evoLabel: 'Charizard Sayap Api', emoji: '🔥', isPokemon: true, color: 0xf97316, accentColor: 0xfef08a, bg: 'bg-orange-200', cardClass: 'bg-orange-50 border-orange-400', turnBorder: 'border-orange-500' },
-  { id: 'squirtle', label: 'Squirtle', defaultName: 'Squirtle', evoLabel: 'Blastoise Meriam', emoji: '💧', isPokemon: true, color: 0x38bdf8, accentColor: 0xfde68a, bg: 'bg-sky-200', cardClass: 'bg-sky-50 border-sky-400', turnBorder: 'border-sky-500' },
-  { id: 'bulbasaur', label: 'Bulbasaur', defaultName: 'Bulbasaur', evoLabel: 'Venusaur Bunga', emoji: '🌿', isPokemon: true, color: 0x22c55e, accentColor: 0x15803d, bg: 'bg-emerald-200', cardClass: 'bg-emerald-50 border-emerald-400', turnBorder: 'border-emerald-500' },
-  { id: 'eevee', label: 'Eevee', defaultName: 'Eevee', evoLabel: 'Sylveon Cahaya', emoji: '🦊', isPokemon: true, color: 0xb45309, accentColor: 0xfef3c7, bg: 'bg-amber-200', cardClass: 'bg-amber-50 border-amber-300', turnBorder: 'border-amber-500' },
+  { id: 'pikachu', label: 'Pikachu', defaultName: 'Pikachu', evoLabel: 'Raichu Petir', emoji: '⚡', isPokemon: true, ...makeCharColors(0xfacc15, 0xef4444, 0xfef08a), bg: 'bg-yellow-200', cardClass: 'bg-yellow-50 border-yellow-400', turnBorder: 'border-yellow-500' },
+  { id: 'charmander', label: 'Charmander', defaultName: 'Charmander', evoLabel: 'Charizard Sayap Api', emoji: '🔥', isPokemon: true, ...makeCharColors(0xf97316, 0xfef08a, 0xfde68a), bg: 'bg-orange-200', cardClass: 'bg-orange-50 border-orange-400', turnBorder: 'border-orange-500' },
+  { id: 'squirtle', label: 'Squirtle', defaultName: 'Squirtle', evoLabel: 'Blastoise Meriam', emoji: '💧', isPokemon: true, ...makeCharColors(0x38bdf8, 0xb45309, 0xfde68a), bg: 'bg-sky-200', cardClass: 'bg-sky-50 border-sky-400', turnBorder: 'border-sky-500' },
+  { id: 'bulbasaur', label: 'Bulbasaur', defaultName: 'Bulbasaur', evoLabel: 'Venusaur Bunga', emoji: '🌿', isPokemon: true, ...makeCharColors(0x2dd4bf, 0x15803d, 0x22c55e), bg: 'bg-emerald-200', cardClass: 'bg-emerald-50 border-emerald-400', turnBorder: 'border-emerald-500' },
+  { id: 'eevee', label: 'Eevee', defaultName: 'Eevee', evoLabel: 'Sylveon Cahaya', emoji: '🦊', isPokemon: true, ...makeCharColors(0xb45309, 0xfef3c7, 0xfffbeb), bg: 'bg-amber-200', cardClass: 'bg-amber-50 border-amber-300', turnBorder: 'border-amber-500' },
 
   // 25–29: 5 Avengers 3D
-  { id: 'ironman', label: 'Iron Man', defaultName: 'Iron Man', evoLabel: 'Iron Man Mark 85 Nano-Wings', emoji: '🦾', isAvenger: true, color: 0xdc2626, accentColor: 0xfacc15, bg: 'bg-red-200', cardClass: 'bg-red-50 border-red-400', turnBorder: 'border-red-600' },
-  { id: 'cap', label: 'Captain America', defaultName: 'Cap', evoLabel: 'Captain Worthy Mjolnir', emoji: '🛡️', isAvenger: true, color: 0x1d4ed8, accentColor: 0xef4444, bg: 'bg-blue-200', cardClass: 'bg-blue-50 border-blue-400', turnBorder: 'border-blue-600' },
-  { id: 'thor', label: 'Thor', defaultName: 'Thor', evoLabel: 'Thor Stormbreaker', emoji: '🔨', isAvenger: true, color: 0x334155, accentColor: 0x38bdf8, bg: 'bg-sky-200', cardClass: 'bg-sky-50 border-sky-400', turnBorder: 'border-sky-600' },
-  { id: 'spiderman', label: 'Spider-Man', defaultName: 'Spidey', evoLabel: 'Iron Spider', emoji: '🕷️', isAvenger: true, color: 0xe11d48, accentColor: 0x1d4ed8, bg: 'bg-rose-200', cardClass: 'bg-rose-50 border-rose-400', turnBorder: 'border-rose-600' },
-  { id: 'hulk', label: 'Hulk', defaultName: 'Hulk', evoLabel: 'World Breaker Hulk', emoji: '💚', isAvenger: true, color: 0x16a34a, accentColor: 0x7c3aed, bg: 'bg-green-200', cardClass: 'bg-green-50 border-green-400', turnBorder: 'border-green-600' },
+  { id: 'ironman', label: 'Iron Man', defaultName: 'Iron Man', evoLabel: 'Iron Man Mark 85 Nano-Wings', emoji: '🦾', isAvenger: true, ...makeCharColors(0xdc2626, 0xfacc15, 0x38bdf8), bg: 'bg-red-200', cardClass: 'bg-red-50 border-red-400', turnBorder: 'border-red-600' },
+  { id: 'cap', label: 'Captain America', defaultName: 'Cap', evoLabel: 'Captain Worthy Mjolnir', emoji: '🛡️', isAvenger: true, ...makeCharColors(0x1d4ed8, 0xef4444, 0xffffff), bg: 'bg-blue-200', cardClass: 'bg-blue-50 border-blue-400', turnBorder: 'border-blue-600' },
+  { id: 'thor', label: 'Thor', defaultName: 'Thor', evoLabel: 'Thor Stormbreaker', emoji: '🔨', isAvenger: true, ...makeCharColors(0x334155, 0xdc2626, 0x38bdf8), bg: 'bg-sky-200', cardClass: 'bg-sky-50 border-sky-400', turnBorder: 'border-sky-600' },
+  { id: 'spiderman', label: 'Spider-Man', defaultName: 'Spidey', evoLabel: 'Iron Spider', emoji: '🕷️', isAvenger: true, ...makeCharColors(0xe11d48, 0x1d4ed8, 0xffffff), bg: 'bg-rose-200', cardClass: 'bg-rose-50 border-rose-400', turnBorder: 'border-rose-600' },
+  { id: 'hulk', label: 'Hulk', defaultName: 'Hulk', evoLabel: 'World Breaker Hulk', emoji: '💚', isAvenger: true, ...makeCharColors(0x16a34a, 0x7c3aed, 0x22c55e), bg: 'bg-green-200', cardClass: 'bg-green-50 border-green-400', turnBorder: 'border-green-600' },
 
   // 30–34: 5 Ninja Konoha (Naruto)
-  { id: 'naruto', label: 'Naruto Uzumaki', defaultName: 'Naruto', evoLabel: 'Naruto Kurama Sage Mode', emoji: '🍥', isNaruto: true, color: 0xf97316, accentColor: 0xfacc15, bg: 'bg-orange-200', cardClass: 'bg-orange-50 border-orange-400', turnBorder: 'border-orange-500' },
-  { id: 'sasuke', label: 'Sasuke Uchiha', defaultName: 'Sasuke', evoLabel: 'Sasuke Susanoo Rinnegan', emoji: '⚡', isNaruto: true, color: 0x312e81, accentColor: 0xa855f7, bg: 'bg-indigo-200', cardClass: 'bg-indigo-50 border-indigo-400', turnBorder: 'border-indigo-600' },
-  { id: 'sakura', label: 'Sakura Haruno', defaultName: 'Sakura', evoLabel: 'Sakura Byakugou', emoji: '🌸', isNaruto: true, color: 0xf472b6, accentColor: 0xe11d48, bg: 'bg-pink-200', cardClass: 'bg-pink-50 border-pink-400', turnBorder: 'border-pink-500' },
-  { id: 'kakashi', label: 'Kakashi Hatake', defaultName: 'Kakashi', evoLabel: 'Kakashi Double Sharingan', emoji: '🥷', isNaruto: true, color: 0x15803d, accentColor: 0x94a3b8, bg: 'bg-emerald-200', cardClass: 'bg-emerald-50 border-emerald-400', turnBorder: 'border-emerald-600' },
-  { id: 'hinata', label: 'Hinata Hyuga', defaultName: 'Hinata', evoLabel: 'Hinata Twin Lion Fists', emoji: '🔮', isNaruto: true, color: 0x6366f1, accentColor: 0xc4b5fd, bg: 'bg-purple-200', cardClass: 'bg-purple-50 border-purple-400', turnBorder: 'border-purple-500' },
+  { id: 'naruto', label: 'Naruto Uzumaki', defaultName: 'Naruto', evoLabel: 'Naruto Kurama Sage Mode', emoji: '🍥', isNaruto: true, ...makeCharColors(0xf97316, 0xfacc15, 0x1e293b), bg: 'bg-orange-200', cardClass: 'bg-orange-50 border-orange-400', turnBorder: 'border-orange-500' },
+  { id: 'sasuke', label: 'Sasuke Uchiha', defaultName: 'Sasuke', evoLabel: 'Sasuke Susanoo Rinnegan', emoji: '⚡', isNaruto: true, ...makeCharColors(0x312e81, 0xa855f7, 0xe2e8f0), bg: 'bg-indigo-200', cardClass: 'bg-indigo-50 border-indigo-400', turnBorder: 'border-indigo-600' },
+  { id: 'sakura', label: 'Sakura Haruno', defaultName: 'Sakura', evoLabel: 'Sakura Byakugou', emoji: '🌸', isNaruto: true, ...makeCharColors(0xf472b6, 0xe11d48, 0xfce7f3), bg: 'bg-pink-200', cardClass: 'bg-pink-50 border-pink-400', turnBorder: 'border-pink-500' },
+  { id: 'kakashi', label: 'Kakashi Hatake', defaultName: 'Kakashi', evoLabel: 'Kakashi Double Sharingan', emoji: '🥷', isNaruto: true, ...makeCharColors(0x15803d, 0x94a3b8, 0x1e293b), bg: 'bg-emerald-200', cardClass: 'bg-emerald-50 border-emerald-400', turnBorder: 'border-emerald-600' },
+  { id: 'hinata', label: 'Hinata Hyuga', defaultName: 'Hinata', evoLabel: 'Hinata Twin Lion Fists', emoji: '🔮', isNaruto: true, ...makeCharColors(0x6366f1, 0xc4b5fd, 0xf5f3ff), bg: 'bg-purple-200', cardClass: 'bg-purple-50 border-purple-400', turnBorder: 'border-purple-500' },
 
   // 35–39: 5 Karakter Bikini Bottom (SpongeBob)
-  { id: 'spongebob', label: 'SpongeBob', defaultName: 'SpongeBob', evoLabel: 'Super Goofy Goober', emoji: '🧽', isSpongebob: true, color: 0xfacc15, accentColor: 0x92400e, bg: 'bg-yellow-200', cardClass: 'bg-yellow-50 border-yellow-400', turnBorder: 'border-yellow-500' },
-  { id: 'patrick', label: 'Patrick Star', defaultName: 'Patrick', evoLabel: 'Elastic Waistband', emoji: '⭐', isSpongebob: true, color: 0xf472b6, accentColor: 0x84cc16, bg: 'bg-pink-200', cardClass: 'bg-pink-50 border-pink-400', turnBorder: 'border-pink-500' },
-  { id: 'squidward', label: 'Squidward', defaultName: 'Squidward', evoLabel: 'Handsome Squidward', emoji: '🐙', isSpongebob: true, color: 0x2dd4bf, accentColor: 0x92400e, bg: 'bg-teal-200', cardClass: 'bg-teal-50 border-teal-400', turnBorder: 'border-teal-500' },
-  { id: 'mrkrabs', label: 'Mr. Krabs', defaultName: 'Mr. Krabs', evoLabel: 'Golden Dollar Krabs', emoji: '🦀', isSpongebob: true, color: 0xdc2626, accentColor: 0x38bdf8, bg: 'bg-red-200', cardClass: 'bg-red-50 border-red-400', turnBorder: 'border-red-600' },
-  { id: 'sandy', label: 'Sandy Cheeks', defaultName: 'Sandy', evoLabel: 'Karate Master Sandy', emoji: '🐿️', isSpongebob: true, color: 0xd97706, accentColor: 0xf8fafc, bg: 'bg-amber-200', cardClass: 'bg-amber-50 border-amber-400', turnBorder: 'border-amber-500' },
+  { id: 'spongebob', label: 'SpongeBob', defaultName: 'SpongeBob', evoLabel: 'Super Goofy Goober', emoji: '🧽', isSpongebob: true, ...makeCharColors(0xfacc15, 0x92400e, 0xffffff), bg: 'bg-yellow-200', cardClass: 'bg-yellow-50 border-yellow-400', turnBorder: 'border-yellow-500' },
+  { id: 'patrick', label: 'Patrick Star', defaultName: 'Patrick', evoLabel: 'Elastic Waistband', emoji: '⭐', isSpongebob: true, ...makeCharColors(0xf472b6, 0x84cc16, 0xa855f7), bg: 'bg-pink-200', cardClass: 'bg-pink-50 border-pink-400', turnBorder: 'border-pink-500' },
+  { id: 'squidward', label: 'Squidward', defaultName: 'Squidward', evoLabel: 'Handsome Squidward', emoji: '🐙', isSpongebob: true, ...makeCharColors(0x2dd4bf, 0x92400e, 0x99f6e4), bg: 'bg-teal-200', cardClass: 'bg-teal-50 border-teal-400', turnBorder: 'border-teal-500' },
+  { id: 'mrkrabs', label: 'Mr. Krabs', defaultName: 'Mr. Krabs', evoLabel: 'Golden Dollar Krabs', emoji: '🦀', isSpongebob: true, ...makeCharColors(0xdc2626, 0x38bdf8, 0x1e3a8a), bg: 'bg-red-200', cardClass: 'bg-red-50 border-red-400', turnBorder: 'border-red-600' },
+  { id: 'sandy', label: 'Sandy Cheeks', defaultName: 'Sandy', evoLabel: 'Karate Master Sandy', emoji: '🐿️', isSpongebob: true, ...makeCharColors(0xd97706, 0xf8fafc, 0xfef3c7), bg: 'bg-amber-200', cardClass: 'bg-amber-50 border-amber-400', turnBorder: 'border-amber-500' },
 
   // 40–44: 5 Mobil Hot Wheels 3D
-  { id: 'hw_twinmill', label: 'Twin Mill Flame', defaultName: 'Twin Mill', evoLabel: 'Twin Mill Gold Supercharged', emoji: '🔥', isCar: true, isHotWheels: true, color: 0xf97316, accentColor: 0xfacc15, bg: 'bg-orange-200', cardClass: 'bg-orange-50 border-orange-300', turnBorder: 'border-orange-500' },
-  { id: 'hw_boneshaker', label: 'Bone Shaker Rod', defaultName: 'Bone Shaker', evoLabel: 'Bone Shaker Hellfire', emoji: '💀', isCar: true, isHotWheels: true, color: 0xdc2626, accentColor: 0x1e293b, bg: 'bg-rose-200', cardClass: 'bg-slate-100 border-rose-400', turnBorder: 'border-red-600' },
-  { id: 'hw_shark', label: 'Sharkruiser Jaw', defaultName: 'Sharkruiser', evoLabel: 'Megalodon Turbo', emoji: '🦈', isCar: true, isHotWheels: true, color: 0x0284c7, accentColor: 0x38bdf8, bg: 'bg-sky-200', cardClass: 'bg-sky-50 border-sky-400', turnBorder: 'border-sky-500' },
-  { id: 'hw_deora', label: 'Deora II Wave', defaultName: 'Deora II', evoLabel: 'Deora II Hydro Jet', emoji: '🏄', isCar: true, isHotWheels: true, color: 0x06b6d4, accentColor: 0xfacc15, bg: 'bg-cyan-200', cardClass: 'bg-cyan-50 border-cyan-400', turnBorder: 'border-cyan-500' },
-  { id: 'hw_cyber', label: 'Nitro Cyber X', defaultName: 'Nitro Cyber', evoLabel: 'Hyper Cyber Overdrive', emoji: '⚡', isCar: true, isHotWheels: true, color: 0x9333ea, accentColor: 0x22d3ee, bg: 'bg-purple-200', cardClass: 'bg-purple-50 border-purple-400', turnBorder: 'border-purple-500' }
+  { id: 'hw_twinmill', label: 'Twin Mill Flame', defaultName: 'Twin Mill', evoLabel: 'Twin Mill Gold Supercharged', emoji: '🔥', isCar: true, isHotWheels: true, ...makeCharColors(0xf97316, 0xfacc15, 0x1e293b), bg: 'bg-orange-200', cardClass: 'bg-orange-50 border-orange-300', turnBorder: 'border-orange-500' },
+  { id: 'hw_boneshaker', label: 'Bone Shaker Rod', defaultName: 'Bone Shaker', evoLabel: 'Bone Shaker Hellfire', emoji: '💀', isCar: true, isHotWheels: true, ...makeCharColors(0xdc2626, 0x1e293b, 0x0f172a), bg: 'bg-rose-200', cardClass: 'bg-slate-100 border-rose-400', turnBorder: 'border-red-600' },
+  { id: 'hw_shark', label: 'Sharkruiser Jaw', defaultName: 'Sharkruiser', evoLabel: 'Megalodon Turbo', emoji: '🦈', isCar: true, isHotWheels: true, ...makeCharColors(0x0284c7, 0x38bdf8, 0xe0f2fe), bg: 'bg-sky-200', cardClass: 'bg-sky-50 border-sky-400', turnBorder: 'border-sky-500' },
+  { id: 'hw_deora', label: 'Deora II Wave', defaultName: 'Deora II', evoLabel: 'Deora II Hydro Jet', emoji: '🏄', isCar: true, isHotWheels: true, ...makeCharColors(0x06b6d4, 0xfacc15, 0xe0f2fe), bg: 'bg-cyan-200', cardClass: 'bg-cyan-50 border-cyan-400', turnBorder: 'border-cyan-500' },
+  { id: 'hw_cyber', label: 'Nitro Cyber X', defaultName: 'Nitro Cyber', evoLabel: 'Hyper Cyber Overdrive', emoji: '⚡', isCar: true, isHotWheels: true, ...makeCharColors(0x9333ea, 0x22d3ee, 0x1e1b4b), bg: 'bg-purple-200', cardClass: 'bg-purple-50 border-purple-400', turnBorder: 'border-purple-500' }
 ];
 
 const DEFAULT_NAMES_SET = new Set(CHARACTERS.map(c => c.defaultName));
