@@ -3773,5 +3773,259 @@ window.onload = function () {
   }
 })();
 
+// =========================================================================
+// TAHAP 2: HAPUS CINCIN AURA NORAK + UPGRADE UI PICKER KARAKTER 3D SMOOTH
+// (PUTAR 360° PAKAI JARI, PANGGUNG STUDIO & ANIMASI POP-IN EMPUK)
+// =========================================================================
+(function applyStage2CleanEvoAndCharUI() {
+  // 1. HAPUS CINCIN AURA & KOTAK MELAYANG SAAT EVOLUSI (BIAR ELEGAN & BERSIH)
+  addEvolutionAura = function (group, colorHex = 0xfacc15, crownY = 1.44, addCrown = true) {
+    // Sengaja tidak pasang torus cincin / kotak melayang agar wujud 3D Evolusi tampil bersih.
+    // Hanya beri sentuhan kilau metalik tipis yang elegan pada material karakter.
+    if (!group) return;
+    group.traverse(obj => {
+      if (!obj.isMesh || !obj.material) return;
+      const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
+      mats.forEach(m => {
+        if (m && m.isMeshStandardMaterial && !m.transparent) {
+          m.roughness = Math.max(0.16, (m.roughness || 0.3) * 0.88);
+          m.metalness = Math.min(0.42, (m.metalness || 0.1) + 0.08);
+          m.needsUpdate = true;
+        }
+      });
+    });
+  };
+
+  // Perhalus juga pijakan bawah (addPedestal): fokus bayangan lembut + garis tipis elegan
+  if (typeof addPedestal === 'function') {
+    addPedestal = function (group, hexColor, radius = 0.41) {
+      if (typeof getContactShadowTexture === 'function') {
+        const shadow = new THREE.Mesh(
+          new THREE.CircleGeometry(radius * 1.15, 28),
+          new THREE.MeshBasicMaterial({
+            map: getContactShadowTexture(),
+            transparent: true,
+            opacity: 0.78,
+            depthWrite: false
+          })
+        );
+        shadow.rotation.x = -Math.PI / 2;
+        shadow.position.y = 0.012;
+        group.add(shadow);
+      }
+
+      const subtleRing = new THREE.Mesh(
+        new THREE.RingGeometry(radius * 0.94, radius * 1.00, 32),
+        new THREE.MeshBasicMaterial({
+          color: hexColor,
+          transparent: true,
+          opacity: 0.34,
+          side: THREE.DoubleSide,
+          depthWrite: false
+        })
+      );
+      subtleRing.rotation.x = -Math.PI / 2;
+      subtleRing.position.y = 0.016;
+      group.add(subtleRing);
+    };
+  }
+
+  // 2. CSS MODERN UNTUK MODAL PILIH KARAKTER 3D
+  if (!document.getElementById('ut3d-stage2-style')) {
+    const style = document.createElement('style');
+    style.id = 'ut3d-stage2-style';
+    style.textContent = `
+      #char-picker-modal > div {
+        animation: utPopIn 0.25s cubic-bezier(0.22, 1, 0.36, 1);
+        box-shadow: 0 22px 54px rgba(15, 23, 42, 0.50), inset 0 1px 0 rgba(255,255,255,0.7) !important;
+      }
+      #char-preview-canvas {
+        touch-action: none !important;
+        cursor: grab;
+      }
+      #char-preview-canvas:active {
+        cursor: grabbing;
+      }
+      .ut-stage-backdrop {
+        background: radial-gradient(circle at 50% 35%, #f0f9ff 0%, #dbeafe 48%, #c7d2fe 100%) !important;
+        box-shadow: inset 0 0 28px rgba(30, 41, 59, 0.12) !important;
+        position: relative;
+      }
+      .ut-stage-backdrop.is-evo-stage {
+        background: radial-gradient(circle at 50% 32%, #fef9c3 0%, #fde68a 38%, #c7d2fe 100%) !important;
+      }
+      #picker-cat-tabs {
+        scroll-behavior: smooth;
+        padding-bottom: 2px;
+      }
+      #picker-cat-tabs button {
+        transition: transform 0.16s ease, background 0.18s ease, box-shadow 0.18s ease !important;
+      }
+      #picker-thumbs button {
+        transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1),
+                    border-color 0.18s ease,
+                    box-shadow 0.18s ease !important;
+      }
+      #picker-thumbs button:hover {
+        transform: translateY(-2px);
+      }
+      @media (max-height: 540px) {
+        #char-picker-modal > div {
+          max-height: 94vh !important;
+          padding: 10px !important;
+        }
+        #picker-char-name { font-size: 14px !important; }
+        #picker-char-skill, #picker-char-evo { font-size: 10px !important; }
+      }
+    `;
+    document.head.appendChild(style);
+  }
+
+  // 3. PANGGUNG STUDIO 3D + INTERAKSI PUTAR 360° PAKAI JARI
+  let isDraggingPreview = false;
+  let lastDragX = 0;
+  let dragVelocity = 0;
+  let popAnimId = null;
+
+  function setupPreviewStageExtras() {
+    const canvas = document.getElementById('char-preview-canvas');
+    if (!canvas) return;
+    const parent = canvas.parentElement;
+
+    if (parent && !parent.classList.contains('ut-stage-backdrop')) {
+      parent.classList.add('ut-stage-backdrop');
+      if (!document.getElementById('ut-drag-hint')) {
+        const hint = document.createElement('div');
+        hint.id = 'ut-drag-hint';
+        hint.className = 'absolute bottom-2 right-2 bg-slate-900/55 backdrop-blur-sm text-white text-[10px] font-bold px-2.5 py-0.5 rounded-full pointer-events-none select-none';
+        hint.textContent = '👆 Geser Putar 360°';
+        parent.appendChild(hint);
+      }
+    }
+
+    // Tambahkan panggung turntable + rim light studio ke previewScene (sekali saja)
+    if (previewScene && !previewScene.userData._stage2Built) {
+      previewScene.userData._stage2Built = true;
+
+      const rimLight = new THREE.DirectionalLight(0xbae6fd, 0.65);
+      rimLight.position.set(-4, 4, -4);
+      previewScene.add(rimLight);
+
+      const discTop = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.95, 1.05, 0.10, 40),
+        new THREE.MeshStandardMaterial({
+          color: 0xffffff,
+          roughness: 0.22,
+          metalness: 0.12
+        })
+      );
+      discTop.position.set(0, -0.04, 0);
+
+      const discRim = new THREE.Mesh(
+        new THREE.TorusGeometry(0.98, 0.022, 12, 40),
+        new THREE.MeshStandardMaterial({
+          color: 0x38bdf8,
+          roughness: 0.25,
+          metalness: 0.45
+        })
+      );
+      discRim.rotation.x = Math.PI / 2;
+      discRim.position.set(0, 0.012, 0);
+
+      previewScene.add(discTop, discRim);
+      previewScene.userData.stageRim = discRim;
+    }
+
+    // Bind gesture geser layar 360° (HP & Mouse)
+    if (!canvas.dataset.dragBound) {
+      canvas.dataset.dragBound = '1';
+
+      canvas.addEventListener('pointerdown', e => {
+        isDraggingPreview = true;
+        lastDragX = e.clientX;
+        dragVelocity = 0;
+        if (canvas.setPointerCapture) {
+          try { canvas.setPointerCapture(e.pointerId); } catch (err) {}
+        }
+      });
+
+      canvas.addEventListener('pointermove', e => {
+        if (!isDraggingPreview || !previewMesh) return;
+        const dx = e.clientX - lastDragX;
+        lastDragX = e.clientX;
+        const deltaRot = dx * 0.015;
+        previewMesh.rotation.y += deltaRot;
+        dragVelocity = deltaRot;
+      });
+
+      const endDrag = () => { isDraggingPreview = false; };
+      canvas.addEventListener('pointerup', endDrag);
+      canvas.addEventListener('pointercancel', endDrag);
+      canvas.addEventListener('pointerleave', endDrag);
+
+      // Loop inertia halus saat jari dilepas
+      function dragInertiaLoop() {
+        requestAnimationFrame(dragInertiaLoop);
+        if (!isCharPickerOpen || !previewMesh) return;
+        if (isDraggingPreview) {
+          // Redam auto-rotate bawaan saat jari menahan karakter
+          previewMesh.rotation.y -= 0.02;
+        } else if (Math.abs(dragVelocity) > 0.0008) {
+          previewMesh.rotation.y += dragVelocity;
+          dragVelocity *= 0.91;
+        }
+      }
+      dragInertiaLoop();
+    }
+  }
+
+  function animatePreviewPopIn(targetScale) {
+    if (popAnimId) cancelAnimationFrame(popAnimId);
+    if (!previewMesh) return;
+    const startTs = performance.now();
+    const dur = 240;
+
+    function tick(now) {
+      if (!previewMesh) return;
+      const p = Math.min(1, (now - startTs) / dur);
+      // EaseOutBack untuk pantulan empuk
+      const c1 = 1.70158, c3 = c1 + 1;
+      const ease = 1 + c3 * Math.pow(p - 1, 3) + c1 * Math.pow(p - 1, 2);
+      const sc = THREE.MathUtils.lerp(targetScale * 0.68, targetScale, ease);
+      previewMesh.scale.setScalar(Math.max(0.1, sc));
+      if (p < 1) popAnimId = requestAnimationFrame(tick);
+      else previewMesh.scale.setScalar(targetScale);
+    }
+    popAnimId = requestAnimationFrame(tick);
+  }
+
+  // Bungkus updateCharPickerDisplay agar otomatis pakai panggung studio + pop-in + auto-scroll tab
+  if (typeof updateCharPickerDisplay === 'function') {
+    const _origUpdatePicker = updateCharPickerDisplay;
+    updateCharPickerDisplay = function () {
+      _origUpdatePicker();
+      setupPreviewStageExtras();
+
+      const canvas = document.getElementById('char-preview-canvas');
+      if (canvas && canvas.parentElement) {
+        canvas.parentElement.classList.toggle('is-evo-stage', !!previewEvolved);
+      }
+      if (previewScene && previewScene.userData.stageRim) {
+        previewScene.userData.stageRim.material.color.setHex(previewEvolved ? 0xf59e0b : 0x38bdf8);
+      }
+
+      const targetSc = previewEvolved ? 1.08 : 1.02;
+      animatePreviewPopIn(targetSc);
+
+      // Geser tab kategori yang aktif ke posisi nyaman dilihat
+      const activeTab = document.querySelector('#picker-cat-tabs button.bg-sky-500');
+      if (activeTab && typeof activeTab.scrollIntoView === 'function') {
+        activeTab.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
+      }
+    };
+  }
+})();
+
+
 
 
