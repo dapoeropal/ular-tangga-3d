@@ -1,5 +1,5 @@
 // =========================================================================
-// AUTO-UPDATE + BATTLE VS + MOBIL DRIFT + JETPACK SMOOTH ARC + JURANG
+// AUTO-UPDATE + OPSI B (SALIP KILAT 3D + BATTLE VS USAP) + JETPACK + JURANG
 // =========================================================================
 (function setupAutoUpdate() {
   const isWeb = location.protocol === 'https:' || location.protocol === 'http:';
@@ -1170,7 +1170,7 @@ function updateHUD(statusText = '') {
 function sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
 
 // =========================================================================
-// BATTLE VS INTERAKTIF ALA TEKKEN / POKEMON (USAP LAYAR + HP BAR + JURUS)
+// DUEL SALIP KILAT 3D (SAAT MENYALIP) + BATTLE VS USAP LAYAR (ANGKA SAMA)
 // =========================================================================
 function getDuelProfile(char) {
   if (char.isHotWheels) {
@@ -1203,6 +1203,113 @@ function getDuelProfile(char) {
   if (char.isCar) return { type: 'nos', name: 'TURBO DRIFT NOS!', color: 0x38bdf8, grad: 'from-red-500 via-orange-500 to-sky-500', shake: 0.22 };
   if (char.isGugu) return { type: 'ice', name: 'BOLA SALJU PEMBEKU!', color: 0x7dd3fc, grad: 'from-cyan-400 via-sky-500 to-indigo-500', shake: 0.20 };
   return { type: 'bonk', name: 'TERJANGAN BINTANG!', color: 0xfacc15, grad: 'from-amber-400 via-pink-500 to-purple-500', shake: 0.20 };
+}
+
+// OPSI B: Duel Salip Kilat 3D (berlaku untuk SEMUA 45 karakter termasuk Hot Wheels!)
+function animateQuickOvertakeClash(attacker, victim) {
+  return new Promise(resolve => {
+    try {
+      const prof = getDuelProfile(attacker.char);
+      const isCarType = !!attacker.char.isCar || !!attacker.char.isHotWheels;
+      const attBase = attacker.mesh.position.clone();
+      const vicBase = victim.mesh.position.clone();
+      const attScale = attacker.evoLevel >= 2 ? 1.24 : (attacker.evoLevel === 1 ? 1.15 : 1.0);
+      const vicScale = victim.evoLevel >= 2 ? 1.24 : (victim.evoLevel === 1 ? 1.15 : 1.0);
+
+      const dir = new THREE.Vector3().subVectors(vicBase, attBase);
+      dir.y = 0;
+      if (dir.lengthSq() < 0.001) dir.set(0, 0, 1); else dir.normalize();
+      const attYaw = Math.atan2(dir.x, dir.z);
+      const vicYaw = Math.atan2(-dir.x, -dir.z);
+      const midPt = new THREE.Vector3().addVectors(attBase, vicBase).multiplyScalar(0.5);
+
+      attacker.mesh.rotation.order = 'YXZ';
+      victim.mesh.rotation.order = 'YXZ';
+      attacker.mesh.rotation.set(0, attYaw, 0);
+      victim.mesh.rotation.set(0, vicYaw, 0);
+
+      showActionBanner(
+        `⚡ SALIP KILAT! ${attacker.name}: ${prof.name}`,
+        `Menyalip ${victim.name} dengan gaya! 🔥`,
+        prof.grad
+      );
+      updateHUD(`⚡ ${attacker.name} menyalip ${victim.name}!`);
+      if (autoCamera) focusCameraOn(midPt, new THREE.Vector3(0, 5.2, 6.2));
+
+      if (isCarType) sfx.playCarNos();
+      else if (prof.type === 'rasengan') sfx.playRasengan();
+      else if (prof.type === 'lightning') sfx.playThunder();
+      else sfx.playChargeUp();
+
+      const dizzyRing = victim.mesh.userData.dizzyRing;
+      const duration = 1200;
+      let startTime = null, hitDone = false, lastFx = 0;
+
+      function step(now) {
+        if (startTime === null) startTime = now;
+        const t = Math.max(0, Math.min(1, (now - startTime) / duration));
+
+        if (t < 0.44) {
+          const p = t / 0.44;
+          const lunge = Math.sin(p * Math.PI);
+          attacker.mesh.position.lerpVectors(attBase, vicBase.clone().addScaledVector(dir, -0.45), lunge);
+          attacker.mesh.position.y = THREE.MathUtils.lerp(attBase.y, vicBase.y, lunge) + (isCarType ? lunge * 0.15 : lunge * 0.65);
+          if (isCarType) {
+            // Mobil / Hot Wheels melakukan drift spin cepat menyenggol lawan
+            attacker.mesh.rotation.set(0, attYaw + p * Math.PI * 2, -0.22 * lunge);
+            if (now - lastFx > 28) {
+              lastFx = now;
+              spawnMoveTrail(attacker.mesh.position.clone().add(new THREE.Vector3(0, 0.22, 0)), dir.clone().negate(), attacker.char.isHotWheels ? 'fire' : 'nos');
+              spawnMoveTrail(attacker.mesh.position.clone().add(new THREE.Vector3(0, 0.14, 0)), dir.clone().negate(), 'dust');
+            }
+          } else {
+            attacker.mesh.rotation.set(0.25 * lunge, attYaw, 0);
+          }
+        } else {
+          const p = (t - 0.44) / 0.56;
+          if (!hitDone) {
+            hitDone = true;
+            if (dizzyRing) dizzyRing.visible = true;
+            screenShake = Math.max(screenShake, Math.min(0.28, prof.shake));
+            if (prof.type === 'smash') sfx.playHulkSmash();
+            else if (prof.type === 'lightning') sfx.playThunder();
+            else if (sfx.playClash) sfx.playClash();
+            else sfx.playShockwave();
+
+            spawnShockwaveRing(vicBase, prof.color, 3.0, 0.48);
+            spawnBurstParticles(vicBase, prof.type === 'smash' ? 'gamma' : (isCarType ? 'ladder' : 'dust'), 22);
+            if (prof.type === 'fire' || prof.type === 'nos') {
+              spawnFireBreath(attBase.clone().add(new THREE.Vector3(0, 0.5, 0)), dir, 1.0, 6);
+            }
+          }
+
+          attacker.mesh.position.lerp(attBase, 0.18);
+          attacker.mesh.rotation.set(0, attYaw, 0);
+
+          const recoil = Math.sin(p * Math.PI);
+          victim.mesh.position.set(
+            vicBase.x + dir.x * recoil * 0.52,
+            vicBase.y + recoil * 0.85,
+            vicBase.z + dir.z * recoil * 0.52
+          );
+          victim.mesh.rotation.y = vicYaw + p * Math.PI * 4;
+          victim.mesh.rotation.z = Math.sin(p * Math.PI * 6) * 0.35 * (1 - p);
+          if (dizzyRing) dizzyRing.rotation.y += 0.40;
+        }
+
+        if (t < 1) requestAnimationFrame(step);
+        else {
+          attacker.mesh.position.copy(attBase); attacker.mesh.rotation.set(0, attYaw, 0); attacker.mesh.scale.setScalar(attScale);
+          victim.mesh.position.copy(vicBase); victim.mesh.rotation.set(0, 0, 0); victim.mesh.scale.setScalar(vicScale);
+          if (dizzyRing) dizzyRing.visible = false;
+          resolve();
+        }
+      }
+      requestAnimationFrame(step);
+    } catch (e) {
+      resolve();
+    }
+  });
 }
 
 function runInteractiveBattleVS(p1, p2) {
@@ -2161,7 +2268,6 @@ function animateLadderClimb(player, ladder) {
     const climbYaw = Math.atan2(flatFwd.x, flatFwd.z);
     const baseScale = player.evoLevel >= 2 ? 1.24 : (player.evoLevel === 1 ? 1.15 : 1.0);
 
-    // MODE JETPACK RANSEL TERBANG 1 LENGKUNGAN HALUS (ANTI-PUSING)
     if (useJetpack) {
       sfx.playRepulsor();
       showActionBanner(
@@ -2213,7 +2319,6 @@ function animateLadderClimb(player, ladder) {
         player.mesh.add(wornJetpack);
       }
 
-      // 1 lengkungan lebar yang halus & alami (tidak zigzag patah-patah)
       const dist = Math.max(2.5, startPos.distanceTo(endPos));
       const curveSide = (ladder.start % 2 === 0) ? 1 : -1;
       const swayAmp = Math.min(2.6, Math.max(1.2, dist * 0.24)) * curveSide;
@@ -2264,7 +2369,6 @@ function animateLadderClimb(player, ladder) {
         }
 
         if (t < 0.14) {
-          // 1. Lepas landas vertikal mulus ke posisi hoverStart
           const p = t / 0.14;
           const easeUp = 1 - Math.pow(1 - p, 2);
           player.mesh.position.lerpVectors(startPos, hoverStart, easeUp);
@@ -2274,7 +2378,6 @@ function animateLadderClimb(player, ladder) {
           if (now - lastTrail > 26) { lastTrail = now; emitRocketExhaust(); }
           if (autoCamera) updateChaseCamera(player, smoothCamFwd, 5);
         } else if (t < 0.86) {
-          // 2. Meluncur 1 lengkungan mulus + banking halus
           const p = (t - 0.14) / 0.72;
           const ease = p < 0.5 ? 2 * p * p : 1 - Math.pow(-2 * p + 2, 2) / 2;
           const curPt = flightCurve.getPointAt(ease);
@@ -2296,7 +2399,6 @@ function animateLadderClimb(player, ladder) {
           if (now - lastTrail > 24) { lastTrail = now; emitRocketExhaust(); }
 
           if (autoCamera) {
-            // Kamera meluncur sangat stabil (75% arah tujuan + 25% arah terbang)
             const tanFlat = new THREE.Vector3(tan.x, 0, tan.z);
             if (tanFlat.lengthSq() > 0.001) tanFlat.normalize(); else tanFlat.copy(flatFwd);
             const desiredCamDir = flatFwd.clone().multiplyScalar(0.75).addScaledVector(tanFlat, 0.25).normalize();
@@ -2304,7 +2406,6 @@ function animateLadderClimb(player, ladder) {
             updateChaseCamera(player, smoothCamFwd, isMega ? 9 : 7);
           }
         } else {
-          // 3. Mendarat mulus dari hoverEnd ke endPos
           const p = (t - 0.86) / 0.14;
           const easeDown = p * p * (3 - 2 * p);
           player.mesh.position.lerpVectors(hoverEnd, endPos, easeDown);
@@ -2336,7 +2437,6 @@ function animateLadderClimb(player, ladder) {
       return;
     }
 
-    // MODE TANGGA KLASIK 3D
     sfx.playChargeUp();
     showActionBanner(
       isMega
@@ -2747,7 +2847,7 @@ function showPodiumModal() {
 }
 
 // =========================================================================
-// ALUR GILIRAN LENGKAP
+// ALUR GILIRAN LENGKAP (OPSI B: SALIP KILAT 3D + BATTLE VS DI ANGKA SAMA)
 // =========================================================================
 async function handleRollDice(forcedRoll = null) {
   const validForced = forcedRoll && typeof forcedRoll.d1 === 'number' ? forcedRoll : null;
@@ -2801,11 +2901,32 @@ async function handleRollDice(forcedRoll = null) {
       for (let s = 99; s >= 100 - (targetTile - 100); s--) steps.push(s);
     }
 
+    const overtookIds = new Set();
+    let overtakeCount = 0;
     let segStart = 0;
+
     for (let i = 0; i < steps.length; i++) {
       const nextTile = steps[i];
-      const isTurnAround = (i > 0 && nextTile === 100 && i < steps.length - 1);
-      if (isTurnAround) {
+      const isLastStep = i === steps.length - 1;
+      const isTurnAround = (i > 0 && nextTile === 100 && !isLastStep);
+
+      // Opsi B: Jika menyalip lawan di tengah jalan (bukan kotak terakhir), mainkan Salip Kilat 3D!
+      const passedRival = (!isLastStep && nextTile > 1 && overtakeCount < 2)
+        ? players.find(o => o.id !== player.id && !o.finishedRank && o.tile === nextTile && !overtookIds.has(o.id))
+        : null;
+
+      if (passedRival) {
+        const seg = steps.slice(segStart, i + 1);
+        if (seg.length > 0) {
+          player.tile = seg[seg.length - 1];
+          await animateSmoothPath(player, seg);
+        }
+        overtookIds.add(passedRival.id);
+        overtakeCount++;
+        player.stats.duels++;
+        await animateQuickOvertakeClash(player, passedRival);
+        segStart = i + 1;
+      } else if (isTurnAround) {
         const upSeg = steps.slice(segStart, i + 1);
         player.tile = 100;
         await animateSmoothPath(player, upSeg);
@@ -2824,6 +2945,7 @@ async function handleRollDice(forcedRoll = null) {
     if (autoCamera) focusCameraOn(player.mesh.position, new THREE.Vector3(0, 8.5, 9.5));
     if (bouncedBack) showToast('Ups! Kelebihan dari 100, memantul mundur! ↩️');
 
+    // Jika berhenti di kotak yang sama -> masuk Battle VS Usap Layar!
     await resolveSameTileBattles(player);
 
     const act = actionTiles[player.tile];
