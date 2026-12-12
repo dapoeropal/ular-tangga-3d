@@ -4691,6 +4691,1579 @@ window.onload = function () {
   };
 })();
 
+// =========================================================================
+// MEGA UPGRADE GABUNGAN (TAHAP 1 - 5):
+// 1. SUASANA SIANG/SENJA/MALAM + GIMMICK ARENA
+// 2. SKIN WARNA 3D + EFEK KHAS KARAKTER
+// 3. 15 KARAKTER 3D BARU (MECHA/TRANSFORMERS, BOBOIBOY, DINO/KAIJU)
+// 4. 3 ARENA 3D BARU (TREK HOT WHEELS, PULAU BAJAK LAUT, NUSANTARA)
+// 5. SKILL PASIF KARAKTER (ON/OFF DI TAB PEMAIN)
+// =========================================================================
+(function applyAllStagesMegaUpgrade() {
+  if (window.__UT3D_MEGA_UPGRADE_LOADED) return;
+  window.__UT3D_MEGA_UPGRADE_LOADED = true;
+
+  // =======================================================================
+  // A. REGISTRASI 15 KARAKTER 3D BARU (MECHA, BOBOIBOY, DINO/KAIJU)
+  // =======================================================================
+  const NEW_PACK_CHARS = [
+    // --- PACK 1: MECHA / TRANSFORMERS (Mobil -> Evolusi Robot!) ---
+    {
+      id: 'tf_optimus', emoji: '🚛', label: 'Prime Truck', defaultName: 'Optimus',
+      evoLabel: 'Robot Prime Energon', bg: 'bg-red-600', cardClass: 'bg-red-50 border-red-200',
+      turnBorder: 'border-red-500', primaryColor: 0xdc2626, accentColor: 0x2563eb, visorColor: 0x38bdf8,
+      vehicleType: 'truck', isTransformer: true
+    },
+    {
+      id: 'tf_bumblebee', emoji: '🐝', label: 'Bee Camaro', defaultName: 'Bumblebee',
+      evoLabel: 'Robot Scout Plasma', bg: 'bg-amber-400', cardClass: 'bg-amber-50 border-amber-200',
+      turnBorder: 'border-amber-400', primaryColor: 0xfacc15, accentColor: 0x1e293b, visorColor: 0x38bdf8,
+      vehicleType: 'sport', isTransformer: true
+    },
+    {
+      id: 'tf_megatron', emoji: '🛸', label: 'Mega Tank', defaultName: 'Megatron',
+      evoLabel: 'Robot Panglima Fusion', bg: 'bg-slate-600', cardClass: 'bg-slate-100 border-slate-300',
+      turnBorder: 'border-slate-500', primaryColor: 0x94a3b8, accentColor: 0x7e22ce, visorColor: 0xef4444,
+      vehicleType: 'tank', isTransformer: true
+    },
+    {
+      id: 'tf_drift', emoji: '🏎️', label: 'Drift GT', defaultName: 'Drift',
+      evoLabel: 'Robot Samurai Kembar', bg: 'bg-blue-600', cardClass: 'bg-blue-50 border-blue-200',
+      turnBorder: 'border-blue-500', primaryColor: 0x1d4ed8, accentColor: 0x0f172a, visorColor: 0x22d3ee,
+      vehicleType: 'sport', isTransformer: true
+    },
+    {
+      id: 'tf_grimlock', emoji: '🦾', label: 'Grim Baja', defaultName: 'Grimlock',
+      evoLabel: 'Mecha Rex Api', bg: 'bg-yellow-600', cardClass: 'bg-yellow-50 border-yellow-300',
+      turnBorder: 'border-yellow-500', primaryColor: 0xd97706, accentColor: 0x475569, visorColor: 0xf97316,
+      vehicleType: 'tank', isTransformer: true
+    },
+
+    // --- PACK 2: BOBOIBOY 5 ELEMEN (Evolusi Kuasa Tahap 2!) ---
+    {
+      id: 'bbb_halilintar', emoji: '⚡', label: 'BoBoiBoy Petir', defaultName: 'Halilintar',
+      evoLabel: 'BoBoiBoy Halilintar', bg: 'bg-rose-600', cardClass: 'bg-rose-50 border-rose-200',
+      turnBorder: 'border-rose-500', primaryColor: 0xfacc15, evoColor: 0xdc2626, accentColor: 0x1e293b,
+      elemColor: 0xef4444, elemType: 'lightning', isBoboiboy: true
+    },
+    {
+      id: 'bbb_gempa', emoji: '🪨', label: 'BoBoiBoy Tanah', defaultName: 'Gempa',
+      evoLabel: 'BoBoiBoy Gempa Golem', bg: 'bg-amber-700', cardClass: 'bg-amber-50 border-amber-300',
+      turnBorder: 'border-amber-600', primaryColor: 0xb45309, evoColor: 0xd97706, accentColor: 0x292524,
+      elemColor: 0xf59e0b, elemType: 'earth', isBoboiboy: true
+    },
+    {
+      id: 'bbb_taufan', emoji: '🌪️', label: 'BoBoiBoy Angin', defaultName: 'Taufan',
+      evoLabel: 'BoBoiBoy Taufan Hover', bg: 'bg-sky-500', cardClass: 'bg-sky-50 border-sky-200',
+      turnBorder: 'border-sky-400', primaryColor: 0x38bdf8, evoColor: 0x0284c7, accentColor: 0x1e3a8a,
+      elemColor: 0x38bdf8, elemType: 'wind', isBoboiboy: true
+    },
+    {
+      id: 'bbb_blaze', emoji: '🔥', label: 'BoBoiBoy Api', defaultName: 'Blaze',
+      evoLabel: 'BoBoiBoy Blaze Cakram', bg: 'bg-orange-500', cardClass: 'bg-orange-50 border-orange-200',
+      turnBorder: 'border-orange-500', primaryColor: 0xf97316, evoColor: 0xea580c, accentColor: 0x450a0a,
+      elemColor: 0xf97316, elemType: 'fire', isBoboiboy: true
+    },
+    {
+      id: 'bbb_ais', emoji: '❄️', label: 'BoBoiBoy Air', defaultName: 'Ais',
+      evoLabel: 'BoBoiBoy Ais Meriam', bg: 'bg-cyan-500', cardClass: 'bg-cyan-50 border-cyan-200',
+      turnBorder: 'border-cyan-400', primaryColor: 0x22d3ee, evoColor: 0x06b6d4, accentColor: 0x1e3a8a,
+      elemColor: 0x67e8f9, elemType: 'ice', isBoboiboy: true
+    },
+
+    // --- PACK 3: DINOSAURUS & KAIJU ---
+    {
+      id: 'dino_trex', emoji: '🦖', label: 'T-Rex Raja', defaultName: 'T-Rex',
+      evoLabel: 'Cyber T-Rex Armor', bg: 'bg-emerald-600', cardClass: 'bg-emerald-50 border-emerald-200',
+      turnBorder: 'border-emerald-500', primaryColor: 0x15803d, bellyColor: 0xbef264, accentColor: 0xfacc15,
+      dinoKind: 'trex', isDino: true
+    },
+    {
+      id: 'dino_godzilla', emoji: '🦎', label: 'Kaiju Zilla', defaultName: 'Godzilla',
+      evoLabel: 'Burning Atomic Zilla', bg: 'bg-indigo-800', cardClass: 'bg-indigo-50 border-indigo-300',
+      turnBorder: 'border-indigo-600', primaryColor: 0x334155, bellyColor: 0x475569, accentColor: 0x38bdf8,
+      dinoKind: 'godzilla', isDino: true
+    },
+    {
+      id: 'dino_tricera', emoji: '🦕', label: 'Triceratops', defaultName: 'Tricera',
+      evoLabel: 'Tricera Tanduk Emas', bg: 'bg-orange-600', cardClass: 'bg-orange-50 border-orange-200',
+      turnBorder: 'border-orange-500', primaryColor: 0xc2410c, bellyColor: 0xfed7aa, accentColor: 0xfef08a,
+      dinoKind: 'tricera', isDino: true
+    },
+    {
+      id: 'dino_raptor', emoji: '🐊', label: 'Blue Raptor', defaultName: 'Raptor',
+      evoLabel: 'Alpha Neon Raptor', bg: 'bg-teal-600', cardClass: 'bg-teal-50 border-teal-200',
+      turnBorder: 'border-teal-500', primaryColor: 0x0f766e, bellyColor: 0x99f6e4, accentColor: 0x38bdf8,
+      dinoKind: 'raptor', isDino: true
+    },
+    {
+      id: 'dino_kong', emoji: '🦍', label: 'King Kong', defaultName: 'Kong',
+      evoLabel: 'Kong Kapak Petir', bg: 'bg-stone-700', cardClass: 'bg-stone-100 border-stone-300',
+      turnBorder: 'border-stone-600', primaryColor: 0x44403c, bellyColor: 0x78716c, accentColor: 0x38bdf8,
+      dinoKind: 'kong', isDino: true
+    }
+  ];
+
+  const PACK_OFFSETS = { tf: -1, bbb: -1, dino: -1 };
+  if (Array.isArray(CHARACTERS)) {
+    const existingIds = new Set(CHARACTERS.map(c => c.id));
+    NEW_PACK_CHARS.forEach(ch => {
+      if (!existingIds.has(ch.id)) {
+        CHARACTERS.push(ch);
+        if (typeof DEFAULT_NAMES_SET !== 'undefined' && DEFAULT_NAMES_SET && DEFAULT_NAMES_SET.add) {
+          DEFAULT_NAMES_SET.add(ch.defaultName);
+        }
+      }
+    });
+    PACK_OFFSETS.tf = CHARACTERS.findIndex(c => c.id === 'tf_optimus');
+    PACK_OFFSETS.bbb = CHARACTERS.findIndex(c => c.id === 'bbb_halilintar');
+    PACK_OFFSETS.dino = CHARACTERS.findIndex(c => c.id === 'dino_trex');
+  }
+
+  // =======================================================================
+  // B. REGISTRASI 3 ARENA 3D BARU (HOT WHEELS, BAJAK LAUT, NUSANTARA)
+  // =======================================================================
+  if (typeof THEMES !== 'undefined' && Array.isArray(THEME_ORDER)) {
+    const baseTpl = THEMES.balap || THEMES.kota || Object.values(THEMES)[0] || {};
+    const NEW_ARENAS = [
+      {
+        id: 'hotwheels_track',
+        name: 'Trek Hot Wheels',
+        icon: '🔥',
+        desc: 'Sirkuit trek oranye melayang dengan Looping 360° & gerbang turbo!',
+        cardBg: 'from-orange-500 via-amber-500 to-blue-600',
+        tags: ['🔥 Looping 360°', '🏎️ Stunt Track'],
+        sky: 0x38bdf8,
+        fog: 0x7dd3fc,
+        ground: 0x1e3a8a,
+        groundColor: 0x1e3a8a,
+        boardBg: 0x0f172a,
+        tileColors: [0xf97316, 0x2563eb, 0xfacc15, 0x0ea5e9]
+      },
+      {
+        id: 'bajak_laut',
+        name: 'Pulau Bajak Laut',
+        icon: '🏴‍☠️',
+        desc: 'Tembakan Meriam kapal, harta karun emas & tentakel Kraken laut!',
+        cardBg: 'from-cyan-600 via-teal-600 to-amber-600',
+        tags: ['💣 Meriam Kapal', '🐙 Kraken'],
+        sky: 0x0ea5e9,
+        fog: 0xbae6fd,
+        ground: 0x0284c7,
+        groundColor: 0x0284c7,
+        boardBg: 0x92400e,
+        tileColors: [0xfde68a, 0x38bdf8, 0xfbbf24, 0x0d9488]
+      },
+      {
+        id: 'nusantara',
+        name: 'Arena Nusantara',
+        icon: '🏛️',
+        desc: 'Nuansa Candi megah, gapura Merah-Putih & lampion terbang bercahaya!',
+        cardBg: 'from-red-600 via-amber-500 to-emerald-600',
+        tags: ['🏛️ Candi & Gapura', '🏮 Lampion'],
+        sky: 0x60a5fa,
+        fog: 0xfef3c7,
+        ground: 0x15803d,
+        groundColor: 0x15803d,
+        boardBg: 0x78350f,
+        tileColors: [0xef4444, 0xffffff, 0xf59e0b, 0x16a34a]
+      }
+    ];
+
+    NEW_ARENAS.forEach(ar => {
+      if (!THEMES[ar.id]) {
+        THEMES[ar.id] = Object.assign({}, baseTpl, ar);
+      }
+      if (!THEME_ORDER.includes(ar.id)) {
+        THEME_ORDER.push(ar.id);
+      }
+    });
+  }
+
+  // =======================================================================
+  // C. SKIN WARNA CEPAT (7 WARNA) + MODEL 3D UNTUK 15 KARAKTER BARU
+  // =======================================================================
+  const SKIN_SWATCHES = [
+    { hex: null,      label: 'Asli',  css: 'conic-gradient(#ef4444,#f59e0b,#22c55e,#3b82f6,#a855f7,#ef4444)' },
+    { hex: 0xef4444,  label: 'Merah', css: '#ef4444' },
+    { hex: 0x0ea5e9,  label: 'Biru',  css: '#0ea5e9' },
+    { hex: 0xeab308,  label: 'Emas',  css: '#eab308' },
+    { hex: 0x22c55e,  label: 'Hijau', css: '#22c55e' },
+    { hex: 0x9333ea,  label: 'Ungu',  css: '#9333ea' },
+    { hex: 0x1e293b,  label: 'Hitam', css: '#1e293b' }
+  ];
+
+  function getMabarSkinHex() {
+    try {
+      const v = localStorage.getItem('ut3d_mabar_skin');
+      return v ? Number(v) : null;
+    } catch (e) { return null; }
+  }
+  function setMabarSkinHex(hex) {
+    try {
+      if (hex === null || hex === undefined) localStorage.removeItem('ut3d_mabar_skin');
+      else localStorage.setItem('ut3d_mabar_skin', String(hex));
+    } catch (e) {}
+  }
+
+  function applySkinToMesh(mesh, skinHex) {
+    if (!mesh || skinHex === null || skinHex === undefined) return;
+    const targetCol = new THREE.Color(skinHex);
+    const tagged = [];
+    mesh.traverse(o => { if (o.isMesh && o.userData && o.userData.skinPart) tagged.push(o); });
+
+    if (tagged.length > 0) {
+      tagged.forEach(o => {
+        if (!o.material || !o.material.color) return;
+        o.material = o.material.clone();
+        o.material.color.copy(targetCol);
+        o.material.needsUpdate = true;
+      });
+      return;
+    }
+
+    // Untuk karakter lama: cari warna utama tubuh (hindari mata, ban hitam, putih & warna kulit)
+    const hsl = {};
+    mesh.traverse(o => {
+      if (!o.isMesh || !o.material || !o.material.color || o.material.transparent) return;
+      if (o.geometry && (o.geometry.type === 'RingGeometry' || o.geometry.type === 'CircleGeometry')) return;
+      o.material.color.getHSL(hsl);
+      const isNeutral = hsl.s < 0.22 || hsl.l < 0.14 || hsl.l > 0.88;
+      const isSkinTone = hsl.h > 0.04 && hsl.h < 0.11 && hsl.l > 0.62 && hsl.s < 0.65;
+      if (!isNeutral && !isSkinTone) {
+        o.material = o.material.clone();
+        o.material.color.lerp(targetCol, 0.86);
+        o.material.needsUpdate = true;
+      }
+    });
+  }
+
+  function makeDizzyRingHelper(yPos = 1.48) {
+    const ring = new THREE.Group();
+    const starMat = new THREE.MeshBasicMaterial({ color: 0xfacc15 });
+    const starGeo = new THREE.OctahedronGeometry(0.08, 0);
+    for (let i = 0; i < 4; i++) {
+      const a = (i / 4) * Math.PI * 2;
+      const s = new THREE.Mesh(starGeo, starMat);
+      s.position.set(Math.cos(a) * 0.34, 0, Math.sin(a) * 0.34);
+      ring.add(s);
+    }
+    ring.position.y = yPos;
+    ring.visible = false;
+    return ring;
+  }
+
+  function buildTransformerMesh(char, isEvolved, envMap) {
+    const g = new THREE.Group();
+    const pMat = new THREE.MeshStandardMaterial({ color: char.primaryColor, roughness: 0.24, metalness: 0.45, envMap });
+    const aMat = new THREE.MeshStandardMaterial({ color: char.accentColor, roughness: 0.35, metalness: 0.35, envMap });
+    const metalMat = new THREE.MeshStandardMaterial({ color: 0xcbd5e1, roughness: 0.25, metalness: 0.7, envMap });
+    const darkMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.7 });
+    const glowMat = new THREE.MeshStandardMaterial({ color: char.visorColor, emissive: char.visorColor, emissiveIntensity: 0.85, roughness: 0.1 });
+
+    if (!isEvolved) {
+      // BENTUK AWAL: KENDARAAN (TRUK / SUPERCAR / TANK)
+      const body = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.26, 0.96), pMat);
+      body.position.set(0, 0.24, 0);
+      body.userData.skinPart = true;
+      g.add(body);
+
+      if (char.vehicleType === 'truck') {
+        const cab = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.34, 0.44), pMat);
+        cab.position.set(0, 0.50, 0.16);
+        cab.userData.skinPart = true;
+        const wind = new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.16, 0.04), glowMat);
+        wind.position.set(0, 0.54, 0.38);
+        const trailer = new THREE.Mesh(new THREE.BoxGeometry(0.50, 0.14, 0.38), aMat);
+        trailer.position.set(0, 0.40, -0.26);
+        [-0.29, 0.29].forEach(px => {
+          const pipe = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.032, 0.42, 8), metalMat);
+          pipe.position.set(px, 0.56, -0.02);
+          g.add(pipe);
+        });
+        g.add(cab, wind, trailer);
+      } else if (char.vehicleType === 'tank') {
+        const turret = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.24, 0.48), pMat);
+        turret.position.set(0, 0.46, -0.02);
+        turret.userData.skinPart = true;
+        const barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.065, 0.62, 10), aMat);
+        barrel.rotation.x = Math.PI / 2;
+        barrel.position.set(0, 0.48, 0.42);
+        const tip = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 0.08, 10), glowMat);
+        tip.rotation.x = Math.PI / 2;
+        tip.position.set(0, 0.48, 0.72);
+        g.add(turret, barrel, tip);
+      } else {
+        const cabin = new THREE.Mesh(new THREE.BoxGeometry(0.50, 0.20, 0.48), aMat);
+        cabin.position.set(0, 0.43, -0.04);
+        const wind = new THREE.Mesh(new THREE.BoxGeometry(0.44, 0.14, 0.18), glowMat);
+        wind.position.set(0, 0.44, 0.14);
+        wind.rotation.x = -0.35;
+        const spoiler = new THREE.Mesh(new THREE.BoxGeometry(0.60, 0.05, 0.14), aMat);
+        spoiler.position.set(0, 0.48, -0.42);
+        g.add(cabin, wind, spoiler);
+      }
+
+      // 4 Roda + Lampu depan
+      const wGeo = new THREE.CylinderGeometry(0.14, 0.14, 0.12, 14);
+      wGeo.rotateZ(Math.PI / 2);
+      [[-0.32, 0.28], [0.32, 0.28], [-0.32, -0.28], [0.32, -0.28]].forEach(([wx, wz]) => {
+        const w = new THREE.Mesh(wGeo, darkMat);
+        w.position.set(wx, 0.15, wz);
+        g.add(w);
+      });
+      [-0.20, 0.20].forEach(lx => {
+        const lamp = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.06, 0.04), glowMat);
+        lamp.position.set(lx, 0.25, 0.49);
+        g.add(lamp);
+      });
+    } else {
+      // BENTUK EVOLUSI: TRANSFORMASI JADI ROBOT MECHA RAKSASA!
+      const legL = new THREE.Group(); legL.position.set(-0.16, 0.48, 0);
+      const legR = new THREE.Group(); legR.position.set( 0.16, 0.48, 0);
+      [legL, legR].forEach(lg => {
+        const thigh = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.24, 0.20), metalMat);
+        thigh.position.y = -0.10;
+        const shin = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.28, 0.24), aMat);
+        shin.position.y = -0.32;
+        const foot = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.10, 0.34), pMat);
+        foot.position.set(0, -0.44, 0.05);
+        foot.userData.skinPart = true;
+        lg.add(thigh, shin, foot);
+      });
+      g.add(legL, legR);
+
+      const waist = new THREE.Mesh(new THREE.BoxGeometry(0.40, 0.16, 0.28), metalMat);
+      waist.position.y = 0.56;
+      const chest = new THREE.Mesh(new THREE.BoxGeometry(0.58, 0.40, 0.36), pMat);
+      chest.position.y = 0.84;
+      chest.userData.skinPart = true;
+      const core = new THREE.Mesh(new THREE.OctahedronGeometry(0.11, 0), glowMat);
+      core.position.set(0, 0.85, 0.19);
+      const pack = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.32, 0.18), aMat);
+      pack.position.set(0, 0.86, -0.24);
+      g.add(waist, chest, core, pack);
+
+      // Bahu + Lengan + Pedang Energon
+      const armL = new THREE.Group(); armL.position.set(-0.38, 0.94, 0);
+      const armR = new THREE.Group(); armR.position.set( 0.38, 0.94, 0);
+      [armL, armR].forEach((ar, idx) => {
+        const pauldron = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.22, 0.26), pMat);
+        pauldron.userData.skinPart = true;
+        const forearm = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.34, 0.18), metalMat);
+        forearm.position.y = -0.24;
+        ar.add(pauldron, forearm);
+        if (idx === 1) {
+          const blade = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.08, 0.56), glowMat);
+          blade.position.set(0, -0.36, 0.26);
+          ar.add(blade);
+        }
+      });
+      g.add(armL, armR);
+
+      // Kepala Helm Mecha + Visor Menyala + Antena
+      const head = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.30, 0.30), aMat);
+      head.position.y = 1.20;
+      const visor = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.08, 0.04), glowMat);
+      visor.position.set(0, 1.22, 0.15);
+      const crest = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.14, 0.26), pMat);
+      crest.position.set(0, 1.37, 0);
+      crest.userData.skinPart = true;
+      [-0.17, 0.17].forEach(ax => {
+        const ant = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.20, 0.06), metalMat);
+        ant.position.set(ax, 1.32, 0);
+        g.add(ant);
+      });
+      g.add(head, visor, crest);
+
+      g.userData.armL = armL; g.userData.armR = armR;
+      g.userData.legL = legL; g.userData.legR = legR;
+    }
+
+    if (typeof addPedestal === 'function') addPedestal(g, char.primaryColor, 0.46);
+    const dizzy = makeDizzyRingHelper(isEvolved ? 1.58 : 0.92);
+    g.add(dizzy); g.userData.dizzyRing = dizzy;
+    return g;
+  }
+
+  function buildBoboiboyMesh(char, isEvolved, envMap) {
+    const g = new THREE.Group();
+    const mainCol = isEvolved ? char.evoColor : char.primaryColor;
+    const pMat = new THREE.MeshStandardMaterial({ color: mainCol, roughness: 0.32, metalness: 0.15, envMap });
+    const aMat = new THREE.MeshStandardMaterial({ color: char.accentColor, roughness: 0.45, envMap });
+    const skinMat = new THREE.MeshStandardMaterial({ color: 0xfde2c4, roughness: 0.5 });
+    const eyeMat = new THREE.MeshBasicMaterial({ color: 0x0f172a });
+    const whiteMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
+    const elemMat = new THREE.MeshStandardMaterial({ color: char.elemColor, emissive: char.elemColor, emissiveIntensity: 0.75, roughness: 0.15 });
+
+    // Kaki & Sepatu
+    const legL = new THREE.Group(); legL.position.set(-0.12, 0.36, 0);
+    const legR = new THREE.Group(); legR.position.set( 0.12, 0.36, 0);
+    [legL, legR].forEach(lg => {
+      const pant = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 0.24, 10), aMat);
+      pant.position.y = -0.10;
+      const shoe = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.10, 0.24), pMat);
+      shoe.position.set(0, -0.26, 0.04);
+      shoe.userData.skinPart = true;
+      lg.add(pant, shoe);
+    });
+    g.add(legL, legR);
+
+    // Jaket & Rompi Ikonik
+    const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.20, 0.23, 0.40, 14), pMat);
+    torso.position.y = 0.58;
+    torso.userData.skinPart = true;
+    const stripe = new THREE.Mesh(new THREE.BoxGeometry(0.10, 0.38, 0.42), aMat);
+    stripe.position.y = 0.58;
+    const badge = new THREE.Mesh(new THREE.OctahedronGeometry(0.07, 0), elemMat);
+    badge.position.set(0, 0.62, 0.22);
+    g.add(torso, stripe, badge);
+
+    // Lengan + Senjata Kuasa Tahap 2 saat Evolusi
+    const armL = new THREE.Group(); armL.position.set(-0.26, 0.70, 0);
+    const armR = new THREE.Group(); armR.position.set( 0.26, 0.70, 0);
+    [armL, armR].forEach((ar, idx) => {
+      const sleeve = new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.06, 0.26, 10), aMat);
+      sleeve.position.y = -0.12;
+      const glove = new THREE.Mesh(new THREE.SphereGeometry(0.075, 10, 10), isEvolved ? elemMat : skinMat);
+      glove.position.y = -0.26;
+      ar.add(sleeve, glove);
+
+      if (isEvolved) {
+        if (char.elemType === 'lightning') {
+          const sword = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.07, 0.52), elemMat);
+          sword.position.set(0, -0.26, 0.26);
+          ar.add(sword);
+        } else if (char.elemType === 'earth') {
+          const fist = new THREE.Mesh(new THREE.DodecahedronGeometry(0.14, 0), elemMat);
+          fist.position.set(0, -0.28, 0.04);
+          ar.add(fist);
+        } else if (char.elemType === 'fire' && idx === 1) {
+          const disc = new THREE.Mesh(new THREE.TorusGeometry(0.15, 0.035, 8, 18), elemMat);
+          disc.position.set(0, -0.26, 0.16);
+          ar.add(disc);
+        } else if (char.elemType === 'ice' && idx === 1) {
+          const cannon = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.09, 0.34, 10), elemMat);
+          cannon.rotation.x = Math.PI / 2;
+          cannon.position.set(0, -0.25, 0.18);
+          ar.add(cannon);
+        }
+      }
+    });
+    g.add(armL, armR);
+
+    // Taufan Evolusi dapat Hoverboard Angin di bawah kaki!
+    if (isEvolved && char.elemType === 'wind') {
+      const board = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.06, 0.82), elemMat);
+      board.position.set(0, 0.07, 0.04);
+      g.add(board);
+    }
+
+    // Kepala Chibi + Mata + Topi Miring Khas BoBoiBoy
+    const head = new THREE.Mesh(new THREE.SphereGeometry(0.26, 18, 18), skinMat);
+    head.position.y = 1.00;
+    [-0.09, 0.09].forEach(ex => {
+      const eye = new THREE.Mesh(new THREE.SphereGeometry(0.045, 10, 10), eyeMat);
+      eye.position.set(ex, 1.00, 0.23);
+      const glint = new THREE.Mesh(new THREE.SphereGeometry(0.016, 6, 6), whiteMat);
+      glint.position.set(ex + 0.015, 1.018, 0.268);
+      g.add(eye, glint);
+    });
+
+    const capGroup = new THREE.Group();
+    capGroup.position.set(0, 1.08, 0);
+    capGroup.rotation.z = -0.14;
+    const dome = new THREE.Mesh(new THREE.SphereGeometry(0.28, 16, 12, 0, Math.PI * 2, 0, Math.PI * 0.56), pMat);
+    dome.userData.skinPart = true;
+    const brim = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.045, 0.24), aMat);
+    brim.position.set(0.09, 0.02, 0.22);
+    brim.rotation.y = 0.28;
+    const emblem = new THREE.Mesh(new THREE.OctahedronGeometry(0.075, 0), elemMat);
+    emblem.position.set(0, 0.15, 0.24);
+    capGroup.add(dome, brim, emblem);
+    g.add(head, capGroup);
+
+    if (typeof addPedestal === 'function') addPedestal(g, mainCol, 0.42);
+    const dizzy = makeDizzyRingHelper(1.48);
+    g.add(dizzy); g.userData.dizzyRing = dizzy;
+    g.userData.armL = armL; g.userData.armR = armR;
+    g.userData.legL = legL; g.userData.legR = legR;
+    return g;
+  }
+
+  function buildDinoMesh(char, isEvolved, envMap) {
+    const g = new THREE.Group();
+    const pMat = new THREE.MeshStandardMaterial({ color: char.primaryColor, roughness: 0.42, metalness: isEvolved ? 0.28 : 0.08, envMap });
+    const bMat = new THREE.MeshStandardMaterial({ color: char.bellyColor, roughness: 0.55 });
+    const accMat = new THREE.MeshStandardMaterial({
+      color: isEvolved && char.dinoKind === 'godzilla' ? 0xf97316 : char.accentColor,
+      emissive: isEvolved ? (char.dinoKind === 'godzilla' ? 0xf97316 : char.accentColor) : 0x000000,
+      emissiveIntensity: isEvolved ? 0.65 : 0,
+      roughness: 0.25
+    });
+    const eyeMat = new THREE.MeshBasicMaterial({ color: 0xfef08a });
+    const pupilMat = new THREE.MeshBasicMaterial({ color: 0x0f172a });
+    const whiteMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.2 });
+
+    const isKong = char.dinoKind === 'kong';
+    const isTricera = char.dinoKind === 'tricera';
+
+    // Kaki Belakang
+    const legL = new THREE.Group(); legL.position.set(-0.18, 0.36, 0);
+    const legR = new THREE.Group(); legR.position.set( 0.18, 0.36, 0);
+    [legL, legR].forEach(lg => {
+      const l = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.36, 0.22), pMat);
+      l.position.y = -0.16; l.userData.skinPart = true;
+      const foot = new THREE.Mesh(new THREE.BoxGeometry(0.20, 0.10, 0.30), pMat);
+      foot.position.set(0, -0.31, 0.06); foot.userData.skinPart = true;
+      lg.add(l, foot);
+    });
+    g.add(legL, legR);
+
+    // Tubuh + Perut
+    const body = new THREE.Mesh(new THREE.BoxGeometry(0.50, isKong ? 0.56 : 0.48, isTricera ? 0.72 : 0.50), pMat);
+    body.position.set(0, 0.60, 0);
+    body.userData.skinPart = true;
+    const belly = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.38, 0.12), bMat);
+    belly.position.set(0, 0.58, isTricera ? 0.32 : 0.22);
+    g.add(body, belly);
+
+    // Ekor (kecuali Kong)
+    if (!isKong) {
+      const tail = new THREE.Mesh(new THREE.ConeGeometry(0.18, 0.68, 10), pMat);
+      tail.rotation.x = -Math.PI * 0.42;
+      tail.position.set(0, 0.46, -0.46);
+      tail.userData.skinPart = true;
+      g.add(tail);
+    }
+
+    // Sirip punggung Godzilla / Duri punggung Dino
+    if (char.dinoKind === 'godzilla' || isEvolved) {
+      for (let i = 0; i < 4; i++) {
+        const fin = new THREE.Mesh(new THREE.ConeGeometry(0.08, 0.22 - i * 0.02, 5), accMat);
+        fin.rotation.x = -0.5;
+        fin.position.set(0, 0.92 - i * 0.15, -0.24 - i * 0.12);
+        g.add(fin);
+      }
+    }
+
+    // Lengan
+    const armL = new THREE.Group(); armL.position.set(-0.30, 0.72, 0.10);
+    const armR = new THREE.Group(); armR.position.set( 0.30, 0.72, 0.10);
+    [armL, armR].forEach((ar, idx) => {
+      const aLen = isKong ? 0.44 : 0.22;
+      const aMesh = new THREE.Mesh(new THREE.BoxGeometry(isKong ? 0.18 : 0.11, aLen, isKong ? 0.18 : 0.14), pMat);
+      aMesh.position.set(0, -aLen * 0.45, 0.06);
+      aMesh.userData.skinPart = true;
+      ar.add(aMesh);
+
+      if (isKong && isEvolved && idx === 1) {
+        // Kapak Petir Kong!
+        const handle = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 0.62, 8), bMat);
+        handle.rotation.x = Math.PI / 2;
+        handle.position.set(0, -0.34, 0.24);
+        const axeHead = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.24, 0.22), accMat);
+        axeHead.position.set(0, -0.34, 0.50);
+        ar.add(handle, axeHead);
+      }
+    });
+    g.add(armL, armR);
+
+    // Kepala & Moncong
+    const head = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.34, isKong ? 0.34 : 0.54), pMat);
+    head.position.set(0, isTricera ? 0.86 : 1.04, isTricera ? 0.32 : 0.14);
+    head.userData.skinPart = true;
+    g.add(head);
+
+    [-0.14, 0.14].forEach(ex => {
+      const eye = new THREE.Mesh(new THREE.SphereGeometry(0.055, 8, 8), eyeMat);
+      eye.position.set(ex, head.position.y + 0.06, head.position.z + (isKong ? 0.16 : 0.16));
+      const pup = new THREE.Mesh(new THREE.SphereGeometry(0.025, 6, 6), pupilMat);
+      pup.position.set(ex, head.position.y + 0.06, eye.position.z + 0.04);
+      g.add(eye, pup);
+    });
+
+    if (isTricera) {
+      // Perisai Kepala & 3 Tanduk Triceratops
+      const frill = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.28, 0.08, 12), pMat);
+      frill.rotation.x = Math.PI / 2.4;
+      frill.position.set(0, 1.02, 0.14);
+      frill.userData.skinPart = true;
+      const hornMat = isEvolved ? accMat : whiteMat;
+      [[-0.14, 1.02, 0.50], [0.14, 1.02, 0.50], [0, 0.90, 0.62]].forEach(([hx, hy, hz]) => {
+        const h = new THREE.Mesh(new THREE.ConeGeometry(0.045, 0.28, 8), hornMat);
+        h.rotation.x = Math.PI / 2.2;
+        h.position.set(hx, hy, hz);
+        g.add(h);
+      });
+      g.add(frill);
+    } else if (!isKong) {
+      // Gigi Taring Dino
+      [-0.12, 0, 0.12].forEach(tx => {
+        const tooth = new THREE.Mesh(new THREE.ConeGeometry(0.032, 0.09, 6), whiteMat);
+        tooth.rotation.x = Math.PI;
+        tooth.position.set(tx, head.position.y - 0.16, head.position.z + 0.24);
+        g.add(tooth);
+      });
+      if (isEvolved) {
+        const visor = new THREE.Mesh(new THREE.BoxGeometry(0.40, 0.08, 0.16), accMat);
+        visor.position.set(0, head.position.y + 0.06, head.position.z + 0.14);
+        g.add(visor);
+      }
+    }
+
+    if (typeof addPedestal === 'function') addPedestal(g, char.primaryColor, 0.46);
+    const dizzy = makeDizzyRingHelper(1.44);
+    g.add(dizzy); g.userData.dizzyRing = dizzy;
+    g.userData.armL = armL; g.userData.armR = armR;
+    g.userData.legL = legL; g.userData.legR = legR;
+    return g;
+  }
+
+  // Bungkus createCuteCharacterMesh untuk support 15 karakter baru + skin warna
+  if (typeof createCuteCharacterMesh === 'function') {
+    const _origCreateChar = createCuteCharacterMesh;
+    createCuteCharacterMesh = function (char, isEvolved = false, envMap = null) {
+      let mesh;
+      if (char && char.isTransformer) mesh = buildTransformerMesh(char, isEvolved, envMap);
+      else if (char && char.isBoboiboy) mesh = buildBoboiboyMesh(char, isEvolved, envMap);
+      else if (char && char.isDino) mesh = buildDinoMesh(char, isEvolved, envMap);
+      else mesh = _origCreateChar(char, isEvolved, envMap);
+
+      if (char && char._overrideSkinHex !== undefined && char._overrideSkinHex !== null) {
+        applySkinToMesh(mesh, char._overrideSkinHex);
+      }
+      return mesh;
+    };
+  }
+
+  // Tambah 3 Tab Kategori Baru di Picker 3D
+  if (typeof getCharCategories === 'function') {
+    const _origGetCats = getCharCategories;
+    getCharCategories = function () {
+      const list = _origGetCats();
+      const extra = [];
+      if (PACK_OFFSETS.tf >= 0) extra.push({ id: 'mecha', label: '🤖 Mecha', start: PACK_OFFSETS.tf, end: PACK_OFFSETS.tf + 4 });
+      if (PACK_OFFSETS.bbb >= 0) extra.push({ id: 'boboiboy', label: '⚡ BoBoiBoy', start: PACK_OFFSETS.bbb, end: PACK_OFFSETS.bbb + 4 });
+      if (PACK_OFFSETS.dino >= 0) extra.push({ id: 'dino', label: '🦖 Dino/Kaiju', start: PACK_OFFSETS.dino, end: PACK_OFFSETS.dino + 4 });
+      return [...extra, ...list];
+    };
+  }
+
+  // Deskripsi Skill & Jurus Duel untuk 15 Karakter Baru
+  if (typeof getCharSkillDesc === 'function') {
+    const _origDesc = getCharSkillDesc;
+    getCharSkillDesc = function (char) {
+      if (char.isTransformer) return '🤖 Awal: Kendaraan • Evolusi: ROBOT MECHA RAKSASA! • Pasif: Turbo Tangga +2!';
+      if (char.isBoboiboy) return `⚡ Kuasa Elemental (${char.evoLabel}) • Pasif: Fokus Duel & Asap Anti-Mundur!`;
+      if (char.isDino) return `🦖 Raungan Kaiju (${char.evoLabel}) • Pasif: Perisai Ular 1x per game!`;
+      return _origDesc(char);
+    };
+  }
+
+  if (typeof getDuelProfile === 'function') {
+    const _origDuel = getDuelProfile;
+    getDuelProfile = function (char) {
+      if (char.isTransformer) return { type: 'beam', name: 'ENERGON CANNON BLAST!! 🤖', color: char.visorColor || 0x38bdf8, grad: 'from-blue-600 via-red-500 to-cyan-400', shake: 0.36 };
+      if (char.isBoboiboy) {
+        const m = {
+          lightning: { type: 'lightning', name: 'PEDANG HALILINTAR!! ⚡', grad: 'from-red-600 via-yellow-400 to-rose-600' },
+          earth:     { type: 'smash',     name: 'HANTAMAN GOLEM GEMPA!! 🪨', grad: 'from-amber-700 via-yellow-500 to-stone-700' },
+          wind:      { type: 'beam',      name: 'PUTING BELIUNG TAUFAN!! 🌪️', grad: 'from-sky-500 via-cyan-400 to-blue-600' },
+          fire:      { type: 'fire',      name: 'CAKRAM API BLAZE!! 🔥', grad: 'from-orange-600 via-red-500 to-yellow-400' },
+          ice:       { type: 'ice',       name: 'MERIAM PEMBEKU AIS!! ❄️', grad: 'from-cyan-400 via-sky-500 to-indigo-600' }
+        }[char.elemType] || { type: 'lightning', name: 'KUASA ELEMENTAL!! ⚡', grad: 'from-amber-500 to-sky-500' };
+        return { ...m, color: char.elemColor || 0x38bdf8, shake: 0.34 };
+      }
+      if (char.isDino) {
+        if (char.dinoKind === 'godzilla') return { type: 'beam', name: 'ATOMIC BREATH!! 🦎', color: 0x38bdf8, grad: 'from-indigo-700 via-cyan-500 to-blue-400', shake: 0.40 };
+        if (char.dinoKind === 'kong') return { type: 'smash', name: 'KAPAK PETIR KONG!! 🦍', color: 0x38bdf8, grad: 'from-stone-700 via-sky-500 to-amber-500', shake: 0.40 };
+        return { type: 'smash', name: 'RAUNGAN JURASSIC SMASH!! 🦖', color: char.primaryColor || 0x22c55e, grad: 'from-emerald-600 via-lime-500 to-amber-500', shake: 0.38 };
+      }
+      return _origDuel(char);
+    };
+  }
+
+  // UI Pilihan Warna / Skin Cepat di Panggung 3D Picker
+  function getCurrentPickerSkin() {
+    if (window.isPickingMabarChar) return getMabarSkinHex();
+    const cfg = setupPlayersConfig[pickerPlayerIdx];
+    return cfg && cfg.skinHex !== undefined ? cfg.skinHex : null;
+  }
+  function setCurrentPickerSkin(hex) {
+    if (window.isPickingMabarChar) {
+      setMabarSkinHex(hex);
+    } else if (setupPlayersConfig[pickerPlayerIdx]) {
+      setupPlayersConfig[pickerPlayerIdx].skinHex = hex;
+    }
+    if (typeof updateCharPickerDisplay === 'function') updateCharPickerDisplay();
+  }
+
+  function renderSkinSwatchesUI() {
+    const canvas = document.getElementById('char-preview-canvas');
+    if (!canvas || !canvas.parentElement) return;
+    let bar = document.getElementById('ut-skin-swatch-bar');
+    if (!bar) {
+      bar = document.createElement('div');
+      bar.id = 'ut-skin-swatch-bar';
+      bar.className = 'mt-1.5 flex items-center justify-center gap-1.5 flex-wrap';
+      canvas.parentElement.insertAdjacentElement('afterend', bar);
+    }
+    const activeHex = getCurrentPickerSkin();
+    bar.innerHTML = '<span class="text-[10px] font-black text-indigo-900 mr-0.5">🎨 Warna:</span>';
+    SKIN_SWATCHES.forEach(sw => {
+      const isSel = activeHex === sw.hex;
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.title = `Skin ${sw.label}`;
+      b.className = `btn-juicy w-6 h-6 rounded-full border-2 transition ${isSel ? 'border-indigo-950 ring-2 ring-amber-400 scale-115' : 'border-white shadow'}`;
+      b.style.background = sw.css;
+      b.onclick = () => {
+        if (typeof sfx !== 'undefined') sfx.playClick();
+        setCurrentPickerSkin(sw.hex);
+      };
+      bar.appendChild(b);
+    });
+  }
+
+  if (typeof updateCharPickerDisplay === 'function') {
+    const _origPickerForSkin = updateCharPickerDisplay;
+    updateCharPickerDisplay = function () {
+      const ch = CHARACTERS[pickerCharIdx];
+      const skin = getCurrentPickerSkin();
+      if (ch) ch._overrideSkinHex = skin;
+      _origPickerForSkin();
+      if (ch) delete ch._overrideSkinHex;
+      renderSkinSwatchesUI();
+    };
+  }
+
+  // =======================================================================
+  // D. MODE SUASANA (SIANG / SENJA / MALAM NEON) + GIMMICK + DEKOR 3 ARENA BARU
+  // =======================================================================
+  const MOODS = {
+    siang: { id: 'siang', icon: '☀️', label: 'Siang', btnClass: 'from-sky-400 to-blue-500 text-white' },
+    senja: { id: 'senja', icon: '🌅', label: 'Senja', btnClass: 'from-orange-400 via-rose-500 to-purple-600 text-white' },
+    malam: { id: 'malam', icon: '🌃', label: 'Malam Neon', btnClass: 'from-indigo-700 via-slate-800 to-cyan-700 text-white' }
+  };
+  const MOOD_ORDER = ['siang', 'senja', 'malam'];
+
+  let currentMood = (() => {
+    try {
+      const s = localStorage.getItem('ut3d_arena_mood');
+      return MOODS[s] ? s : 'siang';
+    } catch (e) { return 'siang'; }
+  })();
+
+  let baseSkyColor = null;
+  let baseFogState = null;
+  let envExtrasGroup = null;
+  let nightStars = null;
+  let playerGlowLight = null;
+  let gimmickTilesGroup = null;
+  let giantBubbles = [];
+  let meteors = [];
+  let gimmickSpinners = [];
+  let floatingLanterns = [];
+  let krakenTentacles = [];
+  let wavingFlags = [];
+
+  function ensureEnvGroups() {
+    if (typeof scene === 'undefined' || !scene) return false;
+    if (!envExtrasGroup) {
+      envExtrasGroup = new THREE.Group();
+      envExtrasGroup.name = 'ut3d_mega_env';
+      scene.add(envExtrasGroup);
+    }
+    if (!gimmickTilesGroup) {
+      gimmickTilesGroup = new THREE.Group();
+      gimmickTilesGroup.name = 'ut3d_mega_gimmicks';
+      scene.add(gimmickTilesGroup);
+    }
+    if (!playerGlowLight) {
+      playerGlowLight = new THREE.PointLight(0x38bdf8, 0, 11, 1.5);
+      playerGlowLight.position.set(0, 3.2, 0);
+      scene.add(playerGlowLight);
+    }
+    if (!nightStars) {
+      const count = 180;
+      const pos = new Float32Array(count * 3);
+      for (let i = 0; i < count; i++) {
+        const theta = Math.random() * Math.PI * 2;
+        const rad = 26 + Math.random() * 18;
+        pos[i * 3] = Math.cos(theta) * rad;
+        pos[i * 3 + 1] = 10 + Math.random() * 20;
+        pos[i * 3 + 2] = Math.sin(theta) * rad;
+      }
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+      nightStars = new THREE.Points(geo, new THREE.PointsMaterial({
+        color: 0xe0f2fe, size: 0.42, transparent: true, opacity: 0.9, depthWrite: false
+      }));
+      nightStars.visible = false;
+      envExtrasGroup.add(nightStars);
+    }
+    return true;
+  }
+
+  function snapshotBaseLighting() {
+    if (typeof scene === 'undefined' || !scene) return;
+    baseSkyColor = (scene.background && scene.background.isColor) ? scene.background.clone() : new THREE.Color(0x87ceeb);
+    baseFogState = scene.fog ? {
+      isExp: !!scene.fog.isFogExp2, color: scene.fog.color.clone(),
+      near: scene.fog.near, far: scene.fog.far, density: scene.fog.density
+    } : null;
+
+    scene.traverse(obj => {
+      if (!obj.isLight || obj === playerGlowLight) return;
+      obj.userData._baseColor = obj.color.clone();
+      obj.userData._baseIntensity = obj.intensity;
+      if (obj.groundColor) obj.userData._baseGround = obj.groundColor.clone();
+    });
+  }
+
+  function applyMoodLighting() {
+    if (!ensureEnvGroups()) return;
+    if (!baseSkyColor) snapshotBaseLighting();
+
+    if (currentMood === 'siang') {
+      if (baseSkyColor) scene.background = baseSkyColor.clone();
+      if (scene.fog && baseFogState) {
+        scene.fog.color.copy(baseFogState.color);
+        if (baseFogState.isExp) scene.fog.density = baseFogState.density;
+        else { scene.fog.near = baseFogState.near; scene.fog.far = baseFogState.far; }
+      }
+      scene.traverse(obj => {
+        if (!obj.isLight || obj === playerGlowLight || !obj.userData._baseColor) return;
+        obj.color.copy(obj.userData._baseColor);
+        obj.intensity = obj.userData._baseIntensity;
+        if (obj.groundColor && obj.userData._baseGround) obj.groundColor.copy(obj.userData._baseGround);
+      });
+      if (nightStars) nightStars.visible = false;
+      if (playerGlowLight) playerGlowLight.intensity = 0;
+      if (typeof renderer !== 'undefined' && renderer) renderer.toneMappingExposure = 1.00;
+    } else if (currentMood === 'senja') {
+      scene.background = new THREE.Color(0xea6a47);
+      if (scene.fog) scene.fog.color.setHex(0xfb923c);
+      scene.traverse(obj => {
+        if (!obj.isLight || obj === playerGlowLight || !obj.userData._baseColor) return;
+        if (obj.isDirectionalLight) { obj.color.setHex(0xffb067); obj.intensity = obj.userData._baseIntensity * 1.12; }
+        else if (obj.isHemisphereLight) {
+          obj.color.setHex(0xfecdd3);
+          if (obj.groundColor) obj.groundColor.setHex(0x6b21a8);
+          obj.intensity = obj.userData._baseIntensity * 0.92;
+        } else { obj.color.setHex(0xfde68a); obj.intensity = obj.userData._baseIntensity * 0.85; }
+      });
+      if (nightStars) nightStars.visible = false;
+      if (playerGlowLight) { playerGlowLight.color.setHex(0xfbbf24); playerGlowLight.intensity = 0.7; }
+      if (typeof renderer !== 'undefined' && renderer) renderer.toneMappingExposure = 1.04;
+    } else {
+      scene.background = new THREE.Color(0x0b1224);
+      if (scene.fog) scene.fog.color.setHex(0x0f172a);
+      scene.traverse(obj => {
+        if (!obj.isLight || obj === playerGlowLight || !obj.userData._baseColor) return;
+        if (obj.isDirectionalLight) { obj.color.setHex(0x93c5fd); obj.intensity = obj.userData._baseIntensity * 0.64; }
+        else if (obj.isHemisphereLight) {
+          obj.color.setHex(0x6366f1);
+          if (obj.groundColor) obj.groundColor.setHex(0x0f172a);
+          obj.intensity = obj.userData._baseIntensity * 0.66;
+        } else { obj.color.setHex(0x818cf8); obj.intensity = obj.userData._baseIntensity * 0.58; }
+      });
+      if (nightStars) nightStars.visible = true;
+      if (playerGlowLight) { playerGlowLight.color.setHex(0x38bdf8); playerGlowLight.intensity = 2.1; }
+      if (typeof renderer !== 'undefined' && renderer) renderer.toneMappingExposure = 1.12;
+    }
+    syncMoodButtonsUI();
+  }
+
+  function clearArenaGimmicks() {
+    if (gimmickTilesGroup) {
+      while (gimmickTilesGroup.children.length) gimmickTilesGroup.remove(gimmickTilesGroup.children[0]);
+    }
+    giantBubbles = []; meteors = []; gimmickSpinners = [];
+    floatingLanterns = []; krakenTentacles = []; wavingFlags = [];
+  }
+
+  function detectArenaKind(themeId) {
+    if (themeId === 'bajak_laut') return 'ocean';
+    if (themeId === 'hotwheels_track') return 'hotwheels';
+    if (themeId === 'nusantara') return 'nusantara';
+    const th = (typeof THEMES !== 'undefined' && THEMES[themeId]) ? THEMES[themeId] : null;
+    const text = `${themeId || ''} ${th ? th.name : ''} ${th ? th.desc : ''}`.toLowerCase();
+    if (/salju|es|kutub|snow|ice|winter/.test(text)) return 'snow';
+    if (/laut|bikini|spongebob|samudra|ocean|underwater|pantai/.test(text)) return 'ocean';
+    if (/naga|purba|api|dino|lava|angkasa|luar|space|galaxy/.test(text)) return 'meteor';
+    return 'default';
+  }
+
+  function buildCustom3DArenaProps(themeId) {
+    if (themeId === 'hotwheels_track') {
+      // 2 LOOPING ORANYE 360° RAKSASA + GERBANG STUNT HOT WHEELS
+      const orangeMat = new THREE.MeshStandardMaterial({ color: 0xf97316, roughness: 0.25, metalness: 0.2 });
+      const blueMat = new THREE.MeshStandardMaterial({ color: 0x2563eb, roughness: 0.3, metalness: 0.3 });
+      const neonMat = new THREE.MeshStandardMaterial({ color: 0xfacc15, emissive: 0xf97316, emissiveIntensity: 0.65 });
+      const pillarMat = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.4, metalness: 0.5 });
+
+      [[-13.5, 0, -4, 0.35], [13.5, 0, -5, -0.35]].forEach(([lx, ly, lz, rotY]) => {
+        const loopG = new THREE.Group();
+        loopG.position.set(lx, ly, lz);
+        loopG.rotation.y = rotY;
+        const torus = new THREE.Mesh(new THREE.TorusGeometry(3.8, 0.42, 12, 36), orangeMat);
+        torus.position.y = 4.2;
+        const innerStrip = new THREE.Mesh(new THREE.TorusGeometry(3.45, 0.12, 8, 36), neonMat);
+        innerStrip.position.y = 4.2;
+        const base = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.4, 5.2), blueMat);
+        base.position.y = 0.2;
+        const ramp = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.25, 4.2), orangeMat);
+        ramp.position.set(0, 1.0, 3.6);
+        ramp.rotation.x = 0.32;
+        loopG.add(torus, innerStrip, base, ramp);
+        gimmickTilesGroup.add(loopG);
+      });
+
+      // Gerbang Stunt di belakang papan
+      const arch = new THREE.Group();
+      arch.position.set(0, 0, -12.5);
+      [-5.2, 5.2].forEach(px => {
+        const p = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.52, 7.2, 10), pillarMat);
+        p.position.set(px, 3.6, 0);
+        arch.add(p);
+      });
+      const banner = new THREE.Mesh(new THREE.BoxGeometry(11.6, 1.3, 0.6), orangeMat);
+      banner.position.set(0, 7.2, 0);
+      const glowBar = new THREE.Mesh(new THREE.BoxGeometry(10.8, 0.32, 0.72), neonMat);
+      glowBar.position.set(0, 7.2, 0);
+      arch.add(banner, glowBar);
+      gimmickTilesGroup.add(arch);
+    } else if (themeId === 'bajak_laut') {
+      // KAPAL BAJAK LAUT + HARTA KARUN + POHON KELAPA + TENTAKEL KRAKEN
+      const woodMat = new THREE.MeshStandardMaterial({ color: 0x78350f, roughness: 0.75 });
+      const darkWood = new THREE.MeshStandardMaterial({ color: 0x451a03, roughness: 0.8 });
+      const sailMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.7, side: THREE.DoubleSide });
+      const goldMat = new THREE.MeshStandardMaterial({ color: 0xfacc15, emissive: 0xd97706, emissiveIntensity: 0.35, metalness: 0.7, roughness: 0.2 });
+      const leafMat = new THREE.MeshStandardMaterial({ color: 0x16a34a, roughness: 0.6 });
+      const krakenMat = new THREE.MeshStandardMaterial({ color: 0x9333ea, emissive: 0x581c87, emissiveIntensity: 0.25, roughness: 0.35 });
+
+      // Kapal Bajak Laut di sisi kiri belakang
+      const ship = new THREE.Group();
+      ship.position.set(-13.8, 0.6, -7.5);
+      ship.rotation.y = 0.6;
+      const hull = new THREE.Mesh(new THREE.BoxGeometry(3.4, 1.8, 7.4), woodMat);
+      hull.position.y = 0.9;
+      const prow = new THREE.Mesh(new THREE.ConeGeometry(1.7, 2.8, 4), darkWood);
+      prow.rotation.x = Math.PI / 2; prow.rotation.y = Math.PI / 4;
+      prow.position.set(0, 1.1, 4.9);
+      const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.20, 7.5, 8), darkWood);
+      mast.position.set(0, 4.8, 0.4);
+      const sail = new THREE.Mesh(new THREE.PlaneGeometry(4.2, 3.6), sailMat);
+      sail.position.set(0, 5.2, 0.65);
+      const skull = new THREE.Mesh(new THREE.SphereGeometry(0.55, 10, 10), new THREE.MeshBasicMaterial({ color: 0xffffff }));
+      skull.position.set(0, 5.3, 0.72);
+      ship.add(hull, prow, mast, sail, skull);
+      gimmickTilesGroup.add(ship);
+
+      // Peti Harta Karun + Pohon Kelapa di kanan
+      const chest = new THREE.Group();
+      chest.position.set(12.6, 0.3, -8.0);
+      const cBase = new THREE.Mesh(new THREE.BoxGeometry(2.2, 1.2, 1.4), woodMat);
+      cBase.position.y = 0.6;
+      const cGold = new THREE.Mesh(new THREE.SphereGeometry(0.75, 10, 8), goldMat);
+      cGold.scale.set(1.3, 0.6, 0.8);
+      cGold.position.y = 1.25;
+      chest.add(cBase, cGold);
+      gimmickTilesGroup.add(chest);
+
+      [[13.5, -3.5], [-13.0, 5.5]].forEach(([px, pz]) => {
+        const palm = new THREE.Group();
+        palm.position.set(px, 0, pz);
+        const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.36, 5.2, 8), woodMat);
+        trunk.position.y = 2.6; trunk.rotation.z = 0.14;
+        palm.add(trunk);
+        for (let f = 0; f < 5; f++) {
+          const ang = (f / 5) * Math.PI * 2;
+          const frond = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.12, 2.5), leafMat);
+          frond.position.set(Math.sin(ang) * 1.1 - 0.3, 5.1, Math.cos(ang) * 1.1);
+          frond.rotation.y = ang; frond.rotation.x = 0.35;
+          palm.add(frond);
+        }
+        gimmickTilesGroup.add(palm);
+      });
+
+      // 4 Tentakel Kraken bergoyang mengelilingi pulau
+      [[-12.5, -1.0], [12.8, 3.2], [-4.5, -13.0], [5.5, -13.2]].forEach(([kx, kz], idx) => {
+        const tent = new THREE.Mesh(new THREE.ConeGeometry(0.58, 4.4, 10), krakenMat);
+        tent.position.set(kx, 1.9, kz);
+        tent.userData = { baseX: kx, baseZ: kz, phase: idx * 1.6 };
+        gimmickTilesGroup.add(tent);
+        krakenTentacles.push(tent);
+      });
+    } else if (themeId === 'nusantara') {
+      // CANDI MEGAH + GAPURA MERAH-PUTIH + BENDERA + LAMPION TERBANG
+      const stoneMat = new THREE.MeshStandardMaterial({ color: 0x57534e, roughness: 0.85 });
+      const darkStone = new THREE.MeshStandardMaterial({ color: 0x44403c, roughness: 0.88 });
+      const redMat = new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.45 });
+      const whiteMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.45 });
+      const lanternMat = new THREE.MeshStandardMaterial({ color: 0xfde047, emissive: 0xf97316, emissiveIntensity: 0.85, roughness: 0.2 });
+
+      // 4 Candi Berundak di sudut arena
+      [[-13.2, -11.5], [13.2, -11.5], [-14.0, 4.5], [14.0, 4.5]].forEach(([cx, cz]) => {
+        const candi = new THREE.Group();
+        candi.position.set(cx, 0, cz);
+        [
+          { w: 3.8, h: 1.2, y: 0.6 },
+          { w: 2.9, h: 1.4, y: 1.9 },
+          { w: 2.0, h: 1.5, y: 3.35 },
+          { w: 1.2, h: 1.4, y: 4.8 }
+        ].forEach((lv, i) => {
+          const box = new THREE.Mesh(new THREE.BoxGeometry(lv.w, lv.h, lv.w), i % 2 === 0 ? stoneMat : darkStone);
+          box.position.y = lv.y;
+          candi.add(box);
+        });
+        const stupa = new THREE.Mesh(new THREE.ConeGeometry(0.62, 1.8, 8), darkStone);
+        stupa.position.y = 6.35;
+        candi.add(stupa);
+        gimmickTilesGroup.add(candi);
+      });
+
+      // Gapura Candi Bentar Merah-Putih + Bendera Berkibar di belakang papan
+      const gapura = new THREE.Group();
+      gapura.position.set(0, 0, -13.2);
+      [-3.4, 3.4].forEach(gx => {
+        const p1 = new THREE.Mesh(new THREE.BoxGeometry(1.7, 4.8, 1.4), redMat);
+        p1.position.set(gx, 2.4, 0);
+        const p2 = new THREE.Mesh(new THREE.BoxGeometry(1.2, 2.2, 1.1), whiteMat);
+        p2.position.set(gx, 5.7, 0);
+        const top = new THREE.Mesh(new THREE.ConeGeometry(0.85, 1.6, 4), redMat);
+        top.rotation.y = Math.PI / 4; top.position.set(gx, 7.5, 0);
+        gapura.add(p1, p2, top);
+      });
+      // 2 Bendera Merah Putih
+      [-6.5, 6.5].forEach((fx, idx) => {
+        const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.1, 6.8, 8), whiteMat);
+        pole.position.set(fx, 3.4, 0.6);
+        const fGroup = new THREE.Group();
+        fGroup.position.set(fx + 0.9, 6.1, 0.6);
+        const fRed = new THREE.Mesh(new THREE.BoxGeometry(1.8, 0.52, 0.06), redMat);
+        fRed.position.y = 0.26;
+        const fWhite = new THREE.Mesh(new THREE.BoxGeometry(1.8, 0.52, 0.06), whiteMat);
+        fWhite.position.y = -0.26;
+        fGroup.add(fRed, fWhite);
+        fGroup.userData = { phase: idx * 2.0 };
+        wavingFlags.push(fGroup);
+        gapura.add(pole, fGroup);
+      });
+      gimmickTilesGroup.add(gapura);
+
+      // 14 Lampion Terbang Bercahaya
+      const lanGeo = new THREE.CylinderGeometry(0.28, 0.20, 0.52, 10);
+      for (let i = 0; i < 14; i++) {
+        const lan = new THREE.Mesh(lanGeo, lanternMat);
+        const ang = (i / 14) * Math.PI * 2;
+        const rad = 11.5 + (i % 3) * 2.8;
+        lan.position.set(Math.cos(ang) * rad, 2 + (i * 1.1) % 12, Math.sin(ang) * rad);
+        lan.userData = { baseX: lan.position.x, baseZ: lan.position.z, speed: 0.75 + (i % 4) * 0.22, phase: i * 1.1 };
+        gimmickTilesGroup.add(lan);
+        floatingLanterns.push(lan);
+      }
+    }
+  }
+
+  function buildArenaGimmicks() {
+    if (!ensureEnvGroups()) return;
+    clearArenaGimmicks();
+    buildCustom3DArenaProps(currentThemeId);
+
+    const kind = detectArenaKind(currentThemeId);
+    const rng = typeof seededRand === 'function'
+      ? seededRand(`${boardSeed || '1'}_gim_${currentThemeId}`)
+      : Math.random;
+
+    if (kind === 'ocean') {
+      const bGeo = new THREE.SphereGeometry(0.45, 14, 14);
+      const bMat = new THREE.MeshStandardMaterial({
+        color: 0xbae6fd, emissive: 0x38bdf8, emissiveIntensity: 0.25,
+        roughness: 0.08, transparent: true, opacity: 0.42
+      });
+      for (let i = 0; i < 12; i++) {
+        const b = new THREE.Mesh(bGeo, bMat);
+        const ang = (i / 12) * Math.PI * 2 + rng() * 0.4;
+        const dist = 10.5 + rng() * 6.5;
+        b.scale.setScalar(0.55 + rng() * 1.0);
+        b.position.set(Math.cos(ang) * dist, rng() * 11, Math.sin(ang) * dist);
+        b.userData = { speed: 1.1 + rng() * 1.3, baseX: b.position.x, baseZ: b.position.z, phase: rng() * 6.28 };
+        gimmickTilesGroup.add(b);
+        giantBubbles.push(b);
+      }
+    }
+
+    if (kind === 'meteor' || currentMood === 'malam') {
+      const mHeadGeo = new THREE.SphereGeometry(0.24, 10, 10);
+      const mTailGeo = new THREE.ConeGeometry(0.20, 2.2, 8);
+      mTailGeo.rotateX(Math.PI / 2);
+      for (let i = 0; i < 3; i++) {
+        const g = new THREE.Group();
+        const isNightStar = currentMood === 'malam' && kind !== 'meteor';
+        const head = new THREE.Mesh(mHeadGeo, new THREE.MeshBasicMaterial({ color: isNightStar ? 0xe0f2fe : 0xfef08a }));
+        const tail = new THREE.Mesh(mTailGeo, new THREE.MeshBasicMaterial({ color: isNightStar ? 0x38bdf8 : 0xf97316, transparent: true, opacity: 0.72 }));
+        tail.position.z = -1.1;
+        g.add(head, tail);
+        g.visible = false;
+        g.userData = { cooldown: 1.5 + i * 2.8, active: false, vel: new THREE.Vector3(), life: 0 };
+        gimmickTilesGroup.add(g);
+        meteors.push(g);
+      }
+    }
+
+    if (currentBoardMode === 'petualangan' && (kind === 'snow' || kind === 'ocean' || kind === 'hotwheels') && typeof tilePositions !== 'undefined' && tilePositions.length === 100) {
+      const blocked = new Set([1, 25, 50, 75, 91, 100]);
+      if (Array.isArray(LADDERS)) LADDERS.forEach(l => { blocked.add(l.start); blocked.add(l.end); });
+      if (Array.isArray(SNAKES)) SNAKES.forEach(s => { blocked.add(s.start); blocked.add(s.end); });
+      if (actionTiles) Object.keys(actionTiles).forEach(k => blocked.add(Number(k)));
+
+      const free = [];
+      for (let t = 8; t <= 84; t++) if (!blocked.has(t)) free.push(t);
+
+      for (let k = 0; k < 3 && free.length > 0; k++) {
+        const tileNum = free.splice(Math.floor(rng() * free.length), 1)[0];
+        actionTiles[tileNum] = { type: 'turbo', delta: 2, gimmick: kind };
+        const pos = getTilePosition(tileNum);
+        const marker = new THREE.Group();
+        marker.position.set(pos.x, pos.y + 0.05, pos.z);
+
+        const col = kind === 'hotwheels' ? 0xf97316 : (kind === 'snow' ? 0x7dd3fc : 0x38bdf8);
+        const pad = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.60, 0.64, 0.05, 16),
+          new THREE.MeshStandardMaterial({ color: col, emissive: col, emissiveIntensity: 0.35, roughness: 0.1, transparent: true, opacity: 0.72 })
+        );
+        const iconMesh = new THREE.Mesh(
+          kind === 'ocean' ? new THREE.SphereGeometry(0.19, 12, 12) : new THREE.OctahedronGeometry(0.20, 0),
+          new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: col, emissiveIntensity: 0.5, roughness: 0.1 })
+        );
+        iconMesh.position.y = 0.36;
+        marker.add(pad, iconMesh);
+        gimmickSpinners.push({ obj: iconMesh, baseY: 0.36, phase: k * 2.1 });
+        gimmickTilesGroup.add(marker);
+      }
+    }
+  }
+
+  function setAtmosphereMood(moodId, silent = false) {
+    if (!MOODS[moodId]) return;
+    currentMood = moodId;
+    try { localStorage.setItem('ut3d_arena_mood', moodId); } catch (e) {}
+    applyMoodLighting();
+    buildArenaGimmicks();
+    if (!silent && typeof showToast === 'function') showToast(`Suasana Arena: ${MOODS[moodId].icon} ${MOODS[moodId].label}!`);
+  }
+
+  function syncMoodButtonsUI() {
+    const m = MOODS[currentMood];
+    const hudBtn = document.getElementById('btn-mood-quick');
+    if (hudBtn && m) {
+      hudBtn.textContent = m.icon;
+      hudBtn.title = `Suasana: ${m.label}`;
+    }
+    MOOD_ORDER.forEach(mid => {
+      const btn = document.getElementById(`btn-mood-${mid}`);
+      if (!btn) return;
+      const active = mid === currentMood;
+      const md = MOODS[mid];
+      btn.className = `btn-juicy flex-1 py-1.5 px-2 rounded-xl text-xs font-black border-2 transition ${
+        active ? `bg-gradient-to-r ${md.btnClass} border-white ring-2 ring-amber-300 shadow-md scale-[1.03]` : 'bg-white/90 text-indigo-950 border-slate-200 hover:bg-white'
+      }`;
+    });
+  }
+
+  // =======================================================================
+  // E. SKILL PASIF KARAKTER (ON/OFF DI TAB PEMAIN) + AKSI KHAS ARENA BARU
+  // =======================================================================
+  let passivesEnabled = (() => {
+    try { return localStorage.getItem('ut3d_passives_on') !== '0'; } catch (e) { return true; }
+  })();
+
+  function getPassiveClass(char) {
+    if (!char) return 'lucky';
+    if (char.isCar || char.isHotWheels || char.isTransformer) return 'turbo';
+    if (char.isDragon || char.isAvenger || char.isDino) return 'shield';
+    if (char.isNaruto || char.isPokemon || char.isBoboiboy) return 'duel';
+    return 'lucky';
+  }
+
+  function syncPassiveToggleUI() {
+    const btn = document.getElementById('btn-toggle-passives');
+    const desc = document.getElementById('passives-desc-text');
+    if (!btn) return;
+    btn.textContent = passivesEnabled ? '⚡ AKTIF' : '🚫 MATI';
+    btn.className = `btn-juicy px-3 py-1 rounded-xl text-xs font-black border-2 border-white shadow ${
+      passivesEnabled ? 'bg-gradient-to-r from-emerald-500 to-teal-500 text-white' : 'bg-slate-400 text-white'
+    }`;
+    if (desc) {
+      desc.textContent = passivesEnabled
+        ? '🏎️🤖 Tangga +2 • 🐉🦖 Perisai Ular 1x • 🍥⚡ Fokus Duel • 🧽🐾 Anti-Zonk!'
+        : 'Semua karakter murni adu hoki dadu tanpa efek pasif.';
+    }
+  }
+
+  // Hook startGame: Terapkan skin warna & reset status pasif tiap ronde
+  if (typeof startGame === 'function') {
+    const _origStartGame = startGame;
+    startGame = function (mabarData = null) {
+      _origStartGame(mabarData);
+      if (Array.isArray(players)) {
+        const isMabar = !!(mabarData && mabarData.playersConfig);
+        players.forEach((pl, idx) => {
+          pl._usedSnakeShield = false;
+          pl._usedDuelSave = false;
+          const sk = isMabar
+            ? (window.Mabar && idx === window.Mabar.mySlot ? getMabarSkinHex() : null)
+            : (setupPlayersConfig[idx] ? setupPlayersConfig[idx].skinHex : null);
+          pl.skinHex = sk;
+          if (sk !== null && sk !== undefined && pl.mesh) applySkinToMesh(pl.mesh, sk);
+        });
+      }
+      buildArenaGimmicks();
+    };
+  }
+
+  // Hook Evolusi Mystery Box: Pertahankan skin warna karakter setelah berevolusi
+  if (typeof animateMysteryBoxEvolution === 'function') {
+    const _origEvo = animateMysteryBoxEvolution;
+    animateMysteryBoxEvolution = async function (player, boxObj) {
+      if (player && player.char && player.skinHex !== undefined && player.skinHex !== null) {
+        player.char._overrideSkinHex = player.skinHex;
+      }
+      try {
+        return await _origEvo(player, boxObj);
+      } finally {
+        if (player && player.char) delete player.char._overrideSkinHex;
+        if (player && player.mesh && player.skinHex !== undefined && player.skinHex !== null) {
+          applySkinToMesh(player.mesh, player.skinHex);
+        }
+      }
+    };
+  }
+
+  // Hook Tangga: Efek Meriam Bajak Laut / Looping Hot Wheels + Pasif Turbo Ekstra (+2)
+  if (typeof animateLadderClimb === 'function') {
+    const _origLadder = animateLadderClimb;
+    animateLadderClimb = async function (player, ladder) {
+      if (currentThemeId === 'bajak_laut') {
+        if (typeof sfx !== 'undefined') sfx.playHulkSmash();
+        if (typeof spawnBurstParticles === 'function') spawnBurstParticles(player.mesh.position, 'dust', 26);
+        if (typeof showActionBanner === 'function') {
+          showActionBanner(`💣 MERIAM BAJAK LAUT! ${player.name} DITEMBAKKAN!`, `Meluncur dari Kotak ${ladder.start} → ${ladder.end}! 🏴‍☠️`, 'from-amber-500 via-orange-600 to-cyan-600');
+        }
+      } else if (currentThemeId === 'hotwheels_track') {
+        if (typeof spawnShockwaveRing === 'function') spawnShockwaveRing(player.mesh.position, 0xf97316, 3.6, 0.55);
+        if (typeof showActionBanner === 'function') {
+          showActionBanner(`🔥 LOOPING 360° HOT WHEELS! ${player.name}!`, `Ngebut melesat dari Kotak ${ladder.start} → ${ladder.end}! 🏎️`, 'from-orange-500 via-amber-400 to-blue-600');
+        }
+      }
+
+      await _origLadder(player, ladder);
+
+      // Pasif Turbo Ekstra (+2 langkah) untuk Mobil / Hot Wheels / Mecha
+      if (passivesEnabled && getPassiveClass(player.char) === 'turbo' && player.tile < 98) {
+        const pIdx = players.findIndex(p => p.id === player.id);
+        const targetExtra = Math.min(99, player.tile + 2);
+        if (targetExtra > player.tile) {
+          if (typeof sfx !== 'undefined') sfx.playSpeedRing(2);
+          if (typeof showActionBanner === 'function') {
+            showActionBanner(`⚡ PASIF TURBO EKSTRA! ${player.name} +${targetExtra - player.tile}!`, `Bonus mesin Turbo setelah naik tangga! 🔥`, 'from-sky-500 via-amber-400 to-orange-500');
+          }
+          for (let t = player.tile + 1; t <= targetExtra; t++) {
+            player.tile = t;
+            await animateHop(player, getPlayerSlotPosition(t, pIdx), 190, 0, 1);
+          }
+          rearrangeTileOccupants(player.tile);
+        }
+      }
+    };
+  }
+
+  // Hook Ular/Jurang: Perisai Langit 1x (Naga/Avengers/Dino) + Efek Kraken & Asap Ninja
+  if (typeof animateSnakeSlide === 'function') {
+    const _origSnake = animateSnakeSlide;
+    animateSnakeSlide = async function (player, snake) {
+      if (player.char && player.char.isNaruto && typeof spawnBurstParticles === 'function') {
+        spawnBurstParticles(player.mesh.position, 'dust', 20); // Asap Kawarimi Ninja
+      }
+
+      if (passivesEnabled && getPassiveClass(player.char) === 'shield' && !player._usedSnakeShield) {
+        player._usedSnakeShield = true;
+        player.tile = snake.start;
+        const pIdx = players.findIndex(p => p.id === player.id);
+        if (typeof sfx !== 'undefined') sfx.playBonusSix();
+        if (typeof spawnShockwaveRing === 'function') spawnShockwaveRing(getTilePosition(snake.start), 0x38bdf8, 3.8, 0.65);
+        if (typeof spawnBurstParticles === 'function') spawnBurstParticles(getTilePosition(snake.start), 'ladder', 28);
+        if (typeof showActionBanner === 'function') {
+          showActionBanner(`🛡️ PERISAI LANGIT! ${player.name} TANGKIS ULAR!`, `Skill pasif 1x aktif — tetap aman di Kotak ${snake.start}! ✨`, 'from-cyan-500 via-blue-600 to-indigo-600');
+        }
+        await animateHop(player, getPlayerSlotPosition(snake.start, pIdx), 240, 0, 1);
+        rearrangeTileOccupants(snake.start);
+        await sleep(650);
+        return;
+      }
+
+      if (currentThemeId === 'bajak_laut' && typeof showActionBanner === 'function') {
+        showActionBanner(`🐙 TENTAKEL KRAKEN! ${player.name} Ditarik!`, `Terseret arus ombak ke Kotak ${snake.end}! 🌊`, 'from-purple-700 via-indigo-600 to-cyan-600');
+      }
+      await _origSnake(player, snake);
+    };
+  }
+
+  // Hook Kotak Kejutan: Pasif Hoki Ceria (SpongeBob/GuGu/Hewan ubah ZONK jadi Maju +2)
+  if (typeof animateSurpriseBox === 'function') {
+    const _origBox = animateSurpriseBox;
+    animateSurpriseBox = async function (player, boxObj) {
+      if (passivesEnabled && getPassiveClass(player.char) === 'lucky' && (boxObj.effect === 'backward' || boxObj.effect === 'skip')) {
+        boxObj.effect = 'forward';
+        boxObj.value = 2;
+        if (typeof showToast === 'function') showToast(`🍀 Hoki Ceria ${player.name}! Kotak ZONK berubah jadi Maju +2!`);
+      }
+      return await _origBox(player, boxObj);
+    };
+  }
+
+  // Hook Battle VS: Pasif Fokus Duel (Ninja/BoBoiBoy/Pokémon kebal mundur 1x jika kalah)
+  if (typeof resolveSameTileBattles === 'function') {
+    const _origResolveDuel = resolveSameTileBattles;
+    resolveSameTileBattles = async function (activePlayer) {
+      const beforeTiles = new Map(players.map(p => [p.id, p.tile]));
+      await _origResolveDuel(activePlayer);
+      if (!passivesEnabled) return;
+      for (const pl of players) {
+        const oldT = beforeTiles.get(pl.id);
+        if (getPassiveClass(pl.char) === 'duel' && !pl._usedDuelSave && oldT && pl.tile < oldT) {
+          pl._usedDuelSave = true;
+          const saveTile = Math.min(99, pl.tile + 1);
+          if (!players.some(o => o.id !== pl.id && o.tile === saveTile)) {
+            pl.tile = saveTile;
+            const pIdx = players.findIndex(p => p.id === pl.id);
+            if (typeof spawnBurstParticles === 'function') spawnBurstParticles(pl.mesh.position, 'dust', 22);
+            if (typeof showToast === 'function') showToast(`💨 Jutsu Substitusi ${pl.name}! Selamat dari mundur duel (1x)!`);
+            await animateHop(pl, getPlayerSlotPosition(saveTile, pIdx), 200, 0, 1);
+            rearrangeTileOccupants(saveTile);
+          }
+        }
+      }
+    };
+  }
+
+  // Hook applyTheme agar suasana & 3D arena baru langsung aktif tiap ganti tema
+  if (typeof applyTheme === 'function') {
+    const _origApplyThemeMega = applyTheme;
+    applyTheme = function (themeId) {
+      _origApplyThemeMega(themeId);
+      snapshotBaseLighting();
+      applyMoodLighting();
+      buildArenaGimmicks();
+    };
+  }
+
+  // =======================================================================
+  // F. INJEKSI UI (SUASANA, TOMBOL PRESET 3 PACK BARU & TOGGLE PASIF)
+  // =======================================================================
+  function injectAllUpgradeUI() {
+    // Hapus sisa elemen lama jika sempat menempel Tahap 1 sebelumnya
+    document.getElementById('mood-selector-bar')?.remove();
+    document.getElementById('btn-mood-quick')?.remove();
+
+    // 1. Pemilih Suasana di Tab Arena
+    const heroCard = document.getElementById('arena-hero-card');
+    if (heroCard) {
+      const bar = document.createElement('div');
+      bar.id = 'mood-selector-bar';
+      bar.className = 'mt-2.5 p-2 rounded-2xl bg-white/75 backdrop-blur-sm border-2 border-white shadow-sm';
+      bar.innerHTML = `
+        <div class="flex items-center justify-between mb-1.5 px-1">
+          <span class="text-[11px] font-black text-indigo-950 uppercase tracking-wide">🌤️ Mode Suasana Arena</span>
+          <span class="text-[10px] font-bold text-slate-500">Berlaku ke semua arena</span>
+        </div>
+        <div class="flex items-center gap-1.5">
+          <button id="btn-mood-siang" type="button">☀️ Siang</button>
+          <button id="btn-mood-senja" type="button">🌅 Senja</button>
+          <button id="btn-mood-malam" type="button">🌃 Malam Neon</button>
+        </div>
+      `;
+      heroCard.insertAdjacentElement('afterend', bar);
+      MOOD_ORDER.forEach(mid => {
+        const b = document.getElementById(`btn-mood-${mid}`);
+        if (b) b.onclick = () => { if (typeof sfx !== 'undefined') sfx.playClick(); setAtmosphereMood(mid); };
+      });
+    }
+
+    // 2. Tombol Suasana Cepat di HUD
+    const themeBtn = document.getElementById('btn-theme-quick');
+    if (themeBtn && themeBtn.parentElement) {
+      const quickBtn = document.createElement('button');
+      quickBtn.id = 'btn-mood-quick';
+      quickBtn.type = 'button';
+      quickBtn.className = 'btn-juicy bg-gradient-to-b from-indigo-500 to-purple-600 text-white w-10 h-10 sm:w-11 sm:h-11 rounded-2xl border-2 border-white flex items-center justify-center text-lg sm:text-xl shadow-md';
+      quickBtn.onclick = () => {
+        if (typeof sfx !== 'undefined') sfx.playClick();
+        const nextId = MOOD_ORDER[(MOOD_ORDER.indexOf(currentMood) + 1) % MOOD_ORDER.length];
+        setAtmosphereMood(nextId);
+      };
+      themeBtn.parentElement.insertBefore(quickBtn, themeBtn.nextSibling);
+    }
+
+    // 3. Tombol Preset 3 Pack Karakter Baru di Tab Pemain
+    const presetRef = document.getElementById('btn-preset-cars');
+    if (presetRef && presetRef.parentElement && !document.getElementById('btn-preset-mecha')) {
+      const parent = presetRef.parentElement;
+      const newPresets = [
+        { id: 'btn-preset-mecha', label: '🤖 Mecha', offset: PACK_OFFSETS.tf, cls: 'from-red-500 to-blue-600 text-white' },
+        { id: 'btn-preset-boboiboy', label: '⚡ BoBoiBoy', offset: PACK_OFFSETS.bbb, cls: 'from-amber-400 to-rose-500 text-white' },
+        { id: 'btn-preset-dino', label: '🦖 Dino', offset: PACK_OFFSETS.dino, cls: 'from-emerald-500 to-teal-700 text-white' }
+      ];
+      newPresets.forEach(np => {
+        if (np.offset < 0) return;
+        const b = document.createElement('button');
+        b.id = np.id;
+        b.type = 'button';
+        b.className = `btn-juicy bg-gradient-to-r ${np.cls} text-xs font-black px-2.5 py-1.5 rounded-xl border-2 border-white shadow-sm whitespace-nowrap`;
+        b.textContent = np.label;
+        b.onclick = () => {
+          if (typeof sfx !== 'undefined') sfx.playClick();
+          applyCharacterPreset(np.offset);
+          showToast(`Karakter: ${np.label} 3D!`);
+        };
+        parent.prepend(b);
+      });
+    }
+
+    // 4. Sakelar Skill Pasif Karakter (On/Off) di Tab Pemain
+    const tabPemain = document.getElementById('tab-pemain');
+    if (tabPemain && !document.getElementById('ut-passives-card')) {
+      const card = document.createElement('div');
+      card.id = 'ut-passives-card';
+      card.className = 'mb-2.5 p-2.5 rounded-2xl bg-gradient-to-r from-indigo-50 to-sky-50 border-2 border-sky-200 flex items-center justify-between gap-2';
+      card.innerHTML = `
+        <div class="min-w-0">
+          <div class="text-xs font-black text-indigo-950">⚡ Skill Pasif Karakter</div>
+          <div id="passives-desc-text" class="text-[10px] font-bold text-slate-600 leading-tight mt-0.5"></div>
+        </div>
+        <button id="btn-toggle-passives" type="button" class="shrink-0"></button>
+      `;
+      tabPemain.prepend(card);
+      document.getElementById('btn-toggle-passives').onclick = () => {
+        if (typeof sfx !== 'undefined') sfx.playClick();
+        passivesEnabled = !passivesEnabled;
+        try { localStorage.setItem('ut3d_passives_on', passivesEnabled ? '1' : '0'); } catch (e) {}
+        syncPassiveToggleUI();
+        showToast(passivesEnabled ? '⚡ Skill Pasif Karakter: AKTIF!' : '🚫 Skill Pasif Karakter: MATI');
+      };
+    }
+
+    syncMoodButtonsUI();
+    syncPassiveToggleUI();
+    if (typeof renderSetupUI === 'function') renderSetupUI();
+  }
+
+  // =======================================================================
+  // G. LOOP ANIMASI TUNGGAL 60FPS (MOOD, GIMMICK, ARENA BARU & EFEK KARAKTER)
+  // =======================================================================
+  let lastT = performance.now();
+  let lastCharFxT = 0;
+
+  function megaAnimationLoop(now) {
+    requestAnimationFrame(megaAnimationLoop);
+    const dt = Math.min(0.05, (now - lastT) / 1000);
+    lastT = now;
+    const elapsed = now * 0.001;
+
+    if (nightStars && nightStars.visible) {
+      nightStars.rotation.y += dt * 0.018;
+      nightStars.material.opacity = 0.72 + Math.sin(elapsed * 2.2) * 0.22;
+    }
+
+    if (playerGlowLight && playerGlowLight.intensity > 0 && Array.isArray(players) && players[currentPlayerIdx]?.mesh) {
+      const pPos = players[currentPlayerIdx].mesh.position;
+      playerGlowLight.position.lerp(new THREE.Vector3(pPos.x, pPos.y + 2.6, pPos.z), 0.14);
+    }
+
+    for (let i = 0; i < gimmickSpinners.length; i++) {
+      const gs = gimmickSpinners[i];
+      gs.obj.rotation.y += dt * 2.1;
+      gs.obj.position.y = gs.baseY + Math.sin(elapsed * 3.2 + gs.phase) * 0.11;
+    }
+
+    for (let i = 0; i < giantBubbles.length; i++) {
+      const b = giantBubbles[i], ud = b.userData;
+      b.position.y += ud.speed * dt;
+      b.position.x = ud.baseX + Math.sin(elapsed * 1.4 + ud.phase) * 0.45;
+      if (b.position.y > 12.5) b.position.y = -0.5;
+    }
+
+    for (let i = 0; i < floatingLanterns.length; i++) {
+      const lan = floatingLanterns[i], ud = lan.userData;
+      lan.position.y += ud.speed * dt;
+      lan.position.x = ud.baseX + Math.sin(elapsed * 1.1 + ud.phase) * 0.55;
+      lan.rotation.y += dt * 0.8;
+      if (lan.position.y > 15.5) lan.position.y = 1.2;
+    }
+
+    for (let i = 0; i < krakenTentacles.length; i++) {
+      const t = krakenTentacles[i], ud = t.userData;
+      t.rotation.z = Math.sin(elapsed * 2.2 + ud.phase) * 0.26;
+      t.rotation.x = Math.cos(elapsed * 1.8 + ud.phase) * 0.20;
+    }
+
+    for (let i = 0; i < wavingFlags.length; i++) {
+      const f = wavingFlags[i];
+      f.rotation.y = Math.sin(elapsed * 4.5 + f.userData.phase) * 0.22;
+    }
+
+    for (let i = 0; i < meteors.length; i++) {
+      const m = meteors[i], ud = m.userData;
+      if (!ud.active) {
+        ud.cooldown -= dt;
+        if (ud.cooldown <= 0) {
+          ud.active = true; ud.life = 1.6;
+          m.position.set((Math.random() - 0.5) * 34, 20 + Math.random() * 7, -18 - Math.random() * 14);
+          ud.vel.set((Math.random() < 0.5 ? -1 : 1) * (9 + Math.random() * 5), -(11 + Math.random() * 4), 5 + Math.random() * 4);
+          m.lookAt(m.position.clone().add(ud.vel));
+          m.visible = true;
+        }
+      } else {
+        m.position.addScaledVector(ud.vel, dt);
+        ud.life -= dt;
+        if (ud.life <= 0 || m.position.y < -2) { ud.active = false; m.visible = false; ud.cooldown = 3.2 + Math.random() * 5.0; }
+      }
+    }
+
+    // Efek Khas Idle Karakter yang sedang gilirannya (ringan tiap ~0.45 detik)
+    if (now - lastCharFxT > 460 && !isAnimating && !isGameOver && Array.isArray(players) && players[currentPlayerIdx]?.mesh && typeof spawnMoveTrail === 'function') {
+      lastCharFxT = now;
+      const curP = players[currentPlayerIdx];
+      const pos = curP.mesh.position;
+      if (curP.char.isHotWheels || (curP.char.isTransformer && !curP.evoLevel)) {
+        const back = new THREE.Vector3(0, 0, -1).applyQuaternion(curP.mesh.quaternion).normalize();
+        spawnMoveTrail(pos.clone().add(new THREE.Vector3(0, 0.22, 0)).addScaledVector(back, 0.48), back, 'fire');
+      } else if (curP.char.isSpongebob) {
+        spawnMoveTrail(pos.clone().add(new THREE.Vector3((Math.random() - 0.5) * 0.4, 1.15, 0)), new THREE.Vector3(0, 1, 0), 'nos');
+      } else if (curP.char.isBoboiboy) {
+        const kind = curP.char.elemType === 'fire' ? 'fire' : (curP.char.elemType === 'lightning' ? 'thunder' : 'star');
+        spawnMoveTrail(pos.clone().add(new THREE.Vector3((Math.random() - 0.5) * 0.4, 0.75, 0)), new THREE.Vector3(0, 0.8, 0), kind);
+      }
+    }
+  }
+
+  window.addEventListener('load', () => {
+    setTimeout(() => {
+      injectAllUpgradeUI();
+      snapshotBaseLighting();
+      applyMoodLighting();
+      buildArenaGimmicks();
+      requestAnimationFrame(megaAnimationLoop);
+    }, 240);
+  });
+
+  window.setArenaMood = setAtmosphereMood;
+})();
+
+
 
 
 
