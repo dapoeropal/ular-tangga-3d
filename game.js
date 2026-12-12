@@ -3548,3 +3548,47 @@ window.onload = function () {
   bindUIEvents();
   animate();
 };
+
+// =========================================================================
+// SUPPORT 6 HOT WHEELS (+ MOBIL BANTENG) & JURUS SERUDUKAN BANTENG MONSTER
+// =========================================================================
+(function registerBullInGame() {
+  if (typeof getCharCategories === 'function') {
+    const _origGetCharCategories = getCharCategories;
+    getCharCategories = function () {
+      const cats = _origGetCharCategories();
+      const hwCat = cats.find(c => c.id === 'hotwheels');
+      if (hwCat && Array.isArray(CHARACTERS) && CHARACTERS.length > 45) {
+        hwCat.end = CHARACTERS.length - 1;
+      }
+      return cats;
+    };
+  }
+
+  if (typeof getCharSkillDesc === 'function') {
+    const _origGetCharSkillDesc = getCharSkillDesc;
+    getCharSkillDesc = function (char) {
+      if (char && char.id === 'hw_bull') {
+        return '🐂 Drift Belok + Tanduk Banteng (Evolusi Monster Car 4x4!) • Battle: SERUDUKAN BANTENG MONSTER!';
+      }
+      return _origGetCharSkillDesc(char);
+    };
+  }
+
+  if (typeof getDuelProfile === 'function') {
+    const _origGetDuelProfile = getDuelProfile;
+    getDuelProfile = function (char) {
+      if (char && char.id === 'hw_bull') {
+        return {
+          type: 'smash',
+          name: 'SERUDUKAN BANTENG MONSTER!! 🐂',
+          color: 0xdc2626,
+          grad: 'from-red-700 via-orange-500 to-amber-400',
+          shake: 0.38
+        };
+      }
+      return _origGetDuelProfile(char);
+    };
+  }
+})();
+
