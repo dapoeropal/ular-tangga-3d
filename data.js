@@ -618,3 +618,33 @@ window.spawnWinConfetti = function () {
     }
   }
 })();
+
+// =========================================================================
+// SINKRONKAN ID ASLI CHARACTERS.JS (MOBIL PIXAR, HEWAN CHIBI & OUTFIT GUGU)
+// =========================================================================
+(function syncOriginalCharIds() {
+  if (typeof CHARACTERS === 'undefined') return;
+
+  // 0–4: Cocokkan ID Mobil Pixar (kilat, siren, kuning, trukto)
+  const carIds = ['kilat', 'siren', 'kuning', 'trukto', 'car_purple'];
+  carIds.forEach((cid, i) => { if (CHARACTERS[i]) CHARACTERS[i].id = cid; });
+
+  // 5–9: Cocokkan ID Hewan Chibi (kiko, lulu, bobi, dodo, pipo)
+  const animalMap = [
+    { id: 'kiko', label: 'Kucing Kiko', defaultName: 'Kiko' },
+    { id: 'lulu', label: 'Kelinci Lulu', defaultName: 'Lulu' },
+    { id: 'bobi', label: 'Beruang Bobi', defaultName: 'Bobi' },
+    { id: 'dodo', label: 'Dino Dodo', defaultName: 'Dodo' },
+    { id: 'pipo', label: 'Bebek Pipo', defaultName: 'Pipo' }
+  ];
+  animalMap.forEach((a, i) => {
+    const c = CHARACTERS[5 + i];
+    if (c) { c.id = a.id; c.label = a.label; c.defaultName = a.defaultName; }
+  });
+
+  // 15–19: Cocokkan properti outfit GuGu Gaga
+  const guguOutfits = ['classic', 'pink', 'mint', 'royal', 'purple'];
+  guguOutfits.forEach((out, i) => {
+    if (CHARACTERS[15 + i]) CHARACTERS[15 + i].outfit = out;
+  });
+})();
