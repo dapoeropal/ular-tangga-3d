@@ -3592,3 +3592,330 @@ window.onload = function () {
   }
 })();
 
+// =========================================================================
+// PATCH UI RAMPING ANTI-MENUTUPI (HP LANDSCAPE) + TEMPO SANTAI ANTI-PUSING
+// =========================================================================
+(function applyComfortAndCompactUIPatch() {
+  // 1. CSS khusus agar Banner & Toast ramping di pinggir paling atas (tidak tutup papan)
+  const style = document.createElement('style');
+  style.textContent = `
+    #action-banner, #toast-box {
+      top: 6px !important;
+      left: 50% !important;
+      transform: translateX(-50%) !important;
+      padding: 4px 12px !important;
+      max-width: 56vw !important;
+      border-width: 2px !important;
+      opacity: 0.94;
+      pointer-events: none !important;
+    }
+    #action-banner-text {
+      font-size: 12px !important;
+      line-height: 1.15 !important;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    #action-banner-sub {
+      font-size: 10px !important;
+      line-height: 1.15 !important;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    #toast-box {
+      font-size: 11px !important;
+      line-height: 1.2 !important;
+      border-radius: 9999px !important;
+    }
+    @media (max-height: 540px) {
+      #action-banner, #toast-box {
+        max-width: 48vw !important;
+        padding: 3px 10px !important;
+      }
+      #single-die-banner, #dice-result-pill {
+        font-size: 10px !important;
+        padding: 2px 10px !important;
+      }
+    }
+  `;
+  document.head.appendChild(style);
+
+  // 2. Override Banner agar tidak turun ke tengah layar (top-2, bukan top-14)
+  showActionBanner = function (title, sub, gradientClass) {
+    const banner = document.getElementById('action-banner');
+    if (!banner) return;
+    banner.className = `fixed top-2 left-1/2 z-30 pointer-events-none px-3 py-1 rounded-full border-2 border-white shadow-lg text-center banner-pop bg-gradient-to-r ${gradientClass}`;
+    const tEl = document.getElementById('action-banner-text');
+    const sEl = document.getElementById('action-banner-sub');
+    if (tEl) tEl.textContent = title;
+    if (sEl) sEl.textContent = sub;
+    clearTimeout(banner._timer);
+    banner._timer = setTimeout(() => banner.classList.add('hidden'), 2200);
+  };
+
+  showToast = function (msg) {
+    const box = document.getElementById('toast-box');
+    if (!box) return;
+    box.textContent = msg;
+    box.classList.remove('hidden');
+    clearTimeout(box._timer);
+    box._timer = setTimeout(() => box.classList.add('hidden'), 2000);
+  };
+
+  // 3. Kamera Chase lebih tenang, agak jauh & FOV stabil (Anti-Pusing)
+  const _desiredCam = new THREE.Vector3();
+  const _desiredLook = new THREE.Vector3();
+  updateChaseCamera = function (player, forwardDir, extraFov = 0) {
+    if (!autoCamera || !player || !player.mesh) return;
+    isChaseCam = true;
+    isCameraLerping = true;
+
+    const dist = 5.6;
+    const height = 3.4;
+    const lookAhead = 2.8;
+    const lookY = 0.65;
+    targetFov = 46 + Math.min(4, extraFov * 0.35);
+
+    const pos = player.mesh.position;
+    const fwd = forwardDir.clone().normalize();
+    _desiredCam.set(pos.x - fwd.x * dist, Math.max(pos.y + 2.0, pos.y + height), pos.z - fwd.z * dist);
+    _desiredLook.set(pos.x + fwd.x * lookAhead, pos.y + lookY, pos.z + fwd.z * lookAhead);
+
+    cameraTargetPos.lerp(_desiredCam, 0.12);
+    controlsTargetPos.lerp(_desiredLook, 0.15);
+  };
+
+  // 4. Perlambat lompatan pendek (animateHop) biar lebih santai
+  if (typeof animateHop === 'function') {
+    const _origAnimateHop = animateHop;
+    animateHop = function (player, targetPos, duration = 240, stepIdx = 0, totalSteps = 1) {
+      return _origAnimateHop(player, targetPos, Math.round(duration * 1.55), stepIdx, totalSteps);
+    };
+  }
+
+  // 5. Perlambat jeda giliran Bot dari 0.95 detik -> 1.85 detik biar sempat bernapas
+  scheduleBotTurnIfNeeded = function () {
+    clearTimeout(botTurnTimer);
+    if (isGameOver || isAnimating) return;
+    if (window.Mabar && window.Mabar.isActive()) return;
+    if (document.getElementById('game-hud').classList.contains('hidden')) return;
+    const p = players[currentPlayerIdx];
+    if (p && p.isBot && !p.finishedRank) {
+      updateHUD(`🤖 Bot ${p.name} bersiap melempar...`);
+      botTurnTimer = setTimeout(() => {
+        if (!isAnimating && !isGameOver && players[currentPlayerIdx]?.isBot && !document.getElementById('game-hud').classList.contains('hidden')) {
+          handleRollDice();
+        }
+      }, 1850);
+    }
+  };
+
+  // 6. Perlambat tempo jalan utama (animateSmoothPath) ~45% lebih kalem & mulus
+  animateSmoothPath = function (player, stepTiles) {
+    return new Promise(resolve => {
+      if (!stepTiles || !stepTiles.length) { resolve(); return; }
+
+      const startPos = player.mesh.position.clone();
+      const lastTile = stepTiles[stepTiles.length - 1];
+      const endPos = getPlayerSlotPosition(lastTile, currentPlayerIdx);
+
+      const waypoints = [startPos];
+      for (let i = 0; i < stepTiles.length - 1; i++) {
+        waypoints.push(getTilePosition(stepTiles[i]));
+      }
+      waypoints.push(endPos);
+
+      const curve = new THREE.CatmullRomCurve3(waypoints, false, 'centripetal', 0.45);
+      const totalSteps = stepTiles.length;
+
+      const isCar = !!player.char.isCar || !!player.char.isHotWheels;
+      const isNarutoRunner = !!player.char.isNaruto;
+      const isDragonFlyer = !!player.char.isDragon || (player.char.id === 'charmander' && player.evoLevel > 0);
+      const isHeroFlyer = player.char.id === 'ironman' || player.char.id === 'thor';
+      const isSpidey = player.char.id === 'spiderman';
+      const isHulk = player.char.id === 'hulk';
+      const isGugu = !!player.char.isGugu;
+      const isPokemon = !!player.char.isPokemon;
+      const baseScale = player.evoLevel >= 2 ? 1.24 : (player.evoLevel === 1 ? 1.15 : 1.0);
+
+      // Tempo diperhalus (lebih santai & nyaman di mata)
+      let msPerTile = 680;
+      if (isCar) msPerTile = 600;
+      else if (isNarutoRunner) msPerTile = 640;
+      else if (isHeroFlyer) msPerTile = 660;
+      else if (isDragonFlyer) msPerTile = 700;
+      else if (isGugu) msPerTile = 650;
+      else if (isHulk) msPerTile = 760;
+
+      const totalDuration = Math.max(540, totalSteps * msPerTile);
+      if (isGugu && player.mesh.userData.snowboard) player.mesh.userData.snowboard.visible = true;
+
+      player.mesh.rotation.order = 'YXZ';
+      let curYaw = player.mesh.rotation.y;
+      let driftAngle = 0;
+      let startTime = null, lastTrail = 0, lastDriftSfx = 0, lastSoundStep = -1, lastHulkStep = -1;
+
+      function playStepAudio(stepIdx) {
+        if (isCar) { if (stepIdx % 2 === 0) sfx.playCarNos(); }
+        else if (isNarutoRunner) { if (stepIdx % 2 === 0) sfx.playSnowSlide(); }
+        else if (isDragonFlyer) { if (stepIdx % 2 === 0) sfx.playDragonFly(); }
+        else if (player.char.id === 'ironman') { if (stepIdx % 2 === 0) sfx.playRepulsor(); }
+        else if (player.char.id === 'thor') { if (stepIdx % 2 === 0) sfx.playThunder(); }
+        else if (isSpidey) sfx.playWebZip();
+        else if (isGugu) { if (stepIdx % 2 === 0) sfx.playSnowSlide(); }
+        else if (isPokemon) sfx.playPokemonStep();
+        else if (!isHulk) sfx.playHop();
+      }
+
+      function step(now) {
+        if (startTime === null) startTime = now;
+        const t = Math.max(0, Math.min(1, (now - startTime) / totalDuration));
+
+        const moveT = t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
+        const pt = curve.getPointAt(moveT);
+        const tan = curve.getTangentAt(moveT);
+        const tanAhead = curve.getTangentAt(Math.min(1, moveT + 0.045));
+
+        const stepProgress = moveT * totalSteps;
+        const curStepIdx = Math.min(totalSteps - 1, Math.floor(stepProgress));
+        const curTile = stepTiles[curStepIdx];
+        const localStepT = stepProgress - curStepIdx;
+
+        if (curStepIdx !== lastSoundStep) {
+          lastSoundStep = curStepIdx;
+          playStepAudio(curStepIdx);
+        }
+
+        const obsAct = (!isDragonFlyer && !isHeroFlyer && typeof getPassingObstacleAction === 'function')
+          ? getPassingObstacleAction(pt, curTile)
+          : null;
+        const obsPulse = obsAct ? Math.sin(localStepT * Math.PI) : 0;
+
+        const desiredYaw = Math.atan2(tan.x, tan.z);
+        const aheadYaw = Math.atan2(tanAhead.x, tanAhead.z);
+        const turnCurve = Math.atan2(Math.sin(aheadYaw - desiredYaw), Math.cos(aheadYaw - desiredYaw));
+        const deltaYaw = Math.atan2(Math.sin(desiredYaw - curYaw), Math.cos(desiredYaw - curYaw));
+        curYaw += deltaYaw * 0.16;
+
+        const slopePitch = Math.atan2(-tan.y, Math.hypot(tan.x, tan.z) || 1) * 0.65;
+        const forward = new THREE.Vector3(Math.sin(curYaw), 0, Math.cos(curYaw)).normalize();
+        const backward = forward.clone().negate();
+        const right = new THREE.Vector3(Math.cos(curYaw), 0, -Math.sin(curYaw)).normalize();
+        const bankRoll = THREE.MathUtils.clamp(-deltaYaw * 1.6, -0.28, 0.28);
+
+        const rampIn = Math.min(1, t * 4.0);
+        const rampOut = Math.min(1, (1 - t) * 4.0);
+        const env = Math.min(rampIn, rampOut);
+
+        updateChaseCamera(player, forward);
+        const ud = player.mesh.userData;
+
+        if (!isCar && !isDragonFlyer && !isHeroFlyer && now - lastTrail > 90) {
+          lastTrail = now;
+          const trailKind = currentThemeId === 'salju' ? 'dust' : (currentThemeId === 'naga' ? 'fire' : 'star');
+          spawnMoveTrail(player.mesh.position.clone().add(new THREE.Vector3(0, 0.14, 0)), backward, trailKind);
+        }
+
+        if (isCar) {
+          const isDrifting = Math.abs(turnCurve) > 0.085 && env > 0.25;
+          const targetDrift = isDrifting ? THREE.MathUtils.clamp(turnCurve * 1.9, -0.52, 0.52) : 0;
+          driftAngle = THREE.MathUtils.lerp(driftAngle, targetDrift, 0.16);
+
+          const hopY = obsAct === 'jump' ? obsPulse * 0.52 : 0;
+          const duckPitch = obsAct === 'duck' ? obsPulse * 0.16 : 0;
+          const slideSide = right.clone().multiplyScalar(-driftAngle * 0.20);
+
+          player.mesh.position.set(pt.x + slideSide.x, pt.y + hopY, pt.z + slideSide.z);
+          player.mesh.rotation.set(slopePitch - env * 0.03 + duckPitch, curYaw + driftAngle, THREE.MathUtils.clamp(-driftAngle * 0.38, -0.22, 0.22));
+          player.mesh.scale.set(
+            baseScale * (obsAct === 'duck' ? (1 + obsPulse * 0.10) : 0.98),
+            baseScale * (obsAct === 'duck' ? (1 - obsPulse * 0.18) : 0.99),
+            baseScale * (1 + env * 0.05)
+          );
+
+          if (isDrifting && now - lastDriftSfx > 280) { lastDriftSfx = now; sfx.playSnowSlide(); }
+          if (now - lastTrail > (isDrifting ? 28 : 42)) {
+            lastTrail = now;
+            const rearCenter = player.mesh.position.clone().add(new THREE.Vector3(0, 0.20, 0)).addScaledVector(backward, 0.52);
+            if (isDrifting) {
+              spawnMoveTrail(rearCenter.clone().addScaledVector(right, 0.28), backward, 'dust');
+              spawnMoveTrail(rearCenter.clone().addScaledVector(right, -0.28), backward, player.char.isHotWheels ? 'fire' : 'nos');
+            } else {
+              spawnMoveTrail(rearCenter, backward, player.char.isHotWheels ? 'fire' : 'nos');
+            }
+          }
+        } else if (isNarutoRunner) {
+          const stride = stepProgress * Math.PI * 2.4;
+          const runBob = Math.abs(Math.sin(stride)) * 0.12 * env;
+          const extraHop = obsAct === 'jump' ? obsPulse * 0.68 : 0;
+          const extraDuck = obsAct === 'duck' ? obsPulse * 0.26 : 0;
+          player.mesh.position.set(pt.x, pt.y + runBob + extraHop - extraDuck * 0.35, pt.z);
+          player.mesh.rotation.set(0.52 * env + slopePitch + extraDuck * 0.42, curYaw, bankRoll);
+          player.mesh.scale.set(baseScale * (1 + extraDuck * 0.12), baseScale * Math.max(0.72, 1 - extraDuck * 0.28), baseScale);
+          if (ud.armL && ud.armR) { ud.armL.rotation.set(1.18 * env, 0, -0.18 * env); ud.armR.rotation.set(1.18 * env, 0, 0.18 * env); }
+          if (ud.legL && ud.legR) { ud.legL.rotation.x = (-0.25 + Math.sin(stride) * 0.90) * env; ud.legR.rotation.x = (-0.25 - Math.sin(stride) * 0.90) * env; }
+          if (ud.bandTail) ud.bandTail.rotation.x = (0.50 + Math.sin(stride * 2) * 0.16) * env;
+        } else if (isDragonFlyer || isHeroFlyer) {
+          const flyH = Math.sin(Math.min(1, t) * Math.PI) > 0 ? (1.40 * env + Math.sin(stepProgress * Math.PI * 1.2) * 0.14 * env) : 0;
+          const flyPitch = isHeroFlyer ? (0.48 * env) : (0.16 * env);
+          player.mesh.position.set(pt.x, pt.y + flyH, pt.z);
+          player.mesh.rotation.set(flyPitch + slopePitch * 0.4, curYaw, bankRoll);
+        } else if (isSpidey) {
+          const baseJump = Math.sin(localStepT * Math.PI) * 1.18;
+          const extraJump = obsAct === 'jump' ? obsPulse * 0.65 : 0;
+          player.mesh.position.set(pt.x, pt.y + baseJump + extraJump, pt.z);
+          player.mesh.rotation.set(localStepT * Math.PI * 2, curYaw, bankRoll * 0.4);
+        } else if (isHulk) {
+          const jumpArc = Math.sin(localStepT * Math.PI) * 1.10 + (obsAct === 'jump' ? obsPulse * 0.55 : 0);
+          const duckSq = obsAct === 'duck' ? obsPulse * 0.24 : 0;
+          player.mesh.position.set(pt.x, pt.y + jumpArc - duckSq * 0.3, pt.z);
+          player.mesh.rotation.set(jumpArc * 0.12 + duckSq * 0.28, curYaw, bankRoll * 0.35);
+          player.mesh.scale.set(baseScale * (1 + duckSq * 0.14), baseScale * Math.max(0.75, 1 - duckSq), baseScale);
+          if (localStepT > 0.86 && curStepIdx !== lastHulkStep) {
+            lastHulkStep = curStepIdx;
+            sfx.playHulkSmash(); screenShake = Math.max(screenShake, 0.14);
+            spawnShockwaveRing(pt, 0x4ade80, 1.7, 0.32); spawnBurstParticles(pt, 'gamma', 7);
+          }
+        } else if (isGugu) {
+          const carve = Math.sin(stepProgress * Math.PI);
+          const extraHop = obsAct === 'jump' ? obsPulse * 0.65 : 0;
+          const extraDuck = obsAct === 'duck' ? obsPulse * 0.24 : 0;
+          player.mesh.position.set(pt.x + right.x * carve * 0.14 * env, pt.y + 0.06 * env + extraHop - extraDuck * 0.3, pt.z + right.z * carve * 0.14 * env);
+          player.mesh.rotation.set(0.06 + slopePitch + extraDuck * 0.32, curYaw + carve * 0.20 * env, -carve * 0.20 * env + bankRoll * 0.4);
+          player.mesh.scale.set(baseScale * (1 + extraDuck * 0.12), baseScale * Math.max(0.75, 1 - extraDuck), baseScale);
+        } else {
+          const stride = stepProgress * Math.PI * 2;
+          const baseJump = Math.sin(localStepT * Math.PI) * 0.68;
+          const extraJump = obsAct === 'jump' ? obsPulse * 0.72 : 0;
+          const duckAmt = obsAct === 'duck' ? obsPulse * 0.30 : 0;
+          player.mesh.position.set(pt.x, pt.y + baseJump + extraJump - duckAmt * 0.35, pt.z);
+          player.mesh.rotation.set(0.08 * env + slopePitch * 0.4 + duckAmt * 0.38, curYaw, bankRoll * 0.6);
+          const sy = Math.max(0.70, 1 + (baseJump + extraJump) * 0.18 - duckAmt - (localStepT > 0.85 ? (localStepT - 0.85) * 0.5 : 0));
+          const sxz = 1 / Math.sqrt(sy);
+          player.mesh.scale.set(baseScale * sxz, baseScale * sy, baseScale * sxz);
+          if (ud.legL && ud.legR) { ud.legL.rotation.x = Math.sin(stride) * 0.68 * env; ud.legR.rotation.x = -Math.sin(stride) * 0.68 * env; }
+          if (ud.armL && ud.armR) { ud.armL.rotation.x = -Math.sin(stride) * 0.54 * env; ud.armR.rotation.x = Math.sin(stride) * 0.54 * env; }
+        }
+
+        if (t < 1) requestAnimationFrame(step);
+        else {
+          player.mesh.position.copy(endPos);
+          player.mesh.rotation.set(0, curYaw, 0);
+          player.mesh.scale.setScalar(baseScale);
+          if (isGugu && ud.snowboard) ud.snowboard.visible = false;
+          if (ud.armL) ud.armL.rotation.set(0, 0, 0);
+          if (ud.armR) ud.armR.rotation.set(0, 0, 0);
+          if (ud.legL) ud.legL.rotation.set(0, 0, 0);
+          if (ud.legR) ud.legR.rotation.set(0, 0, 0);
+          if (ud.bandTail) ud.bandTail.rotation.set(0, 0, 0);
+          resolve();
+        }
+      }
+      requestAnimationFrame(step);
+    });
+  };
+})();
+
+
+
