@@ -3917,5 +3917,74 @@ window.onload = function () {
   };
 })();
 
+// =========================================================================
+// PATCH BATTLE VS: PEMENANG KUASAI KOTAK (GANTIKAN LAWAN), YANG KALAH -1
+// =========================================================================
+(function patchBattleStayOnTile() {
+  // Ubah teks hasil di modal Battle VS agar tidak lagi tertulis "(+1)"
+  const promptEl = document.getElementById('battle-prompt');
+  if (promptEl && !promptEl._patchedStayObs) {
+    promptEl._patchedStayObs = true;
+    const obs = new MutationObserver(() => {
+      if (promptEl.textContent && promptEl.textContent.includes('(+1)')) {
+        promptEl.textContent = promptEl.textContent.replace('(+1)', '(KUASAI KOTAK!)');
+      }
+    });
+    obs.observe(promptEl, { childList: true, characterData: true, subtree: true });
+  }
+
+  resolveSameTileBattles = async function (activePlayer) {
+    let safety = 0;
+    while (activePlayer.tile > 1 && activePlayer.tile < 100 && safety < 4) {
+      const rival = players.find(
+        o => o.id !== activePlayer.id && !o.finishedRank && o.tile === activePlayer.tile
+      );
+      if (!rival) break;
+      safety++;
+
+      activePlayer.stats.duels++;
+      rival.stats.duels++;
+
+      const attackerWon = await runInteractiveBattleVS(activePlayer, rival);
+      const winner = attackerWon ? activePlayer : rival;
+      const loser = attackerWon ? rival : activePlayer;
+      const contestedTile = winner.tile;
+
+      showActionBanner(
+        `⚔️ ${winner.name} MENANG BATTLE!`,
+        `${winner.name} kuasai Kotak ${contestedTile} • ${loser.name} mundur -1!`,
+        'from-amber-400 via-orange-500 to-rose-500'
+      );
+
+      let loseNewTile = Math.max(1, contestedTile - 1);
+      while (
+        loseNewTile > 1 &&
+        players.some(o => o.id !== loser.id && o.id !== winner.id && o.tile === loseNewTile)
+      ) {
+        loseNewTile = Math.max(1, loseNewTile - 1);
+      }
+
+      winner.tile = contestedTile;
+      loser.tile = loseNewTile;
+
+      const winIdx = players.findIndex(p => p.id === winner.id);
+      const loseIdx = players.findIndex(p => p.id === loser.id);
+
+      await animateHop(loser, getPlayerSlotPosition(loser.tile, loseIdx), 260, 0, 1);
+      rearrangeTileOccupants(contestedTile);
+      rearrangeTileOccupants(loser.tile);
+      await animateHop(winner, getPlayerSlotPosition(winner.tile, winIdx), 220, 0, 1);
+
+      updateHUD(`${winner.name} kuasai Kotak ${winner.tile} | ${loser.name} → Kotak ${loser.tile}`);
+      await sleep(320);
+
+      activePlayer = winner;
+    }
+  };
+})();
+
+
+
+
 
 
