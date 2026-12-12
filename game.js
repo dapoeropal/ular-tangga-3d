@@ -1,5 +1,5 @@
 // =========================================================================
-// AUTO-UPDATE + 2 MODE PAPAN + BATTLE VS USAP LAYAR + MOBIL DRIFT + MABAR
+// AUTO-UPDATE + BATTLE VS + MOBIL DRIFT + JETPACK WORMS 3D + LUBANG JURANG
 // =========================================================================
 (function setupAutoUpdate() {
   const isWeb = location.protocol === 'https:' || location.protocol === 'http:';
@@ -65,7 +65,7 @@
 })();
 
 // =========================================================================
-// GENERATOR ULAR & TANGGA (MEGA TANGGA LANGIT + ULAR BOS + KOTAK TURBO/TRAP)
+// GENERATOR ULAR/JURANG & TANGGA/JETPACK + PERPINDAHAN TIAP PUTARAN
 // =========================================================================
 function seededRand(seedStr) {
   let h = 2166136261 >>> 0;
@@ -293,6 +293,7 @@ async function relocateOneSnakeAfterRound() {
   if (!SNAKES || !SNAKES.length || isGameOver) return;
   snakeMoveRound++;
 
+  const useJetpackChasm = typeof isJetpackChasmArena === 'function' && isJetpackChasmArena(currentThemeId);
   const rng = seededRand(`${boardSeed}_snkmove_${snakeMoveRound}`);
   const snakeIdx = (snakeMoveRound - 1) % SNAKES.length;
   const snake = SNAKES[snakeIdx];
@@ -331,6 +332,34 @@ async function relocateOneSnakeAfterRound() {
     }
   }
 
+  let movedJetpackInfo = null;
+
+  // Di arena Jetpack & Lubang Jurang, 1 Jetpack juga ikut berpindah tempat!
+  if (useJetpackChasm && LADDERS.length > 0) {
+    const ladIdx = (snakeMoveRound - 1) % LADDERS.length;
+    const lad = LADDERS[ladIdx];
+    if (lad) {
+      const oldLadStart = lad.start;
+      const blockedL = new Set(blocked);
+      if (newStart !== null) { blockedL.add(newStart); blockedL.add(newEnd); }
+      for (let tries = 0; tries < 70; tries++) {
+        const cStart = 5 + Math.floor(rng() * 62);
+        if (cStart === oldLadStart || blockedL.has(cStart)) continue;
+        const jump = lad.isMega ? (26 + Math.floor(rng() * 16)) : (12 + Math.floor(rng() * 18));
+        const cEnd = Math.min(89, cStart + jump);
+        if (cEnd <= cStart + 8 || blockedL.has(cEnd)) continue;
+        const d = distXZ(tilePositions[cStart - 1], tilePositions[cEnd - 1]);
+        if (d >= 2.2 && d <= 11.5) {
+          lad.start = cStart;
+          lad.end = cEnd;
+          LADDER_MAP = Object.fromEntries(LADDERS.map(l => [l.start, l]));
+          movedJetpackInfo = { oldStart: oldLadStart, newStart: cStart };
+          break;
+        }
+      }
+    }
+  }
+
   if (newStart === null || newEnd === null) return;
 
   const oldHeadPos = getTilePosition(oldStart);
@@ -346,18 +375,36 @@ async function relocateOneSnakeAfterRound() {
 
   const th = THEMES[currentThemeId] || THEMES.balap;
   buildBoard(th);
+  buildLadders(th);
   buildSnakes(th);
 
   sfx.playStartled();
   spawnBurstParticles(newHeadPos, 'snake', 26);
   spawnShockwaveRing(newHeadPos, isBoss ? 0xef4444 : 0xc084fc, 3.0, 0.58);
+  if (movedJetpackInfo) {
+    const jpPos = getTilePosition(movedJetpackInfo.newStart);
+    spawnBurstParticles(jpPos, 'ladder', 22);
+    spawnShockwaveRing(jpPos, 0x38bdf8, 2.8, 0.52);
+  }
 
-  showActionBanner(
-    isBoss ? `👑🐍 ULAR BOS BERPINDAH!` : `🐍 ULAR MERAYAP PINDAH!`,
-    `Putaran baru: Kotak ${oldStart} → kini mengintai di Kotak ${newStart}! 👀`,
-    isBoss ? 'from-red-600 via-rose-600 to-purple-700' : 'from-purple-600 via-fuchsia-500 to-rose-500'
-  );
-  updateHUD(`🐍 Ular pindah ke Kotak ${newStart}!`);
+  if (useJetpackChasm) {
+    showActionBanner(
+      isBoss ? `👑🕳️ JURANG BOS & 🚀 JETPACK PINDAH!` : `🕳️ JURANG & 🚀 JETPACK BERPINDAH!`,
+      movedJetpackInfo
+        ? `Jurang → Kotak ${newStart} • Jetpack → Kotak ${movedJetpackInfo.newStart}! 👀`
+        : `Putaran baru: Lubang Jurang kini terbuka di Kotak ${newStart}! 👀`,
+      isBoss ? 'from-red-600 via-rose-600 to-purple-700' : 'from-indigo-600 via-purple-600 to-cyan-500'
+    );
+    updateHUD(`🕳️ Jurang pindah ke Kotak ${newStart}!`);
+  } else {
+    showActionBanner(
+      isBoss ? `👑🐍 ULAR BOS BERPINDAH!` : `🐍 ULAR MERAYAP PINDAH!`,
+      `Putaran baru: Kotak ${oldStart} → kini mengintai di Kotak ${newStart}! 👀`,
+      isBoss ? 'from-red-600 via-rose-600 to-purple-700' : 'from-purple-600 via-fuchsia-500 to-rose-500'
+    );
+    updateHUD(`🐍 Ular pindah ke Kotak ${newStart}!`);
+  }
+
   if (autoCamera) focusCameraOn(newHeadPos, new THREE.Vector3(0, 9.2, 10.5));
   await sleep(1150);
 }
@@ -392,7 +439,7 @@ function setBoardMode(mode) {
 }
 
 // =========================================================================
-// DETEKSI MELEWATI ULAR ATAU TANGGA (LOMPAT / MENUNDUK)
+// DETEKSI MELEWATI ULAR/JURANG ATAU TANGGA/JETPACK (LOMPAT / MENUNDUK)
 // =========================================================================
 function distPointToSegmentXZ(px, pz, ax, az, bx, bz) {
   const vx = bx - ax, vz = bz - az;
@@ -404,6 +451,19 @@ function distPointToSegmentXZ(px, pz, ax, az, bx, bz) {
 }
 
 function getPassingObstacleAction(pt, tileNum) {
+  const useJetpackChasm = typeof isJetpackChasmArena === 'function' && isJetpackChasmArena(currentThemeId);
+
+  if (useJetpackChasm) {
+    // Saat melintasi lubang jurang (bukan berhenti di lubang itu), karakter melompat melangkahi jurang!
+    for (let i = 0; i < SNAKES.length; i++) {
+      const sn = SNAKES[i];
+      if (sn.start === tileNum) continue;
+      const pH = getTilePosition(sn.start);
+      if (Math.hypot(pt.x - pH.x, pt.z - pH.z) < 1.15) return 'jump';
+    }
+    return null;
+  }
+
   for (let i = 0; i < LADDERS.length; i++) {
     const ld = LADDERS[i];
     if (ld.start === tileNum) continue;
@@ -654,8 +714,9 @@ function updatePeekBar() {
   const th = THEMES[currentThemeId] || THEMES.balap;
   const idx = THEME_ORDER.indexOf(currentThemeId) + 1;
   const modeTxt = currentBoardMode === 'klasik' ? 'Klasik' : 'Petualangan';
+  const mechTxt = (typeof isJetpackChasmArena === 'function' && isJetpackChasmArena(currentThemeId)) ? '🚀 Jetpack & 🕳️ Jurang' : '🪜 Tangga & 🐍 Ular';
   document.getElementById('peek-arena-name').textContent = `${th.icon} ${th.name} • ${modeTxt} (${idx}/${THEME_ORDER.length})`;
-  document.getElementById('peek-arena-desc').textContent = th.desc;
+  document.getElementById('peek-arena-desc').textContent = `${mechTxt} • ${th.desc}`;
 }
 
 function enterPeekArena() {
@@ -699,13 +760,14 @@ function switchSetupTab(tabName) {
 function updateSetupSummary() {
   const th = THEMES[currentThemeId], lv = LEVELS[currentLevelId] || LEVELS.mudah;
   const modeLabel = currentBoardMode === 'klasik' ? '🟩 Klasik 10×10' : '🎢 Petualangan 3D';
+  const mechLabel = (typeof isJetpackChasmArena === 'function' && isJetpackChasmArena(currentThemeId)) ? '🚀 Jetpack & 🕳️ Lubang Jurang' : '🪜 Tangga & 🐍 Ular 3D';
   const names = setupPlayersConfig.slice(0, setupPlayerCount).map((cfg, i) => {
     const c = CHARACTERS[cfg.charIndex] || CHARACTERS[0];
     return `${c.emoji} ${(cfg.name || '').trim() || ('Pemain ' + (i + 1))}`;
   }).join(' • ');
   document.getElementById('setup-summary-box').innerHTML = `
     <div class="text-sky-700 font-black uppercase text-[11px]">📋 Ringkasan Permainan:</div>
-    <div>🗺️ Mode Papan: <span class="text-indigo-950">${modeLabel}</span></div>
+    <div>🗺️ Mode Papan: <span class="text-indigo-950">${modeLabel} (${mechLabel})</span></div>
     <div>🎯 Level: <span class="text-indigo-950">${lv.icon} Lv.${lv.num} ${lv.name} (${lv.desc})</span></div>
     <div>🌍 Arena: <span class="text-indigo-950">${th.icon} ${th.name}</span></div>
     <div>👥 Pemain (${setupPlayerCount}): <span class="text-indigo-950">${names}</span></div>
@@ -800,7 +862,10 @@ function renderSetupUI() {
     document.getElementById('arena-hero-title').textContent = curTh.name;
     document.getElementById('arena-hero-desc').textContent = curTh.desc;
     const tagBox = document.getElementById('arena-hero-tags');
-    tagBox.innerHTML = (curTh.tags || []).map(tg => `<span class="bg-slate-950/35 backdrop-blur-sm border border-white/30 text-[11px] font-bold px-2.5 py-0.5 rounded-full text-white">${tg}</span>`).join('');
+    const mechTag = (typeof isJetpackChasmArena === 'function' && isJetpackChasmArena(curTh.id))
+      ? '🚀 Jetpack & 🕳️ Jurang'
+      : '🪜 Tangga & 🐍 Ular';
+    tagBox.innerHTML = [mechTag, ...(curTh.tags || [])].map(tg => `<span class="bg-slate-950/35 backdrop-blur-sm border border-white/30 text-[11px] font-bold px-2.5 py-0.5 rounded-full text-white">${tg}</span>`).join('');
   }
 
   const curLv = LEVELS[currentLevelId] || LEVELS.mudah;
@@ -831,13 +896,14 @@ function renderSetupUI() {
   const themeBox = document.getElementById('theme-selector'); themeBox.innerHTML = '';
   THEME_ORDER.forEach(tid => {
     const th = THEMES[tid], active = currentThemeId === tid;
+    const isJC = typeof isJetpackChasmArena === 'function' && isJetpackChasmArena(tid);
     const btn = document.createElement('button'); btn.type = 'button';
     btn.className = `card-scrim btn-juicy relative p-3 rounded-2xl bg-gradient-to-br ${th.cardBg} border-2 text-left flex flex-col gap-1 ${
       active ? 'border-amber-300 ring-2 ring-amber-400 shadow-lg scale-[1.02]' : 'border-white/70 opacity-95 hover:opacity-100'
     }`;
     btn.innerHTML = `
       ${active ? '<span class="absolute top-1.5 right-1.5 w-5 h-5 rounded-full bg-amber-400 text-slate-950 flex items-center justify-center text-[11px] font-black shadow">✓</span>' : ''}
-      ${!active && th.isNew ? '<span class="absolute top-1.5 right-1.5 bg-amber-300 text-slate-950 text-[10px] font-extrabold px-1.5 py-0.5 rounded-full shadow">BARU</span>' : ''}
+      ${!active && isJC ? '<span class="absolute top-1.5 right-1.5 bg-sky-300 text-slate-950 text-[9px] font-extrabold px-1.5 py-0.5 rounded-full shadow">🚀🕳️</span>' : ''}
       <div class="flex items-center gap-2 pr-5">
         <span class="text-2xl shrink-0">${th.icon}</span>
         <span class="font-display font-bold text-sm text-white leading-tight">${th.name}</span>
@@ -1161,7 +1227,6 @@ function runInteractiveBattleVS(p1, p2) {
     const p1Scale = p1.evoLevel >= 2 ? 1.24 : (p1.evoLevel === 1 ? 1.15 : 1.0);
     const p2Scale = p2.evoLevel >= 2 ? 1.24 : (p2.evoLevel === 1 ? 1.15 : 1.0);
 
-    // Posisikan berhadapan kiri-kanan ala Tekken / Pokemon di atas papan 3D
     const p1Stand = centerTilePos.clone().add(new THREE.Vector3(-1.35, 0.15, 0));
     const p2Stand = centerTilePos.clone().add(new THREE.Vector3( 1.35, 0.15, 0));
     p1.mesh.position.copy(p1Stand);
@@ -1170,13 +1235,11 @@ function runInteractiveBattleVS(p1, p2) {
     p1.mesh.rotation.set(0, Math.PI / 2, 0);
     p2.mesh.rotation.set(0, -Math.PI / 2, 0);
 
-    // Kamera sinematik samping ala Tekken
     isChaseCam = false; targetFov = 42;
     controlsTargetPos.set(centerTilePos.x, centerTilePos.y + 0.85, centerTilePos.z);
     cameraTargetPos.set(centerTilePos.x, centerTilePos.y + 2.35, centerTilePos.z + 5.8);
     isCameraLerping = true;
 
-    // Setup UI
     document.getElementById('battle-p1-avatar').textContent = p1.char.emoji;
     document.getElementById('battle-p1-avatar').className = `w-9 h-9 sm:w-11 sm:h-11 rounded-xl ${p1.char.bg} flex items-center justify-center text-xl sm:text-2xl border-2 border-white shrink-0`;
     document.getElementById('battle-p1-name').textContent = `${p1.isBot ? '🤖 ' : ''}${p1.name}`;
@@ -1224,7 +1287,7 @@ function runInteractiveBattleVS(p1, p2) {
     let ult1 = 0, ult2 = 0;
     let timeLeft = 15;
     let finished = false;
-    let p1Anim = 0, p2Anim = 0; // >0 = lunge, <0 = recoil
+    let p1Anim = 0, p2Anim = 0;
     let lastHit1 = 0, lastHit2 = 0;
     const slashes = [];
     const pointers = new Map();
@@ -1356,7 +1419,6 @@ function runInteractiveBattleVS(p1, p2) {
     btnUlt1.onclick = () => { if (ult1 >= 100 && p1Human) dealAttack(1, true); };
     btnUlt2.onclick = () => { if (ult2 >= 100 && p2Human) dealAttack(2, true); };
 
-    // Auto-serang untuk Bot atau Mabar
     const aiInterval = setInterval(() => {
       if (finished) return;
       if (!p1Human) {
@@ -1406,7 +1468,6 @@ function runInteractiveBattleVS(p1, p2) {
         ctx.restore();
       }
 
-      // Animasi maju-mundur 3D saat saling pukul
       p1Anim *= 0.82;
       p2Anim *= 0.82;
       p1.mesh.position.set(p1Stand.x + p1Anim * 0.72, p1Stand.y + Math.abs(p1Anim) * 0.32, p1Stand.z);
@@ -1472,7 +1533,6 @@ async function resolveSameTileBattles(activePlayer) {
 
     const winNewTile = Math.min(100, winner.tile + 1);
     let loseNewTile = Math.max(1, loser.tile - 1);
-    // Pastikan yang kalah tidak menumpuk di kotak pemain ke-3
     while (loseNewTile > 1 && players.some(o => o.id !== loser.id && o.id !== winner.id && o.tile === loseNewTile)) {
       loseNewTile = Math.max(1, loseNewTile - 1);
     }
@@ -1489,7 +1549,6 @@ async function resolveSameTileBattles(activePlayer) {
     updateHUD(`${winner.name} → Kotak ${winner.tile} | ${loser.name} → Kotak ${loser.tile}`);
     await sleep(320);
 
-    // Cek lagi jika yang menang ikut mendarat di kotak pemain lain
     activePlayer = winner;
   }
 }
@@ -1625,7 +1684,7 @@ function animateDiceRoll(results) {
 }
 
 // =========================================================================
-// ANIMASI JALAN, MOBIL DRIFT SAAT BELOK, LOMPAT/NUNDUK, TANGGA & ULAR
+// ANIMASI JALAN, MOBIL DRIFT, JETPACK WORMS 3D, TEROWONGAN JURANG & ULAR
 // =========================================================================
 function animateHop(player, targetPos, duration = 240, stepIdx = 0, totalSteps = 1) {
   return new Promise(resolve => {
@@ -1810,7 +1869,6 @@ function animateSmoothPath(player, stepTiles) {
       }
 
       if (isCar) {
-        // Efek DRIFT saat mobil berbelok!
         const isDrifting = Math.abs(turnCurve) > 0.085 && env > 0.25;
         const targetDrift = isDrifting ? THREE.MathUtils.clamp(turnCurve * 2.1, -0.62, 0.62) : 0;
         driftAngle = THREE.MathUtils.lerp(driftAngle, targetDrift, 0.22);
@@ -1992,11 +2050,11 @@ async function animateSurpriseBox(player, boxObj) {
     spawnShockwaveRing(pos, 0xf97316, 4.5, 0.75);
     spawnBurstParticles(pos, 'dust', 34);
     showActionBanner(
-      `🌋 GEMPA PAPAN! Ular & Tangga Berubah!`,
-      `Semua posisi ular & tangga diacak ulang secara otomatis! 🔀`,
+      `🌋 GEMPA PAPAN! Arena Berubah!`,
+      `Semua posisi rintangan & bonus diacak ulang secara otomatis! 🔀`,
       'from-orange-500 via-red-600 to-purple-700'
     );
-    updateHUD('🌋 Gempa! Posisi ular & tangga diacak ulang!');
+    updateHUD('🌋 Gempa! Posisi arena diacak ulang!');
     await sleep(650);
 
     boardSeed = `${boardSeed}_q${player.tile}`;
@@ -2087,11 +2145,124 @@ async function animateSurpriseBox(player, boxObj) {
   return { extraTurn: false, gotSkip: true };
 }
 
+// =========================================================================
+// TANGGA KLASIK 3D ATAU JETPACK TERBANG ALA WORMS 3D
+// =========================================================================
 function animateLadderClimb(player, ladder) {
   return new Promise(resolve => {
-    sfx.playChargeUp();
+    const useJetpack = typeof isJetpackChasmArena === 'function' && isJetpackChasmArena(currentThemeId);
     const isMega = !!ladder.isMega;
     const isOneTime = !!ladder.oneTime;
+    const path = ladderPaths[ladder.start];
+    const startPos = path ? path.startVec.clone() : player.mesh.position.clone();
+    const endPos = getPlayerSlotPosition(ladder.end, currentPlayerIdx);
+    const climbDir = new THREE.Vector3().subVectors(endPos, startPos).normalize();
+    const flatFwd = new THREE.Vector3(climbDir.x, 0, climbDir.z);
+    if (flatFwd.lengthSq() < 0.001) flatFwd.set(0, 0, 1); else flatFwd.normalize();
+    const rightVec = new THREE.Vector3(-flatFwd.z, 0, flatFwd.x).normalize();
+    const climbYaw = Math.atan2(flatFwd.x, flatFwd.z);
+    const baseScale = player.evoLevel >= 2 ? 1.24 : (player.evoLevel === 1 ? 1.15 : 1.0);
+
+    // MODE JETPACK TERBANG ALA WORMS 3D
+    if (useJetpack) {
+      sfx.playRepulsor();
+      showActionBanner(
+        isMega
+          ? `🌈🚀 MEGA JETPACK! ${player.name} TERBANG TINGGI!`
+          : (isOneTime
+            ? `💎🚀 JETPACK SEKALI PAKAI! ${player.name} Meluncur!`
+            : `🚀 JETPACK WORMS 3D! ${player.name} Terbang!`),
+        `Meluncur di udara dari Kotak ${ladder.start} → Kotak ${ladder.end}! 🔥`,
+        isMega
+          ? 'from-yellow-400 via-cyan-500 to-indigo-600'
+          : 'from-sky-500 via-blue-600 to-orange-500'
+      );
+
+      let wornJetpack = null;
+      if (typeof createJetpack3D === 'function') {
+        wornJetpack = createJetpack3D(isMega, isOneTime);
+        wornJetpack.position.set(0, 0.56, -0.34);
+        wornJetpack.scale.setScalar(0.92);
+        player.mesh.add(wornJetpack);
+      }
+
+      player.mesh.rotation.order = 'YXZ';
+      const duration = isMega ? 3100 : 2700;
+      let startTime = null, lastTrail = 0, lastJetSfx = 0, landDone = false;
+      spawnShockwaveRing(startPos, 0x38bdf8, 2.8, 0.52);
+
+      function stepJet(now) {
+        if (startTime === null) startTime = now;
+        const t = Math.max(0, Math.min(1, (now - startTime) / duration));
+
+        if (wornJetpack && wornJetpack.userData.flames) {
+          const fl = 0.8 + Math.sin(now * 0.04) * 0.45;
+          wornJetpack.userData.flames.forEach(f => f.scale.set(1.1, fl * 1.4, 1.1));
+        }
+
+        if (t < 0.18) {
+          // Lepas landas vertikal ala Worms 3D
+          const p = t / 0.18;
+          player.mesh.position.set(startPos.x, startPos.y + p * 1.45, startPos.z);
+          player.mesh.rotation.set(0.22 * p, climbYaw, Math.sin(p * Math.PI * 4) * 0.08);
+          if (now - lastTrail > 30) {
+            lastTrail = now;
+            spawnMoveTrail(player.mesh.position.clone().add(new THREE.Vector3(0, 0.15, 0)), new THREE.Vector3(0, -1, 0), 'fire');
+            spawnMoveTrail(player.mesh.position.clone(), new THREE.Vector3(0, -1, 0), 'dust');
+          }
+          if (autoCamera) updateChaseCamera(player, flatFwd, 6);
+        } else if (t < 0.86) {
+          // Terbang melengkung dengan goyangan khas Jetpack Worms 3D
+          const p = (t - 0.18) / 0.68;
+          const ease = p < 0.5 ? 2 * p * p : 1 - Math.pow(-2 * p + 2, 2) / 2;
+          const basePt = (path && path.curve)
+            ? path.curve.getPointAt(ease)
+            : new THREE.Vector3().lerpVectors(startPos, endPos, ease);
+
+          const sway = Math.sin(p * Math.PI * 4) * 0.42 * Math.sin(p * Math.PI);
+          const bob = Math.sin(p * Math.PI * 6) * 0.18;
+          player.mesh.position.copy(basePt).addScaledVector(rightVec, sway);
+          player.mesh.position.y += 0.75 + bob;
+          player.mesh.rotation.set(0.38, climbYaw + sway * 0.35, -sway * 0.55);
+
+          if (now - lastJetSfx > 280) { lastJetSfx = now; sfx.playRepulsor(); }
+          if (now - lastTrail > 24) {
+            lastTrail = now;
+            const exhaust = player.mesh.position.clone().addScaledVector(flatFwd, -0.32);
+            spawnMoveTrail(exhaust, new THREE.Vector3(0, -1, 0), isMega ? 'nos' : 'fire');
+            spawnMoveTrail(exhaust, flatFwd.clone().negate(), 'dust');
+          }
+          if (autoCamera) updateChaseCamera(player, flatFwd, isMega ? 12 : 9);
+        } else {
+          // Mendarat mulus di landasan tujuan
+          const p = (t - 0.86) / 0.14;
+          player.mesh.position.set(endPos.x, endPos.y + (1 - p) * 0.95, endPos.z);
+          player.mesh.rotation.set(0.38 * (1 - p), climbYaw, 0);
+          if (p > 0.80 && !landDone) {
+            landDone = true;
+            sfx.playShockwave();
+            spawnShockwaveRing(endPos, 0x38bdf8, 3.6, 0.58);
+            spawnBurstParticles(endPos, 'ladder', 28);
+            screenShake = Math.max(screenShake, 0.22);
+          }
+        }
+
+        if (t < 1) requestAnimationFrame(stepJet);
+        else {
+          if (wornJetpack) player.mesh.remove(wornJetpack);
+          player.mesh.position.copy(endPos);
+          player.mesh.rotation.set(0, climbYaw, 0);
+          player.mesh.scale.setScalar(baseScale);
+          isChaseCam = false; targetFov = 45;
+          resolve();
+        }
+      }
+      requestAnimationFrame(stepJet);
+      return;
+    }
+
+    // MODE TANGGA KLASIK 3D
+    sfx.playChargeUp();
     showActionBanner(
       isMega
         ? `🌈 MEGA TANGGA LANGIT! ${player.name} TERBANG! 🚀`
@@ -2106,18 +2277,8 @@ function animateLadderClimb(player, ladder) {
         : (isOneTime ? 'from-pink-500 via-fuchsia-500 to-amber-400' : 'from-amber-400 via-orange-500 to-pink-500')
     );
 
-    const path = ladderPaths[ladder.start];
-    const startPos = path ? path.startVec.clone() : player.mesh.position.clone();
-    const endPos = getPlayerSlotPosition(ladder.end, currentPlayerIdx);
-    const climbDir = new THREE.Vector3().subVectors(endPos, startPos).normalize();
-    const flatFwd = new THREE.Vector3(climbDir.x, 0, climbDir.z);
-    if (flatFwd.lengthSq() < 0.001) flatFwd.set(0, 0, 1); else flatFwd.normalize();
-    const rightVec = new THREE.Vector3(-flatFwd.z, 0, flatFwd.x).normalize();
-    const climbYaw = Math.atan2(flatFwd.x, flatFwd.z);
-
     const isCar = !!player.char.isCar || !!player.char.isHotWheels;
     const isFlyer = !!player.char.isDragon || player.char.id === 'ironman' || player.char.id === 'thor' || (player.char.id === 'charmander' && player.evoLevel > 0);
-    const baseScale = player.evoLevel >= 2 ? 1.24 : (player.evoLevel === 1 ? 1.15 : 1.0);
 
     player.mesh.rotation.order = 'YXZ';
     const duration = isMega ? 2900 : 2500;
@@ -2190,26 +2351,118 @@ function animateLadderClimb(player, ladder) {
   });
 }
 
+// =========================================================================
+// ULAR (DIMAKAN DARI MULUT KE EKOR) ATAU LUBANG JURANG (JATUH BERKELOK)
+// =========================================================================
 function animateSnakeSlide(player, snake) {
   return new Promise(resolve => {
-    sfx.playStartled();
+    const useChasm = typeof isJetpackChasmArena === 'function' && isJetpackChasmArena(currentThemeId);
     const isBoss = !!snake.isBoss;
+    const curve = snakeCurves[snake.start];
+    const startPos = player.mesh.position.clone();
+    const endPos = getPlayerSlotPosition(snake.end, currentPlayerIdx);
+    const baseScale = player.evoLevel >= 2 ? 1.24 : (player.evoLevel === 1 ? 1.15 : 1.0);
+    const dizzyRing = player.mesh.userData.dizzyRing;
+    if (dizzyRing) dizzyRing.visible = true;
+
+    // MODE LUBANG JURANG (JATUH BERPUTAR BERKELOK-KELOK KE TEROWONGAN)
+    if (useChasm) {
+      sfx.playStartled();
+      showActionBanner(
+        isBoss ? `👑🕳️ TERPEROSOK JURANG BOS! ${player.name} Jatuh!` : `🕳️ WADUH! ${player.name} Masuk Lubang Jurang! 🌀`,
+        `Jatuh berkelok-kelok lewat terowongan jurang ke Kotak ${snake.end}!`,
+        isBoss ? 'from-red-700 via-rose-600 to-slate-900' : 'from-indigo-700 via-purple-600 to-fuchsia-600'
+      );
+
+      const pitEntry = getTilePosition(snake.start);
+      const pitExit = getTilePosition(snake.end);
+      const duration = isBoss ? 3300 : 2850;
+      let startTime = null, whistlePlayed = false, popPlayed = false, gubrakPlayed = false, lastTrail = 0;
+      if (autoCamera) focusCameraOn(pitEntry, new THREE.Vector3(0, 6.2, 7.2));
+
+      function stepChasm(now) {
+        if (startTime === null) startTime = now;
+        const t = Math.max(0, Math.min(1, (now - startTime) / duration));
+
+        if (t < 0.20) {
+          // 1. Terhisap berputar jatuh ke dalam lubang pusaran
+          const p = t / 0.20;
+          if (!whistlePlayed) { whistlePlayed = true; sfx.playSlideWhistle(); }
+          const spiralR = (1 - p) * 0.42;
+          const ang = p * Math.PI * 5;
+          player.mesh.position.set(
+            pitEntry.x + Math.cos(ang) * spiralR,
+            pitEntry.y - p * 1.15,
+            pitEntry.z + Math.sin(ang) * spiralR
+          );
+          player.mesh.rotation.set(p * 1.2, ang, p * Math.PI * 2);
+          player.mesh.scale.setScalar(baseScale * Math.max(0.28, 1 - p * 0.65));
+          if (now - lastTrail > 35) {
+            lastTrail = now;
+            spawnMoveTrail(pitEntry.clone().add(new THREE.Vector3(0, 0.15, 0)), new THREE.Vector3(0, 1, 0), 'snake');
+          }
+        } else if (t < 0.78) {
+          // 2. Meluncur jatuh berkelok-kelok di sepanjang terowongan jurang
+          const p = (t - 0.20) / 0.58;
+          const pt = curve ? curve.getPointAt(p) : new THREE.Vector3().lerpVectors(pitEntry, pitExit, p);
+          player.mesh.position.copy(pt);
+          player.mesh.rotation.set(p * Math.PI * 6, p * Math.PI * 8, p * Math.PI * 4);
+          player.mesh.scale.setScalar(baseScale * (0.45 + 0.35 * Math.sin(p * Math.PI)));
+          if (autoCamera) focusCameraOn(pt, new THREE.Vector3(0, 6.5, 7.8));
+          if (now - lastTrail > 30) {
+            lastTrail = now;
+            spawnMoveTrail(pt.clone(), new THREE.Vector3(0, 1, 0), isBoss ? 'fire' : 'snake');
+          }
+        } else if (t < 0.90) {
+          // 3. Terlontar keluar dari lubang jurang tujuan
+          const p = (t - 0.78) / 0.12;
+          if (!popPlayed) {
+            popPlayed = true;
+            spawnBurstParticles(pitExit, 'snake', 22);
+            spawnShockwaveRing(pitExit, isBoss ? 0xef4444 : 0xa855f7, 2.8, 0.48);
+          }
+          player.mesh.position.lerpVectors(pitExit, endPos, p);
+          player.mesh.position.y += Math.sin(p * Math.PI) * 1.45;
+          player.mesh.rotation.set((1 - p) * Math.PI * 2, p * Math.PI * 4, 0);
+          player.mesh.scale.setScalar(baseScale * Math.min(1, 0.45 + p * 0.65));
+          if (autoCamera) focusCameraOn(player.mesh.position, new THREE.Vector3(0, 6.2, 7.2));
+        } else {
+          // 4. Mendarat gubrak
+          const p = (t - 0.90) / 0.10;
+          if (!gubrakPlayed) {
+            gubrakPlayed = true; sfx.playGubrak(); screenShake = Math.max(screenShake, isBoss ? 0.42 : 0.30);
+            spawnBurstParticles(endPos, 'dust', 24);
+          }
+          const squash = p < 0.4 ? (1 - Math.sin((p / 0.4) * Math.PI) * 0.36) : 1;
+          const widen = 1 / Math.sqrt(Math.max(0.55, squash));
+          player.mesh.position.copy(endPos);
+          player.mesh.scale.set(baseScale * widen, baseScale * squash, baseScale * widen);
+          player.mesh.rotation.set(0, 0, Math.sin(p * Math.PI * 4) * 0.2 * (1 - p));
+        }
+
+        if (dizzyRing) dizzyRing.rotation.y += 0.34;
+        if (t < 1) requestAnimationFrame(stepChasm);
+        else {
+          player.mesh.visible = true;
+          player.mesh.position.copy(endPos); player.mesh.rotation.set(0, 0, 0); player.mesh.scale.setScalar(baseScale);
+          if (dizzyRing) dizzyRing.visible = false;
+          resolve();
+        }
+      }
+      requestAnimationFrame(stepChasm);
+      return;
+    }
+
+    // MODE ULAR KLASIK 3D (DIMAKAN DARI MULUT -> PERUT GENDUT -> KELUAR DI EKOR)
+    sfx.playStartled();
     showActionBanner(
       isBoss ? `👑 TERTELAN ULAR BOS! ${player.name} Masuk Mulut! 🐍💥` : `WADUH! ${player.name} Dimakan Ular! 🐍💫`,
       `Benjolan menjalar dari mulut ke ekor lalu keluar ke Kotak ${snake.end}!`,
       isBoss ? 'from-red-600 via-rose-600 to-purple-700' : 'from-purple-500 via-fuchsia-500 to-rose-500'
     );
 
-    const curve = snakeCurves[snake.start];
-    const startPos = player.mesh.position.clone();
     const headMouthPos = curve ? curve.getPointAt(0).clone() : startPos.clone();
     const tailExitPos = curve ? curve.getPointAt(1).clone() : getTilePosition(snake.end);
-    const endPos = getPlayerSlotPosition(snake.end, currentPlayerIdx);
-
-    const baseScale = player.evoLevel >= 2 ? 1.24 : (player.evoLevel === 1 ? 1.15 : 1.0);
-    const dizzyRing = player.mesh.userData.dizzyRing;
-    if (dizzyRing) dizzyRing.visible = true;
-
     const duration = isBoss ? 3400 : 3000;
     let startTime = null, swallowSoundDone = false, exitSoundDone = false, gubrakPlayed = false, lastTrail = 0;
     if (autoCamera) focusCameraOn(headMouthPos, new THREE.Vector3(0, 5.5, 6.5));
@@ -2395,12 +2648,13 @@ function showPodiumModal() {
   const topSnake = [...players].sort((a, b) => (b.stats?.snakes || 0) - (a.stats?.snakes || 0))[0];
   const topDuel = [...players].sort((a, b) => (b.stats?.duels || 0) - (a.stats?.duels || 0))[0];
   const topBox = [...players].sort((a, b) => (b.stats?.boxes || 0) - (a.stats?.boxes || 0))[0];
+  const isJC = typeof isJetpackChasmArena === 'function' && isJetpackChasmArena(currentThemeId);
 
   const statsBox = document.getElementById('win-stats-box');
   if (statsBox) {
     const awards = [
-      topLadder && topLadder.stats.ladders > 0 ? `🪜 <b>Raja Tangga:</b> ${topLadder.char.emoji} ${topLadder.name} (${topLadder.stats.ladders}x naik)` : null,
-      topSnake && topSnake.stats.snakes > 0 ? `🐍 <b>Korban Ular:</b> ${topSnake.char.emoji} ${topSnake.name} (${topSnake.stats.snakes}x meluncur)` : null,
+      topLadder && topLadder.stats.ladders > 0 ? `${isJC ? '🚀 <b>Raja Jetpack:</b>' : '🪜 <b>Raja Tangga:</b>'} ${topLadder.char.emoji} ${topLadder.name} (${topLadder.stats.ladders}x)` : null,
+      topSnake && topSnake.stats.snakes > 0 ? `${isJC ? '🕳️ <b>Korban Jurang:</b>' : '🐍 <b>Korban Ular:</b>'} ${topSnake.char.emoji} ${topSnake.name} (${topSnake.stats.snakes}x)` : null,
       topDuel && topDuel.stats.duels > 0 ? `⚔️ <b>Jagoan Battle:</b> ${topDuel.char.emoji} ${topDuel.name} (${topDuel.stats.duels}x battle)` : null,
       topBox && topBox.stats.boxes > 0 ? `🎁 <b>Pemburu Mystery Box:</b> ${topBox.char.emoji} ${topBox.name} (${topBox.stats.boxes}x)` : null
     ].filter(Boolean);
@@ -2424,7 +2678,7 @@ function showPodiumModal() {
 }
 
 // =========================================================================
-// ALUR GILIRAN LENGKAP (+ BATTLE VS SAAT DI ANGKA SAMA)
+// ALUR GILIRAN LENGKAP
 // =========================================================================
 async function handleRollDice(forcedRoll = null) {
   const validForced = forcedRoll && typeof forcedRoll.d1 === 'number' ? forcedRoll : null;
@@ -2501,7 +2755,6 @@ async function handleRollDice(forcedRoll = null) {
     if (autoCamera) focusCameraOn(player.mesh.position, new THREE.Vector3(0, 8.5, 9.5));
     if (bouncedBack) showToast('Ups! Kelebihan dari 100, memantul mundur! ↩️');
 
-    // Battle VS jika mendarat di kotak yang sama dengan lawan!
     await resolveSameTileBattles(player);
 
     const act = actionTiles[player.tile];
@@ -2564,6 +2817,7 @@ async function handleRollDice(forcedRoll = null) {
       rearrangeTileOccupants(prev); rearrangeTileOccupants(player.tile);
 
       if (ladder.oneTime) {
+        const isJC = typeof isJetpackChasmArena === 'function' && isJetpackChasmArena(currentThemeId);
         LADDERS = LADDERS.filter(l => l.start !== ladder.start);
         delete LADDER_MAP[ladder.start];
         const th = THEMES[currentThemeId] || THEMES.balap;
@@ -2572,7 +2826,7 @@ async function handleRollDice(forcedRoll = null) {
         sfx.playGubrak();
         spawnBurstParticles(getTilePosition(ladder.start), 'dust', 20);
         spawnBurstParticles(getTilePosition(ladder.end), 'ladder', 18);
-        showToast(`💥 Tangga Sekali Pakai di kotak ${ladder.start} hancur!`);
+        showToast(isJC ? `💥 Jetpack Sekali Pakai di kotak ${ladder.start} habis bahan bakar!` : `💥 Tangga Sekali Pakai di kotak ${ladder.start} hancur!`);
       }
       await resolveSameTileBattles(player);
     } else if (SNAKE_MAP[player.tile]) {
@@ -2588,7 +2842,6 @@ async function handleRollDice(forcedRoll = null) {
 
     syncDiceModeUI(isSingleDieTurn(player));
 
-    // Cek pemain mana pun yang mungkin mencapai 100 (termasuk dari menang Battle +1)
     const newFinishers = players.filter(p => p.tile === 100 && !p.finishedRank);
     if (newFinishers.length > 0) {
       for (const fin of newFinishers) {
