@@ -11580,7 +11580,8 @@ window.onload = function () {
       let mesh;
       if (char && char.isGugu) {
         mesh = buildGuguPenguinV5Mesh(char, isEvolved, envMap);
-      } else if (char && (char.isCar || char.isHotWheels)) {
+      } else if (char && char.isCar && !char.isHotWheels) {
+
         mesh = buildUpgradedCarV5Mesh(char, isEvolved, envMap);
       } else {
         mesh = _prevCreateV5(char, isEvolved, envMap);
@@ -13366,7 +13367,8 @@ window.onload = function () {
     const _prevCreateV7 = createCuteCharacterMesh;
     createCuteCharacterMesh = function (char, isEvolved = false, envMap = null) {
       let mesh;
-      if (char && (char.isCar || char.isHotWheels)) {
+            if (char && char.isCar && !char.isHotWheels) {
+
         mesh = buildSmoothCarV7Mesh(char, isEvolved, envMap);
       } else if (char && char.isGugu) {
         mesh = buildGuguProfessionV7Mesh(char, isEvolved, envMap);
