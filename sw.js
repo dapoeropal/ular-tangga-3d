@@ -1,7 +1,7 @@
 // ============================================================================
 // SERVICE WORKER AUTO-UPDATE (NETWORK-FIRST STRICT) UNTUK GITHUB PAGES
 // ============================================================================
-const CACHE_NAME = 'ular-tangga-3d-v60';
+const CACHE_NAME = 'ular-tangga-3d-v61';
 const ASSETS = [
   './',
   './index.html',
