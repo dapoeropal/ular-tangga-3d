@@ -1,5 +1,6 @@
 // =========================================================================
-// MABAR ONLINE JARAK JAUH (FIREBASE REALTIME DB + CHAT + VOICE MIC WEBRTC)
+// MABAR ONLINE JARAK JAUH (FIREBASE REALTIME DB + CHAT + SMART VOICE RELAY)
+// 100% GRATIS & TEMBUS BEDA JARINGAN (WIFI <-> 4G/5G SEMUA OPERATOR)
 // =========================================================================
 (function () {
   const firebaseConfig = {
@@ -11,15 +12,6 @@
     messagingSenderId: "920257666807",
     appId: "1:920257666807:web:7bc1e838cd9e9916a63df2"
   };
-
-  // Server STUN Gratis (Tembus beda jaringan WiFi / 4G / 5G)
-  // Jika suatu saat ada operator super ketat, bisa tambah TURN gratis dari metered.ca di bawahnya
-  const VOICE_ICE_SERVERS = [
-    { urls: 'stun:stun.l.google.com:19302' },
-    { urls: 'stun:stun1.l.google.com:19302' },
-    { urls: 'stun:stun2.l.google.com:19302' },
-    { urls: 'stun:stun.cloudflare.com:3478' }
-  ];
 
   let fbDb = null;
   try {
@@ -53,10 +45,11 @@
       return (!saved || saved === 'Pemain') ? '' : saved;
     })(),
     myCharIndex: Number(localStorage.getItem('ut3d_mabar_char') || 30),
-    roomPlayers: [], // [{ clientId, name, charIndex, connected }]
+    roomPlayers: [],
     activeMatchId: null,
     seenEvents: new Set(),
     seenChats: new Set(),
+    seenVoiceClips: new Set(),
     chatOpen: false,
     unreadChat: 0,
     pendingRollSlot: null,
@@ -64,26 +57,103 @@
     roomRef: null,
     actionsRef: null,
     eventsRef: null,
-    chatRef: null
+    chatRef: null,
+    voiceRelayRef: null
   };
 
   // =========================================================================
-  // VOICE CHAT MABAR (WEBRTC OPEN MIC ON / MUTE VIA FIREBASE SIGNALING)
+  // SMART VOICE RELAY VIA FIREBASE (OPEN MIC AUTO-KIRIM + ANTI-BLOKIR NAT)
   // =========================================================================
+  const SILENT_WAV = 'data:audio/wav;base64,UklGRigAAABXQVZFZm10IBIAAAABAAEARKwAAIhYAQACABAAAABkYXRhAgAAAAEA';
+
   const voice = {
-    joined: false,
+    active: false,
     muted: false,
+    speakerUnlocked: false,
+    sharedAudio: null,
     localStream: null,
-    pcs: {},        // { peerId: RTCPeerConnection }
-    iceQueues: {},  // { peerId: RTCIceCandidateInit[] }
-    audios: {},     // { peerId: HTMLAudioElement }
-    peersRef: null,
-    sigRef: null,
-    myPeerRef: null
+    vadCtx: null,
+    vadAnalyser: null,
+    vadRaf: null,
+    recorder: null,
+    isRecording: false,
+    recordStartTs: 0,
+    lastVoiceTs: 0,
+    ignoreUntil: 0,
+    playQueue: [],
+    isPlayingRemote: false,
+    playGuardTimer: null
   };
+
+  function getSupportedAudioMime() {
+    if (typeof MediaRecorder === 'undefined') return '';
+    const list = [
+      'audio/webm;codecs=opus',
+      'audio/webm',
+      'audio/mp4',
+      'audio/ogg;codecs=opus'
+    ];
+    for (let i = 0; i < list.length; i++) {
+      if (MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported(list[i])) {
+        return list[i];
+      }
+    }
+    return '';
+  }
+
+  function ensureSharedAudio() {
+    if (!voice.sharedAudio) {
+      const a = document.createElement('audio');
+      a.playsInline = true;
+      a.setAttribute('playsinline', '');
+      a.preload = 'auto';
+      a.style.display = 'none';
+      document.body.appendChild(a);
+      voice.sharedAudio = a;
+    }
+    return voice.sharedAudio;
+  }
+
+  function unlockSpeakerAudio() {
+    if (voice.speakerUnlocked) return;
+    try {
+      const a = ensureSharedAudio();
+      a.src = SILENT_WAV;
+      a.volume = 1.0;
+      const p = a.play();
+      if (p && typeof p.then === 'function') {
+        p.then(() => {
+          a.pause();
+          voice.speakerUnlocked = true;
+        }).catch(() => {});
+      } else {
+        voice.speakerUnlocked = true;
+      }
+    } catch (e) {}
+  }
+
+  // Buka kunci speaker otomatis pada sentuhan pertama di HP
+  document.addEventListener('pointerdown', unlockSpeakerAudio, { passive: true });
+  document.addEventListener('touchstart', unlockSpeakerAudio, { passive: true });
+
+  function showVoicePill(text, colorClass = 'bg-emerald-600/95') {
+    let pill = document.getElementById('mabar-voice-pill');
+    if (!pill) {
+      pill = document.createElement('div');
+      pill.id = 'mabar-voice-pill';
+      pill.style.cssText = 'position:fixed;bottom:76px;left:50%;transform:translateX(-50%);z-index:60;pointer-events:none;';
+      document.body.appendChild(pill);
+    }
+    if (!text) {
+      pill.classList.add('hidden');
+      return;
+    }
+    pill.className = `${colorClass} text-white text-[11px] font-black px-3.5 py-1 rounded-full border-2 border-white shadow-lg whitespace-nowrap`;
+    pill.textContent = text;
+    pill.classList.remove('hidden');
+  }
 
   function ensureMicButtons() {
-    // 1. Tombol Mic di HUD (otomatis ditaruh di sebelah tombol Chat)
     let hudMic = document.getElementById('btn-mabar-mic');
     if (!hudMic) {
       const chatBtn = document.getElementById('btn-mabar-chat');
@@ -94,15 +164,14 @@
       hudMic.onclick = () => toggleVoiceMic();
 
       if (chatBtn && chatBtn.parentElement) {
-        hudMic.className = 'btn-juicy hidden bg-gradient-to-b from-slate-500 to-slate-600 text-white w-10 h-10 sm:w-11 sm:h-11 rounded-2xl border-2 border-white flex items-center justify-center text-lg sm:text-xl shadow-md';
+        hudMic.className = 'btn-juicy hidden bg-gradient-to-b from-indigo-500 to-blue-600 text-white w-10 h-10 sm:w-11 sm:h-11 rounded-2xl border-2 border-white flex items-center justify-center text-lg sm:text-xl shadow-md';
         chatBtn.parentElement.insertBefore(hudMic, chatBtn);
       } else {
-        hudMic.className = 'btn-juicy hidden fixed bottom-4 left-4 z-40 bg-gradient-to-b from-slate-500 to-slate-600 text-white w-11 h-11 rounded-2xl border-2 border-white flex items-center justify-center text-xl shadow-lg';
+        hudMic.className = 'btn-juicy hidden fixed bottom-4 left-4 z-40 bg-gradient-to-b from-indigo-500 to-blue-600 text-white w-11 h-11 rounded-2xl border-2 border-white flex items-center justify-center text-xl shadow-lg';
         document.body.appendChild(hudMic);
       }
     }
 
-    // 2. Tombol Mic di Lobby Room (bisa tes ngobrol sebelum mulai main)
     let lobbyMic = document.getElementById('btn-mabar-mic-lobby');
     const lobbyBox = document.getElementById('mabar-lobby-box');
     if (!lobbyMic && lobbyBox) {
@@ -123,161 +192,200 @@
 
     if (hudMic) {
       hudMic.classList.toggle('hidden', !active);
-      if (!voice.joined) {
+      if (!voice.active) {
         hudMic.textContent = '🎙️';
         hudMic.className = `btn-juicy ${!active ? 'hidden ' : ''}bg-gradient-to-b from-indigo-500 to-blue-600 text-white w-10 h-10 sm:w-11 sm:h-11 rounded-2xl border-2 border-white flex items-center justify-center text-lg sm:text-xl shadow-md`;
       } else if (voice.muted) {
         hudMic.textContent = '🔇';
         hudMic.className = `btn-juicy ${!active ? 'hidden ' : ''}bg-gradient-to-b from-rose-500 to-red-600 text-white w-10 h-10 sm:w-11 sm:h-11 rounded-2xl border-2 border-white flex items-center justify-center text-lg sm:text-xl shadow-md`;
       } else {
-        hudMic.textContent = '🎙️';
-        hudMic.className = `btn-juicy ${!active ? 'hidden ' : ''}bg-gradient-to-b from-emerald-400 to-green-600 text-white w-10 h-10 sm:w-11 sm:h-11 rounded-2xl border-2 border-white ring-2 ring-emerald-300 flex items-center justify-center text-lg sm:text-xl shadow-md animate-pulse`;
+        hudMic.textContent = voice.isRecording ? '🗣️' : '🎙️';
+        hudMic.className = `btn-juicy ${!active ? 'hidden ' : ''}bg-gradient-to-b ${
+          voice.isRecording ? 'from-amber-400 to-orange-500 ring-2 ring-yellow-300' : 'from-emerald-400 to-green-600 ring-2 ring-emerald-300'
+        } text-white w-10 h-10 sm:w-11 sm:h-11 rounded-2xl border-2 border-white flex items-center justify-center text-lg sm:text-xl shadow-md`;
       }
     }
 
     if (lobbyMic) {
       lobbyMic.classList.toggle('hidden', !active);
-      if (!voice.joined) {
+      if (!voice.active) {
         lobbyMic.textContent = '🎙️ Aktifkan Mic Mabar (Open Mic)';
         lobbyMic.className = 'btn-juicy w-full mt-2 py-2 px-3 rounded-2xl font-display font-bold text-xs sm:text-sm border-2 border-white shadow flex items-center justify-center gap-1.5 text-white bg-gradient-to-r from-indigo-500 to-sky-500';
       } else if (voice.muted) {
         lobbyMic.textContent = '🔇 Mic Dimute (Tap untuk Nyalakan)';
         lobbyMic.className = 'btn-juicy w-full mt-2 py-2 px-3 rounded-2xl font-display font-bold text-xs sm:text-sm border-2 border-white shadow flex items-center justify-center gap-1.5 text-white bg-gradient-to-r from-rose-500 to-red-600';
       } else {
-        lobbyMic.textContent = '🎙️ Mic AKTIF (Tap untuk Mute)';
-        lobbyMic.className = 'btn-juicy w-full mt-2 py-2 px-3 rounded-2xl font-display font-bold text-xs sm:text-sm border-2 border-white shadow flex items-center justify-center gap-1.5 text-white bg-gradient-to-r from-emerald-500 to-green-600';
+        lobbyMic.textContent = voice.isRecording
+          ? '🗣️ Sedang Mengirim Suaramu...'
+          : '🎙️ Mic AKTIF — Langsung Ngomong Saja! (Tap Mute)';
+        lobbyMic.className = `btn-juicy w-full mt-2 py-2 px-3 rounded-2xl font-display font-bold text-xs sm:text-sm border-2 border-white shadow flex items-center justify-center gap-1.5 text-white bg-gradient-to-r ${
+          voice.isRecording ? 'from-amber-500 to-orange-600' : 'from-emerald-500 to-green-600'
+        }`;
       }
     }
   }
 
-  function closeVoicePeer(peerId) {
-    if (voice.pcs[peerId]) {
-      try { voice.pcs[peerId].close(); } catch (e) {}
-      delete voice.pcs[peerId];
-    }
-    if (voice.audios[peerId]) {
-      try {
-        voice.audios[peerId].srcObject = null;
-        voice.audios[peerId].remove();
-      } catch (e) {}
-      delete voice.audios[peerId];
-    }
-    delete voice.iceQueues[peerId];
-  }
+  function sendVoiceClipToFirebase(blob) {
+    if (!isActive() || !fbDb || !state.roomCode || !blob) return;
+    if (blob.size < 350 || blob.size > 160000) return;
 
-  function sendVoiceSignal(targetId, payload) {
-    if (!fbDb || !state.roomCode) return;
-    fbDb.ref(`rooms/${state.roomCode}/voice/signals/${targetId}`).push({
-      from: myClientId,
-      ...payload,
-      ts: Date.now()
-    }).catch(() => {});
-  }
-
-  function getOrCreatePeerConnection(peerId) {
-    if (voice.pcs[peerId]) return voice.pcs[peerId];
-    const pc = new RTCPeerConnection({ iceServers: VOICE_ICE_SERVERS });
-    voice.pcs[peerId] = pc;
-    voice.iceQueues[peerId] = voice.iceQueues[peerId] || [];
-
-    if (voice.localStream) {
-      voice.localStream.getTracks().forEach(track => pc.addTrack(track, voice.localStream));
-    }
-
-    pc.onicecandidate = (ev) => {
-      if (ev.candidate) {
-        sendVoiceSignal(peerId, { type: 'ice', candidate: ev.candidate.toJSON() });
-      }
+    const senderName = (state.myName || '').trim() || state.roomPlayers[state.mySlot]?.name || (state.mode === 'host' ? 'Host' : 'Tamu');
+    const reader = new FileReader();
+    reader.onloadend = () => {
+      const dataUrl = reader.result;
+      if (typeof dataUrl !== 'string' || !dataUrl.startsWith('data:audio')) return;
+      const clipRef = fbDb.ref(`rooms/${state.roomCode}/voice_clips`).push();
+      clipRef.set({
+        senderId: myClientId,
+        senderName,
+        audio: dataUrl,
+        ts: Date.now()
+      }).then(() => {
+        // Hapus otomatis setelah 8 detik biar database tetap ringan & gratis
+        setTimeout(() => clipRef.remove().catch(() => {}), 8000);
+      }).catch(() => {});
     };
-
-    pc.ontrack = (ev) => {
-      let audio = voice.audios[peerId];
-      if (!audio) {
-        audio = document.createElement('audio');
-        audio.autoplay = true;
-        audio.playsInline = true;
-        audio.style.display = 'none';
-        document.body.appendChild(audio);
-        voice.audios[peerId] = audio;
-      }
-      audio.srcObject = ev.streams[0];
-      audio.play().catch(() => {});
-    };
-
-    pc.onconnectionstatechange = () => {
-      if (pc.connectionState === 'failed' || pc.connectionState === 'closed') {
-        closeVoicePeer(peerId);
-      }
-    };
-
-    return pc;
+    reader.readAsDataURL(blob);
   }
 
-  async function flushIceQueue(peerId) {
-    const pc = voice.pcs[peerId];
-    const q = voice.iceQueues[peerId];
-    if (!pc || !pc.remoteDescription || !q || !q.length) return;
-    while (q.length) {
-      const cand = q.shift();
-      try { await pc.addIceCandidate(new RTCIceCandidate(cand)); } catch (e) {}
-    }
-  }
+  function startClipRecording() {
+    if (!voice.localStream || voice.isRecording || voice.muted || !voice.active) return;
+    if (typeof MediaRecorder === 'undefined') return;
 
-  async function initiateVoiceOffer(peerId) {
+    const mimeType = getSupportedAudioMime();
+    const opts = { audioBitsPerSecond: 20000 };
+    if (mimeType) opts.mimeType = mimeType;
+
+    let rec;
     try {
-      const pc = getOrCreatePeerConnection(peerId);
-      const offer = await pc.createOffer({ offerToReceiveAudio: true });
-      await pc.setLocalDescription(offer);
-      sendVoiceSignal(peerId, {
-        type: 'offer',
-        sdp: { type: offer.type, sdp: offer.sdp }
-      });
+      rec = new MediaRecorder(voice.localStream, opts);
     } catch (e) {
-      console.warn('Voice offer err:', e);
+      try { rec = new MediaRecorder(voice.localStream); } catch (err) { return; }
+    }
+
+    const chunks = [];
+    const startedAt = Date.now();
+    voice.recorder = rec;
+    voice.isRecording = true;
+    voice.recordStartTs = startedAt;
+    voice.lastVoiceTs = startedAt;
+    updateMicUI();
+    showVoicePill('🗣️ Kamu sedang berbicara...', 'bg-amber-500/95');
+
+    rec.ondataavailable = (ev) => {
+      if (ev.data && ev.data.size > 0) chunks.push(ev.data);
+    };
+
+    rec.onstop = () => {
+      voice.isRecording = false;
+      voice.recorder = null;
+      updateMicUI();
+      if (!voice.isPlayingRemote) showVoicePill('');
+
+      const dur = Date.now() - startedAt;
+      if (chunks.length > 0 && dur >= 260) {
+        const outBlob = new Blob(chunks, { type: rec.mimeType || mimeType || 'audio/webm' });
+        sendVoiceClipToFirebase(outBlob);
+      }
+    };
+
+    try {
+      rec.start();
+    } catch (e) {
+      voice.isRecording = false;
+      voice.recorder = null;
+      updateMicUI();
     }
   }
 
-  async function handleVoiceSignal(msg) {
-    if (!voice.joined || !msg || !msg.from || msg.from === myClientId) return;
-    const peerId = msg.from;
-    try {
-      if (msg.type === 'offer' && msg.sdp) {
-        const pc = getOrCreatePeerConnection(peerId);
-        await pc.setRemoteDescription(new RTCSessionDescription(msg.sdp));
-        await flushIceQueue(peerId);
-        const answer = await pc.createAnswer();
-        await pc.setLocalDescription(answer);
-        sendVoiceSignal(peerId, {
-          type: 'answer',
-          sdp: { type: answer.type, sdp: answer.sdp }
+  function stopClipRecording() {
+    if (voice.recorder && voice.recorder.state === 'recording') {
+      try { voice.recorder.stop(); } catch (e) {}
+    }
+  }
+
+  function processVoicePlayQueue() {
+    if (voice.isPlayingRemote || !voice.playQueue.length) return;
+    const item = voice.playQueue.shift();
+    if (!item || !item.audio) { processVoicePlayQueue(); return; }
+
+    voice.isPlayingRemote = true;
+    // Hentikan rekaman lokal sementara saat suara teman diputar agar tidak gema
+    stopClipRecording();
+    showVoicePill(`🔊 ${item.senderName} berbicara...`, 'bg-sky-600/95');
+
+    const a = ensureSharedAudio();
+    let objUrl = null;
+    let finished = false;
+
+    const finishPlay = () => {
+      if (finished) return;
+      finished = true;
+      clearTimeout(voice.playGuardTimer);
+      a.onended = null;
+      a.onerror = null;
+      if (objUrl) { try { URL.revokeObjectURL(objUrl); } catch (e) {} objUrl = null; }
+      voice.isPlayingRemote = false;
+      voice.ignoreUntil = Date.now() + 280;
+      if (!voice.isRecording) showVoicePill('');
+      setTimeout(processVoicePlayQueue, 60);
+    };
+
+    voice.playGuardTimer = setTimeout(finishPlay, 7000);
+    a.onended = finishPlay;
+    a.onerror = finishPlay;
+
+    const playSrc = (srcUrl) => {
+      a.src = srcUrl;
+      a.volume = 1.0;
+      const p = a.play();
+      if (p && typeof p.catch === 'function') {
+        p.catch(() => {
+          showToast(`🔊 ${item.senderName} bicara — tap layar sekali agar speaker aktif!`);
+          finishPlay();
         });
-      } else if (msg.type === 'answer' && msg.sdp) {
-        const pc = voice.pcs[peerId];
-        if (pc && pc.signalingState === 'have-local-offer') {
-          await pc.setRemoteDescription(new RTCSessionDescription(msg.sdp));
-          await flushIceQueue(peerId);
-        }
-      } else if (msg.type === 'ice' && msg.candidate) {
-        const pc = getOrCreatePeerConnection(peerId);
-        if (pc.remoteDescription) {
-          await pc.addIceCandidate(new RTCIceCandidate(msg.candidate));
-        } else {
-          voice.iceQueues[peerId] = voice.iceQueues[peerId] || [];
-          voice.iceQueues[peerId].push(msg.candidate);
-        }
       }
-    } catch (e) {
-      console.warn('Voice signal err:', e);
-    }
+    };
+
+    fetch(item.audio)
+      .then(r => r.blob())
+      .then(b => {
+        objUrl = URL.createObjectURL(b);
+        playSrc(objUrl);
+      })
+      .catch(() => playSrc(item.audio));
   }
 
-  async function joinVoiceChat() {
+  function attachVoiceRelayListener(code) {
+    if (state.voiceRelayRef) { try { state.voiceRelayRef.off(); } catch (e) {} }
+    state.seenVoiceClips.clear();
+    state.voiceRelayRef = fbDb.ref(`rooms/${code}/voice_clips`);
+    state.voiceRelayRef.on('child_added', (snap) => {
+      const clip = snap.val();
+      if (!clip || !clip.audio || state.seenVoiceClips.has(snap.key)) return;
+      state.seenVoiceClips.add(snap.key);
+
+      if (clip.senderId === myClientId) return;
+      if (clip.ts && Date.now() - clip.ts > 12000) return;
+
+      voice.playQueue.push({
+        senderName: clip.senderName || 'Teman',
+        audio: clip.audio
+      });
+      processVoicePlayQueue();
+    });
+  }
+
+  async function startVoiceOpenMic() {
     if (!isActive() || !fbDb || !state.roomCode) {
       showToast('Masuk Room Mabar dulu untuk pakai Mic! 🎙️');
       return;
     }
+    if (typeof window._stopLobbyMicTest === 'function') window._stopLobbyMicTest(true);
+    unlockSpeakerAudio();
+
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-      showToast('Browser tidak mendukung Mic WebRTC (harus HTTPS). ❌');
+      showToast('Browser tidak mendukung Mic (pastikan link HTTPS). ❌');
       return;
     }
 
@@ -291,78 +399,105 @@
         video: false
       });
     } catch (err) {
-      showToast('Izin mikrofon ditolak! Aktifkan izin Mic di browser HP. 🎙️');
+      showToast('Izin mikrofon ditolak! Izinkan akses Mic di browser HP. 🎙️');
       return;
     }
 
-    voice.joined = true;
+    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    voice.vadCtx = new AudioCtx();
+    if (voice.vadCtx.state === 'suspended') await voice.vadCtx.resume().catch(() => {});
+    const src = voice.vadCtx.createMediaStreamSource(voice.localStream);
+    voice.vadAnalyser = voice.vadCtx.createAnalyser();
+    voice.vadAnalyser.fftSize = 256;
+    src.connect(voice.vadAnalyser);
+
+    voice.active = true;
     voice.muted = false;
-    const myName = (state.myName || '').trim() || state.roomPlayers[state.mySlot]?.name || 'Pemain';
-
-    const code = state.roomCode;
-    voice.myPeerRef = fbDb.ref(`rooms/${code}/voice/peers/${myClientId}`);
-    voice.myPeerRef.onDisconnect().remove();
-    await voice.myPeerRef.set({ name: myName, ts: Date.now() });
-
-    voice.sigRef = fbDb.ref(`rooms/${code}/voice/signals/${myClientId}`);
-    voice.sigRef.on('child_added', (snap) => {
-      const val = snap.val();
-      snap.ref.remove().catch(() => {});
-      handleVoiceSignal(val);
-    });
-
-    voice.peersRef = fbDb.ref(`rooms/${code}/voice/peers`);
-    voice.peersRef.on('child_added', (snap) => {
-      const peerId = snap.key;
-      const pInfo = snap.val();
-      if (!peerId || peerId === myClientId) return;
-      if (pInfo && pInfo.name) showToast(`🎙️ ${pInfo.name} bergabung ke obrolan suara!`);
-      // Aturan anti-tabrakan: clientId yang lebih besar jadi pembuat Offer
-      if (myClientId > peerId) {
-        initiateVoiceOffer(peerId);
-      }
-    });
-
-    voice.peersRef.on('child_removed', (snap) => {
-      if (snap.key) closeVoicePeer(snap.key);
-    });
-
+    voice.ignoreUntil = Date.now() + 200;
     updateMicUI();
-    showToast('🎙️ Mic Mabar AKTIF! (Tap lagi untuk Mute)');
+    showToast('🎙️ Mic AKTIF! Langsung ngomong saja — otomatis terdengar teman!');
+
+    const buf = new Uint8Array(voice.vadAnalyser.fftSize);
+    function vadLoop() {
+      if (!voice.active || !voice.vadAnalyser) return;
+      voice.vadRaf = requestAnimationFrame(vadLoop);
+
+      if (voice.muted || voice.isPlayingRemote || Date.now() < voice.ignoreUntil) {
+        if (voice.isRecording) stopClipRecording();
+        return;
+      }
+
+      voice.vadAnalyser.getByteTimeDomainData(buf);
+      let sum = 0;
+      for (let i = 0; i < buf.length; i++) {
+        const v = (buf[i] - 128) / 128;
+        sum += v * v;
+      }
+      const rms = Math.sqrt(sum / buf.length);
+      const now = Date.now();
+
+      if (!voice.isRecording) {
+        if (rms > 0.028) {
+          startClipRecording();
+        }
+      } else {
+        if (rms > 0.018) {
+          voice.lastVoiceTs = now;
+        }
+        const silentTooLong = (now - voice.lastVoiceTs) > 650;
+        const maxClipReached = (now - voice.recordStartTs) > 5500;
+        if (silentTooLong || maxClipReached) {
+          stopClipRecording();
+        }
+      }
+    }
+    vadLoop();
   }
 
-  function leaveVoiceChat(silent = true) {
-    if (voice.peersRef) { try { voice.peersRef.off(); } catch (e) {} voice.peersRef = null; }
-    if (voice.sigRef) { try { voice.sigRef.off(); } catch (e) {} voice.sigRef = null; }
-    if (voice.myPeerRef) { try { voice.myPeerRef.remove(); } catch (e) {} voice.myPeerRef = null; }
+  function stopVoiceOpenMic(silent = true) {
+    voice.active = false;
+    voice.muted = false;
+    if (voice.vadRaf) { cancelAnimationFrame(voice.vadRaf); voice.vadRaf = null; }
+    stopClipRecording();
+    voice.playQueue = [];
+    clearTimeout(voice.playGuardTimer);
+    voice.isPlayingRemote = false;
 
-    Object.keys(voice.pcs).forEach(closeVoicePeer);
     if (voice.localStream) {
       voice.localStream.getTracks().forEach(t => { try { t.stop(); } catch (e) {} });
       voice.localStream = null;
     }
-    voice.joined = false;
-    voice.muted = false;
+    if (voice.vadCtx) {
+      try { voice.vadCtx.close(); } catch (e) {}
+      voice.vadCtx = null;
+    }
+    voice.vadAnalyser = null;
+    showVoicePill('');
     updateMicUI();
-    if (!silent) showToast('🎙️ Keluar dari obrolan suara.');
+    if (!silent) showToast('🎙️ Mic dimatikan.');
   }
 
   function toggleVoiceMic() {
     sfx.playClick();
-    if (!voice.joined) {
-      joinVoiceChat();
+    unlockSpeakerAudio();
+    if (!voice.active) {
+      startVoiceOpenMic();
       return;
     }
     voice.muted = !voice.muted;
-    if (voice.localStream) {
-      voice.localStream.getAudioTracks().forEach(tr => { tr.enabled = !voice.muted; });
+    if (voice.muted) {
+      stopClipRecording();
+      showVoicePill('');
+    } else {
+      voice.ignoreUntil = Date.now() + 180;
     }
-    // Pastikan semua audio teman tetap berjalan di HP
-    Object.values(voice.audios).forEach(a => a.play().catch(() => {}));
     updateMicUI();
     showToast(voice.muted ? '🔇 Mic DIMUTE (suara teman tetap terdengar)' : '🎙️ Mic AKTIF kembali!');
   }
 
+  // =========================================================================
+  // HELPER ROOM & GAME
+  // =========================================================================
   function isInGame() {
     const hud = document.getElementById('game-hud');
     return !!(hud && !hud.classList.contains('hidden'));
@@ -487,6 +622,7 @@
     if (state.actionsRef) { try { state.actionsRef.off(); } catch (e) {} state.actionsRef = null; }
     if (state.eventsRef) { try { state.eventsRef.off(); } catch (e) {} state.eventsRef = null; }
     if (state.chatRef) { try { state.chatRef.off(); } catch (e) {} state.chatRef = null; }
+    if (state.voiceRelayRef) { try { state.voiceRelayRef.off(); } catch (e) {} state.voiceRelayRef = null; }
   }
 
   function broadcastLobby() {
@@ -756,6 +892,7 @@
 
     roomRef.child('players/0/connected').onDisconnect().set(false);
     attachChatListener(code);
+    attachVoiceRelayListener(code);
 
     roomRef.child('players').on('value', (snap) => {
       if (state.mode !== 'host') return;
@@ -904,6 +1041,7 @@
 
     showToast(`Room ${code} ditemukan! Masuk ke lobby... ⏳`);
     attachChatListener(code);
+    attachVoiceRelayListener(code);
 
     roomRef.on('value', (snap) => {
       if (state.mode !== 'guest') return;
@@ -1001,6 +1139,7 @@
       players: playersObj,
       events: null,
       actions: null,
+      voice_clips: null,
       game: gamePayload,
       updatedAt: firebase.database.ServerValue.TIMESTAMP
     });
@@ -1142,6 +1281,7 @@
         game: null,
         events: null,
         actions: null,
+        voice_clips: null,
         updatedAt: firebase.database.ServerValue.TIMESTAMP
       });
 
@@ -1227,7 +1367,8 @@
   }
 
   function leaveRoom(silent = false, clearSaved = true) {
-    leaveVoiceChat(true);
+    stopVoiceOpenMic(true);
+    if (typeof window._stopLobbyMicTest === 'function') window._stopLobbyMicTest(true);
 
     if (clearSaved) {
       try { sessionStorage.removeItem('ut3d_active_host_room'); } catch (e) {}
@@ -1246,6 +1387,7 @@
     state.pendingRollSlot = null;
     state.activeMatchId = null;
     state.seenEvents.clear();
+    state.seenVoiceClips.clear();
     clearTimeout(state.rollRetryTimer);
     state.mode = 'offline';
     state.roomCode = '';
@@ -1255,8 +1397,153 @@
     if (!silent) showToast('Keluar dari room mabar.');
   }
 
+  // =========================================================================
+  // PANEL TES MIC & METER SUARA DI LOBBY
+  // =========================================================================
+  function initLobbyMicTestUI() {
+    const lobbyBox = document.getElementById('mabar-lobby-box');
+    if (!lobbyBox || document.getElementById('mabar-mic-test-box')) return;
+
+    let testStream = null, audioCtx = null, analyser = null, gainNode = null, rafId = null;
+    let isTesting = false, hearSelf = false, detectedVoice = false;
+
+    const wrap = document.createElement('div');
+    wrap.id = 'mabar-mic-test-box';
+    wrap.className = 'mt-2 p-2.5 rounded-2xl bg-slate-900/80 border border-white/25 text-white';
+    wrap.innerHTML = `
+      <div class="flex items-center justify-between gap-2">
+        <button id="btn-mic-test-toggle" type="button" class="btn-juicy bg-gradient-to-r from-cyan-500 to-blue-600 text-white text-[11px] font-black px-3 py-1.5 rounded-xl border border-white/60">
+          🎤 Tes Mic
+        </button>
+        <button id="btn-mic-test-hear" type="button" class="btn-juicy hidden bg-slate-700 text-slate-200 text-[11px] font-black px-2.5 py-1.5 rounded-xl border border-white/40">
+          🔈 Dengar: OFF
+        </button>
+        <span id="mic-test-status" class="text-[10px] font-bold text-slate-300 flex-1 text-right truncate">
+          Cek suara sebelum main
+        </span>
+      </div>
+      <div id="mic-test-meter-wrap" class="hidden mt-2">
+        <div class="w-full h-2.5 bg-slate-800 rounded-full overflow-hidden border border-white/20">
+          <div id="mic-test-bar" class="h-full w-0 rounded-full transition-all duration-75 bg-emerald-400"></div>
+        </div>
+      </div>
+    `;
+    lobbyBox.appendChild(wrap);
+
+    const btnToggle = document.getElementById('btn-mic-test-toggle');
+    const btnHear = document.getElementById('btn-mic-test-hear');
+
+    function stopMicTest(silent = false) {
+      isTesting = false;
+      hearSelf = false;
+      if (rafId) { cancelAnimationFrame(rafId); rafId = null; }
+      if (testStream) { testStream.getTracks().forEach(t => { try { t.stop(); } catch (e) {} }); testStream = null; }
+      if (audioCtx) { try { audioCtx.close(); } catch (e) {} audioCtx = null; }
+      analyser = null; gainNode = null;
+
+      const statusEl = document.getElementById('mic-test-status');
+      const meterWrap = document.getElementById('mic-test-meter-wrap');
+      const barEl = document.getElementById('mic-test-bar');
+      if (barEl) barEl.style.width = '0%';
+      if (meterWrap) meterWrap.classList.add('hidden');
+      if (btnHear) btnHear.classList.add('hidden');
+      if (btnToggle) {
+        btnToggle.textContent = '🎤 Tes Mic';
+        btnToggle.className = 'btn-juicy bg-gradient-to-r from-cyan-500 to-blue-600 text-white text-[11px] font-black px-3 py-1.5 rounded-xl border border-white/60';
+      }
+      if (statusEl && !silent) statusEl.textContent = 'Cek suara sebelum main';
+    }
+    window._stopLobbyMicTest = stopMicTest;
+
+    async function startMicTest() {
+      stopVoiceOpenMic(true);
+      unlockSpeakerAudio();
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        showToast('Browser tidak mendukung tes mic. ❌');
+        return;
+      }
+      const statusEl = document.getElementById('mic-test-status');
+      const meterWrap = document.getElementById('mic-test-meter-wrap');
+      const barEl = document.getElementById('mic-test-bar');
+      try {
+        testStream = await navigator.mediaDevices.getUserMedia({
+          audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
+          video: false
+        });
+      } catch (e) {
+        if (statusEl) statusEl.textContent = '❌ Izin mic ditolak';
+        showToast('Izinkan akses mikrofon di browser HP dulu ya! 🎙️');
+        return;
+      }
+
+      const AudioCtx = window.AudioContext || window.webkitAudioContext;
+      audioCtx = new AudioCtx();
+      if (audioCtx.state === 'suspended') await audioCtx.resume();
+      const source = audioCtx.createMediaStreamSource(testStream);
+      analyser = audioCtx.createAnalyser();
+      analyser.fftSize = 256;
+      gainNode = audioCtx.createGain();
+      gainNode.gain.value = 0.0;
+      source.connect(analyser);
+      source.connect(gainNode);
+      gainNode.connect(audioCtx.destination);
+
+      isTesting = true; hearSelf = false; detectedVoice = false;
+      if (meterWrap) meterWrap.classList.remove('hidden');
+      if (btnHear) {
+        btnHear.classList.remove('hidden');
+        btnHear.textContent = '🔈 Dengar: OFF';
+        btnHear.className = 'btn-juicy bg-slate-700 text-slate-200 text-[11px] font-black px-2.5 py-1.5 rounded-xl border border-white/40';
+      }
+      btnToggle.textContent = '⏹️ Stop Tes';
+      btnToggle.className = 'btn-juicy bg-gradient-to-r from-rose-500 to-red-600 text-white text-[11px] font-black px-3 py-1.5 rounded-xl border border-white/60';
+      if (statusEl) statusEl.textContent = 'Ngomong "Tes 1 2 3"...';
+
+      const dataArr = new Uint8Array(analyser.fftSize);
+      function loopMeter() {
+        if (!isTesting || !analyser) return;
+        rafId = requestAnimationFrame(loopMeter);
+        analyser.getByteTimeDomainData(dataArr);
+        let sum = 0;
+        for (let i = 0; i < dataArr.length; i++) {
+          const v = (dataArr[i] - 128) / 128;
+          sum += v * v;
+        }
+        const pct = Math.min(100, Math.round(Math.sqrt(sum / dataArr.length) * 380));
+        if (barEl) {
+          barEl.style.width = `${pct}%`;
+          barEl.className = `h-full rounded-full transition-all duration-75 ${
+            pct > 75 ? 'bg-rose-500' : (pct > 40 ? 'bg-amber-400' : 'bg-emerald-400')
+          }`;
+        }
+        if (pct > 12 && !detectedVoice) {
+          detectedVoice = true;
+          if (statusEl) statusEl.textContent = '✅ Mic Bagus! Suara masuk';
+        }
+      }
+      loopMeter();
+    }
+
+    btnToggle.onclick = () => {
+      sfx.playClick();
+      if (isTesting) stopMicTest();
+      else startMicTest();
+    };
+
+    btnHear.onclick = () => {
+      sfx.playClick();
+      hearSelf = !hearSelf;
+      if (gainNode) gainNode.gain.value = hearSelf ? 0.9 : 0.0;
+      btnHear.textContent = hearSelf ? '🔊 Dengar: ON' : '🔈 Dengar: OFF';
+      btnHear.className = `btn-juicy text-[11px] font-black px-2.5 py-1.5 rounded-xl border border-white/40 ${
+        hearSelf ? 'bg-amber-500 text-slate-950' : 'bg-slate-700 text-slate-200'
+      }`;
+    };
+  }
+
   function bindMabarUI() {
     ensureMicButtons();
+    initLobbyMicTestUI();
 
     const inpName = document.getElementById('mabar-my-name');
     if (inpName) {
@@ -1326,7 +1613,7 @@
       joinRoom(document.getElementById('mabar-join-code')?.value);
     };
 
-    const btnCopy = document.getElementById('mabar-copy') || document.getElementById('btn-mabar-copy');
+    const btnCopy = document.getElementById('btn-mabar-copy');
     if (btnCopy) btnCopy.onclick = () => {
       if (!state.roomCode) return;
       navigator.clipboard?.writeText(state.roomCode).catch(() => {});
@@ -1373,7 +1660,11 @@
     }
 
     const btnStart = document.getElementById('btn-mabar-start');
-    if (btnStart) btnStart.onclick = () => { sfx.playClick(); startMabarMatch(); };
+    if (btnStart) btnStart.onclick = () => {
+      sfx.playClick();
+      if (typeof window._stopLobbyMicTest === 'function') window._stopLobbyMicTest(true);
+      startMabarMatch();
+    };
 
     const btnLeave = document.getElementById('btn-mabar-leave');
     if (btnLeave) btnLeave.onclick = () => { sfx.playClick(); leaveRoom(false); };
@@ -1406,191 +1697,3 @@
     toggleVoiceMic
   };
 })();
-
-// =========================================================================
-// PANEL TES MIC & METER SUARA DI LOBBY MABAR
-// =========================================================================
-(function initLobbyMicTest() {
-  let testStream = null;
-  let audioCtx = null;
-  let analyser = null;
-  let gainNode = null;
-  let rafId = null;
-  let isTesting = false;
-  let hearSelf = false;
-  let detectedVoice = false;
-
-  function buildMicTestUI() {
-    const lobbyBox = document.getElementById('mabar-lobby-box');
-    if (!lobbyBox || document.getElementById('mabar-mic-test-box')) return;
-
-    const wrap = document.createElement('div');
-    wrap.id = 'mabar-mic-test-box';
-    wrap.className = 'mt-2 p-2.5 rounded-2xl bg-slate-900/80 border border-white/25 text-white';
-    wrap.innerHTML = `
-      <div class="flex items-center justify-between gap-2">
-        <button id="btn-mic-test-toggle" type="button" class="btn-juicy bg-gradient-to-r from-cyan-500 to-blue-600 text-white text-[11px] font-black px-3 py-1.5 rounded-xl border border-white/60">
-          🎤 Tes Mic
-        </button>
-        <button id="btn-mic-test-hear" type="button" class="btn-juicy hidden bg-slate-700 text-slate-200 text-[11px] font-black px-2.5 py-1.5 rounded-xl border border-white/40">
-          🔈 Dengar: OFF
-        </button>
-        <span id="mic-test-status" class="text-[10px] font-bold text-slate-300 flex-1 text-right truncate">
-          Cek suara sebelum main
-        </span>
-      </div>
-      <div id="mic-test-meter-wrap" class="hidden mt-2">
-        <div class="w-full h-2.5 bg-slate-800 rounded-full overflow-hidden border border-white/20">
-          <div id="mic-test-bar" class="h-full w-0 rounded-full transition-all duration-75 bg-emerald-400"></div>
-        </div>
-      </div>
-    `;
-
-    lobbyBox.appendChild(wrap);
-
-    const btnToggle = document.getElementById('btn-mic-test-toggle');
-    const btnHear = document.getElementById('btn-mic-test-hear');
-
-    btnToggle.onclick = () => {
-      if (typeof sfx !== 'undefined') sfx.playClick();
-      if (isTesting) stopMicTest();
-      else startMicTest();
-    };
-
-    btnHear.onclick = () => {
-      if (typeof sfx !== 'undefined') sfx.playClick();
-      hearSelf = !hearSelf;
-      if (gainNode) gainNode.gain.value = hearSelf ? 0.9 : 0.0;
-      btnHear.textContent = hearSelf ? '🔊 Dengar: ON' : '🔈 Dengar: OFF';
-      btnHear.className = `btn-juicy text-[11px] font-black px-2.5 py-1.5 rounded-xl border border-white/40 ${
-        hearSelf ? 'bg-amber-500 text-slate-950' : 'bg-slate-700 text-slate-200'
-      }`;
-      if (hearSelf && typeof showToast === 'function') {
-        showToast('🔊 Mode dengar suara sendiri aktif (pakai headset biar tidak gema)');
-      }
-    };
-
-    // Otomatis matikan Tes Mic jika tombol Mic Mabar / Mulai / Keluar ditekan
-    ['btn-mabar-mic-lobby', 'btn-mabar-start', 'btn-mabar-leave'].forEach(id => {
-      const el = document.getElementById(id);
-      if (el) el.addEventListener('click', () => stopMicTest(true), true);
-    });
-  }
-
-  async function startMicTest() {
-    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-      if (typeof showToast === 'function') showToast('Browser HP tidak mendukung tes mic. ❌');
-      return;
-    }
-
-    const statusEl = document.getElementById('mic-test-status');
-    const meterWrap = document.getElementById('mic-test-meter-wrap');
-    const barEl = document.getElementById('mic-test-bar');
-    const btnToggle = document.getElementById('btn-mic-test-toggle');
-    const btnHear = document.getElementById('btn-mic-test-hear');
-
-    try {
-      testStream = await navigator.mediaDevices.getUserMedia({
-        audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
-        video: false
-      });
-    } catch (e) {
-      if (statusEl) statusEl.textContent = '❌ Izin mic ditolak browser';
-      if (typeof showToast === 'function') showToast('Izinkan akses mikrofon di browser HP dulu ya! 🎙️');
-      return;
-    }
-
-    const AudioCtx = window.AudioContext || window.webkitAudioContext;
-    audioCtx = new AudioCtx();
-    if (audioCtx.state === 'suspended') await audioCtx.resume();
-
-    const source = audioCtx.createMediaStreamSource(testStream);
-    analyser = audioCtx.createAnalyser();
-    analyser.fftSize = 256;
-
-    gainNode = audioCtx.createGain();
-    gainNode.gain.value = 0.0; // Default OFF biar tidak berdenging di speaker HP
-
-    source.connect(analyser);
-    source.connect(gainNode);
-    gainNode.connect(audioCtx.destination);
-
-    isTesting = true;
-    hearSelf = false;
-    detectedVoice = false;
-
-    if (meterWrap) meterWrap.classList.remove('hidden');
-    if (btnHear) {
-      btnHear.classList.remove('hidden');
-      btnHear.textContent = '🔈 Dengar: OFF';
-      btnHear.className = 'btn-juicy bg-slate-700 text-slate-200 text-[11px] font-black px-2.5 py-1.5 rounded-xl border border-white/40';
-    }
-    if (btnToggle) {
-      btnToggle.textContent = '⏹️ Stop Tes';
-      btnToggle.className = 'btn-juicy bg-gradient-to-r from-rose-500 to-red-600 text-white text-[11px] font-black px-3 py-1.5 rounded-xl border border-white/60';
-    }
-    if (statusEl) statusEl.textContent = 'Ngomong "Tes 1 2 3"...';
-
-    const dataArr = new Uint8Array(analyser.fftSize);
-    function loopMeter() {
-      if (!isTesting || !analyser) return;
-      rafId = requestAnimationFrame(loopMeter);
-      analyser.getByteTimeDomainData(dataArr);
-
-      let sum = 0;
-      for (let i = 0; i < dataArr.length; i++) {
-        const v = (dataArr[i] - 128) / 128;
-        sum += v * v;
-      }
-      const rms = Math.sqrt(sum / dataArr.length);
-      const pct = Math.min(100, Math.round(rms * 380));
-
-      if (barEl) {
-        barEl.style.width = `${pct}%`;
-        barEl.className = `h-full rounded-full transition-all duration-75 ${
-          pct > 75 ? 'bg-rose-500' : (pct > 40 ? 'bg-amber-400' : 'bg-emerald-400')
-        }`;
-      }
-
-      if (pct > 12 && !detectedVoice) {
-        detectedVoice = true;
-        if (statusEl) statusEl.textContent = '✅ Mic Bagus! Suara masuk';
-      }
-    }
-    loopMeter();
-  }
-
-  function stopMicTest(silent = false) {
-    isTesting = false;
-    hearSelf = false;
-    if (rafId) { cancelAnimationFrame(rafId); rafId = null; }
-    if (testStream) {
-      testStream.getTracks().forEach(t => { try { t.stop(); } catch (e) {} });
-      testStream = null;
-    }
-    if (audioCtx) {
-      try { audioCtx.close(); } catch (e) {}
-      audioCtx = null;
-    }
-    analyser = null;
-    gainNode = null;
-
-    const statusEl = document.getElementById('mic-test-status');
-    const meterWrap = document.getElementById('mic-test-meter-wrap');
-    const barEl = document.getElementById('mic-test-bar');
-    const btnToggle = document.getElementById('btn-mic-test-toggle');
-    const btnHear = document.getElementById('btn-mic-test-hear');
-
-    if (barEl) barEl.style.width = '0%';
-    if (meterWrap) meterWrap.classList.add('hidden');
-    if (btnHear) btnHear.classList.add('hidden');
-    if (btnToggle) {
-      btnToggle.textContent = '🎤 Tes Mic';
-      btnToggle.className = 'btn-juicy bg-gradient-to-r from-cyan-500 to-blue-600 text-white text-[11px] font-black px-3 py-1.5 rounded-xl border border-white/60';
-    }
-    if (statusEl && !silent) statusEl.textContent = 'Cek suara sebelum main';
-  }
-
-  window.addEventListener('load', () => setTimeout(buildMicTestUI, 250));
-})();
-
