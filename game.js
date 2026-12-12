@@ -3604,3 +3604,174 @@ window.onload = function () {
   bindUIEvents();
   animate();
 };
+
+// =========================================================================
+// TAHAP 1: UPGRADE UI ARENA, MENU SETUP & HUD SMOOTH 60FPS (HP FRIENDLY)
+// =========================================================================
+(function applyStage1SmoothArenaUI() {
+  if (document.getElementById('ut3d-stage1-style')) return;
+
+  const style = document.createElement('style');
+  style.id = 'ut3d-stage1-style';
+  style.textContent = `
+    /* 1. Animasi tombol empuk ala game mobile modern */
+    .btn-juicy {
+      transition: transform 0.16s cubic-bezier(0.22, 1, 0.36, 1),
+                  box-shadow 0.18s ease,
+                  filter 0.18s ease !important;
+      -webkit-tap-highlight-color: transparent;
+      will-change: transform;
+    }
+    .btn-juicy:active:not(:disabled) {
+      transform: scale(0.93) translateY(1px) !important;
+      filter: brightness(0.95);
+    }
+
+    /* 2. Sembunyikan scrollbar kasar biar swipe mulus di HP */
+    #setup-modal *, #char-picker-modal *, #hud-players-list {
+      scrollbar-width: none;
+      -ms-overflow-style: none;
+      -webkit-overflow-scrolling: touch;
+    }
+    #setup-modal *::-webkit-scrollbar,
+    #char-picker-modal *::-webkit-scrollbar,
+    #hud-players-list::-webkit-scrollbar {
+      display: none;
+    }
+
+    /* 3. Modal Setup Glassmorphism + Transisi Masuk Halus */
+    @keyframes utPopIn {
+      from { opacity: 0; transform: translateY(10px) scale(0.97); }
+      to   { opacity: 1; transform: translateY(0) scale(1); }
+    }
+    @keyframes utCardShine {
+      0%   { transform: translateX(-140%) skewX(-22deg); }
+      100% { transform: translateX(240%) skewX(-22deg); }
+    }
+    #setup-modal > div {
+      animation: utPopIn 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+      box-shadow: 0 20px 50px rgba(15, 23, 42, 0.45), inset 0 1px 0 rgba(255,255,255,0.65) !important;
+    }
+    .setup-tab-btn {
+      transition: all 0.2s cubic-bezier(0.22, 1, 0.36, 1) !important;
+      border-radius: 14px !important;
+    }
+
+    /* 4. Hero Card & Grid Kartu Arena lebih hidup + kilau kaca */
+    #arena-hero-card {
+      position: relative;
+      overflow: hidden;
+      border-width: 2px !important;
+      box-shadow: 0 12px 26px rgba(15, 23, 42, 0.28), inset 0 1px 1px rgba(255,255,255,0.45) !important;
+      transition: background 0.35s ease, transform 0.22s ease !important;
+    }
+    #arena-hero-card::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+      width: 45%;
+      background: linear-gradient(90deg, transparent, rgba(255,255,255,0.22), transparent);
+      animation: utCardShine 4.2s ease-in-out infinite;
+      pointer-events: none;
+    }
+    #theme-selector button {
+      box-shadow: 0 6px 14px rgba(15, 23, 42, 0.16), inset 0 1px 0 rgba(255,255,255,0.38);
+      transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1),
+                  box-shadow 0.2s ease,
+                  border-color 0.2s ease !important;
+    }
+    #theme-selector button:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 10px 20px rgba(15, 23, 42, 0.24);
+    }
+
+    /* 5. HUD Dalam Game: Ramping, Transparan Halus & Lega di HP Landscape */
+    #hud-turn-card {
+      background: rgba(255, 255, 255, 0.88) !important;
+      backdrop-filter: blur(10px) saturate(140%) !important;
+      -webkit-backdrop-filter: blur(10px) saturate(140%) !important;
+      box-shadow: 0 10px 24px rgba(15, 23, 42, 0.22) !important;
+    }
+    #btn-roll {
+      box-shadow: 0 8px 22px rgba(245, 158, 11, 0.42), inset 0 2px 0 rgba(255,255,255,0.5) !important;
+    }
+    #peek-arena-bar {
+      backdrop-filter: blur(12px) saturate(140%) !important;
+      -webkit-backdrop-filter: blur(12px) saturate(140%) !important;
+      box-shadow: 0 12px 30px rgba(15, 23, 42, 0.35) !important;
+    }
+
+    /* Optimalisasi ekstra khusus HP posisi Landscape (layar pendek) */
+    @media (max-height: 540px) {
+      #hud-turn-card {
+        padding: 5px 10px !important;
+        gap: 8px !important;
+        border-width: 3px !important;
+        border-radius: 18px !important;
+        max-width: 44vw !important;
+      }
+      #hud-turn-avatar {
+        width: 36px !important;
+        height: 36px !important;
+        font-size: 20px !important;
+        border-width: 2px !important;
+        border-radius: 12px !important;
+      }
+      #hud-turn-name {
+        font-size: 13px !important;
+        line-height: 1.1 !important;
+      }
+      #hud-turn-status {
+        font-size: 10px !important;
+        line-height: 1.15 !important;
+      }
+      #btn-roll {
+        padding: 8px 20px !important;
+        font-size: 15px !important;
+        border-width: 3px !important;
+      }
+      #hud-players-list {
+        max-height: 52vh !important;
+        overflow-y: auto !important;
+        background: rgba(255, 255, 255, 0.86) !important;
+        backdrop-filter: blur(8px) !important;
+        border-radius: 16px !important;
+        padding: 4px !important;
+      }
+    }
+  `;
+  document.head.appendChild(style);
+
+  // Transisi lembut saat berpindah Tab di menu Setup
+  if (typeof switchSetupTab === 'function') {
+    const _origSwitchTab = switchSetupTab;
+    switchSetupTab = function (tabName) {
+      _origSwitchTab(tabName);
+      const activePanel = document.getElementById(`tab-${tabName}`);
+      if (activePanel) {
+        activePanel.style.animation = 'none';
+        void activePanel.offsetWidth;
+        activePanel.style.animation = 'utPopIn 0.22s cubic-bezier(0.22, 1, 0.36, 1)';
+      }
+    };
+  }
+
+  // Efek percikan halus + animasi kartu saat ganti Arena
+  if (typeof applyTheme === 'function') {
+    const _origApplyThemeUI = applyTheme;
+    applyTheme = function (themeId) {
+      _origApplyThemeUI(themeId);
+      const hero = document.getElementById('arena-hero-card');
+      if (hero) {
+        hero.style.transform = 'scale(0.985)';
+        setTimeout(() => { hero.style.transform = 'scale(1)'; }, 130);
+      }
+      if (typeof spawnBurstParticles === 'function' && typeof scene !== 'undefined' && scene) {
+        spawnBurstParticles(new THREE.Vector3(0, 1.2, 0), 'ladder', 10);
+      }
+    };
+  }
+})();
+
+
+
