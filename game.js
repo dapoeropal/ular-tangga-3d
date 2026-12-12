@@ -6742,6 +6742,963 @@ window.onload = function () {
   });
 })();
 
+// =========================================================================
+// POLISH PACK: SUARA ANGIN TOPAN + NAGA 3D DETAIL + GERAKAN TRANSFORMER
+// & ANIMASI JALAN NATURAL (MENAPAK TANAH, RODA BERPUTAR, ANTI-KAKU)
+// =========================================================================
+(function applyAudioDragonAndWalkPolish() {
+  if (window.__UT3D_POLISH_PACK_LOADED) return;
+  window.__UT3D_POLISH_PACK_LOADED = true;
+
+  // =======================================================================
+  // 1. SUARA ANGIN TOPAN BERHEMBUS (WEB AUDIO API — HALUS & REALISTIS)
+  // =======================================================================
+  const windAudio = {
+    ctx: null,
+    noiseBuf: null,
+    active: false,
+    masterGain: null,
+    nodes: [],
+    stopWatchdog: null
+  };
+
+  function getWindAudioCtx() {
+    if (typeof sfx !== 'undefined' && sfx && sfx.ctx) return sfx.ctx;
+    if (!windAudio.ctx) {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (AC) windAudio.ctx = new AC();
+    }
+    return windAudio.ctx;
+  }
+
+  function getNoiseBuffer(ctx) {
+    if (windAudio.noiseBuf && windAudio.noiseBuf.sampleRate === ctx.sampleRate) {
+      return windAudio.noiseBuf;
+    }
+    const len = ctx.sampleRate * 2;
+    const buf = ctx.createBuffer(1, len, ctx.sampleRate);
+    const data = buf.getChannelData(0);
+    // Pink-ish noise agar deru angin terdengar hangat & dalam (tidak cempreng)
+    let b0 = 0, b1 = 0, b2 = 0;
+    for (let i = 0; i < len; i++) {
+      const white = Math.random() * 2 - 1;
+      b0 = 0.997 * b0 + white * 0.029;
+      b1 = 0.985 * b1 + white * 0.032;
+      b2 = 0.950 * b2 + white * 0.048;
+      data[i] = Math.max(-1, Math.min(1, (b0 + b1 + b2 + white * 0.12) * 1.8));
+    }
+    windAudio.noiseBuf = buf;
+    return buf;
+  }
+
+  function startTornadoWindSound() {
+    if (typeof sfx !== 'undefined' && sfx.muted) return;
+    const ctx = getWindAudioCtx();
+    if (!ctx) return;
+    if (ctx.state === 'suspended') ctx.resume().catch(() => {});
+
+    if (windAudio.active) {
+      clearTimeout(windAudio.stopWatchdog);
+      windAudio.stopWatchdog = setTimeout(() => stopTornadoWindSound(false), 460);
+      return;
+    }
+
+    try {
+      const now = ctx.currentTime;
+      const noiseBuf = getNoiseBuffer(ctx);
+
+      const master = ctx.createGain();
+      master.gain.setValueAtTime(0.001, now);
+      master.gain.linearRampToValueAtTime(0.32, now + 0.28);
+      master.connect(ctx.destination);
+
+      // Lapisan 1: Deru pusaran angin utama (bandpass berayun naik-turun)
+      const srcMain = ctx.createBufferSource();
+      srcMain.buffer = noiseBuf;
+      srcMain.loop = true;
+
+      const bpMain = ctx.createBiquadFilter();
+      bpMain.type = 'bandpass';
+      bpMain.frequency.setValueAtTime(340, now);
+      bpMain.Q.setValueAtTime(2.6, now);
+
+      const lfoSwirl = ctx.createOscillator();
+      lfoSwirl.type = 'sine';
+      lfoSwirl.frequency.setValueAtTime(1.55, now);
+      const lfoSwirlDepth = ctx.createGain();
+      lfoSwirlDepth.gain.setValueAtTime(190, now);
+      lfoSwirl.connect(lfoSwirlDepth);
+      lfoSwirlDepth.connect(bpMain.frequency);
+
+      // Lapisan 2: Siulan angin kencang (howling high wind)
+      const bpHowl = ctx.createBiquadFilter();
+      bpHowl.type = 'bandpass';
+      bpHowl.frequency.setValueAtTime(760, now);
+      bpHowl.Q.setValueAtTime(7.5, now);
+
+      const lfoHowl = ctx.createOscillator();
+      lfoHowl.type = 'triangle';
+      lfoHowl.frequency.setValueAtTime(0.85, now);
+      const lfoHowlDepth = ctx.createGain();
+      lfoHowlDepth.gain.setValueAtTime(220, now);
+      lfoHowl.connect(lfoHowlDepth);
+      lfoHowlDepth.connect(bpHowl.frequency);
+
+      const howlGain = ctx.createGain();
+      howlGain.gain.setValueAtTime(0.28, now);
+
+      // Lapisan 3: Gemuruh bawah topan (low rumble)
+      const lpRumble = ctx.createBiquadFilter();
+      lpRumble.type = 'lowpass';
+      lpRumble.frequency.setValueAtTime(145, now);
+      const rumbleGain = ctx.createGain();
+      rumbleGain.gain.setValueAtTime(0.65, now);
+
+      srcMain.connect(bpMain);
+      bpMain.connect(master);
+
+      srcMain.connect(bpHowl);
+      bpHowl.connect(howlGain);
+      howlGain.connect(master);
+
+      srcMain.connect(lpRumble);
+      lpRumble.connect(rumbleGain);
+      rumbleGain.connect(master);
+
+      srcMain.start(now);
+      lfoSwirl.start(now);
+      lfoHowl.start(now);
+
+      windAudio.active = true;
+      windAudio.masterGain = master;
+      windAudio.nodes = [srcMain, lfoSwirl, lfoHowl];
+      clearTimeout(windAudio.stopWatchdog);
+      windAudio.stopWatchdog = setTimeout(() => stopTornadoWindSound(false), 500);
+    } catch (e) {}
+  }
+
+  function stopTornadoWindSound(withWhooshGust = true) {
+    clearTimeout(windAudio.stopWatchdog);
+    if (!windAudio.active) return;
+    windAudio.active = false;
+
+    const ctx = getWindAudioCtx();
+    const master = windAudio.masterGain;
+    const nodes = windAudio.nodes;
+    windAudio.masterGain = null;
+    windAudio.nodes = [];
+
+    if (ctx && master) {
+      const now = ctx.currentTime;
+      try {
+        master.gain.cancelScheduledValues(now);
+        master.gain.setValueAtTime(Math.max(0.001, master.gain.value), now);
+        if (withWhooshGust) {
+          // Hembusan puncak singkat saat topan pecah lalu meluruh halus
+          master.gain.linearRampToValueAtTime(0.42, now + 0.06);
+          master.gain.exponentialRampToValueAtTime(0.001, now + 0.36);
+        } else {
+          master.gain.exponentialRampToValueAtTime(0.001, now + 0.22);
+        }
+      } catch (e) {}
+      setTimeout(() => {
+        nodes.forEach(n => { try { n.stop(); n.disconnect(); } catch (e) {} });
+        try { master.disconnect(); } catch (e) {}
+      }, 420);
+    } else {
+      nodes.forEach(n => { try { n.stop(); } catch (e) {} });
+    }
+  }
+
+  // Ganti bunyi kocokan dadu dengan penjaga hembusan angin topan
+  if (typeof sfx !== 'undefined' && sfx) {
+    sfx.playDiceRattle = function () {
+      startTornadoWindSound();
+    };
+    const _origShock = typeof sfx.playShockwave === 'function' ? sfx.playShockwave.bind(sfx) : null;
+    sfx.playShockwave = function () {
+      if (typeof isShakingDice !== 'undefined' && isShakingDice && windAudio.active) {
+        stopTornadoWindSound(true);
+      }
+      if (_origShock) _origShock();
+    };
+  }
+
+  // Bungkus animateDiceRoll agar angin topan langsung berhembus sejak detik 0 & berhenti rapi
+  if (typeof animateDiceRoll === 'function') {
+    const _origRoll = animateDiceRoll;
+    animateDiceRoll = async function (results) {
+      startTornadoWindSound();
+      try {
+        return await _origRoll(results);
+      } finally {
+        stopTornadoWindSound(false);
+      }
+    };
+  }
+
+  // =======================================================================
+  // 2. PEROMBAKAN NAGA 3D DI ARENA KERAJAAN NAGA (BIAR JAUH LEBIH MIRIP NAGA)
+  // =======================================================================
+  const DRAGON_PALETTES = [
+    { scale: 0xb91c1c, dark: 0x7f1d1d, belly: 0xfbbf24, wing: 0xf97316, horn: 0x1e293b, eye: 0xfef08a }, // Naga Api Merah
+    { scale: 0x15803d, dark: 0x14532d, belly: 0xd9f99d, wing: 0x22c55e, horn: 0x292524, eye: 0xfacc15 }, // Naga Zamrud
+    { scale: 0x334155, dark: 0x0f172a, belly: 0xf59e0b, wing: 0xdc2626, horn: 0xe2e8f0, eye: 0xef4444 }, // Naga Obsidian
+    { scale: 0x1d4ed8, dark: 0x1e3a8a, belly: 0x7dd3fc, wing: 0x38bdf8, horn: 0x0f172a, eye: 0xfef08a }  // Naga Biru
+  ];
+
+  function createDragonWingMembrane(sideSign, wingMat, boneMat, hornMat) {
+    const pivot = new THREE.Group();
+
+    // Lengan sayap atas (mengarah ke luar & sedikit ke atas)
+    const upperArm = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.14, 1.45, 8), boneMat);
+    upperArm.rotation.z = sideSign * (Math.PI / 2 - 0.30);
+    upperArm.position.set(sideSign * 0.68, 0.24, 0.05);
+    pivot.add(upperArm);
+
+    // Sendi siku sayap + cakar ibu jari sayap
+    const elbowX = sideSign * 1.32;
+    const elbowY = 0.44;
+    const elbowZ = 0.16;
+
+    const thumbClaw = new THREE.Mesh(new THREE.ConeGeometry(0.065, 0.34, 6), hornMat);
+    thumbClaw.rotation.x = Math.PI / 3;
+    thumbClaw.rotation.z = -sideSign * 0.35;
+    thumbClaw.position.set(elbowX + sideSign * 0.06, elbowY + 0.14, elbowZ + 0.16);
+    pivot.add(thumbClaw);
+
+    // 3 Tulang jari sayap kelelawar membentang ke luar & belakang
+    const tips = [
+      new THREE.Vector3(sideSign * 3.10, 0.62, -0.35),
+      new THREE.Vector3(sideSign * 2.55, 0.18, -1.55),
+      new THREE.Vector3(sideSign * 1.35, -0.10, -1.90)
+    ];
+    const elbowVec = new THREE.Vector3(elbowX, elbowY, elbowZ);
+
+    tips.forEach(tip => {
+      const dir = new THREE.Vector3().subVectors(tip, elbowVec);
+      const len = dir.length();
+      const finger = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.065, len, 6), boneMat);
+      finger.position.copy(elbowVec).addScaledVector(dir, 0.5);
+      finger.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.clone().normalize());
+      pivot.add(finger);
+    });
+
+    // Selaput sayap kelelawar (3 panel segitiga melengkung dari tulang ke badan)
+    const rootBack = new THREE.Vector3(sideSign * 0.18, -0.10, -1.15);
+    const rootFront = new THREE.Vector3(0, 0, 0.05);
+    const verts = new Float32Array([
+      // Panel 1: rootFront -> elbow -> tip0
+      rootFront.x, rootFront.y, rootFront.z,  elbowVec.x, elbowVec.y, elbowVec.z,  tips[0].x, tips[0].y, tips[0].z,
+      // Panel 2: elbow -> tip1 -> tip0
+      elbowVec.x, elbowVec.y, elbowVec.z,     tips[1].x, tips[1].y, tips[1].z,     tips[0].x, tips[0].y, tips[0].z,
+      // Panel 3: elbow -> tip2 -> tip1
+      elbowVec.x, elbowVec.y, elbowVec.z,     tips[2].x, tips[2].y, tips[2].z,     tips[1].x, tips[1].y, tips[1].z,
+      // Panel 4: rootFront -> rootBack -> elbow
+      rootFront.x, rootFront.y, rootFront.z,  rootBack.x, rootBack.y, rootBack.z,  elbowVec.x, elbowVec.y, elbowVec.z,
+      // Panel 5: rootBack -> tip2 -> elbow
+      rootBack.x, rootBack.y, rootBack.z,     tips[2].x, tips[2].y, tips[2].z,     elbowVec.x, elbowVec.y, elbowVec.z
+    ]);
+    const memGeo = new THREE.BufferGeometry();
+    memGeo.setAttribute('position', new THREE.BufferAttribute(verts, 3));
+    memGeo.computeVertexNormals();
+    const membrane = new THREE.Mesh(memGeo, wingMat);
+    pivot.add(membrane);
+
+    return pivot;
+  }
+
+  function rebuildDragonMeshInside(dr, idx) {
+    // Ukur tinggi/bentang naga lama agar proporsinya tetap pas di arena
+    let scaleFactor = 1.0;
+    try {
+      const oldBox = new THREE.Box3().setFromObject(dr);
+      const oldSize = new THREE.Vector3();
+      oldBox.getSize(oldSize);
+      const maxDim = Math.max(oldSize.x, oldSize.y, oldSize.z);
+      if (maxDim > 0.8 && maxDim < 20) {
+        scaleFactor = THREE.MathUtils.clamp(maxDim / 5.4, 0.55, 1.55);
+      }
+    } catch (e) {}
+
+    // Bersihkan model kotak lama di dalam grup dr
+    while (dr.children.length) dr.remove(dr.children[0]);
+
+    const pal = DRAGON_PALETTES[idx % DRAGON_PALETTES.length];
+    const scaleMat = new THREE.MeshStandardMaterial({ color: pal.scale, roughness: 0.36, metalness: 0.22 });
+    const darkMat = new THREE.MeshStandardMaterial({ color: pal.dark, roughness: 0.42, metalness: 0.28 });
+    const bellyMat = new THREE.MeshStandardMaterial({ color: pal.belly, roughness: 0.45, metalness: 0.15 });
+    const hornMat = new THREE.MeshStandardMaterial({ color: pal.horn, roughness: 0.32, metalness: 0.35 });
+    const fangMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.18 });
+    const eyeMat = new THREE.MeshStandardMaterial({ color: pal.eye, emissive: pal.eye, emissiveIntensity: 0.9 });
+    const throatMat = new THREE.MeshBasicMaterial({ color: 0xf97316 });
+    const wingMat = new THREE.MeshStandardMaterial({
+      color: pal.wing,
+      emissive: pal.dark,
+      emissiveIntensity: 0.22,
+      roughness: 0.45,
+      side: THREE.DoubleSide,
+      transparent: true,
+      opacity: 0.88
+    });
+
+    const root = new THREE.Group();
+    root.scale.setScalar(scaleFactor);
+    dr.add(root);
+
+    // 1. Tubuh Naga Berotot + Sisik Perut Emas + Duri Punggung
+    const chest = new THREE.Mesh(new THREE.SphereGeometry(0.76, 16, 14), scaleMat);
+    chest.scale.set(0.92, 0.88, 1.38);
+    chest.position.set(0, 0.05, 0.15);
+    root.add(chest);
+
+    const hip = new THREE.Mesh(new THREE.SphereGeometry(0.58, 14, 12), scaleMat);
+    hip.scale.set(0.86, 0.82, 1.25);
+    hip.position.set(0, -0.05, -0.95);
+    root.add(hip);
+
+    for (let i = 0; i < 6; i++) {
+      const plate = new THREE.Mesh(new THREE.BoxGeometry(0.78 - i * 0.05, 0.10, 0.34), bellyMat);
+      plate.position.set(0, -0.54 + i * 0.02, 0.85 - i * 0.34);
+      plate.rotation.x = 0.08;
+      root.add(plate);
+    }
+
+    for (let i = 0; i < 6; i++) {
+      const spike = new THREE.Mesh(new THREE.ConeGeometry(0.085, 0.36 - i * 0.025, 5), darkMat);
+      spike.rotation.x = -0.45;
+      spike.position.set(0, 0.72 - i * 0.05, 0.75 - i * 0.36);
+      root.add(spike);
+    }
+
+    // 2. Leher Panjang Melengkung (S-Curve) + Kepala Naga + Rahang Bergerak
+    const neckGroup = new THREE.Group();
+    neckGroup.position.set(0, 0.25, 1.05);
+    root.add(neckGroup);
+
+    const neckCoords = [
+      { y: 0.18, z: 0.22, r: 0.44 },
+      { y: 0.50, z: 0.56, r: 0.38 },
+      { y: 0.86, z: 0.82, r: 0.33 },
+      { y: 1.18, z: 1.04, r: 0.30 }
+    ];
+    neckCoords.forEach((nc, i) => {
+      const seg = new THREE.Mesh(new THREE.SphereGeometry(nc.r, 12, 10), scaleMat);
+      seg.scale.set(0.88, 0.95, 1.25);
+      seg.position.set(0, nc.y, nc.z);
+      const nBelly = new THREE.Mesh(new THREE.BoxGeometry(nc.r * 0.95, 0.10, 0.28), bellyMat);
+      nBelly.position.set(0, nc.y - nc.r * 0.72, nc.z + 0.08);
+      nBelly.rotation.x = -0.62;
+      const nSpike = new THREE.Mesh(new THREE.ConeGeometry(0.065, 0.28, 5), darkMat);
+      nSpike.position.set(0, nc.y + nc.r * 0.88, nc.z - 0.10);
+      nSpike.rotation.x = -0.75;
+      neckGroup.add(seg, nBelly, nSpike);
+    });
+
+    const headGroup = new THREE.Group();
+    headGroup.position.set(0, 1.32, 1.28);
+    neckGroup.add(headGroup);
+
+    // Tengkorak + Moncong Panjang + Lubang Hidung + Alis Garang
+    const skull = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.46, 0.74), scaleMat);
+    const snout = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.28, 0.86), scaleMat);
+    snout.position.set(0, -0.02, 0.64);
+    const noseBridge = new THREE.Mesh(new THREE.ConeGeometry(0.08, 0.22, 5), hornMat);
+    noseBridge.position.set(0, 0.18, 0.94);
+    noseBridge.rotation.x = -0.35;
+    headGroup.add(skull, snout, noseBridge);
+
+    [-0.14, 0.14].forEach(nx => {
+      const nostril = new THREE.Mesh(new THREE.SphereGeometry(0.055, 8, 8), darkMat);
+      nostril.position.set(nx, 0.06, 1.02);
+      headGroup.add(nostril);
+    });
+
+    // Mata Naga Menyala + Alis Tajam
+    [-0.28, 0.28].forEach(ex => {
+      const eye = new THREE.Mesh(new THREE.SphereGeometry(0.10, 10, 10), eyeMat);
+      eye.scale.set(0.85, 0.75, 1.2);
+      eye.position.set(ex, 0.10, 0.24);
+      const brow = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.08, 0.34), darkMat);
+      brow.position.set(ex * 1.04, 0.21, 0.24);
+      brow.rotation.z = ex < 0 ? -0.26 : 0.26;
+      headGroup.add(eye, brow);
+    });
+
+    // 2 Tanduk Besar Melengkung ke Belakang + Duri Pipi
+    [-0.24, 0.24].forEach(hx => {
+      const horn1 = new THREE.Mesh(new THREE.ConeGeometry(0.095, 0.78, 8), hornMat);
+      horn1.rotation.x = -1.18;
+      horn1.rotation.z = hx < 0 ? 0.26 : -0.26;
+      horn1.position.set(hx * 1.15, 0.38, -0.32);
+
+      const cheekSpike = new THREE.Mesh(new THREE.ConeGeometry(0.06, 0.42, 6), hornMat);
+      cheekSpike.rotation.x = -1.35;
+      cheekSpike.rotation.z = hx < 0 ? 0.45 : -0.45;
+      cheekSpike.position.set(hx * 1.55, -0.02, -0.24);
+      headGroup.add(horn1, cheekSpike);
+    });
+
+    // Gigi Taring Atas
+    [-0.17, -0.07, 0.07, 0.17].forEach((fx, i) => {
+      const fang = new THREE.Mesh(new THREE.ConeGeometry(0.036, i === 0 || i === 3 ? 0.16 : 0.11, 6), fangMat);
+      fang.rotation.x = Math.PI;
+      fang.position.set(fx, -0.18, 0.88 - Math.abs(fx) * 0.4);
+      headGroup.add(fang);
+    });
+
+    // Rahang Bawah Bergerak (terbuka lebar saat sembur api!)
+    const jawGroup = new THREE.Group();
+    jawGroup.position.set(0, -0.18, 0.18);
+    const lowerJaw = new THREE.Mesh(new THREE.BoxGeometry(0.40, 0.15, 0.80), darkMat);
+    lowerJaw.position.set(0, -0.05, 0.42);
+    const throatGlow = new THREE.Mesh(new THREE.SphereGeometry(0.16, 8, 8), throatMat);
+    throatGlow.position.set(0, 0.03, 0.26);
+    jawGroup.add(lowerJaw, throatGlow);
+    [-0.13, 0.13].forEach(fx => {
+      const lFang = new THREE.Mesh(new THREE.ConeGeometry(0.032, 0.12, 6), fangMat);
+      lFang.position.set(fx, 0.06, 0.72);
+      jawGroup.add(lFang);
+    });
+    headGroup.add(jawGroup);
+
+    // Titik keluarnya semburan api tepat di mulut
+    const mouthRef = new THREE.Object3D();
+    mouthRef.position.set(0, -0.12, 1.12);
+    headGroup.add(mouthRef);
+
+    // 3. Sayap Kelelawar Kiri & Kanan (Kompatibel penuh dengan animate() game.js!)
+    const wingL = createDragonWingMembrane(-1, wingMat, scaleMat, hornMat);
+    wingL.position.set(-0.56, 0.48, 0.34);
+    const wingR = createDragonWingMembrane(1, wingMat, scaleMat, hornMat);
+    wingR.position.set( 0.56, 0.48, 0.34);
+    root.add(wingL, wingR);
+
+    // 4. Ekor Panjang Meruncing + Duri + Ujung Tombak (Bisa Mengibas)
+    const tailPivot = new THREE.Group();
+    tailPivot.position.set(0, -0.08, -1.45);
+    root.add(tailPivot);
+
+    for (let i = 0; i < 6; i++) {
+      const r = Math.max(0.11, 0.42 - i * 0.058);
+      const tSeg = new THREE.Mesh(new THREE.SphereGeometry(r, 10, 8), scaleMat);
+      tSeg.scale.set(0.9, 0.85, 1.45);
+      tSeg.position.set(0, -i * 0.04, -i * 0.44);
+      const tSpike = new THREE.Mesh(new THREE.ConeGeometry(0.055, 0.22 - i * 0.02, 5), darkMat);
+      tSpike.rotation.x = -0.5;
+      tSpike.position.set(0, r * 0.85 - i * 0.04, -i * 0.44);
+      tailPivot.add(tSeg, tSpike);
+    }
+    const tailBlade = new THREE.Mesh(new THREE.ConeGeometry(0.24, 0.65, 4), hornMat);
+    tailBlade.rotation.x = -Math.PI / 2;
+    tailBlade.scale.set(1.1, 1.0, 0.35);
+    tailBlade.position.set(0, -0.22, -2.72);
+    tailPivot.add(tailBlade);
+
+    // 5. 4 Kaki Naga Berotot + Cakar Tajam
+    [[-0.56, -0.35, 0.58], [0.56, -0.35, 0.58], [-0.48, -0.38, -0.82], [0.48, -0.38, -0.82]].forEach(([lx, ly, lz]) => {
+      const leg = new THREE.Group();
+      leg.position.set(lx, ly, lz);
+      const thigh = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.14, 0.56, 8), darkMat);
+      thigh.rotation.x = 0.25;
+      const foot = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.14, 0.34), scaleMat);
+      foot.position.set(0, -0.28, 0.12);
+      leg.add(thigh, foot);
+      [-0.08, 0, 0.08].forEach(cx => {
+        const claw = new THREE.Mesh(new THREE.ConeGeometry(0.032, 0.18, 5), hornMat);
+        claw.rotation.x = Math.PI / 2.4;
+        claw.position.set(cx, -0.30, 0.32);
+        leg.add(claw);
+      });
+      root.add(leg);
+    });
+
+    // Simpan referensi yang dipakai loop utama game.js + animasi tambahan
+    dr.userData.wingL = wingL;
+    dr.userData.wingR = wingR;
+    dr.userData.mouthRef = mouthRef;
+    dr.userData._jaw = jawGroup;
+    dr.userData._neck = neckGroup;
+    dr.userData._tail = tailPivot;
+    dr.userData._dragonUpgraded = true;
+  }
+
+  function upgradeAllArenaDragons() {
+    if (typeof dragonsList === 'undefined' || !Array.isArray(dragonsList)) return;
+    dragonsList.forEach((dr, idx) => {
+      if (dr && !dr.userData._dragonUpgraded) {
+        rebuildDragonMeshInside(dr, idx);
+      }
+    });
+  }
+
+  if (typeof applyTheme === 'function') {
+    const _origApplyThemeDrag = applyTheme;
+    applyTheme = function (themeId) {
+      _origApplyThemeDrag(themeId);
+      setTimeout(upgradeAllArenaDragons, 30);
+    };
+  }
+
+  // Loop animasi tambahan naga: kibasan ekor, anggukan leher, dan buka rahang saat sembur api
+  function dragonExtraAnimLoop(now) {
+    requestAnimationFrame(dragonExtraAnimLoop);
+    if (typeof dragonsList === 'undefined' || !Array.isArray(dragonsList)) return;
+    const t = now * 0.001;
+    dragonsList.forEach((dr, idx) => {
+      if (!dr || !dr.userData || !dr.userData._dragonUpgraded) return;
+      const ud = dr.userData;
+      if (ud._tail) {
+        ud._tail.rotation.y = Math.sin(t * 3.2 + idx * 1.7) * 0.24;
+        ud._tail.rotation.x = Math.cos(t * 2.4 + idx) * 0.08;
+      }
+      if (ud._neck) {
+        ud._neck.rotation.x = Math.sin(t * 2.5 + idx) * 0.08;
+      }
+      if (ud._jaw) {
+        const isBreathing = (ud.breathDuration || 0) > 0;
+        const targetOpen = isBreathing ? 0.62 : (0.10 + Math.sin(t * 3.0 + idx) * 0.04);
+        ud._jaw.rotation.x = THREE.MathUtils.lerp(ud._jaw.rotation.x, targetOpen, 0.18);
+      }
+    });
+  }
+
+  // =======================================================================
+  // 3 & 4. PERBAIKAN GERAKAN TRANSFORMER (MOBIL vs ROBOT) & ANIMASI JALAN
+  // =======================================================================
+  function isPlayerVehicleMode(player) {
+    if (!player || !player.char) return false;
+    const ch = player.char;
+    const isTfCar = !!ch.isTransformer && !(player.evoLevel > 0);
+    return !!ch.isCar || !!ch.isHotWheels || isTfCar;
+  }
+
+  function isPlayerHeavyRobotOrDino(player) {
+    if (!player || !player.char) return false;
+    const ch = player.char;
+    return (!!ch.isTransformer && player.evoLevel > 0) || !!ch.isDino;
+  }
+
+  function isPlayerFlyerMode(player) {
+    if (!player || !player.char) return false;
+    const ch = player.char;
+    return !!ch.isDragon
+      || ch.id === 'ironman'
+      || ch.id === 'thor'
+      || (ch.id === 'charmander' && player.evoLevel > 0)
+      || (ch.id === 'bbb_taufan' && player.evoLevel > 0);
+  }
+
+  function collectVehicleWheels(mesh) {
+    if (!mesh) return [];
+    if (Array.isArray(mesh.userData._cachedWheels)) return mesh.userData._cachedWheels;
+    const wheels = [];
+    mesh.traverse(obj => {
+      if (!obj.isMesh || !obj.geometry) return;
+      if (obj.geometry.type === 'CylinderGeometry' && obj.position.y > 0.04 && obj.position.y < 0.34 && Math.abs(obj.position.x) > 0.18) {
+        wheels.push(obj);
+      }
+    });
+    mesh.userData._cachedWheels = wheels;
+    return wheels;
+  }
+
+  function resetLimbsNeutral(mesh) {
+    if (!mesh || !mesh.userData) return;
+    const ud = mesh.userData;
+    if (ud.armL) ud.armL.rotation.set(0, 0, 0);
+    if (ud.armR) ud.armR.rotation.set(0, 0, 0);
+    if (ud.legL) ud.legL.rotation.set(0, 0, 0);
+    if (ud.legR) ud.legR.rotation.set(0, 0, 0);
+    if (ud.bandTail) ud.bandTail.rotation.set(0, 0, 0);
+  }
+
+  // Override animateHop (langkah 1 kotak / bonus / mundur)
+  animateHop = function (player, targetPos, duration = 240, stepIdx = 0, totalSteps = 1) {
+    return new Promise(resolve => {
+      const startPos = player.mesh.position.clone();
+      const dx = targetPos.x - startPos.x, dz = targetPos.z - startPos.z;
+      const targetYaw = (Math.abs(dx) > 0.01 || Math.abs(dz) > 0.01) ? Math.atan2(dx, dz) : player.mesh.rotation.y;
+      player.mesh.rotation.order = 'YXZ';
+      const startYaw = player.mesh.rotation.y;
+      const deltaYaw = Math.atan2(Math.sin(targetYaw - startYaw), Math.cos(targetYaw - startYaw));
+
+      const isVehicle = isPlayerVehicleMode(player);
+      const isHeavy = isPlayerHeavyRobotOrDino(player);
+      const isFlyer = isPlayerFlyerMode(player);
+      const isNaruto = !!player.char.isNaruto;
+      const ud = player.mesh.userData || {};
+      const hasLegs = !!(ud.legL && ud.legR);
+      const wheels = isVehicle ? collectVehicleWheels(player.mesh) : [];
+      const baseScale = player.evoLevel >= 2 ? 1.24 : (player.evoLevel === 1 ? 1.15 : 1.0);
+      const actualDuration = Math.max(230, Math.round(duration * 1.15));
+
+      if (isVehicle) { if (stepIdx % 2 === 0 && typeof sfx !== 'undefined') sfx.playCarNos(); }
+      else if (isFlyer) { if (stepIdx % 2 === 0 && typeof sfx !== 'undefined') sfx.playDragonFly(); }
+      else if (typeof sfx !== 'undefined') { sfx.playHop(); }
+
+      let startTime = null, lastNow = null;
+
+      function step(now) {
+        if (startTime === null) { startTime = now; lastNow = now; }
+        const dt = Math.min(0.05, (now - lastNow) / 1000);
+        lastNow = now;
+        const t = Math.max(0, Math.min(1, (now - startTime) / actualDuration));
+        const moveT = t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
+
+        const curGroundY = THREE.MathUtils.lerp(startPos.y, targetPos.y, moveT);
+        const curX = THREE.MathUtils.lerp(startPos.x, targetPos.x, moveT);
+        const curZ = THREE.MathUtils.lerp(startPos.z, targetPos.z, moveT);
+        const curYaw = startYaw + deltaYaw * Math.min(1, t * 2.8);
+        const forward = new THREE.Vector3(Math.sin(curYaw), 0, Math.cos(curYaw)).normalize();
+        if (!isBattleVSActive && typeof updateChaseCamera === 'function') updateChaseCamera(player, forward);
+
+        if (isVehicle) {
+          wheels.forEach(w => { w.rotation.x += dt * 16; });
+          player.mesh.position.set(curX, curGroundY, curZ);
+          player.mesh.rotation.set(0, curYaw, 0);
+          player.mesh.scale.setScalar(baseScale);
+        } else if (isFlyer) {
+          player.mesh.position.set(curX, curGroundY + 0.55 + Math.sin(t * Math.PI) * 0.35, curZ);
+          player.mesh.rotation.set(0.22, curYaw, 0);
+          player.mesh.scale.setScalar(baseScale);
+        } else if (hasLegs || isHeavy || isNaruto) {
+          // Langkah jalan kaki natural (tidak loncat tinggi melar)
+          const stride = t * Math.PI * 2;
+          const stepBob = Math.abs(Math.sin(stride)) * (isHeavy ? 0.08 : 0.13);
+          player.mesh.position.set(curX, curGroundY + stepBob, curZ);
+          player.mesh.rotation.set(isNaruto ? 0.36 : 0.08, curYaw, Math.sin(stride) * 0.05);
+          player.mesh.scale.setScalar(baseScale);
+          if (ud.legL && ud.legR) {
+            ud.legL.rotation.x = Math.sin(stride) * 0.65;
+            ud.legR.rotation.x = -Math.sin(stride) * 0.65;
+          }
+          if (ud.armL && ud.armR) {
+            if (isNaruto) {
+              ud.armL.rotation.set(1.05, 0, -0.15);
+              ud.armR.rotation.set(1.05, 0,  0.15);
+            } else {
+              ud.armL.rotation.x = -Math.sin(stride) * 0.50;
+              ud.armR.rotation.x =  Math.sin(stride) * 0.50;
+            }
+          }
+        } else {
+          // Karakter chibi tanpa sendi kaki: lompatan mungil rapi
+          const hopY = Math.sin(t * Math.PI) * 0.44;
+          player.mesh.position.set(curX, curGroundY + hopY, curZ);
+          player.mesh.rotation.set(0.06, curYaw, 0);
+          const sy = 1 + Math.sin(t * Math.PI) * 0.07;
+          const sxz = 1 / Math.sqrt(sy);
+          player.mesh.scale.set(baseScale * sxz, baseScale * sy, baseScale * sxz);
+        }
+
+        if (t < 1) requestAnimationFrame(step);
+        else {
+          player.mesh.position.copy(targetPos);
+          player.mesh.rotation.set(0, targetYaw, 0);
+          player.mesh.scale.setScalar(baseScale);
+          resetLimbsNeutral(player.mesh);
+          resolve();
+        }
+      }
+      requestAnimationFrame(step);
+    });
+  };
+
+  // Override animateSmoothPath (gerakan utama saat melangkah sesuai dadu)
+  animateSmoothPath = function (player, stepTiles) {
+    return new Promise(resolve => {
+      if (!stepTiles || !stepTiles.length) { resolve(); return; }
+
+      const startPos = player.mesh.position.clone();
+      const lastTile = stepTiles[stepTiles.length - 1];
+      const endPos = getPlayerSlotPosition(lastTile, currentPlayerIdx);
+
+      const waypoints = [startPos];
+      for (let i = 0; i < stepTiles.length - 1; i++) {
+        waypoints.push(getTilePosition(stepTiles[i]));
+      }
+      waypoints.push(endPos);
+
+      // Tension 0.25 menjaga jalur tetap rapi di atas kotak saat belok ujung baris
+      const curve = new THREE.CatmullRomCurve3(waypoints, false, 'centripetal', 0.25);
+      const totalSteps = stepTiles.length;
+
+      const isVehicle = isPlayerVehicleMode(player);
+      const isHeavy = isPlayerHeavyRobotOrDino(player);
+      const isFlyer = isPlayerFlyerMode(player);
+      const isHoverboard = player.char.id === 'bbb_taufan' && player.evoLevel > 0;
+      const isNarutoRunner = !!player.char.isNaruto;
+      const isSpidey = player.char.id === 'spiderman';
+      const isHulk = player.char.id === 'hulk';
+      const isGugu = !!player.char.isGugu;
+      const isPokemon = !!player.char.isPokemon;
+      const ud = player.mesh.userData || {};
+      const hasLegs = !!(ud.legL && ud.legR);
+      const wheels = isVehicle ? collectVehicleWheels(player.mesh) : [];
+      const baseScale = player.evoLevel >= 2 ? 1.24 : (player.evoLevel === 1 ? 1.15 : 1.0);
+
+      let msPerTile = 510;
+      if (isVehicle) msPerTile = 440;
+      else if (isNarutoRunner) msPerTile = 470;
+      else if (isFlyer) msPerTile = 500;
+      else if (isHeavy) msPerTile = 550;
+      else if (isHulk) msPerTile = 590;
+
+      const totalDuration = Math.max(400, totalSteps * msPerTile);
+      if (isGugu && ud.snowboard) ud.snowboard.visible = true;
+
+      player.mesh.rotation.order = 'YXZ';
+      const initTan = curve.getTangentAt(0.01);
+      let curYaw = Math.atan2(initTan.x, initTan.z);
+      let driftAngle = 0;
+      let startTime = null, lastNow = null, lastTrail = 0, lastDriftSfx = 0, lastSoundStep = -1, lastHulkStep = -1;
+
+      function playStepAudio(stepIdx) {
+        if (typeof sfx === 'undefined') return;
+        if (isVehicle) { if (stepIdx % 2 === 0) sfx.playCarNos(); }
+        else if (isNarutoRunner || isHoverboard) { if (stepIdx % 2 === 0) sfx.playSnowSlide(); }
+        else if (player.char.isDragon || (player.char.id === 'charmander' && player.evoLevel > 0)) { if (stepIdx % 2 === 0) sfx.playDragonFly(); }
+        else if (player.char.id === 'ironman') { if (stepIdx % 2 === 0) sfx.playRepulsor(); }
+        else if (player.char.id === 'thor') { if (stepIdx % 2 === 0) sfx.playThunder(); }
+        else if (isSpidey) sfx.playWebZip();
+        else if (isGugu) { if (stepIdx % 2 === 0) sfx.playSnowSlide(); }
+        else if (isHeavy) { sfx.playTone(135, 0.09, 'triangle', 0.14, 72); }
+        else if (isPokemon) sfx.playPokemonStep();
+        else if (!isHulk) sfx.playHop();
+      }
+
+      function step(now) {
+        if (startTime === null) { startTime = now; lastNow = now; }
+        const dt = Math.min(0.05, (now - lastNow) / 1000);
+        lastNow = now;
+        const t = Math.max(0, Math.min(1, (now - startTime) / totalDuration));
+
+        // Percepatan & perlambatan halus di awal/akhir langkah
+        const moveT = t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
+        const pt = curve.getPointAt(moveT);
+        const tan = curve.getTangentAt(moveT);
+        const tanAhead = curve.getTangentAt(Math.min(1, moveT + 0.045));
+
+        const stepProgress = moveT * totalSteps;
+        const curStepIdx = Math.min(totalSteps - 1, Math.floor(stepProgress));
+        const curTile = stepTiles[curStepIdx];
+        const localStepT = stepProgress - curStepIdx;
+
+        if (curStepIdx !== lastSoundStep) {
+          lastSoundStep = curStepIdx;
+          playStepAudio(curStepIdx);
+        }
+
+        const obsAct = (!isFlyer && typeof getPassingObstacleAction === 'function')
+          ? getPassingObstacleAction(pt, curTile)
+          : null;
+        const obsPulse = obsAct ? Math.sin(localStepT * Math.PI) : 0;
+
+        const desiredYaw = Math.atan2(tan.x, tan.z);
+        const aheadYaw = Math.atan2(tanAhead.x, tanAhead.z);
+        const turnCurve = Math.atan2(Math.sin(aheadYaw - desiredYaw), Math.cos(aheadYaw - desiredYaw));
+        const deltaYaw = Math.atan2(Math.sin(desiredYaw - curYaw), Math.cos(desiredYaw - curYaw));
+        // Belok responsif agar karakter selalu menghadap arah jalan
+        curYaw += deltaYaw * 0.30;
+
+        const horizLen = Math.hypot(tan.x, tan.z) || 1;
+        const slopePitch = THREE.MathUtils.clamp(Math.atan2(-tan.y, horizLen) * 0.72, -0.35, 0.35);
+        const forward = new THREE.Vector3(Math.sin(curYaw), 0, Math.cos(curYaw)).normalize();
+        const backward = forward.clone().negate();
+        const right = new THREE.Vector3(Math.cos(curYaw), 0, -Math.sin(curYaw)).normalize();
+
+        const env = Math.min(1, Math.min(t * 4.5, (1 - t) * 4.5));
+        if (typeof updateChaseCamera === 'function') updateChaseCamera(player, forward);
+
+        if (isVehicle) {
+          // 1. MOBIL / HOT WHEELS / TRANSFORMER MODE MOBIL: Melaju kencang & drift mulus!
+          const isDrifting = Math.abs(turnCurve) > 0.085 && env > 0.22;
+          const targetDrift = isDrifting ? THREE.MathUtils.clamp(turnCurve * 1.85, -0.50, 0.50) : 0;
+          driftAngle = THREE.MathUtils.lerp(driftAngle, targetDrift, 0.20);
+
+          const hopY = obsAct === 'jump' ? obsPulse * 0.44 : 0;
+          const slideSide = right.clone().multiplyScalar(-driftAngle * 0.18);
+          const engineVib = Math.sin(now * 0.045) * 0.008 * env;
+
+          wheels.forEach(w => { w.rotation.x += dt * (18 + env * 8); });
+
+          player.mesh.position.set(pt.x + slideSide.x, pt.y + hopY + engineVib, pt.z + slideSide.z);
+          player.mesh.rotation.set(
+            slopePitch - env * 0.035,
+            curYaw + driftAngle,
+            THREE.MathUtils.clamp(-driftAngle * 0.34, -0.20, 0.20)
+          );
+          player.mesh.scale.setScalar(baseScale);
+
+          if (isDrifting && now - lastDriftSfx > 260) {
+            lastDriftSfx = now;
+            if (typeof sfx !== 'undefined') sfx.playSnowSlide();
+          }
+          if (now - lastTrail > (isDrifting ? 26 : 42)) {
+            lastTrail = now;
+            const rear = player.mesh.position.clone().add(new THREE.Vector3(0, 0.20, 0)).addScaledVector(backward, 0.50);
+            const exhaustKind = (player.char.isHotWheels || player.char.isTransformer) ? 'fire' : 'nos';
+            if (isDrifting) {
+              spawnMoveTrail(rear.clone().addScaledVector(right, 0.26), backward, 'dust');
+              spawnMoveTrail(rear.clone().addScaledVector(right, -0.26), backward, exhaustKind);
+            } else {
+              spawnMoveTrail(rear, backward, exhaustKind);
+            }
+          }
+        } else if (isHeavy) {
+          // 2. TRANSFORMER MODE ROBOT & DINO/KAIJU: Berjalan kaki gagah menapak tanah!
+          const stride = stepProgress * Math.PI * 2.0;
+          const footBob = Math.abs(Math.sin(stride)) * 0.08 * env;
+          const extraHop = obsAct === 'jump' ? obsPulse * 0.58 : 0;
+          const shoulderSway = Math.sin(stride) * 0.055 * env;
+
+          player.mesh.position.set(pt.x, pt.y + footBob + extraHop, pt.z);
+          player.mesh.rotation.set(0.08 * env, curYaw, shoulderSway);
+          player.mesh.scale.setScalar(baseScale);
+
+          if (ud.legL && ud.legR) {
+            ud.legL.rotation.x = Math.sin(stride) * 0.58 * env;
+            ud.legR.rotation.x = -Math.sin(stride) * 0.58 * env;
+          }
+          if (ud.armL && ud.armR) {
+            ud.armL.rotation.x = -Math.sin(stride) * 0.44 * env;
+            ud.armR.rotation.x =  Math.sin(stride) * 0.44 * env;
+          }
+          if (now - lastTrail > 120) {
+            lastTrail = now;
+            spawnMoveTrail(pt.clone().add(new THREE.Vector3(0, 0.10, 0)), backward, 'dust');
+          }
+        } else if (isNarutoRunner) {
+          // 3. NINJA KONOHA: Lari cepat condong ke depan, tangan ke belakang
+          const stride = stepProgress * Math.PI * 2.6;
+          const runBob = Math.abs(Math.sin(stride)) * 0.11 * env;
+          const extraHop = obsAct === 'jump' ? obsPulse * 0.65 : 0;
+
+          player.mesh.position.set(pt.x, pt.y + runBob + extraHop, pt.z);
+          player.mesh.rotation.set(0.42 * env, curYaw, Math.sin(stride) * 0.04 * env);
+          player.mesh.scale.setScalar(baseScale);
+
+          if (ud.armL && ud.armR) {
+            ud.armL.rotation.set(1.12 * env, 0, -0.16 * env);
+            ud.armR.rotation.set(1.12 * env, 0,  0.16 * env);
+          }
+          if (ud.legL && ud.legR) {
+            ud.legL.rotation.x = (-0.18 + Math.sin(stride) * 0.85) * env;
+            ud.legR.rotation.x = (-0.18 - Math.sin(stride) * 0.85) * env;
+          }
+          if (ud.bandTail) ud.bandTail.rotation.x = (0.48 + Math.sin(stride * 2) * 0.16) * env;
+          if (now - lastTrail > 85) {
+            lastTrail = now;
+            spawnMoveTrail(pt.clone().add(new THREE.Vector3(0, 0.12, 0)), backward, 'dust');
+          }
+        } else if (isFlyer) {
+          // 4. TERBANG (NAGA, IRON MAN, THOR, CHARIZARD, TAUFAN HOVERBOARD)
+          const cruiseH = isHoverboard ? 0.34 : 1.25;
+          const flyH = (cruiseH + Math.sin(stepProgress * Math.PI * 1.4) * 0.12) * env;
+          const flyPitch = isHoverboard ? 0.12 * env : ((player.char.id === 'ironman' || player.char.id === 'thor') ? 0.42 * env : 0.14 * env);
+          const bankRoll = THREE.MathUtils.clamp(-deltaYaw * 1.4, -0.26, 0.26);
+
+          player.mesh.position.set(pt.x, pt.y + flyH, pt.z);
+          player.mesh.rotation.set(flyPitch, curYaw, bankRoll);
+          player.mesh.scale.setScalar(baseScale);
+
+          if (now - lastTrail > 65) {
+            lastTrail = now;
+            const kind = isHoverboard ? 'nos' : (player.char.id === 'ironman' ? 'repulsor' : (player.char.id === 'thor' ? 'thunder' : 'fire'));
+            spawnMoveTrail(player.mesh.position.clone().add(new THREE.Vector3(0, 0.2, 0)), backward, kind);
+          }
+        } else if (isSpidey) {
+          // 5. SPIDER-MAN: Salto lincah antar kotak
+          const jumpArc = Math.sin(localStepT * Math.PI) * 0.96 + (obsAct === 'jump' ? obsPulse * 0.50 : 0);
+          player.mesh.position.set(pt.x, pt.y + jumpArc, pt.z);
+          player.mesh.rotation.set(localStepT * Math.PI * 2, curYaw, 0);
+          player.mesh.scale.setScalar(baseScale);
+        } else if (isHulk) {
+          // 6. HULK: Lompatan berat bergetar
+          const jumpArc = Math.sin(localStepT * Math.PI) * 0.88 + (obsAct === 'jump' ? obsPulse * 0.45 : 0);
+          player.mesh.position.set(pt.x, pt.y + jumpArc, pt.z);
+          player.mesh.rotation.set(jumpArc * 0.12, curYaw, 0);
+          player.mesh.scale.setScalar(baseScale);
+          if (localStepT > 0.86 && curStepIdx !== lastHulkStep) {
+            lastHulkStep = curStepIdx;
+            if (typeof sfx !== 'undefined') sfx.playHulkSmash();
+            screenShake = Math.max(screenShake, 0.14);
+            spawnShockwaveRing(pt, 0x4ade80, 1.7, 0.32);
+            spawnBurstParticles(pt, 'gamma', 7);
+          }
+        } else if (isGugu) {
+          // 7. GUGU GAGA: Meluncur Snowboard mulus
+          const carve = Math.sin(stepProgress * Math.PI);
+          const extraHop = obsAct === 'jump' ? obsPulse * 0.58 : 0;
+          player.mesh.position.set(pt.x + right.x * carve * 0.12 * env, pt.y + 0.05 * env + extraHop, pt.z + right.z * carve * 0.12 * env);
+          player.mesh.rotation.set(0.05 + slopePitch * 0.6, curYaw + carve * 0.18 * env, -carve * 0.18 * env);
+          player.mesh.scale.setScalar(baseScale);
+          if (now - lastTrail > 75) {
+            lastTrail = now;
+            spawnMoveTrail(pt.clone().add(new THREE.Vector3(0, 0.12, 0)), backward, 'dust');
+          }
+        } else if (hasLegs) {
+          // 8. KARAKTER BERKAKI (BoBoiBoy, SpongeBob, Avengers jalan): Jogging ceria menapak tanah!
+          const stride = stepProgress * Math.PI * 2.2;
+          const footBob = Math.abs(Math.sin(stride)) * 0.13 * env;
+          const extraHop = obsAct === 'jump' ? obsPulse * 0.62 : 0;
+          const waddle = Math.sin(stride) * 0.055 * env;
+
+          player.mesh.position.set(pt.x, pt.y + footBob + extraHop, pt.z);
+          player.mesh.rotation.set(0.11 * env, curYaw, waddle);
+          player.mesh.scale.setScalar(baseScale);
+
+          ud.legL.rotation.x = Math.sin(stride) * 0.72 * env;
+          ud.legR.rotation.x = -Math.sin(stride) * 0.72 * env;
+          if (ud.armL && ud.armR) {
+            ud.armL.rotation.x = -Math.sin(stride) * 0.58 * env;
+            ud.armR.rotation.x =  Math.sin(stride) * 0.58 * env;
+          }
+          if (now - lastTrail > 95) {
+            lastTrail = now;
+            spawnMoveTrail(pt.clone().add(new THREE.Vector3(0, 0.12, 0)), backward, currentThemeId === 'salju' ? 'dust' : 'star');
+          }
+        } else {
+          // 9. KARAKTER CHIBI / POKEMON / HEWAN TANPA SENDI KAKI: Lompatan mungil rapi
+          const baseJump = Math.sin(localStepT * Math.PI) * 0.42;
+          const extraJump = obsAct === 'jump' ? obsPulse * 0.56 : 0;
+
+          player.mesh.position.set(pt.x, pt.y + baseJump + extraJump, pt.z);
+          player.mesh.rotation.set(0.08 * env, curYaw, 0);
+          const sy = 1 + Math.sin(localStepT * Math.PI) * 0.08;
+          const sxz = 1 / Math.sqrt(sy);
+          player.mesh.scale.set(baseScale * sxz, baseScale * sy, baseScale * sxz);
+
+          if (now - lastTrail > 95) {
+            lastTrail = now;
+            spawnMoveTrail(pt.clone().add(new THREE.Vector3(0, 0.12, 0)), backward, 'star');
+          }
+        }
+
+        if (t < 1) requestAnimationFrame(step);
+        else {
+          player.mesh.position.copy(endPos);
+          player.mesh.rotation.set(0, curYaw, 0);
+          player.mesh.scale.setScalar(baseScale);
+          if (isGugu && ud.snowboard) ud.snowboard.visible = false;
+          resetLimbsNeutral(player.mesh);
+          resolve();
+        }
+      }
+      requestAnimationFrame(step);
+    });
+  };
+
+  window.addEventListener('load', () => {
+    setTimeout(() => {
+      upgradeAllArenaDragons();
+      requestAnimationFrame(dragonExtraAnimLoop);
+    }, 380);
+  });
+})();
+
+
 
 
 
