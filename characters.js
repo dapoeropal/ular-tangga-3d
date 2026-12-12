@@ -1971,3 +1971,79 @@ if (typeof createCuteCharacterMesh === 'function') {
     return _origCreateCuteCharacterMeshHW(charData, isEvolved, customEnvMap);
   };
 }
+
+// =========================================================================
+// UPGRADE WARNA CERAH & GLOSSY UNTUK SEMUA KARAKTER (ALA MAINAN 3D)
+// =========================================================================
+function polishCharacterMaterials(rootGroup, customEnvMap = null) {
+  if (!rootGroup) return;
+  const envMap = customEnvMap || window.charEnvMap || null;
+  const hsl = { h: 0, s: 0, l: 0 };
+
+  function enhanceMat(mat) {
+    if (!mat || !mat.isMeshStandardMaterial) return;
+    if (mat.userData && mat.userData._polished) return;
+    mat.userData = mat.userData || {};
+    mat.userData._polished = true;
+
+    // Pasang pantulan cahaya studio seperti Hot Wheels & Naga
+    if (envMap && !mat.envMap) {
+      mat.envMap = envMap;
+      mat.envMapIntensity = 0.72;
+    }
+
+    // Kurangi kesan doff/kusam supaya permukaan lebih cerah & mengilap halus
+    if (mat.roughness > 0.34) {
+      mat.roughness = Math.max(0.24, mat.roughness * 0.55);
+    }
+    if (mat.metalness < 0.08) {
+      mat.metalness = 0.08;
+    }
+
+    // Naikkan kecerahan & saturasi warna agar tidak abu-abu/kusam di bayangan
+    if (mat.map) {
+      if (!mat.emissiveMap && mat.emissive && mat.emissive.getHex() === 0) {
+        mat.emissive.setHex(0xffffff);
+        mat.emissiveMap = mat.map;
+        mat.emissiveIntensity = 0.18;
+      }
+    } else if (mat.color) {
+      mat.color.getHSL(hsl);
+      if (hsl.s > 0.08) {
+        mat.color.setHSL(
+          hsl.h,
+          Math.min(1.0, hsl.s * 1.18),
+          Math.min(0.70, hsl.l * 1.07)
+        );
+      }
+      if (mat.emissive && mat.emissive.getHex() === 0) {
+        mat.emissive.copy(mat.color);
+        mat.emissiveIntensity = 0.16;
+      }
+    }
+
+    mat.needsUpdate = true;
+  }
+
+  rootGroup.traverse(obj => {
+    if (!obj.isMesh || !obj.material) return;
+    if (Array.isArray(obj.material)) {
+      obj.material.forEach(enhanceMat);
+    } else {
+      enhanceMat(obj.material);
+    }
+  });
+}
+
+if (typeof createCuteCharacterMesh === 'function' && !window._charPolishWrapped) {
+  window._charPolishWrapped = true;
+  const _origCreateCharForPolish = createCuteCharacterMesh;
+  createCuteCharacterMesh = function (charData, isEvolved = false, customEnvMap = null) {
+    const mesh = _origCreateCharForPolish(charData, isEvolved, customEnvMap);
+    if (charData && !charData.isHotWheels && !charData.isDragon) {
+      polishCharacterMaterials(mesh, customEnvMap);
+    }
+    return mesh;
+  };
+}
+
