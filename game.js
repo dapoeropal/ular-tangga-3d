@@ -10300,6 +10300,882 @@ window.onload = function () {
   }
   requestAnimationFrame(v3AliveLoop);
 })();
+// =========================================================================
+// UPGRADE KARAKTER 3D V4: SPONGEBOB DKK & GUGU GAGA SUPER DETAIL
+// (PORI SPONS, HELM KACA SANDY, CAPIT KRABS, DOT & BOTOL SUSU GUGU GAGA)
+// =========================================================================
+(function applySpongebobAndGuguUpgrade() {
+  if (window.__UT3D_CHAR_UPGRADE_V4) return;
+  window.__UT3D_CHAR_UPGRADE_V4 = true;
+
+  function applySkinV4(mesh, skinHex) {
+    if (!mesh || skinHex === null || skinHex === undefined) return;
+    const col = new THREE.Color(skinHex);
+    mesh.traverse(o => {
+      if (o.isMesh && o.userData && o.userData.skinPart && o.material && o.material.color) {
+        o.material = o.material.clone();
+        o.material.color.copy(col);
+        o.material.needsUpdate = true;
+      }
+    });
+  }
+
+  function makeDizzyV4(yPos = 1.48) {
+    const ring = new THREE.Group();
+    const mat = new THREE.MeshBasicMaterial({ color: 0xfacc15 });
+    const geo = new THREE.OctahedronGeometry(0.075, 0);
+    for (let i = 0; i < 4; i++) {
+      const a = (i / 4) * Math.PI * 2;
+      const s = new THREE.Mesh(geo, mat);
+      s.position.set(Math.cos(a) * 0.34, 0, Math.sin(a) * 0.34);
+      ring.add(s);
+    }
+    ring.position.y = yPos;
+    ring.visible = false;
+    return ring;
+  }
+
+  function makeCartoonEyeV4(irisHex, radius = 0.056, withLashes = false) {
+    const g = new THREE.Group();
+    const white = new THREE.Mesh(
+      new THREE.SphereGeometry(radius, 14, 12),
+      new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.18 })
+    );
+    white.scale.set(1.0, 1.08, 0.55);
+    g.add(white);
+
+    const iris = new THREE.Mesh(
+      new THREE.SphereGeometry(radius * 0.62, 12, 10),
+      new THREE.MeshStandardMaterial({ color: irisHex, roughness: 0.2 })
+    );
+    iris.scale.set(1, 1, 0.5);
+    iris.position.z = radius * 0.34;
+    g.add(iris);
+
+    const pupil = new THREE.Mesh(
+      new THREE.SphereGeometry(radius * 0.36, 10, 8),
+      new THREE.MeshBasicMaterial({ color: 0x0f172a })
+    );
+    pupil.position.z = radius * 0.48;
+    g.add(pupil);
+
+    const glint = new THREE.Mesh(
+      new THREE.SphereGeometry(radius * 0.22, 8, 8),
+      new THREE.MeshBasicMaterial({ color: 0xffffff })
+    );
+    glint.position.set(radius * 0.22, radius * 0.26, radius * 0.56);
+    g.add(glint);
+
+    if (withLashes) {
+      const lashMat = new THREE.MeshBasicMaterial({ color: 0x0f172a });
+      [-0.38, 0, 0.38].forEach(ang => {
+        const lash = new THREE.Mesh(new THREE.BoxGeometry(0.011, 0.036, 0.012), lashMat);
+        lash.position.set(Math.sin(ang) * radius * 0.85, radius * 1.18, radius * 0.22);
+        lash.rotation.z = -ang;
+        g.add(lash);
+      });
+    }
+    return g;
+  }
+
+  function addCuteCapeV4(parent, yTop, zBack, colorHex, trimHex) {
+    const pivot = new THREE.Group();
+    pivot.position.set(0, yTop, zBack);
+    const cloth = new THREE.Mesh(
+      new THREE.BoxGeometry(0.42, 0.50, 0.028),
+      new THREE.MeshStandardMaterial({ color: colorHex, roughness: 0.5, side: THREE.DoubleSide })
+    );
+    cloth.position.set(0, -0.25, -0.04);
+    cloth.rotation.x = 0.18;
+    pivot.add(cloth);
+    if (trimHex !== undefined) {
+      const trim = new THREE.Mesh(
+        new THREE.BoxGeometry(0.44, 0.05, 0.034),
+        new THREE.MeshStandardMaterial({ color: trimHex, roughness: 0.25, metalness: 0.5 })
+      );
+      trim.position.set(0, -0.48, -0.085);
+      trim.rotation.x = 0.18;
+      pivot.add(trim);
+    }
+    parent.add(pivot);
+    return pivot;
+  }
+
+  function addMiniCrownV4(parent, yPos, sc = 1.0) {
+    const goldMat = new THREE.MeshStandardMaterial({ color: 0xfacc15, emissive: 0xd97706, emissiveIntensity: 0.35, roughness: 0.2, metalness: 0.8 });
+    const crown = new THREE.Group();
+    crown.position.set(0, yPos, 0);
+    crown.scale.setScalar(sc);
+    crown.add(new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.095, 0.075, 12), goldMat));
+    for (let i = 0; i < 5; i++) {
+      const a = (i / 5) * Math.PI * 2;
+      const pt = new THREE.Mesh(new THREE.ConeGeometry(0.032, 0.085, 5), goldMat);
+      pt.position.set(Math.sin(a) * 0.085, 0.07, Math.cos(a) * 0.085);
+      crown.add(pt);
+    }
+    parent.add(crown);
+    return crown;
+  }
+
+  // =======================================================================
+  // 1. SPONGEBOB DKK (SPONGEBOB, PATRICK, SQUIDWARD, KRABS, SANDY, PLANKTON)
+  // =======================================================================
+  function detectSpongebobWho(char) {
+    const txt = `${char.id || ''} ${char.label || ''} ${char.defaultName || ''} ${char.emoji || ''}`.toLowerCase();
+    if (/patrick|patrik|bintang|star/.test(txt)) return 'patrick';
+    if (/squid|gurita|cumi|klarinet/.test(txt)) return 'squidward';
+    if (/krab|crab|kepiting|eugene/.test(txt)) return 'krabs';
+    if (/sandy|tupai|squirrel/.test(txt)) return 'sandy';
+    if (/plankton|chum/.test(txt)) return 'plankton';
+    if (/sponge|bob|spons/.test(txt)) return 'spongebob';
+
+    const list = Array.isArray(CHARACTERS) ? CHARACTERS.filter(c => c && c.isSpongebob) : [];
+    const idx = list.findIndex(c => c.id === char.id);
+    return ['spongebob', 'patrick', 'squidward', 'krabs', 'sandy'][Math.max(0, idx) % 5];
+  }
+
+  function buildSpongebobV4Mesh(char, isEvolved, envMap) {
+    const who = detectSpongebobWho(char);
+    const g = new THREE.Group();
+    const bodyPivot = new THREE.Group();
+    g.add(bodyPivot);
+
+    const whiteMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.25 });
+    const blackMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.22 });
+    const redMat = new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.35 });
+    const goldMat = new THREE.MeshStandardMaterial({ color: 0xfacc15, emissive: 0xd97706, emissiveIntensity: 0.35, roughness: 0.2, metalness: 0.82, envMap });
+    const metalMat = new THREE.MeshStandardMaterial({ color: 0xdbeafe, roughness: 0.2, metalness: 0.85, envMap });
+
+    if (who === 'spongebob') {
+      const yellowMat = new THREE.MeshStandardMaterial({ color: 0xfde047, roughness: 0.42, envMap });
+      const poreMat = new THREE.MeshStandardMaterial({ color: 0xcab228, roughness: 0.65 });
+      const brownMat = new THREE.MeshStandardMaterial({ color: 0x78350f, roughness: 0.55 });
+      const cheekMat = new THREE.MeshStandardMaterial({ color: 0xf87171, roughness: 0.45 });
+
+      // Kaki kurus + kaos kaki putih bergaris merah-biru + sepatu pantofel hitam mengilap
+      const legL = new THREE.Group(); legL.position.set(-0.12, 0.34, 0);
+      const legR = new THREE.Group(); legR.position.set( 0.12, 0.34, 0);
+      [legL, legR].forEach(lg => {
+        const legTop = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.028, 0.12, 8), yellowMat);
+        legTop.position.y = -0.06;
+        const sock = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.032, 0.12, 8), whiteMat);
+        sock.position.y = -0.17;
+        const stripeR = new THREE.Mesh(new THREE.CylinderGeometry(0.034, 0.034, 0.018, 8), redMat);
+        stripeR.position.y = -0.135;
+        const stripeB = new THREE.Mesh(new THREE.CylinderGeometry(0.034, 0.034, 0.018, 8), new THREE.MeshBasicMaterial({ color: 0x2563eb }));
+        stripeB.position.y = -0.165;
+        const shoe = new THREE.Mesh(new THREE.SphereGeometry(0.068, 10, 8), blackMat);
+        shoe.scale.set(0.95, 0.72, 1.55);
+        shoe.position.set(0, -0.26, 0.045);
+        lg.add(legTop, sock, stripeR, stripeB, shoe);
+        bodyPivot.add(lg);
+      });
+
+      // Celana Kotak Cokelat + Sabuk Hitam + Kemeja Putih + Dasi Merah
+      const pants = new THREE.Mesh(new THREE.BoxGeometry(0.49, 0.15, 0.28), brownMat);
+      pants.position.y = 0.42;
+      const belt = new THREE.Mesh(new THREE.BoxGeometry(0.50, 0.035, 0.29), blackMat);
+      belt.position.y = 0.47;
+      const shirt = new THREE.Mesh(new THREE.BoxGeometry(0.49, 0.10, 0.28), whiteMat);
+      shirt.position.y = 0.54;
+      const tie = new THREE.Mesh(new THREE.ConeGeometry(0.042, 0.14, 4), redMat);
+      tie.rotation.x = Math.PI;
+      tie.position.set(0, 0.51, 0.15);
+      bodyPivot.add(pants, belt, shirt, tie);
+
+      // Badan Spons Kotak Kuning + Pori-Pori Spons!
+      const sponge = new THREE.Mesh(new THREE.BoxGeometry(0.49, 0.50, 0.27), yellowMat);
+      sponge.position.y = 0.84;
+      sponge.userData.skinPart = true;
+      bodyPivot.add(sponge);
+
+      [
+        [-0.19, 1.00, 0.138, 0.034], [0.20, 0.96, 0.138, 0.028],
+        [-0.18, 0.67, 0.138, 0.025], [0.19, 0.70, 0.138, 0.032],
+        [-0.15, 0.95, -0.138, 0.035], [0.14, 0.76, -0.138, 0.030],
+        [-0.248, 0.88, 0.02, 0.032], [0.248, 0.82, -0.02, 0.030]
+      ].forEach(([px, py, pz, pr]) => {
+        const pore = new THREE.Mesh(new THREE.SphereGeometry(pr, 8, 8), poreMat);
+        pore.scale.set(1, 1, 0.35);
+        pore.position.set(px, py, pz);
+        bodyPivot.add(pore);
+      });
+
+      // Mata Biru Besar Berbulu Mata 3 + Hidung Mancung + Pipi + 2 Gigi Kelinci!
+      [-0.10, 0.10].forEach(ex => {
+        const eye = makeCartoonEyeV4(0x38bdf8, 0.078, true);
+        eye.position.set(ex, 0.89, 0.135);
+        bodyPivot.add(eye);
+      });
+      const nose = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.028, 0.16, 8), yellowMat);
+      nose.rotation.x = Math.PI / 2 - 0.18;
+      nose.position.set(0, 0.82, 0.21);
+      const smile = new THREE.Mesh(new THREE.TorusGeometry(0.11, 0.012, 6, 16, Math.PI), blackMat);
+      smile.rotation.z = Math.PI;
+      smile.position.set(0, 0.78, 0.14);
+      [-0.038, 0.038].forEach(tx => {
+        const tooth = new THREE.Mesh(new THREE.BoxGeometry(0.044, 0.052, 0.022), whiteMat);
+        tooth.position.set(tx, 0.70, 0.148);
+        bodyPivot.add(tooth);
+      });
+      [-0.16, 0.16].forEach(cx => {
+        const ch = new THREE.Mesh(new THREE.SphereGeometry(0.040, 8, 8), cheekMat);
+        ch.scale.set(1.1, 0.8, 0.4);
+        ch.position.set(cx, 0.78, 0.136);
+        bodyPivot.add(ch);
+      });
+      bodyPivot.add(nose, smile);
+
+      // Lengan Kurus + Spatula Krusty Krab (Emas saat Evolusi!)
+      const armL = new THREE.Group(); armL.position.set(-0.27, 0.68, 0);
+      const armR = new THREE.Group(); armR.position.set( 0.27, 0.68, 0);
+      let propPivot = null;
+      [armL, armR].forEach((ar, idx) => {
+        const sleeve = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.055, 0.09, 8), whiteMat);
+        sleeve.rotation.z = idx === 0 ? 0.45 : -0.45;
+        const armStick = new THREE.Mesh(new THREE.CylinderGeometry(0.024, 0.024, 0.24, 8), yellowMat);
+        armStick.position.set(idx === 0 ? -0.03 : 0.03, -0.14, 0.02);
+        const hand = new THREE.Mesh(new THREE.SphereGeometry(0.044, 8, 8), yellowMat);
+        hand.position.set(idx === 0 ? -0.04 : 0.04, -0.26, 0.03);
+        ar.add(sleeve, armStick, hand);
+
+        if (idx === 1) {
+          const spat = new THREE.Group();
+          spat.position.set(0.04, -0.26, 0.06);
+          const spMat = isEvolved ? goldMat : metalMat;
+          const handle = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.016, 0.34, 8), blackMat);
+          handle.rotation.x = Math.PI / 2 - 0.35;
+          handle.position.set(0, 0.06, 0.14);
+          const blade = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.018, 0.15), spMat);
+          blade.rotation.x = -0.35;
+          blade.position.set(0, 0.13, 0.33);
+          spat.add(handle, blade);
+          ar.add(spat);
+          propPivot = spat;
+        }
+        bodyPivot.add(ar);
+      });
+
+      // Topi Koki Krusty Krab saat Evolusi!
+      if (isEvolved) {
+        const hatBase = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.12, 0.13, 12), whiteMat);
+        hatBase.position.set(0, 1.15, 0);
+        const hatRim = new THREE.Mesh(new THREE.CylinderGeometry(0.125, 0.125, 0.032, 12), new THREE.MeshStandardMaterial({ color: 0x2563eb }));
+        hatRim.position.set(0, 1.10, 0);
+        const anchor = new THREE.Mesh(new THREE.OctahedronGeometry(0.035, 0), goldMat);
+        anchor.position.set(0, 1.15, 0.115);
+        bodyPivot.add(hatBase, hatRim, anchor);
+      }
+
+      // 2 Gelembung Kecil Melayang Lucu
+      const bubMat = new THREE.MeshStandardMaterial({ color: 0xbae6fd, emissive: 0x38bdf8, emissiveIntensity: 0.35, transparent: true, opacity: 0.65, roughness: 0.05 });
+      const bub1 = new THREE.Mesh(new THREE.SphereGeometry(0.055, 10, 10), bubMat);
+      bub1.position.set(-0.34, 1.08, 0.10);
+      const bub2 = new THREE.Mesh(new THREE.SphereGeometry(0.038, 8, 8), bubMat);
+      bub2.position.set(-0.28, 1.24, 0.06);
+      bodyPivot.add(bub1, bub2);
+
+      g.userData.armL = armL; g.userData.armR = armR;
+      g.userData.legL = legL; g.userData.legR = legR;
+      g.userData._propPivot = propPivot;
+      g.userData._bubbles = [bub1, bub2];
+      if (typeof addPedestal === 'function') addPedestal(g, 0xfacc15, 0.42);
+    } else if (who === 'patrick') {
+      const pinkMat = new THREE.MeshStandardMaterial({ color: 0xf472b6, roughness: 0.45, envMap });
+      const shortMat = new THREE.MeshStandardMaterial({ color: 0x84cc16, roughness: 0.5 });
+      const flowerMat = new THREE.MeshStandardMaterial({ color: 0x9333ea, roughness: 0.5 });
+
+      const legL = new THREE.Group(); legL.position.set(-0.14, 0.30, 0);
+      const legR = new THREE.Group(); legR.position.set( 0.14, 0.30, 0);
+      [legL, legR].forEach(lg => {
+        const l = new THREE.Mesh(new THREE.ConeGeometry(0.095, 0.28, 10), pinkMat);
+        l.rotation.x = Math.PI; l.position.y = -0.14;
+        lg.add(l); bodyPivot.add(lg);
+      });
+
+      // Celana Pantai Hijau + Motif Bunga Ungu + Badan Bintang Laut Meruncing!
+      const shorts = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.26, 0.20, 14), shortMat);
+      shorts.position.y = 0.34;
+      [[-0.22, 0.34, 0.14], [0.21, 0.33, 0.15], [0, 0.34, -0.25]].forEach(([fx, fy, fz]) => {
+        const fl = new THREE.Mesh(new THREE.SphereGeometry(0.065, 8, 8), flowerMat);
+        fl.scale.set(1, 1, 0.45); fl.position.set(fx, fy, fz);
+        bodyPivot.add(fl);
+      });
+
+      const belly = new THREE.Mesh(new THREE.SphereGeometry(0.30, 16, 14), pinkMat);
+      belly.scale.set(1.04, 1.05, 0.96);
+      belly.position.set(0, 0.58, 0.02);
+      belly.userData.skinPart = true;
+      const headCone = new THREE.Mesh(new THREE.ConeGeometry(0.25, 0.58, 16), pinkMat);
+      headCone.position.set(0, 0.98, 0.0);
+      headCone.userData.skinPart = true;
+      bodyPivot.add(shorts, belly, headCone);
+
+      // Mata Lucu + Alis Tebal + Senyum Lebar
+      [-0.075, 0.075].forEach(ex => {
+        const eye = makeCartoonEyeV4(0x0f172a, 0.056, false);
+        eye.position.set(ex, 0.86, 0.175);
+        const brow = new THREE.Mesh(new THREE.BoxGeometry(0.085, 0.026, 0.02), blackMat);
+        brow.position.set(ex, 0.94, 0.17);
+        brow.rotation.z = ex < 0 ? 0.20 : -0.20;
+        bodyPivot.add(eye, brow);
+      });
+      const mouth = new THREE.Mesh(new THREE.SphereGeometry(0.062, 10, 8), new THREE.MeshBasicMaterial({ color: 0x991b1b }));
+      mouth.scale.set(1.3, 0.75, 0.4);
+      mouth.position.set(0, 0.73, 0.225);
+      bodyPivot.add(mouth);
+
+      // Lengan Bintang Laut + Jaring Ubur-Ubur!
+      const armL = new THREE.Group(); armL.position.set(-0.27, 0.66, 0);
+      const armR = new THREE.Group(); armR.position.set( 0.27, 0.66, 0);
+      [armL, armR].forEach((ar, idx) => {
+        const a = new THREE.Mesh(new THREE.ConeGeometry(0.085, 0.30, 10), pinkMat);
+        a.rotation.z = idx === 0 ? -Math.PI * 0.62 : Math.PI * 0.62;
+        a.position.set(idx === 0 ? -0.10 : 0.10, -0.06, 0);
+        ar.add(a);
+
+        if (idx === 1) {
+          const stick = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.015, 0.48, 8), isEvolved ? goldMat : new THREE.MeshStandardMaterial({ color: 0x92400e }));
+          stick.position.set(0.18, 0.08, 0.10);
+          stick.rotation.x = 0.35;
+          const rim = new THREE.Mesh(new THREE.TorusGeometry(0.11, 0.015, 6, 16), isEvolved ? goldMat : metalMat);
+          rim.position.set(0.18, 0.30, 0.19);
+          const net = new THREE.Mesh(new THREE.ConeGeometry(0.105, 0.16, 10), new THREE.MeshStandardMaterial({ color: 0xe0f2fe, transparent: true, opacity: 0.65, side: THREE.DoubleSide }));
+          net.rotation.x = -Math.PI / 2;
+          net.position.set(0.18, 0.30, 0.11);
+          ar.add(stick, rim, net);
+        }
+        bodyPivot.add(ar);
+      });
+
+      if (isEvolved) {
+        addMiniCrownV4(bodyPivot, 1.24, 0.95);
+        g.userData._cape = addCuteCapeV4(bodyPivot, 0.72, -0.24, 0x9333ea, 0xfacc15);
+      }
+
+      g.userData.armL = armL; g.userData.armR = armR;
+      g.userData.legL = legL; g.userData.legR = legR;
+      if (typeof addPedestal === 'function') addPedestal(g, 0xf472b6, 0.44);
+    } else if (who === 'squidward') {
+      const tealMat = new THREE.MeshStandardMaterial({ color: 0x5eead4, roughness: 0.42, envMap });
+      const shirtMat = new THREE.MeshStandardMaterial({ color: isEvolved ? 0x1e293b : 0xb45309, roughness: 0.52 });
+
+      // 4 Tentakel Kaki
+      const legL = new THREE.Group(); legL.position.set(-0.11, 0.34, 0.04);
+      const legR = new THREE.Group(); legR.position.set( 0.11, 0.34, 0.04);
+      [legL, legR].forEach(lg => {
+        const t1 = new THREE.Mesh(new THREE.CylinderGeometry(0.042, 0.036, 0.30, 8), tealMat);
+        t1.position.y = -0.14;
+        const pad = new THREE.Mesh(new THREE.SphereGeometry(0.062, 8, 8), tealMat);
+        pad.scale.set(1.0, 0.55, 1.3); pad.position.set(0, -0.28, 0.02);
+        lg.add(t1, pad); bodyPivot.add(lg);
+      });
+      [-0.10, 0.10].forEach(tx => {
+        const backTent = new THREE.Mesh(new THREE.CylinderGeometry(0.038, 0.032, 0.28, 8), tealMat);
+        backTent.position.set(tx, 0.18, -0.09);
+        bodyPivot.add(backTent);
+      });
+
+      // Baju Kaus Cokelat + Leher Kurus + Kepala Lonjong Besar + Hidung Gantung!
+      const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.17, 0.36, 12), shirtMat);
+      torso.position.y = 0.54;
+      torso.userData.skinPart = true;
+      const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.075, 0.14, 10), tealMat);
+      neck.position.y = 0.77;
+      const headLower = new THREE.Mesh(new THREE.SphereGeometry(0.17, 14, 12), tealMat);
+      headLower.position.set(0, 0.92, 0);
+      const headTop = new THREE.Mesh(new THREE.SphereGeometry(0.23, 16, 14), tealMat);
+      headTop.scale.set(1.12, 0.92, 0.96);
+      headTop.position.set(0, 1.07, -0.02);
+      headTop.userData.skinPart = true;
+      bodyPivot.add(torso, neck, headLower, headTop);
+
+      // Mata Malas Setengah Tertutup + Hidung Panjang Squidward
+      [-0.075, 0.075].forEach(ex => {
+        const eye = makeCartoonEyeV4(0x991b1b, 0.056, false);
+        eye.position.set(ex, 0.98, 0.16);
+        const lid = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.055, 0.05), tealMat);
+        lid.position.set(ex, 1.02, 0.18);
+        bodyPivot.add(eye, lid);
+      });
+      const bigNose = new THREE.Mesh(new THREE.SphereGeometry(0.068, 10, 10), tealMat);
+      bigNose.scale.set(0.75, 1.75, 0.85);
+      bigNose.position.set(0, 0.86, 0.21);
+      bodyPivot.add(bigNose);
+
+      // Lengan + Klarinet!
+      const armL = new THREE.Group(); armL.position.set(-0.18, 0.68, 0);
+      const armR = new THREE.Group(); armR.position.set( 0.18, 0.68, 0);
+      [armL, armR].forEach((ar, idx) => {
+        const sl = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.036, 0.24, 8), tealMat);
+        sl.position.y = -0.12;
+        ar.add(sl);
+        if (idx === 1) {
+          const clar = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.034, 0.42, 8), isEvolved ? goldMat : blackMat);
+          clar.rotation.x = Math.PI / 2 - 0.35;
+          clar.position.set(0.03, -0.22, 0.18);
+          ar.add(clar);
+        }
+        bodyPivot.add(ar);
+      });
+
+      if (isEvolved) {
+        g.userData._cape = addCuteCapeV4(bodyPivot, 0.72, -0.16, 0xdc2626, 0xfacc15);
+      }
+      g.userData.armL = armL; g.userData.armR = armR;
+      g.userData.legL = legL; g.userData.legR = legR;
+      if (typeof addPedestal === 'function') addPedestal(g, 0x14b8a6, 0.42);
+    } else if (who === 'krabs') {
+      const crabMat = new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.32, envMap });
+      const shirtMat = new THREE.MeshStandardMaterial({ color: 0xbae6fd, roughness: 0.45 });
+      const pantMat = new THREE.MeshStandardMaterial({ color: 0x4c1d95, roughness: 0.5 });
+
+      const legL = new THREE.Group(); legL.position.set(-0.13, 0.28, 0);
+      const legR = new THREE.Group(); legR.position.set( 0.13, 0.28, 0);
+      [legL, legR].forEach(lg => {
+        const peg = new THREE.Mesh(new THREE.ConeGeometry(0.042, 0.28, 8), crabMat);
+        peg.rotation.x = Math.PI; peg.position.y = -0.14;
+        lg.add(peg); bodyPivot.add(lg);
+      });
+
+      const pants = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.22, 0.18, 14), pantMat);
+      pants.position.y = 0.38;
+      const belt = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.25, 0.045, 14), blackMat);
+      belt.position.y = 0.46;
+      const buckle = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.06, 0.04), goldMat);
+      buckle.position.set(0, 0.46, 0.245);
+      const torso = new THREE.Mesh(new THREE.SphereGeometry(0.26, 14, 12), shirtMat);
+      torso.scale.set(1.08, 0.95, 0.95);
+      torso.position.y = 0.62;
+      const head = new THREE.Mesh(new THREE.SphereGeometry(0.20, 14, 12), crabMat);
+      head.scale.set(1.1, 0.85, 0.95);
+      head.position.y = 0.84;
+      head.userData.skinPart = true;
+      bodyPivot.add(pants, belt, buckle, torso, head);
+
+      // 2 Tangkai Mata Tinggi Khas Tuan Krabs!
+      [-0.085, 0.085].forEach(ex => {
+        const stalk = new THREE.Mesh(new THREE.CylinderGeometry(0.038, 0.042, 0.28, 10), crabMat);
+        stalk.position.set(ex, 1.04, 0.04);
+        const eye = makeCartoonEyeV4(0x0f172a, 0.052, false);
+        eye.position.set(ex, 1.13, 0.075);
+        bodyPivot.add(stalk, eye);
+      });
+
+      // 2 Capit Kepiting Besar (Emas saat Evolusi!) + Koin Emas
+      const armL = new THREE.Group(); armL.position.set(-0.29, 0.68, 0.04);
+      const armR = new THREE.Group(); armR.position.set( 0.29, 0.68, 0.04);
+      const clawMat = isEvolved ? goldMat : crabMat;
+      [armL, armR].forEach((ar, idx) => {
+        const seg = new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.032, 0.22, 8), crabMat);
+        seg.position.y = -0.10;
+        const clawTop = new THREE.Mesh(new THREE.SphereGeometry(0.115, 10, 8), clawMat);
+        clawTop.scale.set(0.95, 0.65, 1.35);
+        clawTop.position.set(0, -0.22, 0.09);
+        const clawBot = new THREE.Mesh(new THREE.SphereGeometry(0.085, 8, 8), clawMat);
+        clawBot.scale.set(0.9, 0.55, 1.2);
+        clawBot.position.set(0, -0.28, 0.07);
+        ar.add(seg, clawTop, clawBot);
+
+        if (idx === 1) {
+          const coin = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.085, 0.022, 14), goldMat);
+          coin.rotation.x = Math.PI / 2;
+          coin.position.set(0, -0.25, 0.22);
+          ar.add(coin);
+        }
+        bodyPivot.add(ar);
+      });
+
+      if (isEvolved) addMiniCrownV4(bodyPivot, 1.12, 0.9);
+      g.userData.armL = armL; g.userData.armR = armR;
+      g.userData.legL = legL; g.userData.legR = legR;
+      if (typeof addPedestal === 'function') addPedestal(g, 0xdc2626, 0.44);
+    } else if (who === 'sandy') {
+      const furMat = new THREE.MeshStandardMaterial({ color: 0x92400e, roughness: 0.5 });
+      const suitMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.30, envMap });
+      const purpleMat = new THREE.MeshStandardMaterial({ color: 0x9333ea, roughness: 0.4 });
+      const glassMat = new THREE.MeshStandardMaterial({
+        color: 0xe0f2fe, roughness: 0.05, metalness: 0.15, transparent: true, opacity: 0.34, depthWrite: false
+      });
+
+      const legL = new THREE.Group(); legL.position.set(-0.11, 0.34, 0);
+      const legR = new THREE.Group(); legR.position.set( 0.11, 0.34, 0);
+      [legL, legR].forEach(lg => {
+        const l = new THREE.Mesh(new THREE.CylinderGeometry(0.068, 0.062, 0.22, 10), suitMat);
+        l.position.y = -0.10;
+        const boot = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.10, 0.22), purpleMat);
+        boot.position.set(0, -0.24, 0.04);
+        lg.add(l, boot); bodyPivot.add(lg);
+      });
+
+      const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.20, 0.40, 14), suitMat);
+      torso.position.y = 0.56;
+      torso.userData.skinPart = true;
+      const collar = new THREE.Mesh(new THREE.TorusGeometry(0.19, 0.036, 8, 20), purpleMat);
+      collar.rotation.x = Math.PI / 2; collar.position.y = 0.77;
+      const acornPatch = new THREE.Mesh(new THREE.SphereGeometry(0.052, 8, 8), new THREE.MeshStandardMaterial({ color: 0xd97706 }));
+      acornPatch.position.set(0.08, 0.62, 0.18);
+      bodyPivot.add(torso, collar, acornPatch);
+
+      // Kepala Tupai + Helm Kaca Transparan + Bunga Pink!
+      const head = new THREE.Mesh(new THREE.SphereGeometry(0.19, 14, 12), furMat);
+      head.position.set(0, 0.98, 0);
+      [-0.12, 0.12].forEach(ex => {
+        const ear = new THREE.Mesh(new THREE.SphereGeometry(0.065, 8, 8), furMat);
+        ear.position.set(ex, 1.14, 0);
+        const eye = makeCartoonEyeV4(0x1e293b, 0.044, true);
+        eye.position.set(ex * 0.65, 0.99, 0.17);
+        bodyPivot.add(ear, eye);
+      });
+      const teeth = new THREE.Mesh(new THREE.BoxGeometry(0.065, 0.045, 0.025), whiteMat);
+      teeth.position.set(0, 0.90, 0.19);
+      const dome = new THREE.Mesh(new THREE.SphereGeometry(0.31, 20, 18), glassMat);
+      dome.position.set(0, 1.00, 0);
+      const flower = new THREE.Mesh(new THREE.SphereGeometry(0.075, 8, 8), new THREE.MeshStandardMaterial({ color: 0xf472b6 }));
+      flower.scale.set(1.2, 0.55, 1.2);
+      flower.position.set(0.18, 1.25, 0.06);
+      const flowerCenter = new THREE.Mesh(new THREE.SphereGeometry(0.035, 8, 8), goldMat);
+      flowerCenter.position.set(0.18, 1.28, 0.06);
+      bodyPivot.add(head, teeth, dome, flower, flowerCenter);
+
+      // Ekor Tupai Mengembang
+      const tailPivot = new THREE.Group();
+      tailPivot.position.set(0, 0.44, -0.20);
+      const tail = new THREE.Mesh(new THREE.SphereGeometry(0.14, 10, 10), furMat);
+      tail.scale.set(0.85, 1.55, 0.95);
+      tail.position.set(0, 0.16, -0.14);
+      tail.rotation.x = -0.35;
+      tailPivot.add(tail);
+      bodyPivot.add(tailPivot);
+
+      // Lengan + Sarung Tangan Karate saat Evolusi!
+      const armL = new THREE.Group(); armL.position.set(-0.23, 0.69, 0);
+      const armR = new THREE.Group(); armR.position.set( 0.23, 0.69, 0);
+      const karateMat = new THREE.MeshStandardMaterial({ color: 0x22c55e, emissive: 0x16a34a, emissiveIntensity: 0.45 });
+      [armL, armR].forEach(ar => {
+        const a = new THREE.Mesh(new THREE.CylinderGeometry(0.052, 0.048, 0.23, 8), suitMat);
+        a.position.y = -0.11;
+        const glove = new THREE.Mesh(new THREE.SphereGeometry(isEvolved ? 0.105 : 0.064, 10, 10), isEvolved ? karateMat : purpleMat);
+        glove.position.y = -0.25;
+        ar.add(a, glove); bodyPivot.add(ar);
+      });
+
+      g.userData.armL = armL; g.userData.armR = armR;
+      g.userData.legL = legL; g.userData.legR = legR;
+      g.userData._tail = tailPivot;
+      if (typeof addPedestal === 'function') addPedestal(g, 0x9333ea, 0.44);
+    } else {
+      // Plankton dalam Mini Robot Chum Bucket!
+      const greenMat = new THREE.MeshStandardMaterial({ color: 0x15803d, roughness: 0.35 });
+      const legL = new THREE.Group(); legL.position.set(-0.13, 0.32, 0);
+      const legR = new THREE.Group(); legR.position.set( 0.13, 0.32, 0);
+      [legL, legR].forEach(lg => {
+        const l = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.28, 0.14), metalMat);
+        l.position.y = -0.14; lg.add(l); bodyPivot.add(lg);
+      });
+      const mech = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.22, 0.46, 12), metalMat);
+      mech.position.y = 0.56; mech.userData.skinPart = true;
+      const plank = new THREE.Mesh(new THREE.CylinderGeometry(0.10, 0.10, 0.32, 12), greenMat);
+      plank.position.y = 0.96;
+      const eye = makeCartoonEyeV4(0xdc2626, 0.065, false);
+      eye.position.set(0, 1.00, 0.095);
+      [-0.06, 0.06].forEach(ax => {
+        const ant = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.014, 0.26, 6), greenMat);
+        ant.position.set(ax, 1.22, 0); ant.rotation.z = ax < 0 ? 0.32 : -0.32;
+        bodyPivot.add(ant);
+      });
+      const armL = new THREE.Group(); armL.position.set(-0.28, 0.66, 0);
+      const armR = new THREE.Group(); armR.position.set( 0.28, 0.66, 0);
+      [armL, armR].forEach(ar => {
+        const a = new THREE.Mesh(new THREE.BoxGeometry(0.10, 0.28, 0.10), metalMat);
+        a.position.y = -0.14; ar.add(a); bodyPivot.add(ar);
+      });
+      bodyPivot.add(mech, plank, eye);
+      g.userData.armL = armL; g.userData.armR = armR;
+      g.userData.legL = legL; g.userData.legR = legR;
+      if (typeof addPedestal === 'function') addPedestal(g, 0x15803d, 0.42);
+    }
+
+    const dizzy = makeDizzyV4(1.48);
+    g.add(dizzy);
+    g.userData.dizzyRing = dizzy;
+    g.userData._animType = 'spongebob_v4';
+    g.userData._bodyPivot = bodyPivot;
+    return g;
+  }
+
+  // =======================================================================
+  // 2. GUGU GAGA SUPER GEMAS & EKSPRESIF (DOT, JAMBUL KERITING, BOTOL SUSU)
+  // =======================================================================
+  function getGuguPalette(char) {
+    const txt = `${char.id || ''} ${char.label || ''} ${char.defaultName || ''} ${char.bg || ''}`.toLowerCase();
+    if (/pink|rose|girl|cewek|princess/.test(txt)) return { suit: 0xf472b6, trim: 0xfce7f3, pac: 0xec4899, hair: 0x451a03, board: 0xf472b6 };
+    if (/hijau|green|dino|emerald|lime/.test(txt)) return { suit: 0x22c55e, trim: 0xd9f99d, pac: 0x16a34a, hair: 0x3b2314, board: 0x10b981 };
+    if (/merah|red|super|api|hero/.test(txt)) return { suit: 0xef4444, trim: 0xfef08a, pac: 0xdc2626, hair: 0x1e293b, board: 0xf97316 };
+    if (/kuning|amber|yellow|gold|boss|raja/.test(txt)) return { suit: 0xf59e0b, trim: 0xfef9c3, pac: 0xd97706, hair: 0x451a03, board: 0xfacc15 };
+    if (/ungu|purple|violet|indigo/.test(txt)) return { suit: 0x8b5cf6, trim: 0xede9fe, pac: 0x7c3aed, hair: 0x1e1b4b, board: 0xa855f7 };
+
+    const gList = Array.isArray(CHARACTERS) ? CHARACTERS.filter(c => c && c.isGugu) : [];
+    const idx = gList.findIndex(c => c.id === char.id);
+    const presets = [
+      { suit: 0x38bdf8, trim: 0xe0f2fe, pac: 0x0284c7, hair: 0x451a03, board: 0x0ea5e9 },
+      { suit: 0xf472b6, trim: 0xfce7f3, pac: 0xec4899, hair: 0x3b2314, board: 0xf43f5e },
+      { suit: 0x22c55e, trim: 0xd9f99d, pac: 0x16a34a, hair: 0x1e293b, board: 0x10b981 },
+      { suit: 0xf59e0b, trim: 0xfef9c3, pac: 0xea580c, hair: 0x451a03, board: 0xf97316 },
+      { suit: 0x8b5cf6, trim: 0xede9fe, pac: 0x7c3aed, hair: 0x1e1b4b, board: 0xa855f7 }
+    ];
+    return presets[Math.max(0, idx) % presets.length];
+  }
+
+  function buildGuguGagaV4Mesh(char, isEvolved, envMap) {
+    const pal = getGuguPalette(char);
+    const g = new THREE.Group();
+    const bodyPivot = new THREE.Group();
+    g.add(bodyPivot);
+
+    const skinMat = new THREE.MeshStandardMaterial({ color: 0xffe0c2, roughness: 0.44 });
+    const suitMat = new THREE.MeshStandardMaterial({ color: pal.suit, roughness: 0.36, envMap });
+    const trimMat = new THREE.MeshStandardMaterial({ color: pal.trim, roughness: 0.42 });
+    const whiteMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.25 });
+    const hairMat = new THREE.MeshStandardMaterial({ color: pal.hair, roughness: 0.52 });
+    const blushMat = new THREE.MeshStandardMaterial({ color: 0xfda4af, roughness: 0.48 });
+    const goldMat = new THREE.MeshStandardMaterial({ color: 0xfacc15, emissive: 0xd97706, emissiveIntensity: 0.4, roughness: 0.2, metalness: 0.8 });
+    const pacMat = new THREE.MeshStandardMaterial({ color: isEvolved ? 0xfacc15 : pal.pac, roughness: 0.25, metalness: isEvolved ? 0.6 : 0.1 });
+
+    // 1. Kaki Bayi Gemoy + Sepatu Lucu
+    const legL = new THREE.Group(); legL.position.set(-0.11, 0.30, 0.02);
+    const legR = new THREE.Group(); legR.position.set( 0.11, 0.30, 0.02);
+    [legL, legR].forEach(lg => {
+      const chub = new THREE.Mesh(new THREE.CylinderGeometry(0.072, 0.064, 0.18, 10), skinMat);
+      chub.position.y = -0.08;
+      const shoe = new THREE.Mesh(new THREE.SphereGeometry(0.082, 10, 8), suitMat);
+      shoe.scale.set(0.95, 0.68, 1.38);
+      shoe.position.set(0, -0.20, 0.04);
+      shoe.userData.skinPart = true;
+      const strap = new THREE.Mesh(new THREE.BoxGeometry(0.13, 0.028, 0.05), whiteMat);
+      strap.position.set(0, -0.17, 0.06);
+      lg.add(chub, shoe, strap);
+      bodyPivot.add(lg);
+    });
+
+    // 2. Tubuh Gemoy + Baju Romper / Popok + Celemek Bayi (Bib)
+    const diaper = new THREE.Mesh(new THREE.SphereGeometry(0.24, 14, 12), whiteMat);
+    diaper.scale.set(1.06, 0.78, 1.02);
+    diaper.position.y = 0.36;
+    const torso = new THREE.Mesh(new THREE.SphereGeometry(0.23, 16, 14), suitMat);
+    torso.scale.set(1.04, 1.05, 0.96);
+    torso.position.y = 0.56;
+    torso.userData.skinPart = true;
+
+    // Celemek bayi depan berhias bintang
+    const bib = new THREE.Mesh(new THREE.SphereGeometry(0.15, 12, 10), trimMat);
+    bib.scale.set(1.05, 0.92, 0.35);
+    bib.position.set(0, 0.62, 0.195);
+    const bibStar = new THREE.Mesh(new THREE.OctahedronGeometry(0.048, 0), goldMat);
+    bibStar.scale.set(1, 1, 0.35);
+    bibStar.position.set(0, 0.62, 0.245);
+    bodyPivot.add(diaper, torso, bib, bibStar);
+
+    // 3. Tangan Gemoy + Botol Susu (Botol Susu Turbo Emas saat Evolusi!)
+    const armL = new THREE.Group(); armL.position.set(-0.24, 0.64, 0.02);
+    const armR = new THREE.Group(); armR.position.set( 0.24, 0.64, 0.02);
+    let bottlePivot = null;
+    [armL, armR].forEach((ar, idx) => {
+      const sleeve = new THREE.Mesh(new THREE.SphereGeometry(0.072, 10, 8), suitMat);
+      sleeve.userData.skinPart = true;
+      const armSeg = new THREE.Mesh(new THREE.CylinderGeometry(0.056, 0.052, 0.18, 10), skinMat);
+      armSeg.position.y = -0.10;
+      const hand = new THREE.Mesh(new THREE.SphereGeometry(0.062, 10, 10), skinMat);
+      hand.position.y = -0.20;
+      ar.add(sleeve, armSeg, hand);
+
+      if (idx === 1) {
+        const bottle = new THREE.Group();
+        bottle.position.set(0.03, -0.21, 0.08);
+        bottle.rotation.x = 0.45;
+        const bBody = new THREE.Mesh(new THREE.CylinderGeometry(0.048, 0.050, 0.18, 10), isEvolved ? goldMat : whiteMat);
+        const bCollar = new THREE.Mesh(new THREE.CylinderGeometry(0.052, 0.052, 0.036, 10), pacMat);
+        bCollar.position.y = 0.105;
+        const bNipple = new THREE.Mesh(new THREE.ConeGeometry(0.026, 0.065, 8), new THREE.MeshStandardMaterial({ color: 0xfde68a, transparent: true, opacity: 0.85 }));
+        bNipple.position.y = 0.15;
+        bottle.add(bBody, bCollar, bNipple);
+        ar.add(bottle);
+        bottlePivot = bottle;
+      }
+      bodyPivot.add(ar);
+    });
+
+    // 4. Kepala Chibi Bulat + Pipi Chubby + Mata Berkilau + Dot Bayi + Jambul Keriting!
+    const headPivot = new THREE.Group();
+    headPivot.position.set(0, 1.02, 0.02);
+    bodyPivot.add(headPivot);
+
+    const head = new THREE.Mesh(new THREE.SphereGeometry(0.285, 20, 18), skinMat);
+    head.scale.set(1.06, 0.98, 1.02);
+    headPivot.add(head);
+
+    // Telinga mungil kanan-kiri
+    [-0.29, 0.29].forEach(ex => {
+      const ear = new THREE.Mesh(new THREE.SphereGeometry(0.064, 10, 8), skinMat);
+      ear.scale.set(0.6, 1.0, 0.75);
+      ear.position.set(ex, -0.02, 0);
+      headPivot.add(ear);
+    });
+
+    // Mata Kartun Besar Berkilau + Pipi Merona
+    [-0.105, 0.105].forEach(ex => {
+      const eye = makeCartoonEyeV4(0x1e293b, 0.062, true);
+      eye.position.set(ex, 0.03, 0.255);
+      const blush = new THREE.Mesh(new THREE.SphereGeometry(0.052, 8, 8), blushMat);
+      blush.scale.set(1.15, 0.65, 0.35);
+      blush.position.set(ex * 1.55, -0.065, 0.235);
+      headPivot.add(eye, blush);
+    });
+
+    // Dot Bayi (Empeng) Ikonik yang Bisa Bergoyang!
+    const pacPivot = new THREE.Group();
+    pacPivot.position.set(0, -0.105, 0.275);
+    const shield = new THREE.Mesh(new THREE.SphereGeometry(0.072, 12, 10), pacMat);
+    shield.scale.set(1.25, 0.85, 0.40);
+    const knob = new THREE.Mesh(new THREE.SphereGeometry(0.034, 8, 8), whiteMat);
+    knob.position.z = 0.032;
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(0.046, 0.012, 6, 14), whiteMat);
+    ring.position.set(0, -0.025, 0.055);
+    ring.rotation.x = 0.45;
+    pacPivot.add(shield, knob, ring);
+    headPivot.add(pacPivot);
+
+    // Jambul Rambut Keriting Lucu di Puncak Kepala!
+    const tuftPivot = new THREE.Group();
+    tuftPivot.position.set(0, 0.275, 0.04);
+    const curl1 = new THREE.Mesh(new THREE.TorusGeometry(0.062, 0.024, 8, 16, Math.PI * 1.45), hairMat);
+    curl1.position.set(0, 0.04, 0);
+    const curl2 = new THREE.Mesh(new THREE.ConeGeometry(0.038, 0.11, 8), hairMat);
+    curl2.position.set(0.05, 0.07, 0.01);
+    curl2.rotation.z = -0.55;
+    tuftPivot.add(curl1, curl2);
+    headPivot.add(tuftPivot);
+
+    // 5. EVOLUSI GUGU GAGA -> SUPER BOSS BABY (KACAMATA COOL + MAHKOTA + JUBAH!)
+    if (isEvolved) {
+      const shadeMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.08, metalness: 0.75, envMap });
+      [-0.105, 0.105].forEach(sx => {
+        const lens = new THREE.Mesh(new THREE.BoxGeometry(0.145, 0.085, 0.035), shadeMat);
+        lens.position.set(sx, 0.035, 0.295);
+        const rim = new THREE.Mesh(new THREE.BoxGeometry(0.155, 0.095, 0.025), goldMat);
+        rim.position.set(sx, 0.035, 0.285);
+        headPivot.add(rim, lens);
+      });
+      const bridge = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.024, 0.03), goldMat);
+      bridge.position.set(0, 0.045, 0.295);
+      headPivot.add(bridge);
+
+      addMiniCrownV4(headPivot, 0.30, 0.92);
+      g.userData._cape = addCuteCapeV4(bodyPivot, 0.72, -0.20, 0xdc2626, 0xfacc15);
+    }
+
+    // 6. Snowboard Khusus GuGu Gaga (otomatis muncul saat meluncur!)
+    const boardMat = new THREE.MeshStandardMaterial({
+      color: isEvolved ? 0xfacc15 : pal.board,
+      emissive: isEvolved ? 0xf59e0b : 0x000000,
+      emissiveIntensity: isEvolved ? 0.35 : 0,
+      roughness: 0.22,
+      metalness: 0.35
+    });
+    const snowboard = new THREE.Group();
+    const deck = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.045, 0.88), boardMat);
+    const stripe = new THREE.Mesh(new THREE.BoxGeometry(0.10, 0.050, 0.78), whiteMat);
+    snowboard.add(deck, stripe);
+    snowboard.position.set(0, 0.045, 0.02);
+    snowboard.visible = false;
+    g.add(snowboard);
+
+    if (typeof addPedestal === 'function') addPedestal(g, pal.suit, 0.42);
+    const dizzy = makeDizzyV4(1.52);
+    g.add(dizzy);
+
+    g.userData.dizzyRing = dizzy;
+    g.userData.snowboard = snowboard;
+    g.userData._animType = 'gugu_v4';
+    g.userData._bodyPivot = bodyPivot;
+    g.userData._head = headPivot;
+    g.userData._pacifier = pacPivot;
+    g.userData._hairTuft = tuftPivot;
+    g.userData._propPivot = bottlePivot;
+    g.userData.armL = armL; g.userData.armR = armR;
+    g.userData.legL = legL; g.userData.legR = legR;
+    return g;
+  }
+
+  // =======================================================================
+  // 3. PASANG KE createCuteCharacterMesh
+  // =======================================================================
+  if (typeof createCuteCharacterMesh === 'function') {
+    const _prevCreateV4 = createCuteCharacterMesh;
+    createCuteCharacterMesh = function (char, isEvolved = false, envMap = null) {
+      let mesh;
+      if (char && char.isSpongebob) {
+        mesh = buildSpongebobV4Mesh(char, isEvolved, envMap);
+      } else if (char && char.isGugu) {
+        mesh = buildGuguGagaV4Mesh(char, isEvolved, envMap);
+      } else {
+        mesh = _prevCreateV4(char, isEvolved, envMap);
+      }
+      if (char && char._overrideSkinHex !== undefined && char._overrideSkinHex !== null) {
+        applySkinV4(mesh, char._overrideSkinHex);
+      }
+      return mesh;
+    };
+  }
+
+  // =======================================================================
+  // 4. ANIMASI HIDUP 60FPS (GELEMBUNG, DOT GUGU, JAMBUL, BOTOL & JUBAH)
+  // =======================================================================
+  function animateAliveV4(mesh, t, seed = 0) {
+    if (!mesh || !mesh.userData) return;
+    const ud = mesh.userData;
+    if (ud._animType !== 'spongebob_v4' && ud._animType !== 'gugu_v4') return;
+
+    if (ud._pacifier) {
+      ud._pacifier.rotation.z = Math.sin(t * 6.0 + seed) * 0.14;
+      ud._pacifier.position.z = 0.275 + Math.sin(t * 7.5 + seed) * 0.006;
+    }
+    if (ud._hairTuft) {
+      ud._hairTuft.rotation.z = Math.sin(t * 4.5 + seed) * 0.15;
+    }
+    if (ud._propPivot) {
+      ud._propPivot.rotation.z = Math.sin(t * 3.8 + seed) * 0.12;
+    }
+    if (ud._cape) {
+      ud._cape.rotation.x = 0.15 + Math.sin(t * 4.4 + seed) * 0.12;
+    }
+    if (ud._tail) {
+      ud._tail.rotation.y = Math.sin(t * 5.0 + seed) * 0.26;
+    }
+    if (Array.isArray(ud._bubbles)) {
+      ud._bubbles.forEach((b, i) => {
+        b.position.y = (i === 0 ? 1.08 : 1.24) + Math.sin(t * 2.8 + i * 2.2 + seed) * 0.06;
+      });
+    }
+    if (ud._bodyPivot && !ud._isMoving) {
+      ud._bodyPivot.position.y = Math.sin(t * 3.2 + seed) * 0.020;
+    }
+  }
+
+  function v4AliveLoop(now) {
+    requestAnimationFrame(v4AliveLoop);
+    const t = now * 0.001;
+    if (Array.isArray(players)) {
+      for (let i = 0; i < players.length; i++) {
+        if (players[i] && players[i].mesh) animateAliveV4(players[i].mesh, t, i * 1.45);
+      }
+    }
+    if (typeof isCharPickerOpen !== 'undefined' && isCharPickerOpen && typeof previewMesh !== 'undefined' && previewMesh) {
+      animateAliveV4(previewMesh, t, 0.35);
+    }
+  }
+  requestAnimationFrame(v4AliveLoop);
+})();
 
 
 
