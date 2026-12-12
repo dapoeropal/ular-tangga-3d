@@ -11176,6 +11176,449 @@ window.onload = function () {
   }
   requestAnimationFrame(v4AliveLoop);
 })();
+// =========================================================================
+// UPGRADE KARAKTER 3D V5: REVISI GUGU GAGA (HOODIE PENGUIN) + CARS & HOT WHEELS
+// =========================================================================
+(function applyGuguPenguinAndCarsUpgrade() {
+  if (window.__UT3D_CHAR_UPGRADE_V5) return;
+  window.__UT3D_CHAR_UPGRADE_V5 = true;
+
+  function applySkinV5(mesh, skinHex) {
+    if (!mesh || skinHex === null || skinHex === undefined) return;
+    const col = new THREE.Color(skinHex);
+    mesh.traverse(o => {
+      if (o.isMesh && o.userData && o.userData.skinPart && o.material && o.material.color) {
+        o.material = o.material.clone();
+        o.material.color.copy(col);
+        o.material.needsUpdate = true;
+      }
+    });
+  }
+
+  function makeDizzyV5(yPos = 1.48) {
+    const ring = new THREE.Group();
+    const mat = new THREE.MeshBasicMaterial({ color: 0xfacc15 });
+    const geo = new THREE.OctahedronGeometry(0.075, 0);
+    for (let i = 0; i < 4; i++) {
+      const a = (i / 4) * Math.PI * 2;
+      const s = new THREE.Mesh(geo, mat);
+      s.position.set(Math.cos(a) * 0.34, 0, Math.sin(a) * 0.34);
+      ring.add(s);
+    }
+    ring.position.y = yPos;
+    ring.visible = false;
+    return ring;
+  }
+
+  // =======================================================================
+  // 1. REVISI GUGU GAGA: CHIBI ANIME BERKOSTUM HOODIE PENGUIN HITAM!
+  // =======================================================================
+  function buildGuguPenguinV5Mesh(char, isEvolved, envMap) {
+    const g = new THREE.Group();
+    const bodyPivot = new THREE.Group();
+    g.add(bodyPivot);
+
+    const suitMat = new THREE.MeshStandardMaterial({ color: 0x22262e, roughness: 0.78, metalness: 0.05 });
+    const whiteMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.65 });
+    const skinMat = new THREE.MeshStandardMaterial({ color: 0xffe0c8, roughness: 0.42 });
+    const hairMat = new THREE.MeshStandardMaterial({ color: 0x1e1918, roughness: 0.45 });
+    const orangeMat = new THREE.MeshStandardMaterial({ color: 0xf59e0b, roughness: 0.35 });
+    const blushMat = new THREE.MeshStandardMaterial({ color: 0xfb7185, roughness: 0.5 });
+    const silverMat = new THREE.MeshStandardMaterial({
+      color: isEvolved ? 0xfacc15 : 0xe2e8f0,
+      emissive: isEvolved ? 0xd97706 : 0x000000,
+      emissiveIntensity: isEvolved ? 0.35 : 0,
+      roughness: 0.18,
+      metalness: 0.85,
+      envMap
+    });
+    const collarMat = new THREE.MeshStandardMaterial({ color: 0x111827, roughness: 0.45 });
+
+    // 1. Kaki Penguin Berselaput Oranye!
+    const legL = new THREE.Group(); legL.position.set(-0.14, 0.18, 0.02);
+    const legR = new THREE.Group(); legR.position.set( 0.14, 0.18, 0.02);
+    [legL, legR].forEach(lg => {
+      const ankle = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.055, 0.10, 8), suitMat);
+      ankle.position.y = -0.05;
+      const foot = new THREE.Mesh(new THREE.SphereGeometry(0.092, 10, 8), orangeMat);
+      foot.scale.set(1.05, 0.42, 1.55);
+      foot.position.set(0, -0.12, 0.06);
+      lg.add(ankle, foot);
+      bodyPivot.add(lg);
+    });
+
+    // 2. Badan Onesie Penguin Bulat Berbulu + Perut Putih + Ekor Penguin!
+    const torso = new THREE.Mesh(new THREE.SphereGeometry(0.32, 18, 16), suitMat);
+    torso.scale.set(1.02, 1.18, 0.96);
+    torso.position.set(0, 0.46, 0);
+    torso.userData.skinPart = true;
+    const belly = new THREE.Mesh(new THREE.SphereGeometry(0.24, 16, 14), whiteMat);
+    belly.scale.set(0.95, 1.15, 0.55);
+    belly.position.set(0, 0.44, 0.185);
+    bodyPivot.add(torso, belly);
+
+    const tailPivot = new THREE.Group();
+    tailPivot.position.set(0, 0.28, -0.28);
+    const tailCone = new THREE.Mesh(new THREE.ConeGeometry(0.085, 0.24, 8), suitMat);
+    tailCone.rotation.x = -Math.PI * 0.42;
+    tailCone.position.set(0, 0.02, -0.10);
+    tailPivot.add(tailCone);
+    bodyPivot.add(tailPivot);
+
+    // 3. Kalung Hitam & Bandul Resleting/Klip Perak Besar di Dada!
+    const neckStrap = new THREE.Mesh(new THREE.TorusGeometry(0.20, 0.028, 8, 22), collarMat);
+    neckStrap.rotation.x = Math.PI / 2;
+    neckStrap.position.set(0, 0.74, 0.02);
+    const charmGroup = new THREE.Group();
+    charmGroup.position.set(0.02, 0.71, 0.23);
+    charmGroup.rotation.z = -0.48;
+    const charmRing = new THREE.Mesh(new THREE.TorusGeometry(0.055, 0.014, 8, 16), silverMat);
+    const charmBar = new THREE.Mesh(new THREE.BoxGeometry(0.048, 0.17, 0.022), silverMat);
+    charmBar.position.set(0.02, -0.06, 0.01);
+    charmGroup.add(charmRing, charmBar);
+    bodyPivot.add(neckStrap, charmGroup);
+
+    // 4. Lengan Kostum Penguin Gemoy
+    const armL = new THREE.Group(); armL.position.set(-0.30, 0.62, 0.02);
+    const armR = new THREE.Group(); armR.position.set( 0.30, 0.62, 0.02);
+    [armL, armR].forEach((ar, idx) => {
+      const s = idx === 0 ? -1 : 1;
+      const sleeve = new THREE.Mesh(new THREE.SphereGeometry(0.115, 12, 10), suitMat);
+      sleeve.scale.set(0.95, 1.35, 0.90);
+      sleeve.position.set(s * 0.05, -0.05, 0.04);
+      sleeve.rotation.z = s * -0.55;
+      sleeve.userData.skinPart = true;
+      ar.add(sleeve);
+      bodyPivot.add(ar);
+    });
+
+    // 5. Kepala Chibi + Tudung Hoodie Penguin + Mata & Paruh Penguin di Atas!
+    const headPivot = new THREE.Group();
+    headPivot.position.set(0, 1.03, 0.02);
+    bodyPivot.add(headPivot);
+
+    // Tudung Penguin (belakang & atas kepala)
+    const hood = new THREE.Mesh(new THREE.SphereGeometry(0.355, 20, 18), suitMat);
+    hood.scale.set(1.06, 1.05, 1.04);
+    hood.position.set(0, 0.04, -0.03);
+    hood.userData.skinPart = true;
+    headPivot.add(hood);
+
+    // 2 Mata Penguin & Paruh Segitiga Oranye di Atas Dahi Tudung!
+    [-0.125, 0.125].forEach(px => {
+      const pEyeW = new THREE.Mesh(new THREE.SphereGeometry(0.052, 10, 10), whiteMat);
+      pEyeW.scale.set(1, 1.1, 0.45);
+      pEyeW.position.set(px, 0.27, 0.24);
+      const pEyeB = new THREE.Mesh(new THREE.SphereGeometry(0.026, 8, 8), collarMat);
+      pEyeB.position.set(px, 0.27, 0.265);
+      headPivot.add(pEyeW, pEyeB);
+    });
+    const beak = new THREE.Mesh(new THREE.ConeGeometry(0.085, 0.14, 4), orangeMat);
+    beak.rotation.x = Math.PI / 2 + 0.18;
+    beak.rotation.y = Math.PI / 4;
+    beak.scale.set(1.35, 1.0, 0.65);
+    beak.position.set(0, 0.21, 0.34);
+    headPivot.add(beak);
+
+    // Wajah Chibi Anime di Dalam Tudung
+    const face = new THREE.Mesh(new THREE.SphereGeometry(0.245, 18, 16), skinMat);
+    face.scale.set(1.04, 0.96, 0.92);
+    face.position.set(0, -0.03, 0.11);
+    headPivot.add(face);
+
+    // Rambut Bob Hitam + Poni Rata + Jepit Rambut Perak di Sisi Kanan!
+    const bangs = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.12, 0.12), hairMat);
+    bangs.position.set(0, 0.10, 0.28);
+    [-0.21, 0.21].forEach(hx => {
+      const sideHair = new THREE.Mesh(new THREE.BoxGeometry(0.095, 0.26, 0.16), hairMat);
+      sideHair.position.set(hx, -0.02, 0.19);
+      sideHair.rotation.z = hx < 0 ? -0.14 : 0.14;
+      headPivot.add(sideHair);
+    });
+    // Jepit Rambut Perak (di kiri layar / sisi kanan karakter)
+    const clip1 = new THREE.Mesh(new THREE.BoxGeometry(0.024, 0.11, 0.025), silverMat);
+    clip1.position.set(-0.20, 0.11, 0.30);
+    clip1.rotation.z = 0.45;
+    const clip2 = new THREE.Mesh(new THREE.BoxGeometry(0.075, 0.024, 0.025), silverMat);
+    clip2.position.set(-0.21, 0.09, 0.31);
+    clip2.rotation.z = 0.25;
+    headPivot.add(bangs, clip1, clip2);
+
+    // Mata Anime Besar Berkilau (Biru Gelap + Kilau Emas Bawah)
+    [-0.095, 0.095].forEach(ex => {
+      const eyeG = new THREE.Group();
+      eyeG.position.set(ex, -0.03, 0.325);
+      const sclera = new THREE.Mesh(new THREE.SphereGeometry(0.062, 12, 10), whiteMat);
+      sclera.scale.set(1.08, 1.05, 0.42);
+      const iris = new THREE.Mesh(new THREE.SphereGeometry(0.048, 12, 10), new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.12 }));
+      iris.scale.set(1.0, 1.06, 0.45);
+      iris.position.z = 0.015;
+      const goldCrescent = new THREE.Mesh(new THREE.SphereGeometry(0.032, 8, 8), new THREE.MeshBasicMaterial({ color: 0xf59e0b }));
+      goldCrescent.scale.set(1.1, 0.55, 0.45);
+      goldCrescent.position.set(0, -0.022, 0.024);
+      const glint = new THREE.Mesh(new THREE.SphereGeometry(0.018, 8, 8), new THREE.MeshBasicMaterial({ color: 0xffffff }));
+      glint.position.set(0.018, 0.022, 0.038);
+      const lash = new THREE.Mesh(new THREE.BoxGeometry(0.115, 0.022, 0.02), collarMat);
+      lash.position.set(0, 0.056, 0.02);
+      lash.rotation.z = ex < 0 ? -0.10 : 0.10;
+      eyeG.add(sclera, iris, goldCrescent, glint, lash);
+      headPivot.add(eyeG);
+
+      const blush = new THREE.Mesh(new THREE.SphereGeometry(0.042, 8, 8), blushMat);
+      blush.scale.set(1.2, 0.62, 0.35);
+      blush.position.set(ex * 1.65, -0.095, 0.295);
+      headPivot.add(blush);
+    });
+
+    // Senyum Ceria Terbuka
+    const mouth = new THREE.Mesh(new THREE.SphereGeometry(0.046, 10, 8), new THREE.MeshBasicMaterial({ color: 0xbe123c }));
+    mouth.scale.set(1.25, 0.85, 0.35);
+    mouth.position.set(0, -0.125, 0.325);
+    headPivot.add(mouth);
+
+    // Evolusi: Mahkota Mini Emas di Puncak Tudung Penguin!
+    if (isEvolved) {
+      const crown = new THREE.Group();
+      crown.position.set(0, 0.41, 0.0);
+      crown.add(new THREE.Mesh(new THREE.CylinderGeometry(0.10, 0.088, 0.07, 12), silverMat));
+      for (let i = 0; i < 5; i++) {
+        const a = (i / 5) * Math.PI * 2;
+        const pt = new THREE.Mesh(new THREE.ConeGeometry(0.03, 0.08, 5), silverMat);
+        pt.position.set(Math.sin(a) * 0.08, 0.065, Math.cos(a) * 0.08);
+        crown.add(pt);
+      }
+      headPivot.add(crown);
+    }
+
+    // Snowboard Khusus GuGu Gaga (otomatis muncul saat meluncur!)
+    const snowboard = new THREE.Group();
+    const deck = new THREE.Mesh(
+      new THREE.BoxGeometry(0.32, 0.045, 0.90),
+      new THREE.MeshStandardMaterial({ color: isEvolved ? 0xfacc15 : 0x38bdf8, roughness: 0.22, metalness: 0.4 })
+    );
+    const stripe = new THREE.Mesh(new THREE.BoxGeometry(0.10, 0.050, 0.80), whiteMat);
+    snowboard.add(deck, stripe);
+    snowboard.position.set(0, 0.045, 0.02);
+    snowboard.visible = false;
+    g.add(snowboard);
+
+    if (typeof addPedestal === 'function') addPedestal(g, isEvolved ? 0xfacc15 : 0x38bdf8, 0.44);
+    const dizzy = makeDizzyV5(1.56);
+    g.add(dizzy);
+
+    g.userData.dizzyRing = dizzy;
+    g.userData.snowboard = snowboard;
+    g.userData._animType = 'gugu_penguin_v5';
+    g.userData._bodyPivot = bodyPivot;
+    g.userData._head = headPivot;
+    g.userData._tail = tailPivot;
+    g.userData._charm = charmGroup;
+    g.userData.armL = armL; g.userData.armR = armR;
+    g.userData.legL = legL; g.userData.legR = legR;
+    return g;
+  }
+
+  // =======================================================================
+  // 2. UPGRADE CARS (ALA PIXAR) & HOT WHEELS SUPER DETAIL + MONSTER 4x4 EVO!
+  // =======================================================================
+  function detectCarStyle(char) {
+    const txt = `${char.id || ''} ${char.label || ''} ${char.defaultName || ''}`.toLowerCase();
+    if (/mater|truk|truck|derek|tow/.test(txt)) return 'truck';
+    if (/police|polisi|sheriff/.test(txt)) return 'police';
+    if (/f1|formula|jet/.test(txt)) return 'f1';
+    if (/banteng|bull|bone|shaker|twin|mill|hot/.test(txt) || char.isHotWheels) return 'hotwheels';
+    return 'pixar_sport';
+  }
+
+  function buildUpgradedCarV5Mesh(char, isEvolved, envMap) {
+    const style = detectCarStyle(char);
+    const g = new THREE.Group();
+    const isPixar = !char.isHotWheels;
+
+    const mainCol = char.primaryColor || (style === 'truck' ? 0x92400e : (style === 'police' ? 0x1e293b : 0xdc2626));
+    const paintMat = new THREE.MeshStandardMaterial({
+      color: mainCol,
+      roughness: style === 'truck' ? 0.62 : 0.16,
+      metalness: style === 'truck' ? 0.18 : 0.58,
+      envMap
+    });
+    const chromeMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.14, metalness: 0.88, envMap });
+    const glassMat = new THREE.MeshStandardMaterial({ color: isPixar ? 0xf8fafc : 0x0f172a, roughness: 0.1, metalness: isPixar ? 0.1 : 0.7, envMap });
+    const tireMat = new THREE.MeshStandardMaterial({ color: 0x111827, roughness: 0.82 });
+    const rimMat = new THREE.MeshStandardMaterial({ color: isEvolved ? 0xfacc15 : 0xcbd5e1, roughness: 0.2, metalness: 0.82 });
+    const headLightMat = new THREE.MeshBasicMaterial({ color: 0xfef9c3 });
+    const tailLightMat = new THREE.MeshBasicMaterial({ color: 0xef4444 });
+    const turboGlowMat = new THREE.MeshStandardMaterial({ color: 0x38bdf8, emissive: 0x0ea5e9, emissiveIntensity: 0.95, roughness: 0.1 });
+
+    // Tinggi bodi naik drastis saat Evolusi Monster 4x4!
+    const liftY = isEvolved ? 0.22 : 0.0;
+    const bodyG = new THREE.Group();
+    bodyG.position.y = liftY;
+    g.add(bodyG);
+
+    // 1. Sasis & Bodi Utama Aerodinamis
+    const chassis = new THREE.Mesh(new THREE.BoxGeometry(0.64, 0.20, 1.06), paintMat);
+    chassis.position.set(0, 0.22, 0);
+    chassis.userData.skinPart = true;
+    bodyG.add(chassis);
+
+    // Bemper Depan & Belakang + Grille Krom
+    const frontBumper = new THREE.Mesh(new THREE.BoxGeometry(0.66, 0.11, 0.10), style === 'truck' ? chromeMat : paintMat);
+    frontBumper.position.set(0, 0.16, 0.53);
+    const rearBumper = new THREE.Mesh(new THREE.BoxGeometry(0.66, 0.11, 0.08), chromeMat);
+    rearBumper.position.set(0, 0.16, -0.53);
+    bodyG.add(frontBumper, rearBumper);
+
+    // Kabin / Kokpit
+    if (style === 'truck') {
+      const cab = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.30, 0.42), paintMat);
+      cab.position.set(0, 0.44, 0.08);
+      cab.userData.skinPart = true;
+      const bed = new THREE.Mesh(new THREE.BoxGeometry(0.58, 0.14, 0.40), paintMat);
+      bed.position.set(0, 0.34, -0.34);
+      const crane = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.04, 0.46, 8), chromeMat);
+      crane.rotation.x = -0.75;
+      crane.position.set(0, 0.50, -0.36);
+      bodyG.add(cab, bed, crane);
+    } else {
+      const cabin = new THREE.Mesh(new THREE.BoxGeometry(0.52, 0.22, 0.52), paintMat);
+      cabin.position.set(0, 0.40, -0.05);
+      cabin.userData.skinPart = true;
+      const wind = new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.16, 0.06), glassMat);
+      wind.position.set(0, 0.41, 0.21);
+      wind.rotation.x = -0.36;
+      bodyG.add(cabin, wind);
+
+      // Mata Kartun Pixar di Kaca Depan (khusus Cars!)
+      if (isPixar) {
+        [-0.12, 0.12].forEach(ex => {
+          const iris = new THREE.Mesh(new THREE.SphereGeometry(0.046, 10, 8), new THREE.MeshBasicMaterial({ color: 0x0284c7 }));
+          iris.scale.set(1.0, 1.0, 0.4);
+          iris.position.set(ex, 0.42, 0.245);
+          const pup = new THREE.Mesh(new THREE.SphereGeometry(0.026, 8, 8), new THREE.MeshBasicMaterial({ color: 0x0f172a }));
+          pup.position.set(ex, 0.42, 0.262);
+          bodyG.add(iris, pup);
+        });
+      }
+    }
+
+    // Spoiler Belakang (Makin Besar & Tinggi saat Evolusi!)
+    if (style !== 'truck') {
+      const spW = isEvolved ? 0.78 : 0.64;
+      const spH = isEvolved ? 0.56 : 0.46;
+      const wing = new THREE.Mesh(new THREE.BoxGeometry(spW, 0.048, 0.16), isEvolved ? turboGlowMat : paintMat);
+      wing.position.set(0, spH, -0.48);
+      wing.rotation.x = 0.16;
+      [-0.22, 0.22].forEach(sx => {
+        const strut = new THREE.Mesh(new THREE.BoxGeometry(0.04, spH - 0.30, 0.10), chromeMat);
+        strut.position.set(sx, 0.30 + (spH - 0.30) * 0.5, -0.47);
+        bodyG.add(strut);
+      });
+      bodyG.add(wing);
+    }
+
+    // Sirine Polisi / Mesin Supercharger Krom Hot Wheels & Evolusi!
+    if (style === 'police') {
+      const barL = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.08, 0.10), new THREE.MeshBasicMaterial({ color: 0xef4444 }));
+      barL.position.set(-0.09, 0.54, -0.04);
+      const barR = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.08, 0.10), new THREE.MeshBasicMaterial({ color: 0x3b82f6 }));
+      barR.position.set( 0.09, 0.54, -0.04);
+      bodyG.add(barL, barR);
+    }
+    if (style === 'hotwheels' || isEvolved) {
+      const blower = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.16, 0.26), chromeMat);
+      blower.position.set(0, 0.38, 0.30);
+      const intake = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.07, 0.06), isEvolved ? turboGlowMat : new THREE.MeshBasicMaterial({ color: 0xef4444 }));
+      intake.position.set(0, 0.41, 0.44);
+      bodyG.add(blower, intake);
+    }
+
+    // Lampu Depan LED, Lampu Rem & Knalpot Ganda
+    [-0.22, 0.22].forEach(lx => {
+      const hl = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.07, 0.04), headLightMat);
+      hl.position.set(lx, 0.24, 0.54);
+      const tl = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.065, 0.04), tailLightMat);
+      tl.position.set(lx, 0.25, -0.54);
+      const pipe = new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.042, 0.16, 8), chromeMat);
+      pipe.rotation.x = Math.PI / 2;
+      pipe.position.set(lx * 0.72, 0.15, -0.56);
+      bodyG.add(hl, tl, pipe);
+    });
+
+    // 2. 4 Roda Detail + Velg (Roda Raksasa Monster 4x4 saat Evolusi!)
+    const wRad = isEvolved ? 0.24 : 0.155;
+    const wWidth = isEvolved ? 0.19 : 0.13;
+    const wGeo = new THREE.CylinderGeometry(wRad, wRad, wWidth, 16);
+    wGeo.rotateZ(Math.PI / 2);
+    const rimGeo = new THREE.CylinderGeometry(wRad * 0.58, wRad * 0.58, wWidth + 0.015, 12);
+    rimGeo.rotateZ(Math.PI / 2);
+
+    const xOff = isEvolved ? 0.40 : 0.34;
+    [[-xOff, 0.32], [xOff, 0.32], [-xOff, -0.32], [xOff, -0.32]].forEach(([wx, wz]) => {
+      const wheel = new THREE.Mesh(wGeo, tireMat);
+      wheel.position.set(wx, wRad + 0.01, wz);
+      const rim = new THREE.Mesh(rimGeo, rimMat);
+      wheel.add(rim);
+      g.add(wheel);
+    });
+
+    if (typeof addPedestal === 'function') addPedestal(g, mainCol, isEvolved ? 0.56 : 0.48);
+    const dizzy = makeDizzyV5(isEvolved ? 1.15 : 0.90);
+    g.add(dizzy);
+
+    g.userData.dizzyRing = dizzy;
+    g.userData._animType = 'car_v5';
+    return g;
+  }
+
+  // =======================================================================
+  // 3. PASANG KE createCuteCharacterMesh
+  // =======================================================================
+  if (typeof createCuteCharacterMesh === 'function') {
+    const _prevCreateV5 = createCuteCharacterMesh;
+    createCuteCharacterMesh = function (char, isEvolved = false, envMap = null) {
+      let mesh;
+      if (char && char.isGugu) {
+        mesh = buildGuguPenguinV5Mesh(char, isEvolved, envMap);
+      } else if (char && (char.isCar || char.isHotWheels)) {
+        mesh = buildUpgradedCarV5Mesh(char, isEvolved, envMap);
+      } else {
+        mesh = _prevCreateV5(char, isEvolved, envMap);
+      }
+      if (char && char._overrideSkinHex !== undefined && char._overrideSkinHex !== null) {
+        applySkinV5(mesh, char._overrideSkinHex);
+      }
+      return mesh;
+    };
+  }
+
+  // =======================================================================
+  // 4. ANIMASI HIDUP 60FPS UNTUK GUGU GAGA PENGUIN
+  // =======================================================================
+  function animateGuguV5(mesh, t, seed = 0) {
+    if (!mesh || !mesh.userData || mesh.userData._animType !== 'gugu_penguin_v5') return;
+    const ud = mesh.userData;
+    if (ud._tail) ud._tail.rotation.y = Math.sin(t * 5.2 + seed) * 0.25;
+    if (ud._charm) ud._charm.rotation.z = -0.48 + Math.sin(t * 3.6 + seed) * 0.12;
+    if (ud._bodyPivot && !ud._isMoving) {
+      ud._bodyPivot.position.y = Math.sin(t * 3.4 + seed) * 0.022;
+    }
+  }
+
+  function v5AliveLoop(now) {
+    requestAnimationFrame(v5AliveLoop);
+    const t = now * 0.001;
+    if (Array.isArray(players)) {
+      for (let i = 0; i < players.length; i++) {
+        if (players[i] && players[i].mesh) animateGuguV5(players[i].mesh, t, i * 1.3);
+      }
+    }
+    if (typeof isCharPickerOpen !== 'undefined' && isCharPickerOpen && typeof previewMesh !== 'undefined' && previewMesh) {
+      animateGuguV5(previewMesh, t, 0.2);
+    }
+  }
+  requestAnimationFrame(v5AliveLoop);
+})();
 
 
 
