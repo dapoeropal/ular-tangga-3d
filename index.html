@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <meta name="theme-color" content="#38bdf8" />
-  <meta name="description" content="Game Ular Tangga 3D Bahasa Indonesia seru untuk 2-5 pemain dengan Mode Klasik 10x10 & Mode Petualangan 3D, Mega Tangga Langit, Ular Bos, Kotak Turbo, dan 40 Karakter 3D!" />
+  <meta name="description" content="Game Ular Tangga 3D Bahasa Indonesia seru untuk 2-5 pemain dengan Mode Klasik 10x10 & Mode Petualangan 3D, Battle VS Usap Layar, Hot Wheels Drift, dan 45 Karakter 3D!" />
   <title>Ular Tangga 3D 🎲🛡️⚡🐉</title>
 
   <link rel="icon" type="image/png" href="./icon.png" />
@@ -21,7 +21,7 @@
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
 
-  <link rel="stylesheet" href="./style.css?v=45" />
+  <link rel="stylesheet" href="./style.css?v=43" />
 </head>
 <body class="in-setup">
   <div id="canvas-container"></div>
@@ -35,6 +35,83 @@
   <!-- Toast Notifikasi -->
   <div id="toast-box" class="hidden fixed top-20 left-1/2 -translate-x-1/2 z-[60] bg-gradient-to-r from-amber-400 to-orange-500 text-white px-5 py-2.5 rounded-full font-extrabold text-sm shadow-xl border-4 border-white transition-all">
     Pesan
+  </div>
+
+  <!-- OVERLAY BATTLE VS (ALA TEKKEN / POKEMON — USAP LAYAR) -->
+  <div id="battle-vs-modal" class="hidden fixed inset-0 z-[55] flex flex-col justify-between p-2.5 sm:p-4 select-none touch-none bg-gradient-to-b from-slate-950/75 via-transparent to-slate-950/80">
+    <!-- Bar Nyawa (HP) Kiri vs Kanan -->
+    <div class="w-full max-w-3xl mx-auto flex items-center justify-between gap-2 sm:gap-4 pt-1">
+      <!-- Pemain 1 (Penyerang / Kiri) -->
+      <div class="flex-1 bg-slate-900/85 backdrop-blur-md border-2 border-sky-400 rounded-2xl p-2 shadow-xl">
+        <div class="flex items-center gap-2 mb-1">
+          <div id="battle-p1-avatar" class="w-9 h-9 sm:w-11 sm:h-11 rounded-xl bg-sky-200 flex items-center justify-center text-xl sm:text-2xl border-2 border-white shrink-0">🍥</div>
+          <div class="min-w-0 flex-1">
+            <div class="flex items-center justify-between gap-1">
+              <span id="battle-p1-name" class="font-display font-bold text-xs sm:text-sm text-white truncate">Pemain 1</span>
+              <span id="battle-p1-hp-text" class="text-[10px] sm:text-xs font-black text-amber-300 shrink-0">100/100</span>
+            </div>
+            <div class="w-full h-3 sm:h-3.5 bg-slate-800 rounded-full overflow-hidden border border-white/30 mt-0.5">
+              <div id="battle-p1-hp-bar" class="h-full bg-gradient-to-r from-emerald-400 via-lime-400 to-yellow-300 transition-all duration-150" style="width: 100%"></div>
+            </div>
+          </div>
+        </div>
+        <div class="w-full h-1.5 bg-slate-800 rounded-full overflow-hidden">
+          <div id="battle-p1-ult-bar" class="h-full bg-gradient-to-r from-sky-400 to-cyan-300 transition-all duration-150" style="width: 0%"></div>
+        </div>
+      </div>
+
+      <!-- Badge VS + Timer -->
+      <div class="flex flex-col items-center shrink-0">
+        <div class="bg-gradient-to-b from-amber-400 via-orange-500 to-red-600 text-white font-display font-black text-base sm:text-xl px-3 py-1 rounded-2xl border-2 border-white shadow-lg">VS</div>
+        <div id="battle-timer" class="mt-1 bg-slate-900/90 text-amber-300 font-black text-xs px-2.5 py-0.5 rounded-full border border-amber-300/60">15</div>
+      </div>
+
+      <!-- Pemain 2 (Lawan / Kanan) -->
+      <div class="flex-1 bg-slate-900/85 backdrop-blur-md border-2 border-rose-400 rounded-2xl p-2 shadow-xl">
+        <div class="flex items-center flex-row-reverse gap-2 mb-1">
+          <div id="battle-p2-avatar" class="w-9 h-9 sm:w-11 sm:h-11 rounded-xl bg-rose-200 flex items-center justify-center text-xl sm:text-2xl border-2 border-white shrink-0">⚡</div>
+          <div class="min-w-0 flex-1 text-right">
+            <div class="flex items-center flex-row-reverse justify-between gap-1">
+              <span id="battle-p2-name" class="font-display font-bold text-xs sm:text-sm text-white truncate">Pemain 2</span>
+              <span id="battle-p2-hp-text" class="text-[10px] sm:text-xs font-black text-amber-300 shrink-0">100/100</span>
+            </div>
+            <div class="w-full h-3 sm:h-3.5 bg-slate-800 rounded-full overflow-hidden border border-white/30 mt-0.5">
+              <div id="battle-p2-hp-bar" class="h-full bg-gradient-to-l from-rose-500 via-orange-400 to-amber-300 transition-all duration-150 ml-auto" style="width: 100%"></div>
+            </div>
+          </div>
+        </div>
+        <div class="w-full h-1.5 bg-slate-800 rounded-full overflow-hidden">
+          <div id="battle-p2-ult-bar" class="h-full bg-gradient-to-l from-fuchsia-400 to-rose-400 transition-all duration-150 ml-auto" style="width: 0%"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Zona Usap (Swipe) Transparan di Atas Arena 3D -->
+    <div id="battle-swipe-zone" class="relative flex-1 w-full my-2 rounded-3xl overflow-hidden cursor-crosshair">
+      <canvas id="battle-slash-canvas" class="absolute inset-0 w-full h-full pointer-events-none"></canvas>
+      <div id="battle-fx-layer" class="absolute inset-0 pointer-events-none overflow-hidden"></div>
+
+      <!-- Garis Pemisah Kiri/Kanan (Khusus 2 Orang Offline di 1 HP) -->
+      <div id="battle-split-divider" class="hidden absolute inset-y-4 left-1/2 -translate-x-1/2 w-0.5 border-l-2 border-dashed border-white/40 pointer-events-none"></div>
+
+      <!-- Petunjuk Aksi di Tengah -->
+      <div id="battle-prompt" class="absolute top-2 left-1/2 -translate-x-1/2 bg-slate-950/80 text-white font-display font-bold text-xs sm:text-sm px-4 py-1.5 rounded-full border border-amber-300/80 shadow-lg text-center whitespace-nowrap pointer-events-none">
+        ⚔️ USAP LAYAR CEPAT UNTUK MENYERANG!
+      </div>
+    </div>
+
+    <!-- Kontrol Jurus Pamungkas di Bawah -->
+    <div class="w-full max-w-3xl mx-auto flex items-center justify-between gap-2 pb-1">
+      <button id="btn-battle-ult-p1" type="button" disabled class="btn-juicy flex-1 bg-gradient-to-r from-sky-500 to-indigo-600 disabled:from-slate-700 disabled:to-slate-800 disabled:opacity-65 text-white font-display font-bold text-xs sm:text-sm py-2.5 px-3 rounded-2xl border-2 border-white/80 shadow-lg">
+        ⚡ JURUS P1 (Usap dulu!)
+      </button>
+      <div id="battle-status-pill" class="hidden sm:block bg-slate-900/85 text-amber-200 font-extrabold text-xs px-3 py-2 rounded-2xl border border-white/25 text-center shrink-0">
+        Menang: +1 • Kalah: -1
+      </div>
+      <button id="btn-battle-ult-p2" type="button" disabled class="btn-juicy flex-1 bg-gradient-to-r from-rose-500 to-orange-500 disabled:from-slate-700 disabled:to-slate-800 disabled:opacity-65 text-white font-display font-bold text-xs sm:text-sm py-2.5 px-3 rounded-2xl border-2 border-white/80 shadow-lg">
+        🔥 JURUS P2 (Usap dulu!)
+      </button>
+    </div>
   </div>
 
   <!-- Bar Melayang Mode "Intip Arena 3D" -->
@@ -157,7 +234,7 @@
           <div class="w-11 h-11 rounded-2xl bg-gradient-to-br from-amber-400 to-orange-500 flex items-center justify-center text-2xl shadow-lg border border-white/30 shrink-0">🎲</div>
           <div class="min-w-0">
             <h1 class="font-display text-xl sm:text-2xl font-extrabold tracking-tight leading-tight text-white">Ular Tangga 3D</h1>
-            <p class="text-xs font-semibold text-sky-200 truncate">Klasik 10×10 & Petualangan 3D • 40 Karakter • 12 Arena</p>
+            <p class="text-xs font-semibold text-sky-200 truncate">Battle VS Usap • Hot Wheels Drift • 45 Karakter • 12 Arena</p>
           </div>
         </div>
         <button id="btn-setup-rotate" type="button" class="btn-juicy bg-white/15 hover:bg-white/25 text-white border border-white/25 px-3 py-1.5 rounded-xl font-bold text-xs flex items-center gap-1.5 shrink-0">
@@ -256,6 +333,7 @@
               <span class="text-[11px] font-extrabold text-sky-600">Tap karakter untuk lihat 3D!</span>
             </div>
             <div class="flex flex-wrap items-center gap-1.5 mb-2.5">
+              <button id="btn-preset-hotwheels" type="button" class="btn-juicy bg-gradient-to-r from-orange-600 via-red-500 to-yellow-400 text-white text-[11px] font-black px-2.5 py-1 rounded-full border-2 border-white">🔥 Hot Wheels</button>
               <button id="btn-preset-spongebob" type="button" class="btn-juicy bg-gradient-to-r from-yellow-400 via-cyan-500 to-pink-500 text-white text-[11px] font-black px-2.5 py-1 rounded-full border-2 border-white">🧽 SpongeBob</button>
               <button id="btn-preset-naruto" type="button" class="btn-juicy bg-gradient-to-r from-orange-500 via-amber-500 to-yellow-500 text-white text-[11px] font-black px-2.5 py-1 rounded-full border-2 border-white">🍥 Naruto</button>
               <button id="btn-preset-avengers" type="button" class="btn-juicy bg-gradient-to-r from-red-600 via-blue-600 to-indigo-700 text-white text-[11px] font-black px-2.5 py-1 rounded-full border-2 border-white">🛡️ Avengers</button>
@@ -375,7 +453,7 @@
             ⚡ Lihat Evolusi
           </button>
 
-          <div id="picker-counter-badge" class="absolute bottom-2 left-2 bg-indigo-950/70 text-white text-[11px] font-black px-2.5 py-0.5 rounded-full">1 / 40</div>
+          <div id="picker-counter-badge" class="absolute bottom-2 left-2 bg-indigo-950/70 text-white text-[11px] font-black px-2.5 py-0.5 rounded-full">1 / 45</div>
         </div>
 
         <div class="bg-white rounded-2xl border-2 border-sky-200 p-2.5 text-center space-y-1 shadow-sm">
@@ -420,10 +498,10 @@
     </div>
   </div>
 
-  <script src="./data.js?v=45"></script>
-  <script src="./world.js?v=45"></script>
-  <script src="./characters.js?v=45"></script>
-  <script src="./game.js?v=45"></script>
-  <script src="./mabar.js?v=45"></script>
+  <script src="./data.js?v=43"></script>
+  <script src="./world.js?v=43"></script>
+  <script src="./characters.js?v=43"></script>
+  <script src="./game.js?v=43"></script>
+  <script src="./mabar.js?v=43"></script>
 </body>
 </html>
