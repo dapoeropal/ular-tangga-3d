@@ -1,5 +1,6 @@
 // =========================================================================
-// AUTO-UPDATE + OPSI B (SALIP KILAT 3D + BATTLE VS USAP) + JETPACK + JURANG
+// GAME.JS FULL — UI RAMPING + TEMPO PAS + BATTLE KUASAI KOTAK + SALIP KILAT
+// + 6 HOT WHEELS (TERMASUK BANTENG) + JETPACK SMOOTH ARC + LUBANG JURANG
 // =========================================================================
 (function setupAutoUpdate() {
   const isWeb = location.protocol === 'https:' || location.protocol === 'http:';
@@ -62,6 +63,55 @@
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'visible') checkFileUpdated();
   });
+})();
+
+// =========================================================================
+// CSS UI RAMPING ANTI-MENUTUPI LAYAR HP LANDSCAPE
+// =========================================================================
+(function injectCompactUIStyles() {
+  const style = document.createElement('style');
+  style.textContent = `
+    #action-banner, #toast-box {
+      top: 6px !important;
+      left: 50% !important;
+      transform: translateX(-50%) !important;
+      padding: 4px 12px !important;
+      max-width: 56vw !important;
+      border-width: 2px !important;
+      opacity: 0.94;
+      pointer-events: none !important;
+    }
+    #action-banner-text {
+      font-size: 12px !important;
+      line-height: 1.15 !important;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    #action-banner-sub {
+      font-size: 10px !important;
+      line-height: 1.15 !important;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    #toast-box {
+      font-size: 11px !important;
+      line-height: 1.2 !important;
+      border-radius: 9999px !important;
+    }
+    @media (max-height: 540px) {
+      #action-banner, #toast-box {
+        max-width: 48vw !important;
+        padding: 3px 10px !important;
+      }
+      #single-die-banner, #dice-result-pill {
+        font-size: 10px !important;
+        padding: 2px 10px !important;
+      }
+    }
+  `;
+  document.head.appendChild(style);
 })();
 
 // =========================================================================
@@ -496,7 +546,7 @@ function getPassingObstacleAction(pt, tileNum) {
 }
 
 // =========================================================================
-// KATEGORI KARAKTER (+ HOT WHEELS), PREVIEW 3D & MODE INTIP ARENA
+// KATEGORI KARAKTER (+ 6 HOT WHEELS), PREVIEW 3D & MODE INTIP ARENA
 // =========================================================================
 function getCharCategories() {
   const base = [
@@ -510,13 +560,14 @@ function getCharCategories() {
     { id: 'animal', label: '🐾 Hewan', start: 5, end: 9 }
   ];
   if (Array.isArray(CHARACTERS) && CHARACTERS.length >= 45) {
-    base.unshift({ id: 'hotwheels', label: '🔥 Hot Wheels', start: 40, end: 44 });
+    base.unshift({ id: 'hotwheels', label: '🔥 Hot Wheels', start: 40, end: CHARACTERS.length - 1 });
   }
   return base;
 }
 
 function getCharSkillDesc(char) {
   if (char.isHotWheels) {
+    if (char.id === 'hw_bull') return '🐂 Drift Belok + Tanduk Banteng (Evolusi Monster Car 4x4!) • Battle: SERUDUKAN BANTENG MONSTER!';
     if (char.id === 'hw_twinmill') return '🔥 Drift Belok + Twin Supercharger • Battle: TWIN TURBO BLAST!';
     if (char.id === 'hw_boneshaker') return '💀 Drift Belok + Hot Rod Tengkorak • Battle: SKULL NITRO CRASH!';
     if (char.id === 'hw_shark') return '🦈 Drift Belok + Gigi Hiu • Battle: SHARK BITE DRIFT!';
@@ -774,16 +825,23 @@ function updateSetupSummary() {
 
 function showToast(msg) {
   const box = document.getElementById('toast-box');
-  box.textContent = msg; box.classList.remove('hidden');
-  clearTimeout(box._timer); box._timer = setTimeout(() => box.classList.add('hidden'), 2600);
+  if (!box) return;
+  box.textContent = msg;
+  box.classList.remove('hidden');
+  clearTimeout(box._timer);
+  box._timer = setTimeout(() => box.classList.add('hidden'), 2000);
 }
 
 function showActionBanner(title, sub, gradientClass) {
   const banner = document.getElementById('action-banner');
-  banner.className = `fixed top-14 sm:top-16 left-1/2 z-30 pointer-events-none px-4 py-1.5 sm:px-5 sm:py-2 rounded-full border-2 border-white shadow-xl text-center max-w-[88vw] banner-pop bg-gradient-to-r ${gradientClass}`;
-  document.getElementById('action-banner-text').textContent = title;
-  document.getElementById('action-banner-sub').textContent = sub;
-  clearTimeout(banner._timer); banner._timer = setTimeout(() => banner.classList.add('hidden'), 2800);
+  if (!banner) return;
+  banner.className = `fixed top-2 left-1/2 z-30 pointer-events-none px-3 py-1 rounded-full border-2 border-white shadow-lg text-center banner-pop bg-gradient-to-r ${gradientClass}`;
+  const tEl = document.getElementById('action-banner-text');
+  const sEl = document.getElementById('action-banner-sub');
+  if (tEl) tEl.textContent = title;
+  if (sEl) sEl.textContent = sub;
+  clearTimeout(banner._timer);
+  banner._timer = setTimeout(() => banner.classList.add('hidden'), 2200);
 }
 
 function focusCameraOn(targetVec, offset = new THREE.Vector3(0, 7.5, 8.5)) {
@@ -792,23 +850,26 @@ function focusCameraOn(targetVec, offset = new THREE.Vector3(0, 7.5, 8.5)) {
   controlsTargetPos.copy(targetVec); cameraTargetPos.copy(targetVec).add(offset); isCameraLerping = true;
 }
 
+const _desiredCam = new THREE.Vector3();
+const _desiredLook = new THREE.Vector3();
 function updateChaseCamera(player, forwardDir, extraFov = 0) {
-  if (!autoCamera) return;
-  isChaseCam = true; isCameraLerping = true;
-  let dist = 4.1, height = 2.1, lookAhead = 4.0, lookY = 0.65, fov = 52;
-  if (player.char.isCar || player.char.isHotWheels) { dist = 3.2; height = 1.35; lookAhead = 5.2; lookY = 0.45; fov = 60; }
-  else if (player.char.isDragon || player.char.id === 'ironman' || player.char.id === 'thor' || (player.char.id === 'charmander' && player.evoLevel > 0)) {
-    dist = 4.4; height = 2.35; lookAhead = 5.0; lookY = 0.95; fov = 56;
-  } else if (player.char.isGugu) { dist = 3.7; height = 1.75; lookAhead = 4.4; lookY = 0.65; fov = 54; }
-  else if (player.char.isAvenger) { dist = 3.9; height = 1.95; lookAhead = 4.4; lookY = 0.85; fov = 55; }
+  if (!autoCamera || !player || !player.mesh) return;
+  isChaseCam = true;
+  isCameraLerping = true;
 
-  if (currentThemeId === 'balap' || currentThemeId === 'kota') { height -= 0.15; fov += 3; }
-  else if (['naga', 'angkasa', 'laut', 'purba'].includes(currentThemeId)) { dist += 0.4; fov += 2; }
+  const dist = 5.6;
+  const height = 3.4;
+  const lookAhead = 2.8;
+  const lookY = 0.65;
+  targetFov = 46 + Math.min(4, extraFov * 0.35);
 
-  targetFov = fov + extraFov;
-  const pos = player.mesh.position, fwd = forwardDir.clone().normalize();
-  cameraTargetPos.set(pos.x - fwd.x * dist, Math.max(pos.y + 1.0, pos.y + height), pos.z - fwd.z * dist);
-  controlsTargetPos.set(pos.x + fwd.x * lookAhead, pos.y + lookY, pos.z + fwd.z * lookAhead);
+  const pos = player.mesh.position;
+  const fwd = forwardDir.clone().normalize();
+  _desiredCam.set(pos.x - fwd.x * dist, Math.max(pos.y + 2.0, pos.y + height), pos.z - fwd.z * dist);
+  _desiredLook.set(pos.x + fwd.x * lookAhead, pos.y + lookY, pos.z + fwd.z * lookAhead);
+
+  cameraTargetPos.lerp(_desiredCam, 0.12);
+  controlsTargetPos.lerp(_desiredLook, 0.15);
 }
 
 function resetCameraView() {
@@ -1038,7 +1099,7 @@ function scheduleBotTurnIfNeeded() {
       if (!isAnimating && !isGameOver && players[currentPlayerIdx]?.isBot && !document.getElementById('game-hud').classList.contains('hidden')) {
         handleRollDice();
       }
-    }, 950);
+    }, 1150);
   }
 }
 
@@ -1174,6 +1235,7 @@ function sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
 // =========================================================================
 function getDuelProfile(char) {
   if (char.isHotWheels) {
+    if (char.id === 'hw_bull') return { type: 'smash', name: 'SERUDUKAN BANTENG MONSTER!! 🐂', color: 0xdc2626, grad: 'from-red-700 via-orange-500 to-amber-400', shake: 0.38 };
     if (char.id === 'hw_twinmill') return { type: 'nos', name: 'TWIN TURBO BLAST!! 🔥', color: 0xf97316, grad: 'from-orange-500 via-red-500 to-yellow-400', shake: 0.34 };
     if (char.id === 'hw_boneshaker') return { type: 'fire', name: 'SKULL NITRO CRASH!! 💀', color: 0xef4444, grad: 'from-slate-800 via-red-600 to-orange-500', shake: 0.36 };
     if (char.id === 'hw_shark') return { type: 'water', name: 'SHARK BITE DRIFT!! 🦈', color: 0x38bdf8, grad: 'from-blue-600 via-cyan-500 to-sky-400', shake: 0.32 };
@@ -1205,7 +1267,6 @@ function getDuelProfile(char) {
   return { type: 'bonk', name: 'TERJANGAN BINTANG!', color: 0xfacc15, grad: 'from-amber-400 via-pink-500 to-purple-500', shake: 0.20 };
 }
 
-// OPSI B: Duel Salip Kilat 3D (berlaku untuk SEMUA 45 karakter termasuk Hot Wheels!)
 function animateQuickOvertakeClash(attacker, victim) {
   return new Promise(resolve => {
     try {
@@ -1234,7 +1295,7 @@ function animateQuickOvertakeClash(attacker, victim) {
         prof.grad
       );
       updateHUD(`⚡ ${attacker.name} menyalip ${victim.name}!`);
-      if (autoCamera) focusCameraOn(midPt, new THREE.Vector3(0, 5.2, 6.2));
+      if (autoCamera) focusCameraOn(midPt, new THREE.Vector3(0, 5.6, 6.6));
 
       if (isCarType) sfx.playCarNos();
       else if (prof.type === 'rasengan') sfx.playRasengan();
@@ -1255,7 +1316,6 @@ function animateQuickOvertakeClash(attacker, victim) {
           attacker.mesh.position.lerpVectors(attBase, vicBase.clone().addScaledVector(dir, -0.45), lunge);
           attacker.mesh.position.y = THREE.MathUtils.lerp(attBase.y, vicBase.y, lunge) + (isCarType ? lunge * 0.15 : lunge * 0.65);
           if (isCarType) {
-            // Mobil / Hot Wheels melakukan drift spin cepat menyenggol lawan
             attacker.mesh.rotation.set(0, attYaw + p * Math.PI * 2, -0.22 * lunge);
             if (now - lastFx > 28) {
               lastFx = now;
@@ -1270,7 +1330,7 @@ function animateQuickOvertakeClash(attacker, victim) {
           if (!hitDone) {
             hitDone = true;
             if (dizzyRing) dizzyRing.visible = true;
-            screenShake = Math.max(screenShake, Math.min(0.28, prof.shake));
+            screenShake = Math.max(screenShake, Math.min(0.26, prof.shake));
             if (prof.type === 'smash') sfx.playHulkSmash();
             else if (prof.type === 'lightning') sfx.playThunder();
             else if (sfx.playClash) sfx.playClash();
@@ -1601,7 +1661,7 @@ function runInteractiveBattleVS(p1, p2) {
       const winner = p1Won ? p1 : p2;
       const loser = p1Won ? p2 : p1;
       if (promptEl) {
-        promptEl.textContent = `🏆 ${winner.name} MENANG! (+1) • ${loser.name} MUNDUR (-1)`;
+        promptEl.textContent = `🏆 ${winner.name} MENANG! (KUASAI KOTAK!) • ${loser.name} MUNDUR (-1)`;
       }
       sfx.playBonusSix();
 
@@ -1616,6 +1676,7 @@ function runInteractiveBattleVS(p1, p2) {
   });
 }
 
+// Pemenang menguasai kotak (menggantikan lawan), yang kalah mundur -1 langkah
 async function resolveSameTileBattles(activePlayer) {
   let safety = 0;
   while (activePlayer.tile > 1 && activePlayer.tile < 100 && safety < 4) {
@@ -1629,29 +1690,31 @@ async function resolveSameTileBattles(activePlayer) {
     const attackerWon = await runInteractiveBattleVS(activePlayer, rival);
     const winner = attackerWon ? activePlayer : rival;
     const loser = attackerWon ? rival : activePlayer;
+    const contestedTile = winner.tile;
 
     showActionBanner(
       `⚔️ ${winner.name} MENANG BATTLE!`,
-      `${winner.name} maju +1 • ${loser.name} mundur -1!`,
+      `${winner.name} kuasai Kotak ${contestedTile} • ${loser.name} mundur -1!`,
       'from-amber-400 via-orange-500 to-rose-500'
     );
 
-    const winNewTile = Math.min(100, winner.tile + 1);
-    let loseNewTile = Math.max(1, loser.tile - 1);
+    let loseNewTile = Math.max(1, contestedTile - 1);
     while (loseNewTile > 1 && players.some(o => o.id !== loser.id && o.id !== winner.id && o.tile === loseNewTile)) {
       loseNewTile = Math.max(1, loseNewTile - 1);
     }
 
-    winner.tile = winNewTile;
+    winner.tile = contestedTile;
     loser.tile = loseNewTile;
 
     const winIdx = players.findIndex(p => p.id === winner.id);
     const loseIdx = players.findIndex(p => p.id === loser.id);
-    await animateHop(winner, getPlayerSlotPosition(winner.tile, winIdx), 260, 0, 1);
+
     await animateHop(loser, getPlayerSlotPosition(loser.tile, loseIdx), 260, 0, 1);
-    rearrangeTileOccupants(winner.tile);
+    rearrangeTileOccupants(contestedTile);
     rearrangeTileOccupants(loser.tile);
-    updateHUD(`${winner.name} → Kotak ${winner.tile} | ${loser.name} → Kotak ${loser.tile}`);
+    await animateHop(winner, getPlayerSlotPosition(winner.tile, winIdx), 220, 0, 1);
+
+    updateHUD(`${winner.name} kuasai Kotak ${winner.tile} | ${loser.name} → Kotak ${loser.tile}`);
     await sleep(320);
 
     activePlayer = winner;
@@ -1685,7 +1748,7 @@ function animateDiceRoll(results) {
         : [new THREE.Vector3(-1.28, displayY, 0.25), new THREE.Vector3(1.28, displayY, -0.25)];
 
       const extraSpins = [new THREE.Vector3(Math.PI * 6, Math.PI * 4, Math.PI * 2), new THREE.Vector3(Math.PI * 4, Math.PI * 6, -Math.PI * 2)];
-      const duration = 2600;
+      const duration = 2400;
       let startTime = null, snappedLid = false, lastRattle = 0, focusedCenter = false;
       let b1Done = false, b2Done = false, b3Done = false, burstDone = false;
 
@@ -1789,7 +1852,7 @@ function animateDiceRoll(results) {
 }
 
 // =========================================================================
-// ANIMASI JALAN, MOBIL DRIFT, JETPACK SMOOTH ARC, JURANG & ULAR
+// ANIMASI JALAN (TEMPO PAS), MOBIL DRIFT, JETPACK SMOOTH ARC, JURANG & ULAR
 // =========================================================================
 function animateHop(player, targetPos, duration = 240, stepIdx = 0, totalSteps = 1) {
   return new Promise(resolve => {
@@ -1807,7 +1870,7 @@ function animateHop(player, targetPos, duration = 240, stepIdx = 0, totalSteps =
     const isFirst = stepIdx === 0, isLast = stepIdx === totalSteps - 1;
     const baseScale = player.evoLevel >= 2 ? 1.24 : (player.evoLevel === 1 ? 1.15 : 1.0);
 
-    let actualDuration = Math.max(220, duration);
+    let actualDuration = Math.max(240, Math.round(duration * 1.20));
     if (isCar) { if (isFirst || stepIdx % 2 === 0) sfx.playCarNos(); }
     else if (isNarutoRunner) { if (isFirst || stepIdx % 2 === 0) sfx.playSnowSlide(); }
     else if (isDragonFlyer) { if (isFirst || stepIdx % 2 === 0) sfx.playDragonFly(); }
@@ -1890,15 +1953,16 @@ function animateSmoothPath(player, stepTiles) {
     const isPokemon = !!player.char.isPokemon;
     const baseScale = player.evoLevel >= 2 ? 1.24 : (player.evoLevel === 1 ? 1.15 : 1.0);
 
-    let msPerTile = 470;
-    if (isCar) msPerTile = 410;
-    else if (isNarutoRunner) msPerTile = 440;
-    else if (isHeroFlyer) msPerTile = 460;
-    else if (isDragonFlyer) msPerTile = 490;
-    else if (isGugu) msPerTile = 450;
-    else if (isHulk) msPerTile = 540;
+    // Tempo tengah yang pas: lincah tapi tetap nyaman diikuti mata
+    let msPerTile = 540;
+    if (isCar) msPerTile = 480;
+    else if (isNarutoRunner) msPerTile = 510;
+    else if (isHeroFlyer) msPerTile = 530;
+    else if (isDragonFlyer) msPerTile = 560;
+    else if (isGugu) msPerTile = 520;
+    else if (isHulk) msPerTile = 610;
 
-    const totalDuration = Math.max(360, totalSteps * msPerTile);
+    const totalDuration = Math.max(420, totalSteps * msPerTile);
     if (isGugu && player.mesh.userData.snowboard) player.mesh.userData.snowboard.visible = true;
 
     player.mesh.rotation.order = 'YXZ';
@@ -1946,59 +2010,53 @@ function animateSmoothPath(player, stepTiles) {
       const aheadYaw = Math.atan2(tanAhead.x, tanAhead.z);
       const turnCurve = Math.atan2(Math.sin(aheadYaw - desiredYaw), Math.cos(aheadYaw - desiredYaw));
       const deltaYaw = Math.atan2(Math.sin(desiredYaw - curYaw), Math.cos(desiredYaw - curYaw));
-      curYaw += deltaYaw * 0.22;
+      curYaw += deltaYaw * 0.18;
 
-      const slopePitch = Math.atan2(-tan.y, Math.hypot(tan.x, tan.z) || 1) * 0.72;
+      const slopePitch = Math.atan2(-tan.y, Math.hypot(tan.x, tan.z) || 1) * 0.65;
       const forward = new THREE.Vector3(Math.sin(curYaw), 0, Math.cos(curYaw)).normalize();
       const backward = forward.clone().negate();
       const right = new THREE.Vector3(Math.cos(curYaw), 0, -Math.sin(curYaw)).normalize();
-      const bankRoll = THREE.MathUtils.clamp(-deltaYaw * 2.2, -0.36, 0.36);
+      const bankRoll = THREE.MathUtils.clamp(-deltaYaw * 1.6, -0.28, 0.28);
 
-      const rampIn = Math.min(1, t * 4.5);
-      const rampOut = Math.min(1, (1 - t) * 4.5);
+      const rampIn = Math.min(1, t * 4.0);
+      const rampOut = Math.min(1, (1 - t) * 4.0);
       const env = Math.min(rampIn, rampOut);
 
       updateChaseCamera(player, forward);
       const ud = player.mesh.userData;
 
-      if (!isCar && !isDragonFlyer && !isHeroFlyer && now - lastTrail > 65) {
+      if (!isCar && !isDragonFlyer && !isHeroFlyer && now - lastTrail > 85) {
         lastTrail = now;
-        const trailKind = currentThemeId === 'salju'
-          ? 'dust'
-          : (currentThemeId === 'naga' ? 'fire' : 'star');
-        spawnMoveTrail(
-          player.mesh.position.clone().add(new THREE.Vector3(0, 0.14, 0)),
-          backward,
-          trailKind
-        );
+        const trailKind = currentThemeId === 'salju' ? 'dust' : (currentThemeId === 'naga' ? 'fire' : 'star');
+        spawnMoveTrail(player.mesh.position.clone().add(new THREE.Vector3(0, 0.14, 0)), backward, trailKind);
       }
 
       if (isCar) {
         const isDrifting = Math.abs(turnCurve) > 0.085 && env > 0.25;
-        const targetDrift = isDrifting ? THREE.MathUtils.clamp(turnCurve * 2.1, -0.62, 0.62) : 0;
-        driftAngle = THREE.MathUtils.lerp(driftAngle, targetDrift, 0.22);
+        const targetDrift = isDrifting ? THREE.MathUtils.clamp(turnCurve * 1.9, -0.52, 0.52) : 0;
+        driftAngle = THREE.MathUtils.lerp(driftAngle, targetDrift, 0.18);
 
-        const hopY = obsAct === 'jump' ? obsPulse * 0.56 : 0;
-        const duckPitch = obsAct === 'duck' ? obsPulse * 0.18 : 0;
-        const slideSide = right.clone().multiplyScalar(-driftAngle * 0.22);
+        const hopY = obsAct === 'jump' ? obsPulse * 0.52 : 0;
+        const duckPitch = obsAct === 'duck' ? obsPulse * 0.16 : 0;
+        const slideSide = right.clone().multiplyScalar(-driftAngle * 0.20);
 
         player.mesh.position.set(pt.x + slideSide.x, pt.y + hopY, pt.z + slideSide.z);
         player.mesh.rotation.set(
-          slopePitch - env * 0.04 + duckPitch,
+          slopePitch - env * 0.03 + duckPitch,
           curYaw + driftAngle,
-          THREE.MathUtils.clamp(-driftAngle * 0.45, -0.26, 0.26)
+          THREE.MathUtils.clamp(-driftAngle * 0.38, -0.22, 0.22)
         );
         player.mesh.scale.set(
-          baseScale * (obsAct === 'duck' ? (1 + obsPulse * 0.12) : 0.97),
-          baseScale * (obsAct === 'duck' ? (1 - obsPulse * 0.20) : 0.99),
-          baseScale * (1 + env * 0.07)
+          baseScale * (obsAct === 'duck' ? (1 + obsPulse * 0.10) : 0.98),
+          baseScale * (obsAct === 'duck' ? (1 - obsPulse * 0.18) : 0.99),
+          baseScale * (1 + env * 0.05)
         );
 
-        if (isDrifting && now - lastDriftSfx > 240) {
+        if (isDrifting && now - lastDriftSfx > 260) {
           lastDriftSfx = now;
           sfx.playSnowSlide();
         }
-        if (now - lastTrail > (isDrifting ? 18 : 28)) {
+        if (now - lastTrail > (isDrifting ? 26 : 38)) {
           lastTrail = now;
           const rearCenter = player.mesh.position.clone().add(new THREE.Vector3(0, 0.20, 0)).addScaledVector(backward, 0.52);
           if (isDrifting) {
@@ -2009,74 +2067,74 @@ function animateSmoothPath(player, stepTiles) {
           }
         }
       } else if (isNarutoRunner) {
-        const stride = stepProgress * Math.PI * 2.8;
-        const runBob = Math.abs(Math.sin(stride)) * 0.13 * env;
-        const extraHop = obsAct === 'jump' ? obsPulse * 0.72 : 0;
-        const extraDuck = obsAct === 'duck' ? obsPulse * 0.28 : 0;
+        const stride = stepProgress * Math.PI * 2.5;
+        const runBob = Math.abs(Math.sin(stride)) * 0.12 * env;
+        const extraHop = obsAct === 'jump' ? obsPulse * 0.68 : 0;
+        const extraDuck = obsAct === 'duck' ? obsPulse * 0.26 : 0;
         player.mesh.position.set(pt.x, pt.y + runBob + extraHop - extraDuck * 0.35, pt.z);
-        player.mesh.rotation.set(0.56 * env + slopePitch + extraDuck * 0.45, curYaw, bankRoll);
+        player.mesh.rotation.set(0.52 * env + slopePitch + extraDuck * 0.42, curYaw, bankRoll);
         player.mesh.scale.set(
           baseScale * (1 + extraDuck * 0.12),
           baseScale * Math.max(0.72, 1 - extraDuck * 0.28),
           baseScale
         );
         if (ud.armL && ud.armR) {
-          ud.armL.rotation.set(1.22 * env, 0, -0.18 * env);
-          ud.armR.rotation.set(1.22 * env, 0,  0.18 * env);
+          ud.armL.rotation.set(1.18 * env, 0, -0.18 * env);
+          ud.armR.rotation.set(1.18 * env, 0,  0.18 * env);
         }
         if (ud.legL && ud.legR) {
-          ud.legL.rotation.x = (-0.25 + Math.sin(stride) * 0.95) * env;
-          ud.legR.rotation.x = (-0.25 - Math.sin(stride) * 0.95) * env;
+          ud.legL.rotation.x = (-0.25 + Math.sin(stride) * 0.90) * env;
+          ud.legR.rotation.x = (-0.25 - Math.sin(stride) * 0.90) * env;
         }
-        if (ud.bandTail) ud.bandTail.rotation.x = (0.52 + Math.sin(stride * 2) * 0.18) * env;
+        if (ud.bandTail) ud.bandTail.rotation.x = (0.50 + Math.sin(stride * 2) * 0.16) * env;
       } else if (isDragonFlyer || isHeroFlyer) {
-        const flyH = Math.sin(Math.min(1, t) * Math.PI) > 0 ? (1.48 * env + Math.sin(stepProgress * Math.PI * 1.4) * 0.16 * env) : 0;
-        const flyPitch = isHeroFlyer ? (0.55 * env) : (0.18 * env);
+        const flyH = Math.sin(Math.min(1, t) * Math.PI) > 0 ? (1.40 * env + Math.sin(stepProgress * Math.PI * 1.2) * 0.14 * env) : 0;
+        const flyPitch = isHeroFlyer ? (0.48 * env) : (0.16 * env);
         player.mesh.position.set(pt.x, pt.y + flyH, pt.z);
-        player.mesh.rotation.set(flyPitch + slopePitch * 0.4, curYaw, bankRoll * 1.15);
+        player.mesh.rotation.set(flyPitch + slopePitch * 0.4, curYaw, bankRoll);
       } else if (isSpidey) {
-        const baseJump = Math.sin(localStepT * Math.PI) * 1.25;
-        const extraJump = obsAct === 'jump' ? obsPulse * 0.70 : 0;
+        const baseJump = Math.sin(localStepT * Math.PI) * 1.18;
+        const extraJump = obsAct === 'jump' ? obsPulse * 0.65 : 0;
         player.mesh.position.set(pt.x, pt.y + baseJump + extraJump, pt.z);
-        player.mesh.rotation.set(localStepT * Math.PI * 2, curYaw, bankRoll * 0.5);
+        player.mesh.rotation.set(localStepT * Math.PI * 2, curYaw, bankRoll * 0.4);
       } else if (isHulk) {
-        const jumpArc = Math.sin(localStepT * Math.PI) * 1.18 + (obsAct === 'jump' ? obsPulse * 0.60 : 0);
-        const duckSq = obsAct === 'duck' ? obsPulse * 0.26 : 0;
+        const jumpArc = Math.sin(localStepT * Math.PI) * 1.10 + (obsAct === 'jump' ? obsPulse * 0.55 : 0);
+        const duckSq = obsAct === 'duck' ? obsPulse * 0.24 : 0;
         player.mesh.position.set(pt.x, pt.y + jumpArc - duckSq * 0.3, pt.z);
-        player.mesh.rotation.set(jumpArc * 0.14 + duckSq * 0.3, curYaw, bankRoll * 0.4);
+        player.mesh.rotation.set(jumpArc * 0.12 + duckSq * 0.28, curYaw, bankRoll * 0.35);
         player.mesh.scale.set(baseScale * (1 + duckSq * 0.14), baseScale * Math.max(0.75, 1 - duckSq), baseScale);
         if (localStepT > 0.86 && curStepIdx !== lastHulkStep) {
           lastHulkStep = curStepIdx;
-          sfx.playHulkSmash(); screenShake = Math.max(screenShake, 0.16);
+          sfx.playHulkSmash(); screenShake = Math.max(screenShake, 0.14);
           spawnShockwaveRing(pt, 0x4ade80, 1.7, 0.32); spawnBurstParticles(pt, 'gamma', 7);
         }
       } else if (isGugu) {
         const carve = Math.sin(stepProgress * Math.PI);
-        const extraHop = obsAct === 'jump' ? obsPulse * 0.68 : 0;
-        const extraDuck = obsAct === 'duck' ? obsPulse * 0.26 : 0;
-        player.mesh.position.set(pt.x + right.x * carve * 0.15 * env, pt.y + 0.06 * env + extraHop - extraDuck * 0.3, pt.z + right.z * carve * 0.15 * env);
-        player.mesh.rotation.set(0.06 + slopePitch + extraDuck * 0.35, curYaw + carve * 0.22 * env, -carve * 0.24 * env + bankRoll * 0.5);
+        const extraHop = obsAct === 'jump' ? obsPulse * 0.65 : 0;
+        const extraDuck = obsAct === 'duck' ? obsPulse * 0.24 : 0;
+        player.mesh.position.set(pt.x + right.x * carve * 0.14 * env, pt.y + 0.06 * env + extraHop - extraDuck * 0.3, pt.z + right.z * carve * 0.14 * env);
+        player.mesh.rotation.set(0.06 + slopePitch + extraDuck * 0.32, curYaw + carve * 0.20 * env, -carve * 0.20 * env + bankRoll * 0.4);
         player.mesh.scale.set(baseScale * (1 + extraDuck * 0.12), baseScale * Math.max(0.75, 1 - extraDuck), baseScale);
       } else {
         const stride = stepProgress * Math.PI * 2;
-        const baseJump = Math.sin(localStepT * Math.PI) * 0.72;
-        const extraJump = obsAct === 'jump' ? obsPulse * 0.78 : 0;
-        const duckAmt = obsAct === 'duck' ? obsPulse * 0.32 : 0;
+        const baseJump = Math.sin(localStepT * Math.PI) * 0.68;
+        const extraJump = obsAct === 'jump' ? obsPulse * 0.72 : 0;
+        const duckAmt = obsAct === 'duck' ? obsPulse * 0.30 : 0;
 
         player.mesh.position.set(pt.x, pt.y + baseJump + extraJump - duckAmt * 0.35, pt.z);
-        player.mesh.rotation.set(0.08 * env + slopePitch * 0.4 + duckAmt * 0.42, curYaw, bankRoll * 0.7);
+        player.mesh.rotation.set(0.08 * env + slopePitch * 0.4 + duckAmt * 0.38, curYaw, bankRoll * 0.6);
 
-        const sy = Math.max(0.68, 1 + (baseJump + extraJump) * 0.20 - duckAmt - (localStepT > 0.85 ? (localStepT - 0.85) * 0.6 : 0));
+        const sy = Math.max(0.70, 1 + (baseJump + extraJump) * 0.18 - duckAmt - (localStepT > 0.85 ? (localStepT - 0.85) * 0.5 : 0));
         const sxz = 1 / Math.sqrt(sy);
         player.mesh.scale.set(baseScale * sxz, baseScale * sy, baseScale * sxz);
 
         if (ud.legL && ud.legR) {
-          ud.legL.rotation.x = Math.sin(stride) * 0.72 * env;
-          ud.legR.rotation.x = -Math.sin(stride) * 0.72 * env;
+          ud.legL.rotation.x = Math.sin(stride) * 0.68 * env;
+          ud.legR.rotation.x = -Math.sin(stride) * 0.68 * env;
         }
         if (ud.armL && ud.armR) {
-          ud.armL.rotation.x = -Math.sin(stride) * 0.58 * env;
-          ud.armR.rotation.x =  Math.sin(stride) * 0.58 * env;
+          ud.armL.rotation.x = -Math.sin(stride) * 0.54 * env;
+          ud.armR.rotation.x =  Math.sin(stride) * 0.54 * env;
         }
       }
 
@@ -2847,7 +2905,7 @@ function showPodiumModal() {
 }
 
 // =========================================================================
-// ALUR GILIRAN LENGKAP (OPSI B: SALIP KILAT 3D + BATTLE VS DI ANGKA SAMA)
+// ALUR GILIRAN LENGKAP (SALIP KILAT 3D + BATTLE VS DI ANGKA SAMA)
 // =========================================================================
 async function handleRollDice(forcedRoll = null) {
   const validForced = forcedRoll && typeof forcedRoll.d1 === 'number' ? forcedRoll : null;
@@ -2887,7 +2945,7 @@ async function handleRollDice(forcedRoll = null) {
     pill.classList.remove('hidden');
     updateHUD(`Angka dadu: ${roll} — siap melangkah...`);
 
-    await sleep(2750);
+    await sleep(2200);
     resetDiceToCup(singleDie);
 
     const oldTile = player.tile, targetTile = player.tile + roll;
@@ -2910,7 +2968,6 @@ async function handleRollDice(forcedRoll = null) {
       const isLastStep = i === steps.length - 1;
       const isTurnAround = (i > 0 && nextTile === 100 && !isLastStep);
 
-      // Opsi B: Jika menyalip lawan di tengah jalan (bukan kotak terakhir), mainkan Salip Kilat 3D!
       const passedRival = (!isLastStep && nextTile > 1 && overtakeCount < 2)
         ? players.find(o => o.id !== player.id && !o.finishedRank && o.tile === nextTile && !overtookIds.has(o.id))
         : null;
@@ -2945,7 +3002,6 @@ async function handleRollDice(forcedRoll = null) {
     if (autoCamera) focusCameraOn(player.mesh.position, new THREE.Vector3(0, 8.5, 9.5));
     if (bouncedBack) showToast('Ups! Kelebihan dari 100, memantul mundur! ↩️');
 
-    // Jika berhenti di kotak yang sama -> masuk Battle VS Usap Layar!
     await resolveSameTileBattles(player);
 
     const act = actionTiles[player.tile];
@@ -3088,7 +3144,7 @@ async function handleRollDice(forcedRoll = null) {
       isAnimating = false;
       updateHUD(nowSingle ? '🎯 Bonus! Lempar 1 Dadu lagi!' : 'Bonus giliran! Lempar dadu lagi!');
     } else {
-      await sleep(1150);
+      await sleep(950);
       await advanceToNextActivePlayer();
       const nextP = players[currentPlayerIdx];
       isAnimating = false;
@@ -3477,7 +3533,7 @@ function bindUIEvents() {
     btnHW.onclick = () => {
       sfx.playClick();
       applyCharacterPreset(40);
-      if (CHARACTERS.length >= 45) showToast('Karakter: 🔥 5 Mobil Hot Wheels 3D!');
+      if (CHARACTERS.length >= 45) showToast('Karakter: 🔥 Mobil Hot Wheels 3D!');
     };
   }
 
@@ -3548,443 +3604,3 @@ window.onload = function () {
   bindUIEvents();
   animate();
 };
-
-// =========================================================================
-// SUPPORT 6 HOT WHEELS (+ MOBIL BANTENG) & JURUS SERUDUKAN BANTENG MONSTER
-// =========================================================================
-(function registerBullInGame() {
-  if (typeof getCharCategories === 'function') {
-    const _origGetCharCategories = getCharCategories;
-    getCharCategories = function () {
-      const cats = _origGetCharCategories();
-      const hwCat = cats.find(c => c.id === 'hotwheels');
-      if (hwCat && Array.isArray(CHARACTERS) && CHARACTERS.length > 45) {
-        hwCat.end = CHARACTERS.length - 1;
-      }
-      return cats;
-    };
-  }
-
-  if (typeof getCharSkillDesc === 'function') {
-    const _origGetCharSkillDesc = getCharSkillDesc;
-    getCharSkillDesc = function (char) {
-      if (char && char.id === 'hw_bull') {
-        return '🐂 Drift Belok + Tanduk Banteng (Evolusi Monster Car 4x4!) • Battle: SERUDUKAN BANTENG MONSTER!';
-      }
-      return _origGetCharSkillDesc(char);
-    };
-  }
-
-  if (typeof getDuelProfile === 'function') {
-    const _origGetDuelProfile = getDuelProfile;
-    getDuelProfile = function (char) {
-      if (char && char.id === 'hw_bull') {
-        return {
-          type: 'smash',
-          name: 'SERUDUKAN BANTENG MONSTER!! 🐂',
-          color: 0xdc2626,
-          grad: 'from-red-700 via-orange-500 to-amber-400',
-          shake: 0.38
-        };
-      }
-      return _origGetDuelProfile(char);
-    };
-  }
-})();
-
-// =========================================================================
-// PATCH UI RAMPING ANTI-MENUTUPI (HP LANDSCAPE) + TEMPO SANTAI ANTI-PUSING
-// =========================================================================
-(function applyComfortAndCompactUIPatch() {
-  // 1. CSS khusus agar Banner & Toast ramping di pinggir paling atas (tidak tutup papan)
-  const style = document.createElement('style');
-  style.textContent = `
-    #action-banner, #toast-box {
-      top: 6px !important;
-      left: 50% !important;
-      transform: translateX(-50%) !important;
-      padding: 4px 12px !important;
-      max-width: 56vw !important;
-      border-width: 2px !important;
-      opacity: 0.94;
-      pointer-events: none !important;
-    }
-    #action-banner-text {
-      font-size: 12px !important;
-      line-height: 1.15 !important;
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
-    }
-    #action-banner-sub {
-      font-size: 10px !important;
-      line-height: 1.15 !important;
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
-    }
-    #toast-box {
-      font-size: 11px !important;
-      line-height: 1.2 !important;
-      border-radius: 9999px !important;
-    }
-    @media (max-height: 540px) {
-      #action-banner, #toast-box {
-        max-width: 48vw !important;
-        padding: 3px 10px !important;
-      }
-      #single-die-banner, #dice-result-pill {
-        font-size: 10px !important;
-        padding: 2px 10px !important;
-      }
-    }
-  `;
-  document.head.appendChild(style);
-
-  // 2. Override Banner agar tidak turun ke tengah layar (top-2, bukan top-14)
-  showActionBanner = function (title, sub, gradientClass) {
-    const banner = document.getElementById('action-banner');
-    if (!banner) return;
-    banner.className = `fixed top-2 left-1/2 z-30 pointer-events-none px-3 py-1 rounded-full border-2 border-white shadow-lg text-center banner-pop bg-gradient-to-r ${gradientClass}`;
-    const tEl = document.getElementById('action-banner-text');
-    const sEl = document.getElementById('action-banner-sub');
-    if (tEl) tEl.textContent = title;
-    if (sEl) sEl.textContent = sub;
-    clearTimeout(banner._timer);
-    banner._timer = setTimeout(() => banner.classList.add('hidden'), 2200);
-  };
-
-  showToast = function (msg) {
-    const box = document.getElementById('toast-box');
-    if (!box) return;
-    box.textContent = msg;
-    box.classList.remove('hidden');
-    clearTimeout(box._timer);
-    box._timer = setTimeout(() => box.classList.add('hidden'), 2000);
-  };
-
-  // 3. Kamera Chase lebih tenang, agak jauh & FOV stabil (Anti-Pusing)
-  const _desiredCam = new THREE.Vector3();
-  const _desiredLook = new THREE.Vector3();
-  updateChaseCamera = function (player, forwardDir, extraFov = 0) {
-    if (!autoCamera || !player || !player.mesh) return;
-    isChaseCam = true;
-    isCameraLerping = true;
-
-    const dist = 5.6;
-    const height = 3.4;
-    const lookAhead = 2.8;
-    const lookY = 0.65;
-    targetFov = 46 + Math.min(4, extraFov * 0.35);
-
-    const pos = player.mesh.position;
-    const fwd = forwardDir.clone().normalize();
-    _desiredCam.set(pos.x - fwd.x * dist, Math.max(pos.y + 2.0, pos.y + height), pos.z - fwd.z * dist);
-    _desiredLook.set(pos.x + fwd.x * lookAhead, pos.y + lookY, pos.z + fwd.z * lookAhead);
-
-    cameraTargetPos.lerp(_desiredCam, 0.12);
-    controlsTargetPos.lerp(_desiredLook, 0.15);
-  };
-
-  // 4. Perlambat lompatan pendek (animateHop) biar lebih santai
-  if (typeof animateHop === 'function') {
-    const _origAnimateHop = animateHop;
-    animateHop = function (player, targetPos, duration = 240, stepIdx = 0, totalSteps = 1) {
-      return _origAnimateHop(player, targetPos, Math.round(duration * 1.55), stepIdx, totalSteps);
-    };
-  }
-
-  // 5. Perlambat jeda giliran Bot dari 0.95 detik -> 1.85 detik biar sempat bernapas
-  scheduleBotTurnIfNeeded = function () {
-    clearTimeout(botTurnTimer);
-    if (isGameOver || isAnimating) return;
-    if (window.Mabar && window.Mabar.isActive()) return;
-    if (document.getElementById('game-hud').classList.contains('hidden')) return;
-    const p = players[currentPlayerIdx];
-    if (p && p.isBot && !p.finishedRank) {
-      updateHUD(`🤖 Bot ${p.name} bersiap melempar...`);
-      botTurnTimer = setTimeout(() => {
-        if (!isAnimating && !isGameOver && players[currentPlayerIdx]?.isBot && !document.getElementById('game-hud').classList.contains('hidden')) {
-          handleRollDice();
-        }
-      }, 1850);
-    }
-  };
-
-  // 6. Perlambat tempo jalan utama (animateSmoothPath) ~45% lebih kalem & mulus
-  animateSmoothPath = function (player, stepTiles) {
-    return new Promise(resolve => {
-      if (!stepTiles || !stepTiles.length) { resolve(); return; }
-
-      const startPos = player.mesh.position.clone();
-      const lastTile = stepTiles[stepTiles.length - 1];
-      const endPos = getPlayerSlotPosition(lastTile, currentPlayerIdx);
-
-      const waypoints = [startPos];
-      for (let i = 0; i < stepTiles.length - 1; i++) {
-        waypoints.push(getTilePosition(stepTiles[i]));
-      }
-      waypoints.push(endPos);
-
-      const curve = new THREE.CatmullRomCurve3(waypoints, false, 'centripetal', 0.45);
-      const totalSteps = stepTiles.length;
-
-      const isCar = !!player.char.isCar || !!player.char.isHotWheels;
-      const isNarutoRunner = !!player.char.isNaruto;
-      const isDragonFlyer = !!player.char.isDragon || (player.char.id === 'charmander' && player.evoLevel > 0);
-      const isHeroFlyer = player.char.id === 'ironman' || player.char.id === 'thor';
-      const isSpidey = player.char.id === 'spiderman';
-      const isHulk = player.char.id === 'hulk';
-      const isGugu = !!player.char.isGugu;
-      const isPokemon = !!player.char.isPokemon;
-      const baseScale = player.evoLevel >= 2 ? 1.24 : (player.evoLevel === 1 ? 1.15 : 1.0);
-
-      // Tempo diperhalus (lebih santai & nyaman di mata)
-      let msPerTile = 680;
-      if (isCar) msPerTile = 600;
-      else if (isNarutoRunner) msPerTile = 640;
-      else if (isHeroFlyer) msPerTile = 660;
-      else if (isDragonFlyer) msPerTile = 700;
-      else if (isGugu) msPerTile = 650;
-      else if (isHulk) msPerTile = 760;
-
-      const totalDuration = Math.max(540, totalSteps * msPerTile);
-      if (isGugu && player.mesh.userData.snowboard) player.mesh.userData.snowboard.visible = true;
-
-      player.mesh.rotation.order = 'YXZ';
-      let curYaw = player.mesh.rotation.y;
-      let driftAngle = 0;
-      let startTime = null, lastTrail = 0, lastDriftSfx = 0, lastSoundStep = -1, lastHulkStep = -1;
-
-      function playStepAudio(stepIdx) {
-        if (isCar) { if (stepIdx % 2 === 0) sfx.playCarNos(); }
-        else if (isNarutoRunner) { if (stepIdx % 2 === 0) sfx.playSnowSlide(); }
-        else if (isDragonFlyer) { if (stepIdx % 2 === 0) sfx.playDragonFly(); }
-        else if (player.char.id === 'ironman') { if (stepIdx % 2 === 0) sfx.playRepulsor(); }
-        else if (player.char.id === 'thor') { if (stepIdx % 2 === 0) sfx.playThunder(); }
-        else if (isSpidey) sfx.playWebZip();
-        else if (isGugu) { if (stepIdx % 2 === 0) sfx.playSnowSlide(); }
-        else if (isPokemon) sfx.playPokemonStep();
-        else if (!isHulk) sfx.playHop();
-      }
-
-      function step(now) {
-        if (startTime === null) startTime = now;
-        const t = Math.max(0, Math.min(1, (now - startTime) / totalDuration));
-
-        const moveT = t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
-        const pt = curve.getPointAt(moveT);
-        const tan = curve.getTangentAt(moveT);
-        const tanAhead = curve.getTangentAt(Math.min(1, moveT + 0.045));
-
-        const stepProgress = moveT * totalSteps;
-        const curStepIdx = Math.min(totalSteps - 1, Math.floor(stepProgress));
-        const curTile = stepTiles[curStepIdx];
-        const localStepT = stepProgress - curStepIdx;
-
-        if (curStepIdx !== lastSoundStep) {
-          lastSoundStep = curStepIdx;
-          playStepAudio(curStepIdx);
-        }
-
-        const obsAct = (!isDragonFlyer && !isHeroFlyer && typeof getPassingObstacleAction === 'function')
-          ? getPassingObstacleAction(pt, curTile)
-          : null;
-        const obsPulse = obsAct ? Math.sin(localStepT * Math.PI) : 0;
-
-        const desiredYaw = Math.atan2(tan.x, tan.z);
-        const aheadYaw = Math.atan2(tanAhead.x, tanAhead.z);
-        const turnCurve = Math.atan2(Math.sin(aheadYaw - desiredYaw), Math.cos(aheadYaw - desiredYaw));
-        const deltaYaw = Math.atan2(Math.sin(desiredYaw - curYaw), Math.cos(desiredYaw - curYaw));
-        curYaw += deltaYaw * 0.16;
-
-        const slopePitch = Math.atan2(-tan.y, Math.hypot(tan.x, tan.z) || 1) * 0.65;
-        const forward = new THREE.Vector3(Math.sin(curYaw), 0, Math.cos(curYaw)).normalize();
-        const backward = forward.clone().negate();
-        const right = new THREE.Vector3(Math.cos(curYaw), 0, -Math.sin(curYaw)).normalize();
-        const bankRoll = THREE.MathUtils.clamp(-deltaYaw * 1.6, -0.28, 0.28);
-
-        const rampIn = Math.min(1, t * 4.0);
-        const rampOut = Math.min(1, (1 - t) * 4.0);
-        const env = Math.min(rampIn, rampOut);
-
-        updateChaseCamera(player, forward);
-        const ud = player.mesh.userData;
-
-        if (!isCar && !isDragonFlyer && !isHeroFlyer && now - lastTrail > 90) {
-          lastTrail = now;
-          const trailKind = currentThemeId === 'salju' ? 'dust' : (currentThemeId === 'naga' ? 'fire' : 'star');
-          spawnMoveTrail(player.mesh.position.clone().add(new THREE.Vector3(0, 0.14, 0)), backward, trailKind);
-        }
-
-        if (isCar) {
-          const isDrifting = Math.abs(turnCurve) > 0.085 && env > 0.25;
-          const targetDrift = isDrifting ? THREE.MathUtils.clamp(turnCurve * 1.9, -0.52, 0.52) : 0;
-          driftAngle = THREE.MathUtils.lerp(driftAngle, targetDrift, 0.16);
-
-          const hopY = obsAct === 'jump' ? obsPulse * 0.52 : 0;
-          const duckPitch = obsAct === 'duck' ? obsPulse * 0.16 : 0;
-          const slideSide = right.clone().multiplyScalar(-driftAngle * 0.20);
-
-          player.mesh.position.set(pt.x + slideSide.x, pt.y + hopY, pt.z + slideSide.z);
-          player.mesh.rotation.set(slopePitch - env * 0.03 + duckPitch, curYaw + driftAngle, THREE.MathUtils.clamp(-driftAngle * 0.38, -0.22, 0.22));
-          player.mesh.scale.set(
-            baseScale * (obsAct === 'duck' ? (1 + obsPulse * 0.10) : 0.98),
-            baseScale * (obsAct === 'duck' ? (1 - obsPulse * 0.18) : 0.99),
-            baseScale * (1 + env * 0.05)
-          );
-
-          if (isDrifting && now - lastDriftSfx > 280) { lastDriftSfx = now; sfx.playSnowSlide(); }
-          if (now - lastTrail > (isDrifting ? 28 : 42)) {
-            lastTrail = now;
-            const rearCenter = player.mesh.position.clone().add(new THREE.Vector3(0, 0.20, 0)).addScaledVector(backward, 0.52);
-            if (isDrifting) {
-              spawnMoveTrail(rearCenter.clone().addScaledVector(right, 0.28), backward, 'dust');
-              spawnMoveTrail(rearCenter.clone().addScaledVector(right, -0.28), backward, player.char.isHotWheels ? 'fire' : 'nos');
-            } else {
-              spawnMoveTrail(rearCenter, backward, player.char.isHotWheels ? 'fire' : 'nos');
-            }
-          }
-        } else if (isNarutoRunner) {
-          const stride = stepProgress * Math.PI * 2.4;
-          const runBob = Math.abs(Math.sin(stride)) * 0.12 * env;
-          const extraHop = obsAct === 'jump' ? obsPulse * 0.68 : 0;
-          const extraDuck = obsAct === 'duck' ? obsPulse * 0.26 : 0;
-          player.mesh.position.set(pt.x, pt.y + runBob + extraHop - extraDuck * 0.35, pt.z);
-          player.mesh.rotation.set(0.52 * env + slopePitch + extraDuck * 0.42, curYaw, bankRoll);
-          player.mesh.scale.set(baseScale * (1 + extraDuck * 0.12), baseScale * Math.max(0.72, 1 - extraDuck * 0.28), baseScale);
-          if (ud.armL && ud.armR) { ud.armL.rotation.set(1.18 * env, 0, -0.18 * env); ud.armR.rotation.set(1.18 * env, 0, 0.18 * env); }
-          if (ud.legL && ud.legR) { ud.legL.rotation.x = (-0.25 + Math.sin(stride) * 0.90) * env; ud.legR.rotation.x = (-0.25 - Math.sin(stride) * 0.90) * env; }
-          if (ud.bandTail) ud.bandTail.rotation.x = (0.50 + Math.sin(stride * 2) * 0.16) * env;
-        } else if (isDragonFlyer || isHeroFlyer) {
-          const flyH = Math.sin(Math.min(1, t) * Math.PI) > 0 ? (1.40 * env + Math.sin(stepProgress * Math.PI * 1.2) * 0.14 * env) : 0;
-          const flyPitch = isHeroFlyer ? (0.48 * env) : (0.16 * env);
-          player.mesh.position.set(pt.x, pt.y + flyH, pt.z);
-          player.mesh.rotation.set(flyPitch + slopePitch * 0.4, curYaw, bankRoll);
-        } else if (isSpidey) {
-          const baseJump = Math.sin(localStepT * Math.PI) * 1.18;
-          const extraJump = obsAct === 'jump' ? obsPulse * 0.65 : 0;
-          player.mesh.position.set(pt.x, pt.y + baseJump + extraJump, pt.z);
-          player.mesh.rotation.set(localStepT * Math.PI * 2, curYaw, bankRoll * 0.4);
-        } else if (isHulk) {
-          const jumpArc = Math.sin(localStepT * Math.PI) * 1.10 + (obsAct === 'jump' ? obsPulse * 0.55 : 0);
-          const duckSq = obsAct === 'duck' ? obsPulse * 0.24 : 0;
-          player.mesh.position.set(pt.x, pt.y + jumpArc - duckSq * 0.3, pt.z);
-          player.mesh.rotation.set(jumpArc * 0.12 + duckSq * 0.28, curYaw, bankRoll * 0.35);
-          player.mesh.scale.set(baseScale * (1 + duckSq * 0.14), baseScale * Math.max(0.75, 1 - duckSq), baseScale);
-          if (localStepT > 0.86 && curStepIdx !== lastHulkStep) {
-            lastHulkStep = curStepIdx;
-            sfx.playHulkSmash(); screenShake = Math.max(screenShake, 0.14);
-            spawnShockwaveRing(pt, 0x4ade80, 1.7, 0.32); spawnBurstParticles(pt, 'gamma', 7);
-          }
-        } else if (isGugu) {
-          const carve = Math.sin(stepProgress * Math.PI);
-          const extraHop = obsAct === 'jump' ? obsPulse * 0.65 : 0;
-          const extraDuck = obsAct === 'duck' ? obsPulse * 0.24 : 0;
-          player.mesh.position.set(pt.x + right.x * carve * 0.14 * env, pt.y + 0.06 * env + extraHop - extraDuck * 0.3, pt.z + right.z * carve * 0.14 * env);
-          player.mesh.rotation.set(0.06 + slopePitch + extraDuck * 0.32, curYaw + carve * 0.20 * env, -carve * 0.20 * env + bankRoll * 0.4);
-          player.mesh.scale.set(baseScale * (1 + extraDuck * 0.12), baseScale * Math.max(0.75, 1 - extraDuck), baseScale);
-        } else {
-          const stride = stepProgress * Math.PI * 2;
-          const baseJump = Math.sin(localStepT * Math.PI) * 0.68;
-          const extraJump = obsAct === 'jump' ? obsPulse * 0.72 : 0;
-          const duckAmt = obsAct === 'duck' ? obsPulse * 0.30 : 0;
-          player.mesh.position.set(pt.x, pt.y + baseJump + extraJump - duckAmt * 0.35, pt.z);
-          player.mesh.rotation.set(0.08 * env + slopePitch * 0.4 + duckAmt * 0.38, curYaw, bankRoll * 0.6);
-          const sy = Math.max(0.70, 1 + (baseJump + extraJump) * 0.18 - duckAmt - (localStepT > 0.85 ? (localStepT - 0.85) * 0.5 : 0));
-          const sxz = 1 / Math.sqrt(sy);
-          player.mesh.scale.set(baseScale * sxz, baseScale * sy, baseScale * sxz);
-          if (ud.legL && ud.legR) { ud.legL.rotation.x = Math.sin(stride) * 0.68 * env; ud.legR.rotation.x = -Math.sin(stride) * 0.68 * env; }
-          if (ud.armL && ud.armR) { ud.armL.rotation.x = -Math.sin(stride) * 0.54 * env; ud.armR.rotation.x = Math.sin(stride) * 0.54 * env; }
-        }
-
-        if (t < 1) requestAnimationFrame(step);
-        else {
-          player.mesh.position.copy(endPos);
-          player.mesh.rotation.set(0, curYaw, 0);
-          player.mesh.scale.setScalar(baseScale);
-          if (isGugu && ud.snowboard) ud.snowboard.visible = false;
-          if (ud.armL) ud.armL.rotation.set(0, 0, 0);
-          if (ud.armR) ud.armR.rotation.set(0, 0, 0);
-          if (ud.legL) ud.legL.rotation.set(0, 0, 0);
-          if (ud.legR) ud.legR.rotation.set(0, 0, 0);
-          if (ud.bandTail) ud.bandTail.rotation.set(0, 0, 0);
-          resolve();
-        }
-      }
-      requestAnimationFrame(step);
-    });
-  };
-})();
-
-// =========================================================================
-// PATCH BATTLE VS: PEMENANG KUASAI KOTAK (GANTIKAN LAWAN), YANG KALAH -1
-// =========================================================================
-(function patchBattleStayOnTile() {
-  // Ubah teks hasil di modal Battle VS agar tidak lagi tertulis "(+1)"
-  const promptEl = document.getElementById('battle-prompt');
-  if (promptEl && !promptEl._patchedStayObs) {
-    promptEl._patchedStayObs = true;
-    const obs = new MutationObserver(() => {
-      if (promptEl.textContent && promptEl.textContent.includes('(+1)')) {
-        promptEl.textContent = promptEl.textContent.replace('(+1)', '(KUASAI KOTAK!)');
-      }
-    });
-    obs.observe(promptEl, { childList: true, characterData: true, subtree: true });
-  }
-
-  resolveSameTileBattles = async function (activePlayer) {
-    let safety = 0;
-    while (activePlayer.tile > 1 && activePlayer.tile < 100 && safety < 4) {
-      const rival = players.find(
-        o => o.id !== activePlayer.id && !o.finishedRank && o.tile === activePlayer.tile
-      );
-      if (!rival) break;
-      safety++;
-
-      activePlayer.stats.duels++;
-      rival.stats.duels++;
-
-      const attackerWon = await runInteractiveBattleVS(activePlayer, rival);
-      const winner = attackerWon ? activePlayer : rival;
-      const loser = attackerWon ? rival : activePlayer;
-      const contestedTile = winner.tile;
-
-      showActionBanner(
-        `⚔️ ${winner.name} MENANG BATTLE!`,
-        `${winner.name} kuasai Kotak ${contestedTile} • ${loser.name} mundur -1!`,
-        'from-amber-400 via-orange-500 to-rose-500'
-      );
-
-      let loseNewTile = Math.max(1, contestedTile - 1);
-      while (
-        loseNewTile > 1 &&
-        players.some(o => o.id !== loser.id && o.id !== winner.id && o.tile === loseNewTile)
-      ) {
-        loseNewTile = Math.max(1, loseNewTile - 1);
-      }
-
-      winner.tile = contestedTile;
-      loser.tile = loseNewTile;
-
-      const winIdx = players.findIndex(p => p.id === winner.id);
-      const loseIdx = players.findIndex(p => p.id === loser.id);
-
-      await animateHop(loser, getPlayerSlotPosition(loser.tile, loseIdx), 260, 0, 1);
-      rearrangeTileOccupants(contestedTile);
-      rearrangeTileOccupants(loser.tile);
-      await animateHop(winner, getPlayerSlotPosition(winner.tile, winIdx), 220, 0, 1);
-
-      updateHUD(`${winner.name} kuasai Kotak ${winner.tile} | ${loser.name} → Kotak ${loser.tile}`);
-      await sleep(320);
-
-      activePlayer = winner;
-    }
-  };
-})();
-
-
-
-
-
-
