@@ -6263,6 +6263,485 @@ window.onload = function () {
   window.setArenaMood = setAtmosphereMood;
 })();
 
+// =========================================================================
+// UPGRADE PELEMPAR DADU: ANGIN TOPAN 3D TENGAH ARENA (KETUK UNTUK JATUHKAN)
+// =========================================================================
+(function applyTornadoDiceUpgrade() {
+  if (window.__UT3D_TORNADO_DICE_LOADED) return;
+  window.__UT3D_TORNADO_DICE_LOADED = true;
+
+  let tornadoGroup = null;
+  let tornadoBands = [];
+  let tornadoDebris = [];
+  let tornadoCones = [];
+  let tornadoBaseRing = null;
+
+  function hideOldShaker() {
+    if (typeof shakerGroup !== 'undefined' && shakerGroup) shakerGroup.visible = false;
+    if (typeof shakerLid !== 'undefined' && shakerLid) shakerLid.visible = false;
+  }
+
+  // Sembunyikan dadu saat sedang diam agar hanya muncul lewat pusaran topan
+  if (typeof resetDiceToCup === 'function') {
+    resetDiceToCup = function () {
+      hideOldShaker();
+      if (Array.isArray(diceLandingRings)) diceLandingRings.forEach(r => { r.visible = false; });
+      if (Array.isArray(diceMeshes)) {
+        diceMeshes.forEach(d => {
+          d.visible = false;
+          d.position.set(0, -50, 0);
+          d.scale.setScalar(1);
+        });
+      }
+    };
+  }
+
+  function ensureTornado3D() {
+    if (typeof scene === 'undefined' || !scene) return null;
+    if (tornadoGroup) return tornadoGroup;
+
+    tornadoGroup = new THREE.Group();
+    tornadoGroup.name = 'ut3d_dice_tornado';
+    tornadoGroup.visible = false;
+
+    // 1. Corong luar & inti pusaran angin (transparan halus)
+    const outerConeMat = new THREE.MeshBasicMaterial({
+      color: 0x7dd3fc,
+      transparent: true,
+      opacity: 0.22,
+      side: THREE.DoubleSide,
+      depthWrite: false
+    });
+    const outerCone = new THREE.Mesh(
+      new THREE.CylinderGeometry(2.65, 0.34, 6.2, 22, 1, true),
+      outerConeMat
+    );
+    outerCone.position.y = 3.1;
+    tornadoGroup.add(outerCone);
+
+    const innerConeMat = new THREE.MeshBasicMaterial({
+      color: 0xe0f2fe,
+      transparent: true,
+      opacity: 0.26,
+      side: THREE.DoubleSide,
+      depthWrite: false
+    });
+    const innerCone = new THREE.Mesh(
+      new THREE.CylinderGeometry(1.35, 0.16, 5.8, 16, 1, true),
+      innerConeMat
+    );
+    innerCone.position.y = 2.9;
+    tornadoGroup.add(innerCone);
+    tornadoCones = [
+      { mesh: outerCone, baseOp: 0.22 },
+      { mesh: innerCone, baseOp: 0.26 }
+    ];
+
+    // 2. 7 Gelang Pusaran Bertingkat (miring sedikit biar bergoyang seperti topan asli)
+    tornadoBands = [];
+    for (let i = 0; i < 7; i++) {
+      const ratio = i / 6;
+      const rad = 0.52 + ratio * 2.15;
+      const tube = 0.055 + ratio * 0.04;
+      const mat = new THREE.MeshBasicMaterial({
+        color: i % 2 === 0 ? 0xe0f2fe : 0x38bdf8,
+        transparent: true,
+        opacity: 0.58 - ratio * 0.14,
+        depthWrite: false
+      });
+      const ring = new THREE.Mesh(new THREE.TorusGeometry(rad, tube, 8, 28), mat);
+      ring.rotation.x = Math.PI / 2 + (i % 2 === 0 ? 0.14 : -0.14);
+      ring.position.y = 0.45 + ratio * 5.2;
+      ring.userData = {
+        baseY: ring.position.y,
+        baseOp: mat.opacity,
+        speed: (7.5 - ratio * 2.5) * (i % 2 === 0 ? 1 : -1),
+        wobbleAmp: 0.08 + ratio * 0.20,
+        phase: i * 1.15
+      };
+      tornadoGroup.add(ring);
+      tornadoBands.push(ring);
+    }
+
+    // 3. Cincin Dasar Pusaran di Permukaan Papan
+    const baseRingMat = new THREE.MeshBasicMaterial({
+      color: 0x38bdf8,
+      transparent: true,
+      opacity: 0.55,
+      side: THREE.DoubleSide,
+      depthWrite: false
+    });
+    tornadoBaseRing = new THREE.Mesh(new THREE.RingGeometry(0.45, 1.55, 28), baseRingMat);
+    tornadoBaseRing.rotation.x = -Math.PI / 2;
+    tornadoBaseRing.position.y = 0.08;
+    tornadoBaseRing.userData = { baseOp: 0.55 };
+    tornadoGroup.add(tornadoBaseRing);
+
+    // 4. 26 Partikel Angin & Percikan Melingkar Naik ke Atas
+    tornadoDebris = [];
+    const chipGeo = new THREE.BoxGeometry(0.14, 0.06, 0.26);
+    for (let i = 0; i < 26; i++) {
+      const mat = new THREE.MeshBasicMaterial({
+        color: i % 3 === 0 ? 0xffffff : (i % 3 === 1 ? 0x7dd3fc : 0xfef08a),
+        transparent: true,
+        opacity: 0.85,
+        depthWrite: false
+      });
+      const m = new THREE.Mesh(chipGeo, mat);
+      m.userData = {
+        angle: (i / 26) * Math.PI * 2,
+        h: Math.random(),
+        vH: 0.36 + Math.random() * 0.28,
+        vA: 5.5 + Math.random() * 3.5,
+        radOffset: (Math.random() - 0.5) * 0.45,
+        baseOp: 0.85
+      };
+      tornadoGroup.add(m);
+      tornadoDebris.push(m);
+    }
+
+    scene.add(tornadoGroup);
+    return tornadoGroup;
+  }
+
+  function setTornadoOpacity(alpha) {
+    const a = Math.max(0, Math.min(1, alpha));
+    tornadoCones.forEach(c => { c.mesh.material.opacity = c.baseOp * a; });
+    tornadoBands.forEach(b => { b.material.opacity = b.userData.baseOp * a; });
+    tornadoDebris.forEach(d => { d.material.opacity = d.userData.baseOp * a; });
+    if (tornadoBaseRing) tornadoBaseRing.material.opacity = tornadoBaseRing.userData.baseOp * a;
+  }
+
+  function updateTornadoMotion(elapsed, dt, spinMult = 1.0) {
+    if (!tornadoGroup || !tornadoGroup.visible) return;
+    tornadoCones.forEach((c, idx) => {
+      c.mesh.rotation.y += dt * (idx === 0 ? 5.2 : -7.4) * spinMult;
+    });
+    tornadoBands.forEach(ring => {
+      const ud = ring.userData;
+      ring.rotation.z += dt * ud.speed * spinMult;
+      ring.position.x = Math.sin(elapsed * 5.2 + ud.phase) * ud.wobbleAmp;
+      ring.position.z = Math.cos(elapsed * 4.7 + ud.phase) * ud.wobbleAmp;
+    });
+    if (tornadoBaseRing) {
+      const sc = 1 + Math.sin(elapsed * 9) * 0.14;
+      tornadoBaseRing.scale.setScalar(sc);
+      tornadoBaseRing.rotation.z -= dt * 6 * spinMult;
+    }
+    tornadoDebris.forEach(chip => {
+      const ud = chip.userData;
+      ud.h += ud.vH * dt * spinMult;
+      if (ud.h > 1) ud.h -= 1;
+      ud.angle += ud.vA * dt * spinMult;
+      const rad = 0.55 + ud.h * 2.35 + ud.radOffset;
+      chip.position.set(Math.cos(ud.angle) * rad, 0.35 + ud.h * 5.6, Math.sin(ud.angle) * rad);
+      chip.rotation.set(ud.angle, ud.angle * 1.4, ud.h * 6);
+    });
+  }
+
+  function ensureTapOverlay() {
+    let ov = document.getElementById('ut-tornado-tap-overlay');
+    if (!ov) {
+      ov = document.createElement('div');
+      ov.id = 'ut-tornado-tap-overlay';
+      ov.className = 'hidden fixed inset-0 z-40 flex items-end justify-center pb-20 sm:pb-24 select-none';
+      ov.style.touchAction = 'manipulation';
+      ov.innerHTML = `
+        <div id="ut-tornado-tap-pill" class="px-5 py-2.5 rounded-full bg-gradient-to-r from-sky-500 via-cyan-500 to-indigo-600 text-white font-display font-black text-sm sm:text-lg border-3 border-white shadow-2xl animate-bounce pointer-events-none tracking-wide">
+          🌪️ KETUK LAYAR UNTUK JATUHKAN DADU!
+        </div>
+      `;
+      document.body.appendChild(ov);
+    }
+    return ov;
+  }
+
+  // Override animasi pelempar dadu dengan Angin Topan Tengah Arena
+  animateDiceRoll = function (results) {
+    return new Promise(resolve => {
+      try {
+        if (!Array.isArray(diceMeshes) || !diceMeshes.length) { resolve(); return; }
+        const vortex = ensureTornado3D();
+        if (!vortex) { resolve(); return; }
+
+        hideOldShaker();
+        isShakingDice = true;
+
+        const activeCount = results.length;
+        const safeY = typeof getCenterSafeDiceY === 'function' ? getCenterSafeDiceY() : 0.72;
+        const baseY = Math.max(0.22, safeY - 0.15);
+        const displayY = Math.max(safeY + 2.1, 3.6);
+
+        const targetEulers = results.map(val => getDiceRotationForValue(val));
+        const landingPositions = activeCount === 1
+          ? [new THREE.Vector3(0, displayY, 0)]
+          : [new THREE.Vector3(-1.32, displayY, 0.24), new THREE.Vector3(1.32, displayY, -0.24)];
+        const extraSpins = [
+          new THREE.Vector3(Math.PI * 4, Math.PI * 4, Math.PI * 2),
+          new THREE.Vector3(Math.PI * 4, -Math.PI * 4, -Math.PI * 2)
+        ];
+
+        const isMabar = !!(window.Mabar && window.Mabar.isActive());
+        const activePlayer = Array.isArray(players) ? players[currentPlayerIdx] : null;
+        const isBotTurn = !isMabar && !!(activePlayer && activePlayer.isBot);
+        const canHumanTap = isMabar ? (currentPlayerIdx === window.Mabar.mySlot) : !isBotTurn;
+
+        if (Array.isArray(diceLandingRings)) diceLandingRings.forEach(r => { r.visible = false; });
+        diceMeshes.forEach((d, idx) => {
+          const active = idx < activeCount;
+          d.visible = active;
+          if (active) {
+            d.position.set(0, baseY + 0.5, 0);
+            d.scale.setScalar(0.4);
+          } else {
+            d.position.set(0, -50, 0);
+          }
+        });
+
+        vortex.position.set(0, baseY, 0);
+        vortex.scale.set(0.05, 0.05, 0.05);
+        vortex.visible = true;
+        setTornadoOpacity(1);
+
+        if (autoCamera && typeof focusCameraOn === 'function') {
+          focusCameraOn(new THREE.Vector3(0, displayY + 0.8, 0), new THREE.Vector3(0, 8.8, 10.6));
+        }
+        if (typeof sfx !== 'undefined') sfx.playChargeUp();
+        if (typeof spawnShockwaveRing === 'function') spawnShockwaveRing(new THREE.Vector3(0, baseY + 0.15, 0), 0x38bdf8, 3.6, 0.55);
+
+        const overlay = ensureTapOverlay();
+        const pill = document.getElementById('ut-tornado-tap-pill');
+        let phase = 'spin'; // 'spin' | 'drop'
+        let startTs = null;
+        let lastFrameTs = null;
+        let dropStartTs = null;
+        let lastRattleTs = 0;
+        let b1Done = false, b2Done = false, settleDone = false;
+        let resolved = false;
+        const releasePos = [new THREE.Vector3(), new THREE.Vector3()];
+
+        function cleanupListeners() {
+          overlay.classList.add('hidden');
+          overlay.style.pointerEvents = 'none';
+          overlay.onpointerdown = null;
+          window.removeEventListener('keydown', onKeyDrop);
+        }
+
+        function triggerDrop() {
+          if (phase !== 'spin') return;
+          phase = 'drop';
+          dropStartTs = performance.now();
+          cleanupListeners();
+
+          for (let i = 0; i < activeCount; i++) {
+            releasePos[i].copy(diceMeshes[i].position);
+          }
+
+          if (typeof sfx !== 'undefined') sfx.playShockwave();
+          if (typeof screenShake !== 'undefined') screenShake = Math.max(screenShake, 0.18);
+          if (typeof spawnShockwaveRing === 'function') {
+            spawnShockwaveRing(new THREE.Vector3(0, displayY + 1.2, 0), 0x38bdf8, 4.4, 0.55);
+          }
+          if (typeof spawnBurstParticles === 'function') {
+            spawnBurstParticles(new THREE.Vector3(0, displayY + 1.0, 0), 'dust', 22);
+          }
+          if (autoCamera && typeof focusCameraOn === 'function') {
+            focusCameraOn(new THREE.Vector3(0, displayY, 0), new THREE.Vector3(0, 8.0, 5.8));
+          }
+        }
+
+        function onKeyDrop(e) {
+          if (e.code === 'Space' && phase === 'spin' && canHumanTap && startTs && (performance.now() - startTs) > 420) {
+            e.preventDefault();
+            triggerDrop();
+          }
+        }
+
+        // Tampilkan instruksi ketuk layar setelah jeda 380ms agar klik "Lempar Dadu" tidak langsung menjatuhkan
+        const armTimer = setTimeout(() => {
+          if (phase !== 'spin' || resolved) return;
+          if (canHumanTap) {
+            if (pill) {
+              pill.textContent = '🌪️ KETUK LAYAR UNTUK JATUHKAN DADU!';
+              pill.className = 'px-5 py-2.5 rounded-full bg-gradient-to-r from-sky-500 via-cyan-500 to-indigo-600 text-white font-display font-black text-sm sm:text-lg border-3 border-white shadow-2xl animate-bounce pointer-events-none tracking-wide';
+            }
+            overlay.style.pointerEvents = 'auto';
+            overlay.classList.remove('hidden');
+            overlay.onpointerdown = (ev) => {
+              ev.preventDefault();
+              triggerDrop();
+            };
+            window.addEventListener('keydown', onKeyDrop);
+          } else {
+            if (pill) {
+              pill.textContent = '🌪️ Angin topan memutar dadu...';
+              pill.className = 'px-4 py-1.5 rounded-full bg-slate-900/80 text-sky-200 font-display font-bold text-xs sm:text-sm border-2 border-sky-400/60 shadow-lg pointer-events-none';
+            }
+            overlay.style.pointerEvents = 'none';
+            overlay.classList.remove('hidden');
+          }
+        }, 380);
+
+        // Pengaman auto-drop: Bot/lawan 1.25 detik, Mabar giliran sendiri 3.2 detik, Offline 6.5 detik
+        const autoDropMs = canHumanTap ? (isMabar ? 3200 : 6500) : 1250;
+        const autoDropTimer = setTimeout(() => {
+          if (phase === 'spin' && !resolved) triggerDrop();
+        }, autoDropMs);
+
+        function finishAll() {
+          if (resolved) return;
+          resolved = true;
+          clearTimeout(armTimer);
+          clearTimeout(autoDropTimer);
+          cleanupListeners();
+          vortex.visible = false;
+          isShakingDice = false;
+          const finalScale = activeCount === 1 ? 1.55 : 1.35;
+          for (let i = 0; i < activeCount; i++) {
+            const d = diceMeshes[i];
+            d.position.copy(landingPositions[i]);
+            d.rotation.copy(targetEulers[i]);
+            d.scale.setScalar(finalScale);
+          }
+          resolve();
+        }
+
+        function step(now) {
+          if (resolved) return;
+          if (startTs === null) { startTs = now; lastFrameTs = now; }
+          const dt = Math.min(0.05, (now - lastFrameTs) / 1000);
+          lastFrameTs = now;
+          const elapsed = (now - startTs) / 1000;
+
+          if (phase === 'spin') {
+            // Fase 1 & 2: Topan membesar & dadu terbang berputar di dalam pusaran
+            const growT = Math.min(1, elapsed / 0.45);
+            const easeGrow = 1 - Math.pow(1 - growT, 3);
+            vortex.scale.set(easeGrow, easeGrow, easeGrow);
+            setTornadoOpacity(easeGrow);
+            updateTornadoMotion(elapsed, dt, 1.15);
+
+            if (now - lastRattleTs > 175) {
+              lastRattleTs = now;
+              if (typeof sfx !== 'undefined') sfx.playDiceRattle();
+            }
+
+            const orbitSpd = 6.8;
+            for (let i = 0; i < activeCount; i++) {
+              const d = diceMeshes[i];
+              const ang = elapsed * orbitSpd + (i * Math.PI);
+              const rad = (activeCount === 1 ? 0.65 : 1.25) * easeGrow;
+              const targetH = displayY + 1.45 + Math.sin(elapsed * 4.5 + i * 2.1) * 0.52;
+              const curY = THREE.MathUtils.lerp(baseY + 0.4, targetH, easeGrow);
+
+              d.position.set(Math.cos(ang) * rad, curY, Math.sin(ang) * rad);
+              d.rotation.x += dt * 11.5;
+              d.rotation.y += dt * 13.0;
+              d.rotation.z += dt * 8.5;
+              d.scale.setScalar(THREE.MathUtils.lerp(0.45, 1.18, easeGrow));
+            }
+            requestAnimationFrame(step);
+          } else {
+            // Fase 3: Topan pecah & dadu jatuh memantul ke tengah arena
+            const dropDur = 980;
+            const p = Math.max(0, Math.min(1, (now - dropStartTs) / dropDur));
+
+            // Topan meledak melebar lalu menghilang halus di 38% awal
+            if (p < 0.38) {
+              const fadeP = p / 0.38;
+              const burstSc = 1 + fadeP * 0.85;
+              vortex.scale.set(burstSc, Math.max(0.2, 1 - fadeP * 0.65), burstSc);
+              setTornadoOpacity(1 - fadeP);
+              updateTornadoMotion(elapsed, dt, 1.8);
+            } else {
+              vortex.visible = false;
+            }
+
+            const xzEase = 1 - Math.pow(1 - Math.min(1, p / 0.72), 2.5);
+            const rotEase = 1 - Math.pow(1 - Math.min(1, p / 0.88), 3);
+            const rem = 1 - rotEase;
+            const finalScale = activeCount === 1 ? 1.55 : 1.35;
+
+            let bounceAdd = 0;
+            let fallFrac = 1;
+            if (p < 0.44) {
+              const fp = p / 0.44;
+              fallFrac = fp * fp; // Percepatan gravitasi jatuh
+              bounceAdd = Math.sin(fp * Math.PI) * 0.65;
+            } else if (p < 0.72) {
+              if (!b1Done) {
+                b1Done = true;
+                if (typeof sfx !== 'undefined') sfx.playDiceBounce(1.0);
+                if (typeof spawnBurstParticles === 'function') spawnBurstParticles(new THREE.Vector3(0, displayY - 0.3, 0), 'dust', 10);
+              }
+              const bp = (p - 0.44) / 0.28;
+              bounceAdd = Math.sin(bp * Math.PI) * 1.40;
+            } else if (p < 0.90) {
+              if (!b2Done) {
+                b2Done = true;
+                if (typeof sfx !== 'undefined') sfx.playDiceBounce(0.55);
+              }
+              const bp = (p - 0.72) / 0.18;
+              bounceAdd = Math.sin(bp * Math.PI) * 0.42;
+            } else {
+              if (!settleDone) {
+                settleDone = true;
+                if (typeof sfx !== 'undefined') sfx.playDiceBounce(0.3);
+                if (typeof spawnBurstParticles === 'function') spawnBurstParticles(new THREE.Vector3(0, displayY, 0), 'ladder', 22);
+                if (Array.isArray(diceLandingRings)) {
+                  for (let i = 0; i < activeCount; i++) {
+                    const ring = diceLandingRings[i];
+                    if (ring) {
+                      ring.position.set(landingPositions[i].x, displayY - 0.62, landingPositions[i].z);
+                      ring.visible = true;
+                    }
+                  }
+                }
+              }
+            }
+
+            const popScale = p >= 0.90
+              ? finalScale + Math.sin(((p - 0.90) / 0.10) * Math.PI) * 0.20
+              : THREE.MathUtils.lerp(1.18, finalScale, Math.min(1, p / 0.90));
+
+            for (let i = 0; i < activeCount; i++) {
+              const d = diceMeshes[i];
+              const curX = THREE.MathUtils.lerp(releasePos[i].x, landingPositions[i].x, xzEase);
+              const curZ = THREE.MathUtils.lerp(releasePos[i].z, landingPositions[i].z, xzEase);
+              const baseFallY = THREE.MathUtils.lerp(releasePos[i].y, landingPositions[i].y, fallFrac);
+
+              d.position.set(curX, baseFallY + bounceAdd, curZ);
+              d.rotation.set(
+                targetEulers[i].x + extraSpins[i].x * rem,
+                targetEulers[i].y + extraSpins[i].y * rem,
+                targetEulers[i].z + extraSpins[i].z * rem
+              );
+              d.scale.setScalar(popScale);
+            }
+
+            if (p < 1) requestAnimationFrame(step);
+            else finishAll();
+          }
+        }
+
+        requestAnimationFrame(step);
+      } catch (err) {
+        console.error('Tornado dice err:', err);
+        isShakingDice = false;
+        resolve();
+      }
+    });
+  };
+
+  window.addEventListener('load', () => {
+    setTimeout(() => {
+      hideOldShaker();
+      ensureTornado3D();
+      if (typeof resetDiceToCup === 'function') resetDiceToCup(false);
+    }, 320);
+  });
+})();
+
 
 
 
