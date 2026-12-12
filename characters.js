@@ -54,7 +54,10 @@ function createCuteCharacterMesh(charData, isEvolved = false, customEnvMap = nul
 
   function addCuteEyes(parent, y, z, sep = 0.12, size = 0.055, eyeCol = null) {
     [-sep, sep].forEach(ex => {
-      const e = new THREE.Mesh(new THREE.SphereGeometry(size, 12, 12), eyeCol ? new THREE.MeshBasicMaterial({ color: eyeCol }) : eyeBlack);
+      const e = new THREE.Mesh(
+        new THREE.SphereGeometry(size, 12, 12),
+        eyeCol ? new THREE.MeshBasicMaterial({ color: eyeCol }) : eyeBlack
+      );
       e.position.set(ex, y, z);
       const shine = new THREE.Mesh(new THREE.SphereGeometry(size * 0.36, 8, 8), eyeWhite);
       shine.position.set(ex + size * 0.28, y + size * 0.28, z + size * 0.75);
@@ -89,13 +92,18 @@ function createCuteCharacterMesh(charData, isEvolved = false, customEnvMap = nul
     const wg = new THREE.Group();
     const tire = new THREE.Mesh(new THREE.CylinderGeometry(radius, radius, width, 18), darkTire);
     tire.rotation.z = Math.PI / 2; tire.castShadow = true;
-    const rim = new THREE.Mesh(new THREE.CylinderGeometry(radius * 0.56, radius * 0.56, width + 0.02, 12), metalMat(rimColor, 0.15));
+    const rim = new THREE.Mesh(
+      new THREE.CylinderGeometry(radius * 0.56, radius * 0.56, width + 0.02, 12),
+      metalMat(rimColor, 0.15)
+    );
     rim.rotation.z = Math.PI / 2;
-    const hub = new THREE.Mesh(new THREE.CylinderGeometry(radius * 0.22, radius * 0.22, width + 0.04, 10), metalMat(0x0f172a, 0.2));
+    const hub = new THREE.Mesh(
+      new THREE.CylinderGeometry(radius * 0.22, radius * 0.22, width + 0.04, 10),
+      metalMat(0x0f172a, 0.2)
+    );
     hub.rotation.z = Math.PI / 2;
     wg.add(tire, rim, hub);
 
-    // Gigi ban kasar khas Monster Truck
     if (isMonster) {
       const treadGeo = new THREE.BoxGeometry(width * 0.94, 0.055, 0.08);
       for (let k = 0; k < 10; k++) {
@@ -129,7 +137,6 @@ function createCuteCharacterMesh(charData, isEvolved = false, customEnvMap = nul
 
     if (charData.id === 'hw_twinmill') {
       rimCol = 0xfacc15;
-      // Bodi supercar rendah dengan spatbor & kap aerodinamis
       const lower = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.16, 1.24), paint); lower.position.set(0, 0.21, 0); lower.castShadow = true;
       const upper = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.12, 1.04), paint); upper.position.set(0, 0.31, -0.02); upper.castShadow = true;
       const nose = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.11, 0.36), paint); nose.position.set(0, 0.19, 0.54); nose.rotation.x = 0.22;
@@ -138,7 +145,6 @@ function createCuteCharacterMesh(charData, isEvolved = false, customEnvMap = nul
       const wing = new THREE.Mesh(new THREE.BoxGeometry(0.72, 0.05, 0.18), chrome); wing.position.set(0, 0.50, -0.56);
       bodyG.add(lower, upper, nose, stripe, cabin, wing);
 
-      // 2 Mesin V8 Chrome Kembar dengan air scoop merah
       [-0.18, 0.18].forEach(ex => {
         const eng = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.22, 0.38), chrome); eng.position.set(ex, 0.42, 0.24);
         const scoop = new THREE.Mesh(new THREE.BoxGeometry(0.13, 0.09, 0.20), glossyMat(0xef4444, 0.3, 0.2)); scoop.position.set(ex, 0.56, 0.26);
@@ -157,13 +163,11 @@ function createCuteCharacterMesh(charData, isEvolved = false, customEnvMap = nul
       const roof = new THREE.Mesh(new THREE.BoxGeometry(0.54, 0.06, 0.46), chrome); roof.position.set(0, 0.62, -0.22);
       const engBlock = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.22, 0.36), chrome); engBlock.position.set(0, 0.38, 0.26);
 
-      // Gril Tengkorak Chrome + Rahang + Mata Merah Menyala
       const skull = new THREE.Mesh(new THREE.SphereGeometry(0.19, 14, 14), chrome); skull.scale.set(1.05, 1.12, 0.88); skull.position.set(0, 0.34, 0.56);
       const jaw = new THREE.Mesh(new THREE.BoxGeometry(0.20, 0.10, 0.14), chrome); jaw.position.set(0, 0.20, 0.58);
       [-0.07, 0.07].forEach(ex => {
         const eye = new THREE.Mesh(new THREE.SphereGeometry(0.04, 8, 8), tailLightMat); eye.position.set(ex, 0.36, 0.71); bodyG.add(eye);
       });
-      // Knalpot Zoomie menyamping naik ke atas
       [-0.28, 0.28].forEach(ex => {
         for (let p = 0; p < 3; p++) {
           const zPipe = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.032, 0.38, 8), chrome);
@@ -212,7 +216,6 @@ function createCuteCharacterMesh(charData, isEvolved = false, customEnvMap = nul
       });
 
     } else if (charData.id === 'hw_bull') {
-      // MOBIL BANTENG (BULL RAMPAGE): Tanduk Raksasa + Cincin Hidung Emas + Mata Merah Menyala
       rimCol = 0xfacc15;
       const bullArmor = metalMat(0x7f1d1d, 0.22);
       const hornMat = glossyMat(0xfef3c7, 0.20, 0.18);
@@ -224,11 +227,9 @@ function createCuteCharacterMesh(charData, isEvolved = false, customEnvMap = nul
       const roof = new THREE.Mesh(new THREE.BoxGeometry(0.58, 0.07, 0.46), paint); roof.position.set(0, 0.62, -0.18);
       const snout = new THREE.Mesh(new THREE.BoxGeometry(0.52, 0.20, 0.22), bullArmor); snout.position.set(0, 0.28, 0.64);
 
-      // Cincin Hidung Emas Banteng di bumper depan
       const noseRing = new THREE.Mesh(new THREE.TorusGeometry(0.11, 0.028, 10, 20), goldRingMat);
       noseRing.position.set(0, 0.20, 0.76);
 
-      // 2 Tanduk Banteng Besar Melengkung ke Depan-Atas
       [-1, 1].forEach(side => {
         const hornG = new THREE.Group();
         const hBase = new THREE.Mesh(new THREE.ConeGeometry(0.085, 0.34, 10), hornMat);
@@ -239,7 +240,6 @@ function createCuteCharacterMesh(charData, isEvolved = false, customEnvMap = nul
         hornG.position.set(side * 0.26, 0.48, 0.42);
         bodyG.add(hornG);
 
-        // Mata Banteng Galak Menyala + Knalpot Samping
         const angryEye = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.065, 0.05), tailLightMat);
         angryEye.position.set(side * 0.22, 0.38, 0.63); angryEye.rotation.z = -side * 0.22;
         const sideEx = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 0.56, 8), chrome);
@@ -247,13 +247,11 @@ function createCuteCharacterMesh(charData, isEvolved = false, customEnvMap = nul
         bodyG.add(angryEye, sideEx);
       });
 
-      // Spoiler Belakang Tanduk Mini
       const spoiler = new THREE.Mesh(new THREE.BoxGeometry(0.74, 0.06, 0.20), bullArmor);
       spoiler.position.set(0, 0.52, -0.56); spoiler.rotation.x = 0.18;
       bodyG.add(lower, hood, cabin, roof, snout, noseRing, spoiler);
 
     } else {
-      // hw_cyber: Hypercar Neon Tajam
       rimCol = 0x22d3ee;
       const wedge = new THREE.Mesh(new THREE.BoxGeometry(0.72, 0.18, 1.26), paint); wedge.position.set(0, 0.22, 0); wedge.castShadow = true;
       const canopy = new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.20, 0.58), glassMat); canopy.position.set(0, 0.39, -0.04);
@@ -265,7 +263,6 @@ function createCuteCharacterMesh(charData, isEvolved = false, customEnvMap = nul
       bodyG.add(wedge, canopy, frontBar, rearBar);
     }
 
-    // Lampu belakang & Booster NOS di belakang bodi
     [-0.16, 0.16].forEach(bx => {
       const boost = new THREE.Mesh(new THREE.ConeGeometry(isEvolved ? 0.11 : 0.065, isEvolved ? 0.38 : 0.20, 8), flameMat);
       boost.rotation.x = -Math.PI / 2; boost.position.set(bx, 0.24, -0.72);
@@ -274,15 +271,11 @@ function createCuteCharacterMesh(charData, isEvolved = false, customEnvMap = nul
       bodyG.add(boost, core);
     });
 
-    // =====================================================================
-    // EVOLUSI MONSTER CAR! (BODI DIANGKAT + 4 BAN MONSTER + SUSPENSI + ROLLBAR)
-    // =====================================================================
+    // EVOLUSI MONSTER CAR 4x4
     if (isEvolved) {
-      // Angkat bodi mobil tinggi di atas suspensi Monster Truck
       bodyG.position.y = 0.32;
       bodyG.scale.set(1.06, 1.08, 1.04);
 
-      // Rangka bawah, gardan & 4 per sokbreker kuning/neon menyala
       const frameMat = metalMat(0x334155, 0.30);
       const shockMat = glossyMat(0xfacc15, 0.35, 0.20);
       const subFrame = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.12, 0.92), frameMat);
@@ -299,7 +292,6 @@ function createCuteCharacterMesh(charData, isEvolved = false, customEnvMap = nul
         g.add(shock);
       });
 
-      // Bullbar baja depan & Lampu Sorot Atap Monster Car
       const bullBar = new THREE.Mesh(new THREE.TorusGeometry(0.28, 0.036, 8, 16, Math.PI), chrome);
       bullBar.position.set(0, 0.24, 0.66);
       bodyG.add(bullBar);
@@ -314,8 +306,6 @@ function createCuteCharacterMesh(charData, isEvolved = false, customEnvMap = nul
       });
 
       g.add(bodyG);
-
-      // 4 Ban Raksasa Bergerigi Monster Truck!
       addWheel(g, -0.48,  0.40, 0.30, 0.23, rimCol, true);
       addWheel(g,  0.48,  0.40, 0.30, 0.23, rimCol, true);
       addWheel(g, -0.48, -0.40, 0.31, 0.24, rimCol, true);
@@ -323,7 +313,6 @@ function createCuteCharacterMesh(charData, isEvolved = false, customEnvMap = nul
       return addEvoAndDizzy(g, 1.55);
     }
 
-    // Bentuk Awal Hot Wheels (Roda Sport)
     g.add(bodyG);
     const rearRad = (charData.id === 'hw_boneshaker' || charData.id === 'hw_bull') ? 0.22 : 0.20;
     addWheel(g, -0.37,  0.38, 0.16, 0.12, rimCol, false);
@@ -545,7 +534,11 @@ function createCuteCharacterMesh(charData, isEvolved = false, customEnvMap = nul
       addCuteEyes(g, 0.92, 0.22, 0.11, 0.065);
       g.add(star, shorts);
     } else {
-      const body = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.28, 0.56, 14), charData.id === 'sandy' ? glossyMat(0xffffff, 0.2, 0.18) : accMat); body.position.set(0, 0.52, 0); body.castShadow = true;
+      const body = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.24, 0.28, 0.56, 14),
+        charData.id === 'sandy' ? glossyMat(0xffffff, 0.2, 0.18) : accMat
+      );
+      body.position.set(0, 0.52, 0); body.castShadow = true;
       const head = new THREE.Mesh(new THREE.SphereGeometry(0.30, 16, 14), mainMat); head.position.set(0, 1.02, 0); head.castShadow = true;
       if (charData.id === 'sandy') {
         const helmet = new THREE.Mesh(new THREE.SphereGeometry(0.36, 16, 14), glassMat); helmet.position.set(0, 1.02, 0); g.add(helmet);
