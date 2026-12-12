@@ -12702,6 +12702,708 @@ window.onload = function () {
   }
   requestAnimationFrame(v6AliveLoop);
 })();
+// =========================================================================
+// UPGRADE KARAKTER 3D V7: CARS MULUS BERAGAM WARNA + GUGU GAGA MULTI-PROFESI
+// =========================================================================
+(function applySmoothCarsAndGuguProfessionsV7() {
+  if (window.__UT3D_CHAR_UPGRADE_V7) return;
+  window.__UT3D_CHAR_UPGRADE_V7 = true;
+
+  const texCacheV7 = {};
+  function getTexV7(key, drawFn, w = 256, h = 128) {
+    if (texCacheV7[key]) return texCacheV7[key];
+    const c = document.createElement('canvas');
+    c.width = w; c.height = h;
+    drawFn(c.getContext('2d'), w, h);
+    const t = new THREE.CanvasTexture(c);
+    t.needsUpdate = true;
+    texCacheV7[key] = t;
+    return t;
+  }
+
+  function getPixarEyesTex(irisColor = '#0284c7') {
+    return getTexV7(`pixar_eyes_${irisColor}`, (ctx, w, h) => {
+      // Kaca depan putih bersih ala Cars Pixar
+      const grd = ctx.createLinearGradient(0, 0, 0, h);
+      grd.addColorStop(0, '#e2e8f0');
+      grd.addColorStop(0.25, '#ffffff');
+      grd.addColorStop(1, '#f1f5f9');
+      ctx.fillStyle = grd;
+      ctx.fillRect(0, 0, w, h);
+
+      // Kelopak atas sedikit miring biar ekspresif
+      ctx.fillStyle = '#cbd5e1';
+      ctx.fillRect(0, 0, w, h * 0.18);
+
+      // 2 Bola mata kartun besar
+      [w * 0.30, w * 0.70].forEach(cx => {
+        const cy = h * 0.56;
+        ctx.fillStyle = irisColor;
+        ctx.beginPath(); ctx.arc(cx, cy, h * 0.27, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#0f172a';
+        ctx.beginPath(); ctx.arc(cx, cy, h * 0.14, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath(); ctx.arc(cx + h * 0.09, cy - h * 0.09, h * 0.075, 0, Math.PI * 2); ctx.fill();
+      });
+
+      // Bingkai kaca tipis
+      ctx.strokeStyle = '#1e293b';
+      ctx.lineWidth = 8;
+      ctx.strokeRect(4, 4, w - 8, h - 8);
+    }, 256, 128);
+  }
+
+  function getCrossBadgeTex() {
+    return getTexV7('med_cross', (ctx, w, h) => {
+      ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, w, h);
+      ctx.fillStyle = '#dc2626';
+      ctx.fillRect(w * 0.36, h * 0.16, w * 0.28, h * 0.68);
+      ctx.fillRect(w * 0.16, h * 0.36, w * 0.68, h * 0.28);
+    }, 96, 96);
+  }
+
+  function applySkinV7(mesh, skinHex) {
+    if (!mesh || skinHex === null || skinHex === undefined) return;
+    const col = new THREE.Color(skinHex);
+    mesh.traverse(o => {
+      if (o.isMesh && o.userData && o.userData.skinPart && o.material && o.material.color) {
+        o.material = o.material.clone();
+        o.material.color.copy(col);
+        o.material.needsUpdate = true;
+      }
+    });
+  }
+
+  function makeDizzyV7(yPos = 1.50) {
+    const ring = new THREE.Group();
+    const mat = new THREE.MeshBasicMaterial({ color: 0xfacc15 });
+    const geo = new THREE.OctahedronGeometry(0.075, 0);
+    for (let i = 0; i < 4; i++) {
+      const a = (i / 4) * Math.PI * 2;
+      const s = new THREE.Mesh(geo, mat);
+      s.position.set(Math.cos(a) * 0.34, 0, Math.sin(a) * 0.34);
+      ring.add(s);
+    }
+    ring.position.y = yPos;
+    ring.visible = false;
+    return ring;
+  }
+
+  // =======================================================================
+  // 1. CARS & HOT WHEELS MULUS (EXTRUDE CURVE BEVEL + WARNA BERAGAM!)
+  // =======================================================================
+  function resolveCarConfigV7(char) {
+    const txt = `${char.id || ''} ${char.label || ''} ${char.defaultName || ''} ${char.bg || ''}`.toLowerCase();
+    const carsList = Array.isArray(CHARACTERS) ? CHARACTERS.filter(c => c && (c.isCar || c.isHotWheels)) : [];
+    const idx = Math.max(0, carsList.findIndex(c => c.id === char.id));
+
+    const fallbackPalettes = [
+      { main: 0xdc2626, accent: 0xfacc15, eye: '#0284c7', style: 'sport' }, // Merah Balap
+      { main: 0x0284c7, accent: 0x38bdf8, eye: '#38bdf8', style: 'sport' }, // Biru Sport
+      { main: 0xfacc15, accent: 0x1e293b, eye: '#16a34a', style: 'sport' }, // Kuning Balap
+      { main: 0x92400e, accent: 0x38bdf8, eye: '#16a34a', style: 'truck' }, // Cokelat Truk
+      { main: 0x16a34a, accent: 0xf8fafc, eye: '#d97706', style: 'sport' }, // Hijau Racing
+      { main: 0x7c3aed, accent: 0xf472b6, eye: '#a855f7', style: 'muscle' }, // Ungu Neon
+      { main: 0xf97316, accent: 0x0f172a, eye: '#0284c7', style: 'muscle' }, // Oranye Hot
+      { main: 0x1e293b, accent: 0x38bdf8, eye: '#38bdf8', style: 'sport' }  // Hitam Storm
+    ];
+
+    let cfg = { ...fallbackPalettes[idx % fallbackPalettes.length] };
+
+    // Cocokkan nama karakter Cars / Hot Wheels agar warnanya persis aslinya
+    if (/mcqueen|lightning|petir|merah|red/.test(txt)) {
+      cfg = { main: 0xdc2626, accent: 0xfacc15, eye: '#0284c7', style: 'sport' };
+    } else if (/storm|jackson|hitam|black|shadow|dark/.test(txt)) {
+      cfg = { main: 0x1e293b, accent: 0x38bdf8, eye: '#38bdf8', style: 'sport' };
+    } else if (/cruz|ramirez|luigi|kuning|yellow|gold|emas|bumble/.test(txt)) {
+      cfg = { main: 0xfacc15, accent: 0x1e293b, eye: '#15803d', style: 'sport' };
+    } else if (/sally|guido|biru|blue|cyan|sky|ice/.test(txt)) {
+      cfg = { main: 0x38bdf8, accent: 0xe0f2fe, eye: '#16a34a', style: 'sport' };
+    } else if (/doc|hudson|navy|hornet/.test(txt)) {
+      cfg = { main: 0x1e3a8a, accent: 0xf8fafc, eye: '#38bdf8', style: 'muscle' };
+    } else if (/mater|truk|truck|derek|tow|coklat|brown/.test(txt)) {
+      cfg = { main: 0x92400e, accent: 0x78350f, eye: '#15803d', style: 'truck' };
+    } else if (/polisi|police|sheriff/.test(txt)) {
+      cfg = { main: 0x111827, accent: 0xf8fafc, eye: '#38bdf8', style: 'police' };
+    } else if (/francesco|hijau|green|emerald|lime|chick/.test(txt)) {
+      cfg = { main: 0x16a34a, accent: 0xf8fafc, eye: '#0284c7', style: 'sport' };
+    } else if (/ungu|purple|violet/.test(txt)) {
+      cfg = { main: 0x7c3aed, accent: 0xfacc15, eye: '#38bdf8', style: 'muscle' };
+    } else if (/oranye|orange|api|fire|flame|bone|twin/.test(txt)) {
+      cfg = { main: 0xea580c, accent: 0xfacc15, eye: '#0284c7', style: 'muscle' };
+    } else if (/putih|white|silver|perak/.test(txt)) {
+      cfg = { main: 0xe2e8f0, accent: 0xdc2626, eye: '#0284c7', style: 'sport' };
+    } else if (/pink|rose/.test(txt)) {
+      cfg = { main: 0xec4899, accent: 0xfce7f3, eye: '#0284c7', style: 'sport' };
+    }
+
+    // Jika objek karakter punya properti warna sendiri (color / primaryColor / bodyColor / hex)
+    const rawCol = char.primaryColor ?? char.bodyColor ?? char.color ?? char.hex;
+    if (rawCol !== undefined && rawCol !== null && rawCol !== '') {
+      try { cfg.main = new THREE.Color(rawCol).getHex(); } catch (e) {}
+    }
+    if (char.isHotWheels && cfg.style === 'sport') cfg.style = 'muscle';
+    return cfg;
+  }
+
+  function createSmoothCarBodyGeo(style) {
+    // Profil samping mobil 2D yang mulus melengkung (X = belakang ke depan, Y = tinggi)
+    const s = new THREE.Shape();
+    if (style === 'truck') {
+      s.moveTo(-0.50, 0.08);
+      s.lineTo(0.46, 0.08);
+      s.quadraticCurveTo(0.54, 0.12, 0.52, 0.24);
+      s.lineTo(0.24, 0.28);
+      s.lineTo(0.16, 0.50);
+      s.quadraticCurveTo(0.02, 0.54, -0.14, 0.50);
+      s.lineTo(-0.18, 0.28);
+      s.lineTo(-0.50, 0.28);
+      s.quadraticCurveTo(-0.54, 0.18, -0.50, 0.08);
+    } else {
+      // Profil aerodinamis ala sportscar Pixar / Hot Wheels
+      s.moveTo(-0.50, 0.08);
+      s.lineTo(0.46, 0.08);
+      s.quadraticCurveTo(0.56, 0.12, 0.52, 0.22); // Hidung depan melengkung halus
+      s.quadraticCurveTo(0.36, 0.28, 0.22, 0.30); // Kap mesin melandai
+      s.quadraticCurveTo(0.10, 0.48, -0.06, 0.48); // Kaca depan & atap bulat
+      s.quadraticCurveTo(-0.26, 0.47, -0.38, 0.32); // Kaca belakang landai
+      s.quadraticCurveTo(-0.50, 0.30, -0.53, 0.20); // Buritan mulus
+      s.quadraticCurveTo(-0.54, 0.11, -0.50, 0.08);
+    }
+
+    const geo = new THREE.ExtrudeGeometry(s, {
+      depth: 0.46,
+      bevelEnabled: true,
+      bevelThickness: 0.075,
+      bevelSize: 0.065,
+      bevelSegments: 5,
+      curveSegments: 16
+    });
+    geo.translate(0, 0, -0.23);
+    // Putar agar +X (depan mobil) mengarah ke +Z (arah maju game)
+    geo.rotateY(-Math.PI / 2);
+    geo.computeVertexNormals();
+    return geo;
+  }
+
+  function buildSmoothCarV7Mesh(char, isEvolved, envMap) {
+    const cfg = resolveCarConfigV7(char);
+    const isPixar = !char.isHotWheels;
+    const g = new THREE.Group();
+
+    const paintMat = new THREE.MeshStandardMaterial({
+      color: cfg.main,
+      roughness: cfg.style === 'truck' ? 0.58 : 0.15,
+      metalness: cfg.style === 'truck' ? 0.16 : 0.52,
+      envMap
+    });
+    const accentMat = new THREE.MeshStandardMaterial({
+      color: cfg.accent,
+      roughness: 0.24,
+      metalness: 0.35,
+      envMap
+    });
+    const chromeMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.14, metalness: 0.88, envMap });
+    const darkGlassMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.08, metalness: 0.78, envMap });
+    const tireMat = new THREE.MeshStandardMaterial({ color: 0x111827, roughness: 0.82 });
+    const rimMat = new THREE.MeshStandardMaterial({ color: isEvolved ? 0xfacc15 : 0xe2e8f0, roughness: 0.18, metalness: 0.85 });
+    const glowMat = new THREE.MeshStandardMaterial({ color: 0x38bdf8, emissive: 0x0ea5e9, emissiveIntensity: 0.95, roughness: 0.1 });
+
+    const liftY = isEvolved ? 0.22 : 0.02;
+    const bodyG = new THREE.Group();
+    bodyG.position.y = liftY;
+    g.add(bodyG);
+
+    // 1. Bodi Utama Melengkung Mulus!
+    const bodyMesh = new THREE.Mesh(createSmoothCarBodyGeo(cfg.style), paintMat);
+    bodyMesh.userData.skinPart = true;
+    bodyG.add(bodyMesh);
+
+    // Garis Balap (Racing Stripe) Melengkung di Tengah Kap & Atap
+    if (cfg.style !== 'truck') {
+      const stripeHood = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.016, 0.34), accentMat);
+      stripeHood.position.set(0, 0.31, 0.34);
+      stripeHood.rotation.x = 0.20;
+      const stripeRoof = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.016, 0.28), accentMat);
+      stripeRoof.position.set(0, 0.548, -0.09);
+      bodyG.add(stripeHood, stripeRoof);
+    }
+
+    // 2. Kaca Depan (Dengan Mata Kartun Pixar untuk Cars, atau Kaca Gelap Sporty untuk Hot Wheels)
+    const windMat = isPixar
+      ? new THREE.MeshStandardMaterial({ map: getPixarEyesTex(cfg.eye), roughness: 0.14, metalness: 0.12 })
+      : darkGlassMat;
+    const windPlane = new THREE.Mesh(new THREE.PlaneGeometry(0.46, 0.22), windMat);
+    if (cfg.style === 'truck') {
+      windPlane.position.set(0, 0.42, 0.265);
+      windPlane.rotation.x = -0.32;
+    } else {
+      windPlane.position.set(0, 0.435, 0.205);
+      windPlane.rotation.x = -0.78;
+    }
+    bodyG.add(windPlane);
+
+    // Kaca Samping & Belakang Mulus
+    [-0.295, 0.295].forEach(sx => {
+      const sideW = new THREE.Mesh(new THREE.PlaneGeometry(0.32, 0.14), darkGlassMat);
+      sideW.position.set(sx, 0.41, -0.05);
+      sideW.rotation.y = sx < 0 ? -Math.PI / 2 : Math.PI / 2;
+      bodyG.add(sideW);
+    });
+
+    // Senyum Ceria di Bemper Depan (Khusus Cars Pixar!)
+    if (isPixar) {
+      const smile = new THREE.Mesh(
+        new THREE.TorusGeometry(0.13, 0.018, 8, 18, Math.PI),
+        new THREE.MeshBasicMaterial({ color: 0xf8fafc })
+      );
+      smile.rotation.z = Math.PI;
+      smile.position.set(0, 0.19, 0.595);
+      bodyG.add(smile);
+    }
+
+    // Lampu Depan Bulat/LED + Lampu Belakang + Knalpot Krom
+    [-0.19, 0.19].forEach(lx => {
+      const hl = new THREE.Mesh(new THREE.SphereGeometry(0.052, 10, 8), new THREE.MeshBasicMaterial({ color: 0xfef9c3 }));
+      hl.scale.set(1.2, 0.85, 0.45);
+      hl.position.set(lx, 0.22, 0.585);
+      const tl = new THREE.Mesh(new THREE.BoxGeometry(0.13, 0.055, 0.03), new THREE.MeshBasicMaterial({ color: 0xef4444 }));
+      tl.position.set(lx, 0.24, -0.585);
+      const pipe = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.038, 0.14, 10), chromeMat);
+      pipe.rotation.x = Math.PI / 2;
+      pipe.position.set(lx * 0.72, 0.12, -0.59);
+      bodyG.add(hl, tl, pipe);
+    });
+
+    // Derek Truk / Sirine Polisi / Spoiler Balap / Mesin Supercharger
+    if (cfg.style === 'truck') {
+      const boom = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.038, 0.46, 8), chromeMat);
+      boom.rotation.x = -0.78;
+      boom.position.set(0, 0.48, -0.36);
+      const hook = new THREE.Mesh(new THREE.TorusGeometry(0.055, 0.016, 6, 12, Math.PI * 1.4), chromeMat);
+      hook.position.set(0, 0.56, -0.55);
+      bodyG.add(boom, hook);
+    } else {
+      const spW = isEvolved ? 0.78 : 0.62;
+      const spY = isEvolved ? 0.54 : 0.44;
+      const wing = new THREE.Mesh(new THREE.BoxGeometry(spW, 0.038, 0.14), isEvolved ? glowMat : paintMat);
+      wing.position.set(0, spY, -0.49);
+      wing.rotation.x = 0.16;
+      [-0.20, 0.20].forEach(sx => {
+        const st = new THREE.Mesh(new THREE.BoxGeometry(0.032, spY - 0.28, 0.09), chromeMat);
+        st.position.set(sx, 0.28 + (spY - 0.28) * 0.5, -0.48);
+        bodyG.add(st);
+      });
+      bodyG.add(wing);
+    }
+
+    if (cfg.style === 'police') {
+      const bL = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.07, 0.09), new THREE.MeshBasicMaterial({ color: 0xef4444 }));
+      bL.position.set(-0.08, 0.58, -0.04);
+      const bR = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.07, 0.09), new THREE.MeshBasicMaterial({ color: 0x3b82f6 }));
+      bR.position.set( 0.08, 0.58, -0.04);
+      bodyG.add(bL, bR);
+    }
+
+    if (cfg.style === 'muscle' || isEvolved) {
+      const blower = new THREE.Mesh(new THREE.BoxGeometry(0.20, 0.13, 0.22), chromeMat);
+      blower.position.set(0, 0.36, 0.34);
+      const intake = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.06, 0.05), isEvolved ? glowMat : new THREE.MeshBasicMaterial({ color: 0xef4444 }));
+      intake.position.set(0, 0.39, 0.46);
+      bodyG.add(blower, intake);
+    }
+
+    // 3. 4 Roda Halus + Velg Berwarna (Otomatis Berputar & Jadi Monster 4x4 Saat Evolusi!)
+    const wRad = isEvolved ? 0.24 : 0.155;
+    const wWidth = isEvolved ? 0.19 : 0.13;
+    const wGeo = new THREE.CylinderGeometry(wRad, wRad, wWidth, 20);
+    wGeo.rotateZ(Math.PI / 2);
+    const rimGeo = new THREE.CylinderGeometry(wRad * 0.58, wRad * 0.58, wWidth + 0.016, 14);
+    rimGeo.rotateZ(Math.PI / 2);
+    const hubGeo = new THREE.CylinderGeometry(wRad * 0.22, wRad * 0.22, wWidth + 0.024, 10);
+    hubGeo.rotateZ(Math.PI / 2);
+
+    const xOff = isEvolved ? 0.39 : 0.32;
+    [[-xOff, 0.33], [xOff, 0.33], [-xOff, -0.33], [xOff, -0.33]].forEach(([wx, wz]) => {
+      const wheel = new THREE.Mesh(wGeo, tireMat);
+      wheel.position.set(wx, wRad + 0.01, wz);
+      const rim = new THREE.Mesh(rimGeo, rimMat);
+      const hub = new THREE.Mesh(hubGeo, accentMat);
+      wheel.add(rim, hub);
+      g.add(wheel);
+    });
+
+    if (typeof addPedestal === 'function') addPedestal(g, cfg.main, isEvolved ? 0.56 : 0.48);
+    const dizzy = makeDizzyV7(isEvolved ? 1.18 : 0.92);
+    g.add(dizzy);
+
+    g.userData.dizzyRing = dizzy;
+    g.userData._animType = 'car_v7';
+    return g;
+  }
+
+  // =======================================================================
+  // 2. GUGU GAGA MULTI-PROFESI (WAJAH CHIBI KHAS GUGU + KOSTUM 6 PROFESI!)
+  // =======================================================================
+  function detectGuguProfessionV7(char) {
+    const txt = `${char.id || ''} ${char.label || ''} ${char.defaultName || ''}`.toLowerCase();
+    if (/polisi|police/.test(txt)) return 'police';
+    if (/dokter|doctor|medis|perawat|nurse/.test(txt)) return 'doctor';
+    if (/koki|chef|masak/.test(txt)) return 'chef';
+    if (/pemadam|fire|api/.test(txt)) return 'firefighter';
+    if (/astro|space|angkasa/.test(txt)) return 'astronaut';
+    if (/pilot|kapten|terbang/.test(txt)) return 'pilot';
+
+    const gList = Array.isArray(CHARACTERS) ? CHARACTERS.filter(c => c && c.isGugu) : [];
+    const idx = Math.max(0, gList.findIndex(c => c.id === char.id));
+    const order = ['police', 'doctor', 'chef', 'firefighter', 'astronaut', 'pilot'];
+    return order[idx % order.length];
+  }
+
+  function buildGuguProfessionV7Mesh(char, isEvolved, envMap) {
+    const prof = detectGuguProfessionV7(char);
+    const g = new THREE.Group();
+    const bodyPivot = new THREE.Group();
+    g.add(bodyPivot);
+
+    const skinMat = new THREE.MeshStandardMaterial({ color: 0xffe0c8, roughness: 0.42 });
+    const hairMat = new THREE.MeshStandardMaterial({ color: 0x1e1918, roughness: 0.45 });
+    const whiteMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.30 });
+    const blackMat = new THREE.MeshStandardMaterial({ color: 0x111827, roughness: 0.42 });
+    const blushMat = new THREE.MeshStandardMaterial({ color: 0xfb7185, roughness: 0.5 });
+    const goldMat = new THREE.MeshStandardMaterial({ color: 0xfacc15, emissive: 0xd97706, emissiveIntensity: 0.35, roughness: 0.2, metalness: 0.82, envMap });
+    const silverMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.18, metalness: 0.85, envMap });
+    const redMat = new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.35 });
+    const navyMat = new THREE.MeshStandardMaterial({ color: 0x1e3a8a, roughness: 0.38, envMap });
+    const neonYelMat = new THREE.MeshStandardMaterial({ color: 0xfef08a, emissive: 0xeab308, emissiveIntensity: 0.45 });
+
+    const profColors = {
+      police: 0x1e3a8a,
+      doctor: 0x0ea5e9,
+      chef: 0xef4444,
+      firefighter: 0xdc2626,
+      astronaut: 0x38bdf8,
+      pilot: 0x1d4ed8
+    };
+    const pedHex = profColors[prof] || 0x38bdf8;
+
+    // 1. Kaki Chibi + Sepatu Profesi
+    const legL = new THREE.Group(); legL.position.set(-0.11, 0.28, 0.02);
+    const legR = new THREE.Group(); legR.position.set( 0.11, 0.28, 0.02);
+    const pantsMat = prof === 'firefighter' ? redMat : (prof === 'astronaut' ? whiteMat : (prof === 'doctor' ? new THREE.MeshStandardMaterial({ color: 0x0284c7 }) : blackMat));
+    const shoeMat = prof === 'astronaut' ? silverMat : blackMat;
+    [legL, legR].forEach(lg => {
+      const p = new THREE.Mesh(new THREE.CylinderGeometry(0.068, 0.062, 0.16, 10), pantsMat);
+      p.position.y = -0.07;
+      const sh = new THREE.Mesh(new THREE.SphereGeometry(0.078, 10, 8), shoeMat);
+      sh.scale.set(0.95, 0.65, 1.38);
+      sh.position.set(0, -0.18, 0.04);
+      lg.add(p, sh);
+      bodyPivot.add(lg);
+    });
+
+    // 2. Tubuh & Kostum Sesuai Profesi!
+    const torsoMat = (prof === 'doctor' || prof === 'chef' || prof === 'astronaut')
+      ? whiteMat
+      : (prof === 'firefighter' ? redMat : navyMat);
+    const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.20, 0.24, 0.44, 16), torsoMat);
+    torso.position.y = 0.50;
+    torso.userData.skinPart = true;
+    bodyPivot.add(torso);
+
+    // Detail Kostum Tiap Profesi
+    if (prof === 'police') {
+      const belt = new THREE.Mesh(new THREE.CylinderGeometry(0.235, 0.235, 0.055, 16), blackMat);
+      belt.position.y = 0.36;
+      const buckle = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.055, 0.04), goldMat);
+      buckle.position.set(0, 0.36, 0.23);
+      const tie = new THREE.Mesh(new THREE.ConeGeometry(0.036, 0.18, 4), blackMat);
+      tie.rotation.x = Math.PI; tie.position.set(0, 0.58, 0.215);
+      const badge = new THREE.Mesh(new THREE.OctahedronGeometry(0.045, 0), goldMat);
+      badge.scale.set(1, 1, 0.35); badge.position.set(0.11, 0.62, 0.21);
+      bodyPivot.add(belt, buckle, tie, badge);
+    } else if (prof === 'doctor') {
+      const scrub = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.36, 0.04), new THREE.MeshStandardMaterial({ color: 0x38bdf8 }));
+      scrub.position.set(0, 0.52, 0.205);
+      // Stetoskop melingkar di leher!
+      const steth = new THREE.Mesh(new THREE.TorusGeometry(0.18, 0.022, 8, 20), blackMat);
+      steth.rotation.x = Math.PI / 2 + 0.28; steth.position.set(0, 0.70, 0.04);
+      const bell = new THREE.Mesh(new THREE.CylinderGeometry(0.042, 0.042, 0.025, 12), silverMat);
+      bell.rotation.x = Math.PI / 2; bell.position.set(-0.08, 0.55, 0.235);
+      bodyPivot.add(scrub, steth, bell);
+    } else if (prof === 'chef') {
+      const scarf = new THREE.Mesh(new THREE.TorusGeometry(0.18, 0.032, 8, 18), redMat);
+      scarf.rotation.x = Math.PI / 2; scarf.position.y = 0.72;
+      [0.62, 0.52, 0.42].forEach(by => {
+        [-0.06, 0.06].forEach(bx => {
+          const btn = new THREE.Mesh(new THREE.SphereGeometry(0.018, 6, 6), blackMat);
+          btn.position.set(bx, by, 0.22); bodyPivot.add(btn);
+        });
+      });
+      bodyPivot.add(scarf);
+    } else if (prof === 'firefighter') {
+      [0.54, 0.36].forEach(sy => {
+        const stripe = new THREE.Mesh(new THREE.CylinderGeometry(0.225, 0.235, 0.055, 16), neonYelMat);
+        stripe.position.y = sy; bodyPivot.add(stripe);
+      });
+      const tank = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 0.30, 10), goldMat);
+      tank.position.set(0, 0.56, -0.24);
+      bodyPivot.add(tank);
+    } else if (prof === 'astronaut') {
+      const panel = new THREE.Mesh(new THREE.BoxGeometry(0.20, 0.16, 0.06), silverMat);
+      panel.position.set(0, 0.56, 0.21);
+      const btn1 = new THREE.Mesh(new THREE.SphereGeometry(0.022, 6, 6), redMat); btn1.position.set(-0.04, 0.57, 0.245);
+      const btn2 = new THREE.Mesh(new THREE.SphereGeometry(0.022, 6, 6), new THREE.MeshBasicMaterial({ color: 0x38bdf8 })); btn2.position.set(0.04, 0.57, 0.245);
+      const jetpack = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.36, 0.16), whiteMat);
+      jetpack.position.set(0, 0.56, -0.24);
+      bodyPivot.add(panel, btn1, btn2, jetpack);
+    } else if (prof === 'pilot') {
+      const tie = new THREE.Mesh(new THREE.ConeGeometry(0.036, 0.18, 4), goldMat);
+      tie.rotation.x = Math.PI; tie.position.set(0, 0.58, 0.215);
+      const wings = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.036, 0.025), goldMat);
+      wings.position.set(0.10, 0.62, 0.215);
+      [-0.20, 0.20].forEach(ex => {
+        const ep = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.026, 0.09), goldMat);
+        ep.position.set(ex, 0.72, 0); bodyPivot.add(ep);
+      });
+      bodyPivot.add(tie, wings);
+    }
+
+    // 3. Lengan + Properti Tangan Sesuai Profesi!
+    const armL = new THREE.Group(); armL.position.set(-0.26, 0.65, 0.02);
+    const armR = new THREE.Group(); armR.position.set( 0.26, 0.65, 0.02);
+    let propPivot = null;
+    [armL, armR].forEach((ar, idx) => {
+      const sl = new THREE.Mesh(new THREE.CylinderGeometry(0.056, 0.052, 0.21, 10), torsoMat);
+      sl.position.y = -0.10;
+      const hand = new THREE.Mesh(new THREE.SphereGeometry(0.060, 10, 10), prof === 'astronaut' ? silverMat : skinMat);
+      hand.position.y = -0.22;
+      ar.add(sl, hand);
+
+      if (idx === 1) {
+        const prop = new THREE.Group();
+        prop.position.set(0.04, -0.23, 0.08);
+        if (prof === 'police') {
+          const baton = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.026, 0.34, 8), blackMat);
+          baton.rotation.x = Math.PI / 2 - 0.4; baton.position.set(0, 0.04, 0.12);
+          prop.add(baton);
+        } else if (prof === 'doctor') {
+          const bag = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.14, 0.09), whiteMat);
+          const cross = new THREE.Mesh(new THREE.PlaneGeometry(0.09, 0.09), new THREE.MeshBasicMaterial({ map: getCrossBadgeTex() }));
+          cross.position.z = 0.048; bag.add(cross);
+          prop.add(bag);
+        } else if (prof === 'chef') {
+          const spoon = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.018, 0.34, 8), new THREE.MeshStandardMaterial({ color: 0xb45309 }));
+          spoon.rotation.x = Math.PI / 2 - 0.4; spoon.position.set(0, 0.05, 0.12);
+          const bowl = new THREE.Mesh(new THREE.SphereGeometry(0.052, 8, 8), new THREE.MeshStandardMaterial({ color: 0xb45309 }));
+          bowl.scale.set(1.0, 0.45, 1.3); bowl.position.set(0, 0.12, 0.28);
+          prop.add(spoon, bowl);
+        } else if (prof === 'firefighter') {
+          const nozzle = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.042, 0.28, 8), goldMat);
+          nozzle.rotation.x = Math.PI / 2; nozzle.position.z = 0.12;
+          prop.add(nozzle);
+        } else if (prof === 'astronaut') {
+          const flagPole = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.40, 6), silverMat);
+          flagPole.position.y = 0.12;
+          const flag = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.10, 0.015), goldMat);
+          flag.position.set(0.08, 0.26, 0);
+          prop.add(flagPole, flag);
+        } else if (prof === 'pilot') {
+          const miniPlane = new THREE.Mesh(new THREE.ConeGeometry(0.04, 0.18, 8), silverMat);
+          miniPlane.rotation.x = Math.PI / 2;
+          const pWing = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.015, 0.06), redMat);
+          prop.add(miniPlane, pWing);
+        }
+        ar.add(prop);
+        propPivot = prop;
+      }
+      bodyPivot.add(ar);
+    });
+
+    // 4. KEPALA CHIBI ANIME KHAS GUGU GAGA (RAMBUT BOB, PONI RATA, JEPIT PERAK, MATA BERKILAU!)
+    const headPivot = new THREE.Group();
+    headPivot.position.set(0, 1.01, 0.02);
+    bodyPivot.add(headPivot);
+
+    const face = new THREE.Mesh(new THREE.SphereGeometry(0.255, 20, 18), skinMat);
+    face.scale.set(1.04, 0.96, 0.96);
+    headPivot.add(face);
+
+    // Rambut Bob Hitam + Poni Rata + Jepit Perak Ikonik Gugu Gaga!
+    const hairBack = new THREE.Mesh(new THREE.SphereGeometry(0.268, 18, 14, 0, Math.PI * 2, 0, Math.PI * 0.65), hairMat);
+    hairBack.rotation.x = -0.25;
+    const bangs = new THREE.Mesh(new THREE.BoxGeometry(0.37, 0.12, 0.11), hairMat);
+    bangs.position.set(0, 0.11, 0.21);
+    headPivot.add(hairBack, bangs);
+
+    [-0.22, 0.22].forEach(hx => {
+      const sideH = new THREE.Mesh(new THREE.BoxGeometry(0.095, 0.27, 0.18), hairMat);
+      sideH.position.set(hx, -0.02, 0.06);
+      sideH.rotation.z = hx < 0 ? -0.14 : 0.14;
+      headPivot.add(sideH);
+    });
+
+    const clip1 = new THREE.Mesh(new THREE.BoxGeometry(0.022, 0.10, 0.022), silverMat);
+    clip1.position.set(-0.20, 0.12, 0.23); clip1.rotation.z = 0.42;
+    const clip2 = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.022, 0.022), silverMat);
+    clip2.position.set(-0.21, 0.10, 0.24); clip2.rotation.z = 0.22;
+    headPivot.add(clip1, clip2);
+
+    // Mata Anime Besar Berkilau + Pipi Merona + Senyum Ceria
+    [-0.095, 0.095].forEach(ex => {
+      const eyeG = new THREE.Group();
+      eyeG.position.set(ex, -0.02, 0.24);
+      const scl = new THREE.Mesh(new THREE.SphereGeometry(0.060, 12, 10), whiteMat);
+      scl.scale.set(1.08, 1.05, 0.42);
+      const iris = new THREE.Mesh(new THREE.SphereGeometry(0.046, 12, 10), new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.12 }));
+      iris.scale.set(1.0, 1.06, 0.45); iris.position.z = 0.014;
+      const gCresc = new THREE.Mesh(new THREE.SphereGeometry(0.030, 8, 8), new THREE.MeshBasicMaterial({ color: 0xf59e0b }));
+      gCresc.scale.set(1.1, 0.55, 0.45); gCresc.position.set(0, -0.020, 0.022);
+      const glint = new THREE.Mesh(new THREE.SphereGeometry(0.017, 8, 8), new THREE.MeshBasicMaterial({ color: 0xffffff }));
+      glint.position.set(0.018, 0.020, 0.035);
+      const lash = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.020, 0.02), blackMat);
+      lash.position.set(0, 0.054, 0.02); lash.rotation.z = ex < 0 ? -0.10 : 0.10;
+      eyeG.add(scl, iris, gCresc, glint, lash);
+      headPivot.add(eyeG);
+
+      const blush = new THREE.Mesh(new THREE.SphereGeometry(0.042, 8, 8), blushMat);
+      blush.scale.set(1.2, 0.62, 0.35);
+      blush.position.set(ex * 1.62, -0.085, 0.215);
+      headPivot.add(blush);
+    });
+    const mouth = new THREE.Mesh(new THREE.SphereGeometry(0.044, 10, 8), new THREE.MeshBasicMaterial({ color: 0xbe123c }));
+    mouth.scale.set(1.25, 0.85, 0.35);
+    mouth.position.set(0, -0.115, 0.242);
+    headPivot.add(mouth);
+
+    // 5. TOPI / HELM KHAS TIAP PROFESI!
+    if (prof === 'police' || prof === 'pilot') {
+      const capTop = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.23, 0.13, 18), navyMat);
+      capTop.position.set(0, 0.27, 0);
+      const capBand = new THREE.Mesh(new THREE.CylinderGeometry(0.235, 0.235, 0.045, 18), prof === 'pilot' ? goldMat : blackMat);
+      capBand.position.set(0, 0.20, 0);
+      const visor = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.028, 0.22), blackMat);
+      visor.position.set(0, 0.19, 0.21); visor.rotation.x = 0.18;
+      const emblem = new THREE.Mesh(new THREE.OctahedronGeometry(0.048, 0), goldMat);
+      emblem.scale.set(1, 1, 0.4); emblem.position.set(0, 0.26, 0.26);
+      headPivot.add(capTop, capBand, visor, emblem);
+    } else if (prof === 'doctor') {
+      const cap = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.14, 0.08), whiteMat);
+      cap.position.set(0, 0.27, 0.08);
+      const cross = new THREE.Mesh(new THREE.PlaneGeometry(0.11, 0.11), new THREE.MeshBasicMaterial({ map: getCrossBadgeTex() }));
+      cross.position.set(0, 0.27, 0.125);
+      headPivot.add(cap, cross);
+    } else if (prof === 'chef') {
+      const band = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.22, 0.11, 16), whiteMat);
+      band.position.set(0, 0.24, 0);
+      const puff = new THREE.Mesh(new THREE.SphereGeometry(0.25, 16, 14), whiteMat);
+      puff.scale.set(1.15, 0.85, 1.10); puff.position.set(0, 0.36, 0);
+      headPivot.add(band, puff);
+    } else if (prof === 'firefighter') {
+      const helm = new THREE.Mesh(new THREE.SphereGeometry(0.28, 16, 12, 0, Math.PI * 2, 0, Math.PI * 0.54), goldMat);
+      helm.position.set(0, 0.08, 0);
+      const brim = new THREE.Mesh(new THREE.CylinderGeometry(0.31, 0.33, 0.035, 18), goldMat);
+      brim.position.set(0, 0.16, -0.04);
+      const shield = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.12, 0.04), redMat);
+      shield.position.set(0, 0.26, 0.24);
+      headPivot.add(helm, brim, shield);
+    } else if (prof === 'astronaut') {
+      const glassDome = new THREE.Mesh(
+        new THREE.SphereGeometry(0.35, 22, 18),
+        new THREE.MeshStandardMaterial({ color: 0xe0f2fe, roughness: 0.05, metalness: 0.15, transparent: true, opacity: 0.30, depthWrite: false })
+      );
+      glassDome.position.set(0, 0.02, 0);
+      const neckRing = new THREE.Mesh(new THREE.TorusGeometry(0.23, 0.035, 8, 20), redMat);
+      neckRing.rotation.x = Math.PI / 2; neckRing.position.set(0, -0.24, 0);
+      headPivot.add(glassDome, neckRing);
+    }
+
+    // Evolusi: Mahkota Mini Emas + Snowboard Turbo Emas!
+    if (isEvolved) {
+      const crown = new THREE.Group();
+      crown.position.set(0, prof === 'chef' ? 0.55 : (prof === 'astronaut' ? 0.38 : 0.42), 0);
+      crown.add(new THREE.Mesh(new THREE.CylinderGeometry(0.095, 0.085, 0.065, 12), goldMat));
+      for (let i = 0; i < 5; i++) {
+        const a = (i / 5) * Math.PI * 2;
+        const pt = new THREE.Mesh(new THREE.ConeGeometry(0.028, 0.075, 5), goldMat);
+        pt.position.set(Math.sin(a) * 0.075, 0.06, Math.cos(a) * 0.075);
+        crown.add(pt);
+      }
+      headPivot.add(crown);
+    }
+
+    // Snowboard Gugu Gaga (muncul otomatis saat meluncur)
+    const snowboard = new THREE.Group();
+    const deck = new THREE.Mesh(
+      new THREE.BoxGeometry(0.32, 0.045, 0.90),
+      new THREE.MeshStandardMaterial({ color: isEvolved ? 0xfacc15 : pedHex, roughness: 0.22, metalness: 0.38 })
+    );
+    const stripe = new THREE.Mesh(new THREE.BoxGeometry(0.10, 0.050, 0.80), whiteMat);
+    snowboard.add(deck, stripe);
+    snowboard.position.set(0, 0.045, 0.02);
+    snowboard.visible = false;
+    g.add(snowboard);
+
+    if (typeof addPedestal === 'function') addPedestal(g, isEvolved ? 0xfacc15 : pedHex, 0.44);
+    const dizzy = makeDizzyV7(1.56);
+    g.add(dizzy);
+
+    g.userData.dizzyRing = dizzy;
+    g.userData.snowboard = snowboard;
+    g.userData._animType = 'gugu_prof_v7';
+    g.userData._bodyPivot = bodyPivot;
+    g.userData._head = headPivot;
+    g.userData._propPivot = propPivot;
+    g.userData.armL = armL; g.userData.armR = armR;
+    g.userData.legL = legL; g.userData.legR = legR;
+    return g;
+  }
+
+  // =======================================================================
+  // 3. PASANG KE createCuteCharacterMesh (CARS V7 + GUGU PROFESI V7)
+  // =======================================================================
+  if (typeof createCuteCharacterMesh === 'function') {
+    const _prevCreateV7 = createCuteCharacterMesh;
+    createCuteCharacterMesh = function (char, isEvolved = false, envMap = null) {
+      let mesh;
+      if (char && (char.isCar || char.isHotWheels)) {
+        mesh = buildSmoothCarV7Mesh(char, isEvolved, envMap);
+      } else if (char && char.isGugu) {
+        mesh = buildGuguProfessionV7Mesh(char, isEvolved, envMap);
+      } else {
+        mesh = _prevCreateV7(char, isEvolved, envMap);
+      }
+      if (char && char._overrideSkinHex !== undefined && char._overrideSkinHex !== null) {
+        applySkinV7(mesh, char._overrideSkinHex);
+      }
+      return mesh;
+    };
+  }
+
+  // Animasi idle lembut untuk Gugu Gaga Profesi
+  function animateGuguV7(mesh, t, seed = 0) {
+    if (!mesh || !mesh.userData || mesh.userData._animType !== 'gugu_prof_v7') return;
+    const ud = mesh.userData;
+    if (ud._propPivot) ud._propPivot.rotation.z = Math.sin(t * 3.8 + seed) * 0.14;
+    if (ud._bodyPivot && !ud._isMoving) {
+      ud._bodyPivot.position.y = Math.sin(t * 3.2 + seed) * 0.020;
+    }
+  }
+
+  function v7AliveLoop(now) {
+    requestAnimationFrame(v7AliveLoop);
+    const t = now * 0.001;
+    if (Array.isArray(players)) {
+      for (let i = 0; i < players.length; i++) {
+        if (players[i] && players[i].mesh) animateGuguV7(players[i].mesh, t, i * 1.4);
+      }
+    }
+    if (typeof isCharPickerOpen !== 'undefined' && isCharPickerOpen && typeof previewMesh !== 'undefined' && previewMesh) {
+      animateGuguV7(previewMesh, t, 0.25);
+    }
+  }
+  requestAnimationFrame(v7AliveLoop);
+})();
 
 
 
