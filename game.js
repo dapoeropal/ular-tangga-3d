@@ -3101,7 +3101,6 @@ async function handleRollDice(forcedRoll = null) {
 
       const remaining = players.filter(p => !p.finishedRank);
             if (finishOrder.length >= 1) {
-      if (finishOrder.length >= 1) {
 
         isGameOver = true;
         updateHUD('PERTANDINGAN SELESAI! 🏆');
