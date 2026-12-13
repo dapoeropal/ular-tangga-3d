@@ -1,6 +1,6 @@
 // =========================================================================
-// COMFORT-CAM.JS — ANTI-PUSING PACK (KAMERA SANTAI 3 MODE + JALAN LEBIH
-// LEBAR + ARENA LEBIH LUAS + BUKIT LANDAI + MODE NYAMAN VISUAL BERSIH)
+// COMFORT-CAM.JS V2 — ANTI-PUSING PACK + GANTI KAMERA INSTAN SAAT MAIN
+// (3 MODE: SANTAI / PAPAN PENUH / POV + JALAN LEBAR + ARENA LUAS + NYAMAN)
 // =========================================================================
 (function applyComfortAndSpaciousArenaPack() {
   if (window.__UT3D_COMFORT_CAM_LOADED) return;
@@ -9,7 +9,6 @@
   // -----------------------------------------------------------------------
   // 1. STATE PENGATURAN (TERSIMPAN OTOMATIS DI HP)
   // -----------------------------------------------------------------------
-  // 'santai' (default anti-pusing) | 'papan' (diam penuh) | 'pov' (kamera balap lama)
   let camMode = (() => {
     try {
       const v = localStorage.getItem('ut3d_cam_mode');
@@ -35,6 +34,22 @@
       body.ut-comfort-on #ut-finallap-vignette {
         animation: none !important;
         box-shadow: inset 0 0 22px rgba(245, 158, 11, 0.35) !important;
+      }
+      /* Pastikan label pendek mode kamera tetap terbaca di HP (portrait & landscape) */
+      #game-hud #btn-autocam {
+        width: auto !important;
+        padding-left: 9px !important;
+        padding-right: 9px !important;
+      }
+      #game-hud #btn-autocam .ut-cam-lbl {
+        display: inline !important;
+        font-size: 11px !important;
+        line-height: 1 !important;
+      }
+      @media (max-height: 540px) {
+        #game-hud #btn-autocam .ut-cam-lbl {
+          font-size: 10px !important;
+        }
       }
     `;
     document.head.appendChild(st);
@@ -107,7 +122,6 @@
     buildBoard = function (theme) {
       _origBuildBoardCam(theme);
       if (currentBoardMode !== 'klasik') {
-        // Perbesar sedikit papan angka kotak agar makin mudah dibaca di jalan yang lebih lebar
         if (typeof boardGroup !== 'undefined' && boardGroup) {
           boardGroup.children.forEach(obj => {
             if (obj.isMesh && obj.geometry && obj.geometry.type === 'PlaneGeometry') {
@@ -115,7 +129,6 @@
             }
           });
         }
-        // Lebarkan tiang Gerbang Zona (25, 50, 75, 91) agar duduk pas di tepi jalan
         if (typeof gatesGroup !== 'undefined' && gatesGroup) {
           gatesGroup.children.forEach(g => {
             g.scale.x = 1.24;
@@ -132,7 +145,6 @@
         if (obj.isPoints || obj.userData._comfortExpanded) return;
         const rXZ = Math.hypot(obj.position.x, obj.position.z);
         if (rXZ < 0.05 && obj.position.y < 1.5) {
-          // Pulau utama, kontur bukit, permukaan air/lahar, cincin tepi
           const isFlatRotated = Math.abs(Math.abs(obj.rotation.x) - Math.PI / 2) < 0.25;
           if (isFlatRotated) {
             obj.scale.x *= ISLAND_EXPAND;
@@ -143,7 +155,6 @@
           }
           obj.userData._comfortExpanded = true;
         } else if (rXZ >= 11.0 && obj.position.y < 11.5) {
-          // Ornamen tepi luar (Tebing Hokage, Rumah Nanas, Tribun, Gedung, Kastil, dll.)
           obj.position.x *= LAYOUT_SPREAD;
           obj.position.z *= LAYOUT_SPREAD;
           obj.userData._comfortExpanded = true;
@@ -192,7 +203,6 @@
   function applyComfortVisualSoftening() {
     applyBodyComfortClass();
 
-    // A. Haluskan garis lengkung rintangan bertema (transparan) tanpa merusak Tangga/Ular Ori
     [typeof laddersGroup !== 'undefined' ? laddersGroup : null, typeof snakesGroup !== 'undefined' ? snakesGroup : null].forEach(grp => {
       if (!grp) return;
       grp.traverse(obj => {
@@ -208,13 +218,11 @@
           obj.geometry.parameters.radius <= 0.115 &&
           obj.children.length === 0
         ) {
-          // Butiran statis di sepanjang garis lengkung diperkecil saat Mode Nyaman agar bersih
           obj.scale.setScalar(comfortMode ? 0.52 : 1.0);
         }
       });
     });
 
-    // B. Lembutkan partikel latar (salju, sakura, gelembung, bara api)
     if (typeof ambientParticles !== 'undefined' && Array.isArray(ambientParticles)) {
       ambientParticles.forEach(pts => {
         if (!pts || !pts.material) return;
@@ -228,7 +236,6 @@
       });
     }
 
-    // C. Lembutkan partikel cuaca dinamis (hujan & angin kencang)
     if (typeof scene !== 'undefined' && scene) {
       const wg = scene.getObjectByName('ut3d_dynamic_weather');
       if (wg) {
@@ -270,7 +277,7 @@
   }
 
   // -----------------------------------------------------------------------
-  // 4. SISTEM 3 MODE KAMERA (SANTAI ANTI-PUSING / PAPAN PENUH / POV BALAP)
+  // 4. SISTEM 3 MODE KAMERA + PERPINDAHAN SUDUT INSTAN SAAT DIKETUK DI GAME
   // -----------------------------------------------------------------------
   const _santaiCamPos = new THREE.Vector3();
   const _santaiLookPos = new THREE.Vector3();
@@ -307,8 +314,6 @@
       if (camMode === 'pov') {
         return _origChaseCam(player, forwardDir, comfortMode ? 0 : extraFov);
       }
-      // MODE SANTAI (DEFAULT ANTI-PUSING):
-      // Kamera selalu menghadap 1 arah stabil dari atas-depan & menggeser halus tanpa ikut berputar!
       if (!autoCamera || !player || !player.mesh) return;
       isChaseCam = true;
       isCameraLerping = true;
@@ -347,7 +352,41 @@
     };
   }
 
-  // Jangan tarik kamera mendadak saat ular berpindah di akhir putaran (khusus Santai & Papan)
+  // Geser kamera SEGERA saat pemain mengganti mode di tengah permainan!
+  function applyImmediateCameraAngle() {
+    const hud = document.getElementById('game-hud');
+    const inGame = !!(hud && !hud.classList.contains('hidden'));
+    if (!inGame || (typeof isBattleVSActive !== 'undefined' && isBattleVSActive)) return;
+
+    if (camMode === 'papan') {
+      if (typeof resetCameraView === 'function') resetCameraView();
+      return;
+    }
+
+    const activeP = (Array.isArray(players) && players[currentPlayerIdx]) ? players[currentPlayerIdx] : null;
+    if (!activeP || !activeP.mesh) return;
+    const pos = activeP.mesh.position;
+
+    if (camMode === 'santai') {
+      isChaseCam = false;
+      targetFov = 45;
+      const isPortrait = window.innerHeight > window.innerWidth;
+      const offY = isPortrait ? 14.2 : 11.0;
+      const offZ = isPortrait ? 14.8 : 11.8;
+      controlsTargetPos.set(pos.x * 0.84, pos.y + 0.35, pos.z * 0.84);
+      cameraTargetPos.set(pos.x * 0.80, Math.max(5.8, pos.y + offY), pos.z * 0.82 + offZ);
+      isCameraLerping = true;
+    } else if (camMode === 'pov') {
+      isChaseCam = false;
+      targetFov = 46;
+      const yaw = activeP.mesh.rotation ? activeP.mesh.rotation.y : 0;
+      const fx = Math.sin(yaw), fz = Math.cos(yaw);
+      controlsTargetPos.set(pos.x + fx * 2.4, pos.y + 0.7, pos.z + fz * 2.4);
+      cameraTargetPos.set(pos.x - fx * 5.6, Math.max(pos.y + 2.2, pos.y + 3.4), pos.z - fz * 5.6);
+      isCameraLerping = true;
+    }
+  }
+
   if (typeof relocateOneSnakeAfterRound === 'function') {
     const _origRelocComf = relocateOneSnakeAfterRound;
     relocateOneSnakeAfterRound = async function () {
@@ -357,13 +396,12 @@
     };
   }
 
-  // Saat mulai main, hormati mode kamera yang dipilih (Papan Penuh = autoCamera OFF)
   if (typeof startGame === 'function') {
     const _origStartComf = startGame;
     startGame = function (mabarData = null) {
       autoCamera = camMode !== 'papan';
       _origStartComf(mabarData);
-      syncCameraAndComfortUI();
+      bindCamCycleButton();
       applyComfortVisualSoftening();
       if (camMode === 'papan' && typeof resetCameraView === 'function') {
         resetCameraView();
@@ -396,9 +434,7 @@
     camMode = nextMode;
     autoCamera = camMode !== 'papan';
     try { localStorage.setItem('ut3d_cam_mode', camMode); } catch (e) {}
-    if (camMode === 'papan' && typeof resetCameraView === 'function') {
-      resetCameraView();
-    }
+    applyImmediateCameraAngle();
     syncCameraAndComfortUI();
     if (!silent && typeof showToast === 'function') {
       const msgMap = {
@@ -411,7 +447,6 @@
   }
 
   function syncCameraAndComfortUI() {
-    // 1. Tombol HUD #btn-autocam
     const hudBtn = document.getElementById('btn-autocam');
     if (hudBtn) {
       const cfg = {
@@ -421,11 +456,10 @@
       }[camMode] || { icon: '🎥', label: 'Santai', grad: 'from-emerald-400 to-green-500' };
 
       hudBtn.className = `btn-juicy bg-gradient-to-b ${cfg.grad} text-white px-2.5 sm:px-3.5 h-10 sm:h-11 rounded-2xl border-2 border-white flex items-center gap-1 font-extrabold text-xs sm:text-sm`;
-      hudBtn.innerHTML = `<span>${cfg.icon}</span><span class="hidden sm:inline">${cfg.label}</span>`;
+      hudBtn.innerHTML = `<span>${cfg.icon}</span><span class="ut-cam-lbl">${cfg.label}</span>`;
       hudBtn.title = `Mode Kamera: ${cfg.label} (Ketuk untuk ganti)`;
     }
 
-    // 2. Kartu Kenyamanan di Tab Arena
     ['santai', 'papan', 'pov'].forEach(mid => {
       const b = document.getElementById(`btn-cam-mode-${mid}`);
       if (!b) return;
