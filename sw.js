@@ -1,7 +1,7 @@
 // ============================================================================
 // SERVICE WORKER AUTO-UPDATE (NETWORK-FIRST STRICT) UNTUK GITHUB PAGES
 // ============================================================================
-const CACHE_NAME = 'ular-tangga-3d-v83';
+const CACHE_NAME = 'ular-tangga-3d-v85';
 const ASSETS = [
   './',
   './index.html',
@@ -10,6 +10,9 @@ const ASSETS = [
   './world.js',
   './characters.js',
   './game.js',
+  './ui-battle.js',
+  './fx-gameplay.js',
+  './characters-upgrade.js',
   './mabar.js',
   './manifest.json',
   './icon.png'
