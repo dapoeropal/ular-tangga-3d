@@ -1,6 +1,7 @@
 // =========================================================================
-// FX-GAMEPLAY.JS — 3 ARENA BARU, SUASANA SIANG/SENJA/MALAM, SKILL PASIF,
-// DADU ANGIN TOPAN 3D + SUARA ANGIN, NAGA KERAJAAN 3D & ANIMASI JALAN
+// FX-GAMEPLAY.JS — 3 ARENA BARU (NUSANTARA + IKN, KOPDES & SPPG),
+// SUASANA SIANG/SENJA/MALAM, SKILL PASIF, DADU ANGIN TOPAN 3D + SUARA ANGIN,
+// NAGA KERAJAAN 3D & ANIMASI JALAN NATURAL
 // =========================================================================
 
 // -------------------------------------------------------------------------
@@ -38,9 +39,9 @@
         id: 'nusantara',
         name: 'Arena Nusantara',
         icon: '🏛️',
-        desc: 'Nuansa Candi megah, gapura Merah-Putih & lampion terbang bercahaya!',
+        desc: 'Istana Garuda IKN, Kopdes Merah Putih, Gedung SPPG, Candi & Lampion!',
         cardBg: 'from-red-600 via-amber-500 to-emerald-600',
-        tags: ['🏛️ Candi & Gapura', '🏮 Lampion'],
+        tags: ['🦅 Istana IKN', '🏪 Kopdes', '🍽️ Gedung SPPG'],
         sky: 0x60a5fa, fog: 0xfef3c7, ground: 0x15803d, groundColor: 0x15803d,
         boardBg: 0x78350f, tileColors: [0xef4444, 0xffffff, 0xf59e0b, 0x16a34a]
       }
@@ -306,53 +307,211 @@
     } else if (themeId === 'nusantara') {
       const stoneMat = new THREE.MeshStandardMaterial({ color: 0x57534e, roughness: 0.85 });
       const darkStone = new THREE.MeshStandardMaterial({ color: 0x44403c, roughness: 0.88 });
-      const redMat = new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.45 });
-      const whiteMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.45 });
+      const redMat = new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.42 });
+      const whiteMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.35 });
+      const goldMat = new THREE.MeshStandardMaterial({ color: 0xfacc15, metalness: 0.72, roughness: 0.22 });
+      const bronzeMat = new THREE.MeshStandardMaterial({ color: 0x0f766e, metalness: 0.55, roughness: 0.32 });
+      const copperMat = new THREE.MeshStandardMaterial({ color: 0xb45309, metalness: 0.65, roughness: 0.28 });
+      const blueMat = new THREE.MeshStandardMaterial({ color: 0x0284c7, roughness: 0.35 });
+      const greenMat = new THREE.MeshStandardMaterial({ color: 0x16a34a, roughness: 0.42 });
+      const glassMat = new THREE.MeshStandardMaterial({ color: 0x38bdf8, metalness: 0.55, roughness: 0.15 });
+      const darkMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.65 });
       const lanternMat = new THREE.MeshStandardMaterial({ color: 0xfde047, emissive: 0xf97316, emissiveIntensity: 0.85, roughness: 0.2 });
 
-      [[-13.2, -11.5], [13.2, -11.5], [-14.0, 4.5], [14.0, 4.5]].forEach(([cx, cz]) => {
+      function makeNusantaraSign(title, sub, bgTop, bgBot, borderCol, titleCol = '#ffffff', subCol = '#fef08a') {
+        const c = document.createElement('canvas'); c.width = 512; c.height = 160;
+        const ctx = c.getContext('2d');
+        const grd = ctx.createLinearGradient(0, 0, 0, 160);
+        grd.addColorStop(0, bgTop); grd.addColorStop(1, bgBot);
+        ctx.fillStyle = grd; ctx.fillRect(0, 0, 512, 160);
+        ctx.strokeStyle = borderCol; ctx.lineWidth = 10; ctx.strokeRect(6, 6, 500, 148);
+        ctx.fillStyle = titleCol;
+        ctx.font = '900 54px Fredoka, sans-serif';
+        ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.fillText(title, 256, sub ? 62 : 84);
+        if (sub) {
+          ctx.fillStyle = subCol;
+          ctx.font = '800 32px Nunito, sans-serif';
+          ctx.fillText(sub, 256, 118);
+        }
+        const tex = new THREE.CanvasTexture(c);
+        tex.anisotropy = 4;
+        return new THREE.MeshBasicMaterial({ map: tex });
+      }
+
+      // 1. ISTANA GARUDA IKN (BELAKANG TENGAH)
+      const ikn = new THREE.Group();
+      ikn.position.set(0, 0, -14.8);
+
+      const iknHill = new THREE.Mesh(new THREE.BoxGeometry(11.4, 1.0, 4.4), greenMat);
+      iknHill.position.y = 0.5;
+      const iknTerrace = new THREE.Mesh(new THREE.BoxGeometry(9.2, 0.5, 3.4), whiteMat);
+      iknTerrace.position.y = 1.25;
+      const iknPalace = new THREE.Mesh(new THREE.BoxGeometry(6.2, 2.2, 2.2), whiteMat);
+      iknPalace.position.set(0, 2.55, -0.1);
+      const iknGlass = new THREE.Mesh(new THREE.BoxGeometry(5.2, 1.2, 0.14), glassMat);
+      iknGlass.position.set(0, 2.55, 1.02);
+      ikn.add(iknHill, iknTerrace, iknPalace, iknGlass);
+
+      [-1, 1].forEach(side => {
+        for (let b = 0; b < 7; b++) {
+          const frac = b / 6;
+          const bladeH = 2.6 + frac * 3.1;
+          const blade = new THREE.Mesh(
+            new THREE.BoxGeometry(0.46, bladeH, 0.34),
+            b % 2 === 0 ? bronzeMat : copperMat
+          );
+          blade.position.set(
+            side * (1.25 + b * 0.68),
+            3.35 + frac * 1.45,
+            -0.35 + frac * 0.65
+          );
+          blade.rotation.z = side * -(0.22 + frac * 0.52);
+          blade.rotation.y = side * -(0.18 + frac * 0.18);
+          ikn.add(blade);
+        }
+      });
+
+      const garudaChest = new THREE.Mesh(new THREE.CylinderGeometry(0.95, 1.35, 2.6, 8), copperMat);
+      garudaChest.position.set(0, 4.4, -0.2);
+      const garudaHead = new THREE.Mesh(new THREE.SphereGeometry(0.72, 12, 10), goldMat);
+      garudaHead.position.set(0, 6.1, 0.05);
+      const garudaCrest = new THREE.Mesh(new THREE.ConeGeometry(0.48, 1.05, 6), goldMat);
+      garudaCrest.position.set(0, 6.85, -0.18); garudaCrest.rotation.x = -0.45;
+      const garudaBeak = new THREE.Mesh(new THREE.ConeGeometry(0.24, 0.68, 6), goldMat);
+      garudaBeak.rotation.x = Math.PI / 2 + 0.2; garudaBeak.position.set(0, 6.05, 0.82);
+      ikn.add(garudaChest, garudaHead, garudaCrest, garudaBeak);
+
+      const iknSign = new THREE.Mesh(
+        new THREE.BoxGeometry(4.4, 1.15, 0.16),
+        [darkMat, darkMat, goldMat, darkMat, makeNusantaraSign('ISTANA GARUDA', 'IKN NUSANTARA', '#0f172a', '#115e59', '#facc15'), darkMat]
+      );
+      iknSign.position.set(0, 1.65, 1.95);
+      ikn.add(iknSign);
+      gimmickTilesGroup.add(ikn);
+
+      // 2. GEDUNG KOPDES (KOPERASI DESA MERAH PUTIH) — SISI KIRI ARENA
+      const kopdes = new THREE.Group();
+      kopdes.position.set(-14.2, 0, 2.2);
+      kopdes.rotation.y = Math.PI / 2 - 0.16;
+
+      const kBase = new THREE.Mesh(new THREE.BoxGeometry(4.8, 0.4, 3.8), stoneMat);
+      kBase.position.y = 0.2;
+      const kWall = new THREE.Mesh(new THREE.BoxGeometry(4.3, 2.4, 3.1), whiteMat);
+      kWall.position.y = 1.6;
+      const kPlinth = new THREE.Mesh(new THREE.BoxGeometry(4.36, 0.55, 3.16), redMat);
+      kPlinth.position.y = 0.68;
+      const kFascia = new THREE.Mesh(new THREE.BoxGeometry(4.65, 0.36, 3.45), redMat);
+      kFascia.position.y = 2.86;
+      const kRoof = new THREE.Mesh(new THREE.ConeGeometry(3.4, 1.45, 4), redMat);
+      kRoof.rotation.y = Math.PI / 4; kRoof.scale.set(1.12, 1.0, 0.85);
+      kRoof.position.y = 3.72;
+      const kDoor = new THREE.Mesh(new THREE.BoxGeometry(1.15, 1.55, 0.12), glassMat);
+      kDoor.position.set(0, 1.25, 1.55);
+      [-1.35, 1.35].forEach(wx => {
+        const win = new THREE.Mesh(new THREE.BoxGeometry(0.95, 1.0, 0.12), glassMat);
+        win.position.set(wx, 1.55, 1.55); kopdes.add(win);
+      });
+      const kCanopy = new THREE.Mesh(new THREE.BoxGeometry(3.8, 0.14, 0.95), whiteMat);
+      kCanopy.position.set(0, 2.28, 1.92); kCanopy.rotation.x = 0.14;
+
+      const kSign = new THREE.Mesh(
+        new THREE.BoxGeometry(3.9, 1.15, 0.18),
+        [redMat, redMat, whiteMat, redMat, makeNusantaraSign('KOPDES', 'MERAH PUTIH', '#dc2626', '#991b1b', '#ffffff', '#ffffff', '#fef08a'), redMat]
+      );
+      kSign.position.set(0, 3.45, 1.72);
+
+      const crateMat = new THREE.MeshStandardMaterial({ color: 0xd97706, roughness: 0.75 });
+      [[-1.65, 0.65, 1.85], [-1.25, 0.65, 1.92], [1.65, 0.65, 1.85]].forEach(([cx, cy, cz]) => {
+        const cr = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.42, 0.42), crateMat);
+        cr.position.set(cx, cy, cz); kopdes.add(cr);
+      });
+
+      kopdes.add(kBase, kWall, kPlinth, kFascia, kRoof, kDoor, kCanopy, kSign);
+      gimmickTilesGroup.add(kopdes);
+
+      // 3. GEDUNG SPPG (SATUAN PELAYANAN PEMENUHAN GIZI) — SISI KANAN ARENA
+      const sppg = new THREE.Group();
+      sppg.position.set(14.2, 0, 2.2);
+      sppg.rotation.y = -Math.PI / 2 + 0.16;
+
+      const sBase = new THREE.Mesh(new THREE.BoxGeometry(5.0, 0.4, 3.8), stoneMat);
+      sBase.position.y = 0.2;
+      const sWall = new THREE.Mesh(new THREE.BoxGeometry(4.5, 2.6, 3.1), whiteMat);
+      sWall.position.y = 1.7;
+      const sTrimTop = new THREE.Mesh(new THREE.BoxGeometry(4.72, 0.34, 3.32), blueMat);
+      sTrimTop.position.y = 3.05;
+      const sTrimGreen = new THREE.Mesh(new THREE.BoxGeometry(4.60, 0.22, 3.22), greenMat);
+      sTrimGreen.position.y = 0.65;
+      const sLobby = new THREE.Mesh(new THREE.BoxGeometry(1.45, 1.65, 0.14), glassMat);
+      sLobby.position.set(-0.2, 1.30, 1.56);
+      const sCanopy = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.14, 1.05), blueMat);
+      sCanopy.position.set(-0.2, 2.28, 2.00);
+      [-1.55, 1.35].forEach(wx => {
+        const w = new THREE.Mesh(new THREE.BoxGeometry(0.95, 1.05, 0.12), glassMat);
+        w.position.set(wx, 1.62, 1.56); sppg.add(w);
+      });
+
+      [-1.2, 0.0, 1.2].forEach(vx => {
+        const vent = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.26, 0.55, 10), new THREE.MeshStandardMaterial({ color: 0xcbd5e1, metalness: 0.7, roughness: 0.25 }));
+        vent.position.set(vx, 3.45, -0.35); sppg.add(vent);
+      });
+
+      const sSign = new THREE.Mesh(
+        new THREE.BoxGeometry(4.1, 1.20, 0.18),
+        [blueMat, blueMat, greenMat, blueMat, makeNusantaraSign('GEDUNG SPPG', 'PEMENUHAN GIZI', '#0284c7', '#0369a1', '#4ade80', '#ffffff', '#dcfce7'), blueMat]
+      );
+      sSign.position.set(0, 3.82, 1.62);
+
+      const van = new THREE.Group();
+      van.position.set(1.65, 0.42, 2.45);
+      van.rotation.y = -0.32;
+      const vanBox = new THREE.Mesh(new THREE.BoxGeometry(1.35, 0.78, 0.78), whiteMat); vanBox.position.set(-0.18, 0.48, 0);
+      const vanCab = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.60, 0.74), blueMat); vanCab.position.set(0.72, 0.39, 0);
+      const vanStripe = new THREE.Mesh(new THREE.BoxGeometry(1.38, 0.14, 0.80), greenMat); vanStripe.position.set(-0.18, 0.42, 0);
+      [[-0.52, 0.38], [0.58, 0.38], [-0.52, -0.38], [0.58, -0.38]].forEach(([wx, wz]) => {
+        const wh = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.16, 0.12, 10), darkMat);
+        wh.rotation.x = Math.PI / 2; wh.position.set(wx, 0.16, wz); van.add(wh);
+      });
+      van.add(vanBox, vanCab, vanStripe);
+
+      sppg.add(sBase, sWall, sTrimTop, sTrimGreen, sLobby, sCanopy, sSign, van);
+      gimmickTilesGroup.add(sppg);
+
+      // 4. 2 CANDI SUDUT + GAPURA MERAH-PUTIH + BENDERA + 14 LAMPION TERBANG
+      [[-13.0, -10.4], [13.0, -10.4]].forEach(([cx, cz]) => {
         const candi = new THREE.Group();
         candi.position.set(cx, 0, cz);
         [
-          { w: 3.8, h: 1.2, y: 0.6 },
-          { w: 2.9, h: 1.4, y: 1.9 },
-          { w: 2.0, h: 1.5, y: 3.35 },
-          { w: 1.2, h: 1.4, y: 4.8 }
+          { w: 3.4, h: 1.1, y: 0.55 },
+          { w: 2.6, h: 1.3, y: 1.75 },
+          { w: 1.8, h: 1.4, y: 3.10 },
+          { w: 1.1, h: 1.2, y: 4.40 }
         ].forEach((lv, i) => {
           const box = new THREE.Mesh(new THREE.BoxGeometry(lv.w, lv.h, lv.w), i % 2 === 0 ? stoneMat : darkStone);
-          box.position.y = lv.y;
-          candi.add(box);
+          box.position.y = lv.y; candi.add(box);
         });
-        const stupa = new THREE.Mesh(new THREE.ConeGeometry(0.62, 1.8, 8), darkStone);
-        stupa.position.y = 6.35;
-        candi.add(stupa);
+        const stupa = new THREE.Mesh(new THREE.ConeGeometry(0.56, 1.6, 8), darkStone);
+        stupa.position.y = 5.80; candi.add(stupa);
         gimmickTilesGroup.add(candi);
       });
 
       const gapura = new THREE.Group();
-      gapura.position.set(0, 0, -13.2);
-      [-3.4, 3.4].forEach(gx => {
-        const p1 = new THREE.Mesh(new THREE.BoxGeometry(1.7, 4.8, 1.4), redMat);
-        p1.position.set(gx, 2.4, 0);
-        const p2 = new THREE.Mesh(new THREE.BoxGeometry(1.2, 2.2, 1.1), whiteMat);
-        p2.position.set(gx, 5.7, 0);
-        const top = new THREE.Mesh(new THREE.ConeGeometry(0.85, 1.6, 4), redMat);
-        top.rotation.y = Math.PI / 4; top.position.set(gx, 7.5, 0);
+      gapura.position.set(0, 0, -12.1);
+      [-3.1, 3.1].forEach(gx => {
+        const p1 = new THREE.Mesh(new THREE.BoxGeometry(1.35, 3.6, 1.1), redMat); p1.position.set(gx, 1.8, 0);
+        const p2 = new THREE.Mesh(new THREE.BoxGeometry(0.95, 1.6, 0.9), whiteMat); p2.position.set(gx, 4.4, 0);
+        const top = new THREE.Mesh(new THREE.ConeGeometry(0.68, 1.3, 4), redMat); top.rotation.y = Math.PI / 4; top.position.set(gx, 5.85, 0);
         gapura.add(p1, p2, top);
       });
-      [-6.5, 6.5].forEach((fx, idx) => {
-        const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.1, 6.8, 8), whiteMat);
-        pole.position.set(fx, 3.4, 0.6);
-        const fGroup = new THREE.Group();
-        fGroup.position.set(fx + 0.9, 6.1, 0.6);
-        const fRed = new THREE.Mesh(new THREE.BoxGeometry(1.8, 0.52, 0.06), redMat);
-        fRed.position.y = 0.26;
-        const fWhite = new THREE.Mesh(new THREE.BoxGeometry(1.8, 0.52, 0.06), whiteMat);
-        fWhite.position.y = -0.26;
-        fGroup.add(fRed, fWhite);
-        fGroup.userData = { phase: idx * 2.0 };
-        wavingFlags.push(fGroup);
-        gapura.add(pole, fGroup);
+      [-6.8, 6.8].forEach((fx, idx) => {
+        const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.1, 6.6, 8), whiteMat);
+        pole.position.set(fx, 3.3, -0.5);
+        const fGroup = new THREE.Group(); fGroup.position.set(fx + 0.9, 5.9, -0.5);
+        const fRed = new THREE.Mesh(new THREE.BoxGeometry(1.8, 0.52, 0.06), redMat); fRed.position.y = 0.26;
+        const fWhite = new THREE.Mesh(new THREE.BoxGeometry(1.8, 0.52, 0.06), whiteMat); fWhite.position.y = -0.26;
+        fGroup.add(fRed, fWhite); fGroup.userData = { phase: idx * 2.0 };
+        wavingFlags.push(fGroup); gapura.add(pole, fGroup);
       });
       gimmickTilesGroup.add(gapura);
 
