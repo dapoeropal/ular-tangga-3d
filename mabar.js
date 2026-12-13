@@ -1,6 +1,6 @@
 // =========================================================================
-// MABAR ONLINE JARAK JAUH (FIREBASE REALTIME DB + CHAT + VOICE RELAY V2)
-// OPTIMASI ANTI-PUTUS: ADAPTIVE VAD + JEDA NAPAS 1.15s + FULL-DUPLEX
+// MABAR ONLINE JARAK JAUH (FIREBASE REALTIME DB + CHAT + VOICE REALTIME V3)
+// WEBRTC FULL-DUPLEX + AUTO-LISTEN + OPUS DTX IRIT KUOTA + AUTO-FALLBACK TURN
 // =========================================================================
 (function () {
   const firebaseConfig = {
@@ -12,6 +12,28 @@
     messagingSenderId: "920257666807",
     appId: "1:920257666807:web:7bc1e838cd9e9916a63df2"
   };
+
+  // 5 Server ICE Optimal (STUN Google + Metered Global TURN Port 80/443)
+  // Pastikan username & credential sama dengan menu "Instructions" di dashboard Metered kamu
+  const VOICE_ICE_SERVERS = [
+    { urls: 'stun:stun.l.google.com:19302' },
+    { urls: 'stun:stun.relay.metered.ca:80' },
+    {
+      urls: 'turn:global.relay.metered.ca:80',
+      username: 'f3f298ac115a890d3a39a82b',
+      credential: 'bMIrX4c57h39X9jm'
+    },
+    {
+      urls: 'turn:global.relay.metered.ca:80?transport=tcp',
+      username: 'f3f298ac115a890d3a39a82b',
+      credential: 'bMIrX4c57h39X9jm'
+    },
+    {
+      urls: 'turns:global.relay.metered.ca:443?transport=tcp',
+      username: 'f3f298ac115a890d3a39a82b',
+      credential: 'bMIrX4c57h39X9jm'
+    }
+  ];
 
   let fbDb = null;
   try {
@@ -49,7 +71,6 @@
     activeMatchId: null,
     seenEvents: new Set(),
     seenChats: new Set(),
-    seenVoiceClips: new Set(),
     chatOpen: false,
     unreadChat: 0,
     pendingRollSlot: null,
@@ -57,116 +78,207 @@
     roomRef: null,
     actionsRef: null,
     eventsRef: null,
-    chatRef: null,
-    voiceRelayRef: null
+    chatRef: null
   };
 
   // =========================================================================
-  // SMART VOICE RELAY V2 VIA FIREBASE (LEBIH PEKA, HALUS & ANTI-PUTUS)
+  // REALTIME VOICE CHAT V3 (WEBRTC FULL-DUPLEX + AUTO-LISTEN + FORCE TURN)
   // =========================================================================
   const SILENT_WAV = 'data:audio/wav;base64,UklGRigAAABXQVZFZm10IBIAAAABAAEARKwAAIhYAQACABAAAABkYXRhAgAAAAEA';
 
   const voice = {
-    active: false,
+    meshJoined: false,    // True jika sedang terhubung (baik Dengar saja atau Mic ON)
+    hasMic: false,        // True jika pemain ini sudah mengaktifkan Mic
     muted: false,
-    speakerUnlocked: false,
-    sharedAudio: null,
+    speakerBlocked: false,
     localStream: null,
-    vadCtx: null,
-    vadAnalyser: null,
-    vadRaf: null,
-    recorder: null,
-    isRecording: false,
-    recordStartTs: 0,
-    lastVoiceTs: 0,
-    noiseFloor: 0.008,
-    hotFrames: 0,
-    playQueue: [],
-    isPlayingRemote: false,
-    playGuardTimer: null
+    pcs: {},              // { peerId: RTCPeerConnection }
+    iceQueues: {},        // { peerId: RTCIceCandidateInit[] }
+    sigChains: {},        // { peerId: Promise } — Antrean sinyal berurutan anti-balapan
+    watchdogs: {},        // { peerId: timeoutId } — Auto-retry Force TURN setelah 7 detik
+    forcedRelay: {},      // { peerId: boolean }
+    peerInfo: {},         // { peerId: { name, hasMic } }
+    peerStates: {},       // { peerId: 'connecting' | 'connected' | 'failed' }
+    peerAudios: {},       // { peerId: HTMLAudioElement }
+    audioPool: [],
+    peersWatchRef: null,
+    sigRef: null,
+    myPeerRef: null,
+    joinedAtTs: 0
   };
 
-  function getSupportedAudioMime() {
-    if (typeof MediaRecorder === 'undefined') return '';
-    const list = [
-      'audio/webm;codecs=opus',
-      'audio/webm',
-      'audio/mp4',
-      'audio/ogg;codecs=opus'
-    ];
-    for (let i = 0; i < list.length; i++) {
-      if (MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported(list[i])) {
-        return list[i];
-      }
-    }
-    return '';
-  }
-
-  function dataUrlToBlob(dataUrl) {
-    try {
-      const parts = dataUrl.split(',');
-      if (parts.length < 2) return null;
-      const mimeMatch = parts[0].match(/:(.*?);/);
-      const mime = mimeMatch ? mimeMatch[1] : 'audio/webm';
-      const bin = atob(parts[1]);
-      const len = bin.length;
-      const u8 = new Uint8Array(len);
-      for (let i = 0; i < len; i++) u8[i] = bin.charCodeAt(i);
-      return new Blob([u8], { type: mime });
-    } catch (e) {
-      return null;
-    }
-  }
-
-  function ensureSharedAudio() {
-    if (!voice.sharedAudio) {
+  function initAudioPool() {
+    if (voice.audioPool.length >= 4) return;
+    while (voice.audioPool.length < 4) {
       const a = document.createElement('audio');
+      a.autoplay = true;
+      a.playsInline = true;
+      a.muted = false;
+      a.setAttribute('playsinline', '');
+      // Hindari display:none agar Chrome/Safari HP tidak menidurkan playback audio WebRTC
+      a.style.cssText = 'position:fixed;left:-9999px;top:-9999px;width:1px;height:1px;opacity:0;pointer-events:none;';
+      document.body.appendChild(a);
+      voice.audioPool.push({ el: a, owner: null, unlocked: false });
+    }
+  }
+
+  function unlockAudioPool() {
+    initAudioPool();
+    voice.audioPool.forEach(slot => {
+      if (slot.owner) {
+        if (slot.el.srcObject && slot.el.paused) {
+          slot.el.play().then(() => {
+            voice.speakerBlocked = false;
+            updateVoiceStatusPill();
+          }).catch(() => {});
+        }
+        return;
+      }
+      if (slot.unlocked) return;
+      try {
+        slot.el.src = SILENT_WAV;
+        slot.el.volume = 1.0;
+        const p = slot.el.play();
+        if (p && typeof p.then === 'function') {
+          p.then(() => {
+            slot.el.pause();
+            slot.unlocked = true;
+          }).catch(() => {});
+        } else {
+          slot.unlocked = true;
+        }
+      } catch (e) {}
+    });
+  }
+
+  document.addEventListener('pointerdown', unlockAudioPool, { passive: true });
+  document.addEventListener('touchstart', unlockAudioPool, { passive: true });
+
+  function claimAudioElement(peerId) {
+    initAudioPool();
+    if (voice.peerAudios[peerId]) return voice.peerAudios[peerId];
+    let slot = voice.audioPool.find(s => !s.owner);
+    if (!slot) {
+      const a = document.createElement('audio');
+      a.autoplay = true;
       a.playsInline = true;
       a.setAttribute('playsinline', '');
-      a.preload = 'auto';
-      a.style.display = 'none';
+      a.style.cssText = 'position:fixed;left:-9999px;top:-9999px;width:1px;height:1px;opacity:0;pointer-events:none;';
       document.body.appendChild(a);
-      voice.sharedAudio = a;
+      slot = { el: a, owner: null, unlocked: false };
+      voice.audioPool.push(slot);
     }
-    return voice.sharedAudio;
+    slot.owner = peerId;
+    voice.peerAudios[peerId] = slot.el;
+    return slot.el;
   }
 
-  function unlockSpeakerAudio() {
-    if (voice.speakerUnlocked || voice.isPlayingRemote) return;
+  function releaseAudioElement(peerId) {
+    const el = voice.peerAudios[peerId];
+    if (!el) return;
+    try { el.pause(); el.srcObject = null; } catch (e) {}
+    const slot = voice.audioPool.find(s => s.owner === peerId);
+    if (slot) slot.owner = null;
+    delete voice.peerAudios[peerId];
+  }
+
+  // Optimasi SDP Opus: aktifkan DTX (diam = 0 data) & 24 kbps mono agar kuota 500MB super awet
+  function tuneOpusSdp(sdp) {
     try {
-      const a = ensureSharedAudio();
-      a.src = SILENT_WAV;
-      a.volume = 1.0;
-      const p = a.play();
-      if (p && typeof p.then === 'function') {
-        p.then(() => {
-          a.pause();
-          voice.speakerUnlocked = true;
-        }).catch(() => {});
-      } else {
-        voice.speakerUnlocked = true;
+      const lines = sdp.split('\r\n');
+      let opusPayload = null;
+      for (let i = 0; i < lines.length; i++) {
+        const m = lines[i].match(/^a=rtpmap:(\d+)\s+opus\/48000/i);
+        if (m) { opusPayload = m[1]; break; }
       }
-    } catch (e) {}
+      if (!opusPayload) return sdp;
+      const fmtpPrefix = `a=fmtp:${opusPayload} `;
+      let found = false;
+      for (let i = 0; i < lines.length; i++) {
+        if (lines[i].startsWith(fmtpPrefix)) {
+          found = true;
+          if (!lines[i].includes('usedtx=')) lines[i] += ';usedtx=1';
+          if (!lines[i].includes('maxaveragebitrate=')) lines[i] += ';maxaveragebitrate=24000';
+          if (!lines[i].includes('stereo=')) lines[i] += ';stereo=0;sprop-stereo=0';
+          break;
+        }
+      }
+      if (!found) {
+        const idx = lines.findIndex(l => l.startsWith(`a=rtpmap:${opusPayload} `));
+        if (idx !== -1) {
+          lines.splice(idx + 1, 0, `${fmtpPrefix}minptime=10;useinbandfec=1;usedtx=1;maxaveragebitrate=24000;stereo=0;sprop-stereo=0`);
+        }
+      }
+      return lines.join('\r\n');
+    } catch (e) {
+      return sdp;
+    }
   }
 
-  document.addEventListener('pointerdown', unlockSpeakerAudio, { passive: true });
-  document.addEventListener('touchstart', unlockSpeakerAudio, { passive: true });
-
-  function showVoicePill(text, colorClass = 'bg-emerald-600/95') {
+  function updateVoiceStatusPill() {
     let pill = document.getElementById('mabar-voice-pill');
     if (!pill) {
-      pill = document.createElement('div');
+      pill = document.createElement('button');
       pill.id = 'mabar-voice-pill';
-      pill.style.cssText = 'position:fixed;bottom:58px;left:12px;z-index:60;pointer-events:none;';
+      pill.type = 'button';
+      pill.style.cssText = 'position:fixed;bottom:58px;left:12px;z-index:60;';
+      pill.onclick = () => {
+        unlockAudioPool();
+        Object.values(voice.peerAudios).forEach(a => a.play().catch(() => {}));
+        if (voice.speakerBlocked) {
+          voice.speakerBlocked = false;
+          updateVoiceStatusPill();
+          showToast('🔊 Speaker suara teman dibuka!');
+        } else {
+          // Ketuk pil saat koneksi nyangkut untuk paksa reconnect via TURN
+          reconnectAllPeers(true);
+          showToast('🔄 Menyegarkan jalur suara (Force TURN)...');
+        }
+      };
       document.body.appendChild(pill);
     }
-    if (!text) {
+
+    if (!isActive() || !voice.meshJoined) {
       pill.classList.add('hidden');
       return;
     }
-    pill.className = `${colorClass} text-white text-[11px] font-black px-3 py-1 rounded-full border-2 border-white shadow-lg whitespace-nowrap`;
-    pill.textContent = text;
+
+    const remoteIds = Object.keys(voice.peerInfo);
+    const connectedCount = remoteIds.filter(id => voice.peerStates[id] === 'connected').length;
+    const anyRelay = remoteIds.some(id => voice.forcedRelay[id] && voice.peerStates[id] === 'connected');
+
     pill.classList.remove('hidden');
+    pill.style.pointerEvents = 'auto';
+
+    if (voice.speakerBlocked) {
+      pill.className = 'btn-juicy bg-amber-500 text-slate-950 text-[11px] font-black px-3 py-1 rounded-full border-2 border-white shadow-lg whitespace-nowrap animate-bounce';
+      pill.textContent = '🔇 Tap di sini untuk buka suara teman!';
+      return;
+    }
+
+    if (!voice.hasMic) {
+      if (connectedCount > 0) {
+        pill.className = 'btn-juicy bg-sky-600/95 text-white text-[11px] font-black px-3 py-1 rounded-full border-2 border-white shadow-lg whitespace-nowrap';
+        pill.textContent = `🔊 Mode Dengar (${connectedCount}) • Tap 🎙️ untuk bicara`;
+      } else {
+        pill.className = 'btn-juicy bg-amber-600/95 text-white text-[11px] font-black px-3 py-1 rounded-full border-2 border-white shadow-lg whitespace-nowrap';
+        pill.textContent = '🟡 Menyambung suara teman... (Tap Refresh)';
+      }
+      return;
+    }
+
+    if (connectedCount > 0) {
+      pill.className = `${voice.muted ? 'bg-rose-600/95' : 'bg-emerald-600/95'} btn-juicy text-white text-[11px] font-black px-3 py-1 rounded-full border-2 border-white shadow-lg whitespace-nowrap`;
+      pill.textContent = voice.muted
+        ? `🔇 Mic Mute • 🟢 ${connectedCount} teman`
+        : `🟢 Real-Time${anyRelay ? ' (TURN)' : ''} • ${connectedCount} teman`;
+    } else if (remoteIds.length > 0) {
+      pill.className = 'btn-juicy bg-amber-600/95 text-white text-[11px] font-black px-3 py-1 rounded-full border-2 border-white shadow-lg whitespace-nowrap';
+      pill.textContent = `🟡 Menghubungkan (${remoteIds.length})... Tap Refresh`;
+    } else {
+      pill.className = 'btn-juicy bg-slate-800/90 text-slate-100 text-[11px] font-black px-3 py-1 rounded-full border-2 border-white/70 shadow-lg whitespace-nowrap';
+      pill.textContent = '🎙️ Mic Real-Time Siap';
+    }
   }
 
   function ensureMicButtons() {
@@ -176,7 +288,7 @@
       hudMic = document.createElement('button');
       hudMic.id = 'btn-mabar-mic';
       hudMic.type = 'button';
-      hudMic.title = 'Mic Mabar On/Mute';
+      hudMic.title = 'Mic Real-Time On/Mute';
       hudMic.onclick = () => toggleVoiceMic();
 
       if (chatBtn && chatBtn.parentElement) {
@@ -205,202 +317,402 @@
     const active = isActive();
     const hudMic = document.getElementById('btn-mabar-mic');
     const lobbyMic = document.getElementById('btn-mabar-mic-lobby');
+    const connectedCount = Object.values(voice.peerStates).filter(s => s === 'connected').length;
 
     if (hudMic) {
       hudMic.classList.toggle('hidden', !active);
-      if (!voice.active) {
+      if (!voice.hasMic) {
         hudMic.textContent = '🎙️';
         hudMic.className = `btn-juicy ${!active ? 'hidden ' : ''}bg-gradient-to-b from-indigo-500 to-blue-600 text-white w-10 h-10 sm:w-11 sm:h-11 rounded-2xl border-2 border-white flex items-center justify-center text-lg sm:text-xl shadow-md`;
       } else if (voice.muted) {
         hudMic.textContent = '🔇';
         hudMic.className = `btn-juicy ${!active ? 'hidden ' : ''}bg-gradient-to-b from-rose-500 to-red-600 text-white w-10 h-10 sm:w-11 sm:h-11 rounded-2xl border-2 border-white flex items-center justify-center text-lg sm:text-xl shadow-md`;
       } else {
-        hudMic.textContent = voice.isRecording ? '🗣️' : '🎙️';
-        hudMic.className = `btn-juicy ${!active ? 'hidden ' : ''}bg-gradient-to-b ${
-          voice.isRecording ? 'from-amber-400 to-orange-500 ring-2 ring-yellow-300' : 'from-emerald-400 to-green-600 ring-2 ring-emerald-300'
-        } text-white w-10 h-10 sm:w-11 sm:h-11 rounded-2xl border-2 border-white flex items-center justify-center text-lg sm:text-xl shadow-md`;
+        hudMic.textContent = '🎙️';
+        hudMic.className = `btn-juicy ${!active ? 'hidden ' : ''}bg-gradient-to-b from-emerald-400 to-green-600 text-white w-10 h-10 sm:w-11 sm:h-11 rounded-2xl border-2 border-white ring-2 ring-emerald-300 flex items-center justify-center text-lg sm:text-xl shadow-md`;
       }
     }
 
     if (lobbyMic) {
       lobbyMic.classList.toggle('hidden', !active);
-      if (!voice.active) {
-        lobbyMic.textContent = '🎙️ Aktifkan Mic Mabar (Open Mic)';
+      if (!voice.hasMic) {
+        lobbyMic.textContent = connectedCount > 0
+          ? `🔊 Mendengar Teman (${connectedCount}) • Tap Aktifkan Mic`
+          : '🎙️ Aktifkan Mic Real-Time (Bisa Ngobrol Bareng)';
         lobbyMic.className = 'btn-juicy w-full mt-2 py-2 px-3 rounded-2xl font-display font-bold text-xs sm:text-sm border-2 border-white shadow flex items-center justify-center gap-1.5 text-white bg-gradient-to-r from-indigo-500 to-sky-500';
       } else if (voice.muted) {
-        lobbyMic.textContent = '🔇 Mic Dimute (Tap untuk Nyalakan)';
+        lobbyMic.textContent = `🔇 Mic Dimute (${connectedCount} tersambung • Tap Nyalakan)`;
         lobbyMic.className = 'btn-juicy w-full mt-2 py-2 px-3 rounded-2xl font-display font-bold text-xs sm:text-sm border-2 border-white shadow flex items-center justify-center gap-1.5 text-white bg-gradient-to-r from-rose-500 to-red-600';
       } else {
-        lobbyMic.textContent = voice.isRecording
-          ? '🗣️ Sedang Merekam Suaramu...'
-          : '🎙️ Mic AKTIF — Langsung Ngomong Saja! (Tap Mute)';
-        lobbyMic.className = `btn-juicy w-full mt-2 py-2 px-3 rounded-2xl font-display font-bold text-xs sm:text-sm border-2 border-white shadow flex items-center justify-center gap-1.5 text-white bg-gradient-to-r ${
-          voice.isRecording ? 'from-amber-500 to-orange-600' : 'from-emerald-500 to-green-600'
-        }`;
+        lobbyMic.textContent = connectedCount > 0
+          ? `🟢 Suara Real-Time AKTIF • ${connectedCount} Teman (Tap Mute)`
+          : '🎙️ Mic Real-Time AKTIF — Langsung Ngobrol!';
+        lobbyMic.className = 'btn-juicy w-full mt-2 py-2 px-3 rounded-2xl font-display font-bold text-xs sm:text-sm border-2 border-white shadow flex items-center justify-center gap-1.5 text-white bg-gradient-to-r from-emerald-500 to-green-600';
       }
     }
+    updateVoiceStatusPill();
   }
 
-  function sendVoiceClipToFirebase(blob) {
-    if (!isActive() || !fbDb || !state.roomCode || !blob) return;
-    if (blob.size < 350 || blob.size > 240000) return;
-
-    const senderName = (state.myName || '').trim() || state.roomPlayers[state.mySlot]?.name || (state.mode === 'host' ? 'Host' : 'Tamu');
-    const reader = new FileReader();
-    reader.onloadend = () => {
-      const dataUrl = reader.result;
-      if (typeof dataUrl !== 'string' || !dataUrl.startsWith('data:audio')) return;
-      const clipRef = fbDb.ref(`rooms/${state.roomCode}/voice_clips`).push();
-      clipRef.set({
-        senderId: myClientId,
-        senderName,
-        audio: dataUrl,
-        ts: Date.now()
-      }).then(() => {
-        // Hapus otomatis setelah 12 detik agar koneksi lambat tetap sempat menerima
-        setTimeout(() => clipRef.remove().catch(() => {}), 12000);
-      }).catch(() => {});
-    };
-    reader.readAsDataURL(blob);
-  }
-
-  function startClipRecording() {
-    if (!voice.localStream || voice.isRecording || voice.muted || !voice.active) return;
-    if (typeof MediaRecorder === 'undefined') return;
-
-    const mimeType = getSupportedAudioMime();
-    const opts = { audioBitsPerSecond: 24000 };
-    if (mimeType) opts.mimeType = mimeType;
-
-    let rec;
-    try {
-      rec = new MediaRecorder(voice.localStream, opts);
-    } catch (e) {
-      try { rec = new MediaRecorder(voice.localStream); } catch (err) { return; }
+  function clearPeerWatchdog(peerId) {
+    if (voice.watchdogs[peerId]) {
+      clearTimeout(voice.watchdogs[peerId]);
+      delete voice.watchdogs[peerId];
     }
+  }
 
-    const chunks = [];
-    const startedAt = Date.now();
-    voice.recorder = rec;
-    voice.isRecording = true;
-    voice.recordStartTs = startedAt;
-    voice.lastVoiceTs = startedAt;
+  function closeVoicePeer(peerId) {
+    clearPeerWatchdog(peerId);
+    if (voice.pcs[peerId]) {
+      try {
+        voice.pcs[peerId].onicecandidate = null;
+        voice.pcs[peerId].ontrack = null;
+        voice.pcs[peerId].onconnectionstatechange = null;
+        voice.pcs[peerId].oniceconnectionstatechange = null;
+        voice.pcs[peerId].close();
+      } catch (e) {}
+      delete voice.pcs[peerId];
+    }
+    releaseAudioElement(peerId);
+    delete voice.iceQueues[peerId];
+    delete voice.peerStates[peerId];
     updateMicUI();
-    if (!voice.isPlayingRemote) showVoicePill('🗣️ Kamu berbicara...', 'bg-amber-500/95');
+  }
 
-    rec.ondataavailable = (ev) => {
-      if (ev.data && ev.data.size > 0) chunks.push(ev.data);
-    };
+  function sendVoiceSignal(targetId, payload) {
+    if (!fbDb || !state.roomCode) return;
+    fbDb.ref(`rooms/${state.roomCode}/voice/signals/${targetId}`).push({
+      from: myClientId,
+      ...payload,
+      ts: Date.now()
+    }).catch(() => {});
+  }
 
-    rec.onstop = () => {
-      voice.isRecording = false;
-      voice.recorder = null;
-      updateMicUI();
-      if (!voice.isPlayingRemote) showVoicePill('');
-
-      const dur = Date.now() - startedAt;
-      if (chunks.length > 0 && dur >= 220) {
-        const outBlob = new Blob(chunks, { type: rec.mimeType || mimeType || 'audio/webm' });
-        sendVoiceClipToFirebase(outBlob);
-      }
-    };
-
+  function limitAudioBitrate(pc) {
     try {
-      rec.start();
-    } catch (e) {
-      voice.isRecording = false;
-      voice.recorder = null;
-      updateMicUI();
-    }
+      pc.getSenders().forEach(sender => {
+        if (!sender.track || sender.track.kind !== 'audio' || !sender.getParameters || !sender.setParameters) return;
+        const params = sender.getParameters();
+        if (!params.encodings || !params.encodings.length) params.encodings = [{}];
+        params.encodings[0].maxBitrate = 24000;
+        sender.setParameters(params).catch(() => {});
+      });
+    } catch (e) {}
   }
 
-  function stopClipRecording() {
-    if (voice.recorder && voice.recorder.state === 'recording') {
-      try { voice.recorder.stop(); } catch (e) {}
-    }
-  }
+  function getOrCreatePeerConnection(peerId, forceRelay = false) {
+    if (voice.pcs[peerId]) return voice.pcs[peerId];
+    voice.forcedRelay[peerId] = !!forceRelay;
 
-  function processVoicePlayQueue() {
-    if (voice.isPlayingRemote || !voice.playQueue.length) return;
-    const item = voice.playQueue.shift();
-    if (!item || !item.audio) { processVoicePlayQueue(); return; }
+    const pc = new RTCPeerConnection({
+      iceServers: VOICE_ICE_SERVERS,
+      iceTransportPolicy: forceRelay ? 'relay' : 'all',
+      iceCandidatePoolSize: 2
+    });
+    voice.pcs[peerId] = pc;
+    voice.iceQueues[peerId] = voice.iceQueues[peerId] || [];
+    voice.peerStates[peerId] = 'connecting';
+    updateMicUI();
 
-    voice.isPlayingRemote = true;
-    showVoicePill(`🔊 ${item.senderName} berbicara...`, 'bg-sky-600/95');
-
-    const a = ensureSharedAudio();
-    let objUrl = null;
-    let finished = false;
-
-    const finishPlay = () => {
-      if (finished) return;
-      finished = true;
-      clearTimeout(voice.playGuardTimer);
-      a.onended = null;
-      a.onerror = null;
-      if (objUrl) { try { URL.revokeObjectURL(objUrl); } catch (e) {} objUrl = null; }
-      voice.isPlayingRemote = false;
-
-      if (voice.playQueue.length > 0) {
-        processVoicePlayQueue();
-      } else {
-        showVoicePill(voice.isRecording ? '🗣️ Kamu berbicara...' : '', 'bg-amber-500/95');
+    pc.onicecandidate = (ev) => {
+      if (ev.candidate) {
+        sendVoiceSignal(peerId, { type: 'ice', candidate: ev.candidate.toJSON() });
       }
     };
 
-    // Guard maksimal 11 detik (menyesuaikan batas klip 9 detik)
-    voice.playGuardTimer = setTimeout(finishPlay, 11000);
-    a.onended = finishPlay;
-    a.onerror = finishPlay;
+    pc.ontrack = (ev) => {
+      const audio = claimAudioElement(peerId);
+      const stream = (ev.streams && ev.streams[0]) ? ev.streams[0] : new MediaStream([ev.track]);
+      audio.srcObject = stream;
+      audio.volume = 1.0;
+      audio.muted = false;
+      const p = audio.play();
+      if (p && typeof p.then === 'function') {
+        p.then(() => {
+          voice.speakerBlocked = false;
+          updateVoiceStatusPill();
+        }).catch(() => {
+          voice.speakerBlocked = true;
+          updateVoiceStatusPill();
+        });
+      }
+    };
 
-    const blob = dataUrlToBlob(item.audio);
-    if (blob) {
-      objUrl = URL.createObjectURL(blob);
-      a.src = objUrl;
-    } else {
-      a.src = item.audio;
+    const handleStateChange = () => {
+      const cState = pc.connectionState || pc.iceConnectionState;
+      const iState = pc.iceConnectionState;
+      if (cState === 'connected' || iState === 'connected' || iState === 'completed') {
+        clearPeerWatchdog(peerId);
+        const wasConnected = voice.peerStates[peerId] === 'connected';
+        voice.peerStates[peerId] = 'connected';
+        limitAudioBitrate(pc);
+        updateMicUI();
+        if (!wasConnected) {
+          const pName = voice.peerInfo[peerId]?.name || 'Teman';
+          showToast(`🟢 Suara Real-Time tersambung dengan ${pName}!`);
+        }
+      } else if (cState === 'failed' || iState === 'failed') {
+        clearPeerWatchdog(peerId);
+        voice.peerStates[peerId] = 'failed';
+        updateMicUI();
+        // Otomatis ulangi lewat jalur paksa TURN (port 443) agar tembus 4G/5G!
+        if (voice.meshJoined && voice.peerInfo[peerId] && !voice.forcedRelay[peerId]) {
+          setTimeout(() => {
+            if (voice.meshJoined && voice.peerInfo[peerId] && voice.peerStates[peerId] !== 'connected') {
+              if (myClientId > peerId) {
+                closeVoicePeer(peerId);
+                initiateVoiceOffer(peerId, true);
+              } else {
+                sendVoiceSignal(peerId, { type: 'retry_relay' });
+              }
+            }
+          }, 900);
+        }
+      } else if (cState === 'disconnected' || iState === 'disconnected') {
+        voice.peerStates[peerId] = 'connecting';
+        updateMicUI();
+      }
+    };
+
+    pc.onconnectionstatechange = handleStateChange;
+    pc.oniceconnectionstatechange = handleStateChange;
+
+    // Watchdog 7 detik: jika koneksi direct P2P nyangkut (WiFi <-> 4G ketat), otomatis pindah paksa ke Metered TURN!
+    clearPeerWatchdog(peerId);
+    if (!forceRelay) {
+      voice.watchdogs[peerId] = setTimeout(() => {
+        if (voice.meshJoined && voice.peerInfo[peerId] && voice.peerStates[peerId] !== 'connected') {
+          if (myClientId > peerId) {
+            closeVoicePeer(peerId);
+            initiateVoiceOffer(peerId, true);
+          } else {
+            sendVoiceSignal(peerId, { type: 'retry_relay' });
+          }
+        }
+      }, 7000);
     }
-    a.volume = 1.0;
 
-    const p = a.play();
-    if (p && typeof p.catch === 'function') {
-      p.catch(() => {
-        showToast(`🔊 ${item.senderName} bicara — tap layar sekali agar speaker aktif!`);
-        finishPlay();
-      });
+    return pc;
+  }
+
+  async function flushIceQueue(peerId) {
+    const pc = voice.pcs[peerId];
+    const q = voice.iceQueues[peerId];
+    if (!pc || !pc.remoteDescription || !q || !q.length) return;
+    while (q.length) {
+      const cand = q.shift();
+      try { await pc.addIceCandidate(new RTCIceCandidate(cand)); } catch (e) {}
     }
   }
 
-  function attachVoiceRelayListener(code) {
-    if (state.voiceRelayRef) { try { state.voiceRelayRef.off(); } catch (e) {} }
-    state.seenVoiceClips.clear();
-    state.voiceRelayRef = fbDb.ref(`rooms/${code}/voice_clips`);
-    state.voiceRelayRef.on('child_added', (snap) => {
-      const clip = snap.val();
-      if (!clip || !clip.audio || state.seenVoiceClips.has(snap.key)) return;
-      state.seenVoiceClips.add(snap.key);
+  function enqueuePeerTask(peerId, fn) {
+    voice.sigChains[peerId] = (voice.sigChains[peerId] || Promise.resolve())
+      .then(fn)
+      .catch(err => console.warn('Voice queue err:', err));
+    return voice.sigChains[peerId];
+  }
 
-      if (clip.senderId === myClientId) return;
-      if (clip.ts && Date.now() - clip.ts > 16000) return;
+  function attachLocalAudioToPC(pc) {
+    const micTrack = (voice.localStream && voice.localStream.getAudioTracks()[0]) || null;
+    const trans = pc.getTransceivers ? pc.getTransceivers().find(t =>
+      (t.receiver && t.receiver.track && t.receiver.track.kind === 'audio') ||
+      (t.sender && t.sender.track && t.sender.track.kind === 'audio')
+    ) : null;
 
-      voice.playQueue.push({
-        senderName: clip.senderName || 'Teman',
-        audio: clip.audio
+    if (trans) {
+      trans.direction = 'sendrecv';
+      if (micTrack && trans.sender && trans.sender.replaceTrack) {
+        return trans.sender.replaceTrack(micTrack).catch(() => {});
+      }
+      return Promise.resolve();
+    }
+
+    if (micTrack) {
+      pc.addTrack(micTrack, voice.localStream);
+    } else if (pc.addTransceiver) {
+      pc.addTransceiver('audio', { direction: 'sendrecv' });
+    }
+    return Promise.resolve();
+  }
+
+  function initiateVoiceOffer(peerId, forceRelay = false) {
+    return enqueuePeerTask(peerId, async () => {
+      if (!voice.meshJoined || !voice.peerInfo[peerId]) return;
+      if (voice.pcs[peerId]) closeVoicePeer(peerId);
+
+      const pc = getOrCreatePeerConnection(peerId, forceRelay);
+      await attachLocalAudioToPC(pc);
+
+      const offer = await pc.createOffer({ offerToReceiveAudio: true });
+      const tunedSdp = tuneOpusSdp(offer.sdp);
+      await pc.setLocalDescription({ type: offer.type, sdp: tunedSdp });
+
+      sendVoiceSignal(peerId, {
+        type: 'offer',
+        forceRelay: !!forceRelay,
+        sdp: { type: offer.type, sdp: tunedSdp }
       });
-      processVoicePlayQueue();
     });
   }
 
-  async function startVoiceOpenMic() {
+  function handleVoiceSignal(msg) {
+    if (!voice.meshJoined || !msg || !msg.from || msg.from === myClientId) return;
+    if (msg.ts && (Date.now() - msg.ts) > 20000) return;
+    const peerId = msg.from;
+
+    enqueuePeerTask(peerId, async () => {
+      if (!voice.meshJoined) return;
+
+      if (msg.type === 'retry_relay') {
+        if (myClientId > peerId && voice.peerInfo[peerId]) {
+          closeVoicePeer(peerId);
+          const pc = getOrCreatePeerConnection(peerId, true);
+          await attachLocalAudioToPC(pc);
+          const offer = await pc.createOffer({ offerToReceiveAudio: true });
+          const tunedSdp = tuneOpusSdp(offer.sdp);
+          await pc.setLocalDescription({ type: offer.type, sdp: tunedSdp });
+          sendVoiceSignal(peerId, { type: 'offer', forceRelay: true, sdp: { type: offer.type, sdp: tunedSdp } });
+        }
+        return;
+      }
+
+      if (msg.type === 'offer' && msg.sdp) {
+        const savedIce = voice.iceQueues[peerId] ? [...voice.iceQueues[peerId]] : [];
+        if (voice.pcs[peerId]) closeVoicePeer(peerId);
+        const pc = getOrCreatePeerConnection(peerId, !!msg.forceRelay);
+        if (savedIce.length) voice.iceQueues[peerId] = savedIce;
+
+        await pc.setRemoteDescription(new RTCSessionDescription(msg.sdp));
+        await attachLocalAudioToPC(pc);
+        await flushIceQueue(peerId);
+
+        const answer = await pc.createAnswer();
+        const tunedAns = tuneOpusSdp(answer.sdp);
+        await pc.setLocalDescription({ type: answer.type, sdp: tunedAns });
+        sendVoiceSignal(peerId, { type: 'answer', sdp: { type: answer.type, sdp: tunedAns } });
+      } else if (msg.type === 'answer' && msg.sdp) {
+        const pc = voice.pcs[peerId];
+        if (pc && pc.signalingState === 'have-local-offer') {
+          await pc.setRemoteDescription(new RTCSessionDescription(msg.sdp));
+          await flushIceQueue(peerId);
+        }
+      } else if (msg.type === 'ice' && msg.candidate) {
+        const pc = voice.pcs[peerId];
+        if (pc && pc.remoteDescription) {
+          try { await pc.addIceCandidate(new RTCIceCandidate(msg.candidate)); } catch (e) {}
+        } else {
+          voice.iceQueues[peerId] = voice.iceQueues[peerId] || [];
+          voice.iceQueues[peerId].push(msg.candidate);
+        }
+      }
+    });
+  }
+
+  function reconnectAllPeers(forceRelay = true) {
+    Object.keys(voice.peerInfo).forEach(peerId => {
+      if (myClientId > peerId) {
+        initiateVoiceOffer(peerId, forceRelay);
+      } else {
+        sendVoiceSignal(peerId, { type: 'retry_relay' });
+      }
+    });
+  }
+
+  async function ensureMeshJoined() {
+    if (voice.meshJoined || !isActive() || !fbDb || !state.roomCode) return;
+    voice.meshJoined = true;
+    voice.joinedAtTs = Date.now();
+    const code = state.roomCode;
+    const myName = (state.myName || '').trim() || state.roomPlayers[state.mySlot]?.name || 'Pemain';
+
+    // Pasang listener sinyal SEBELUM mendaftarkan diri di peers agar tidak ada offer terlewat
+    voice.sigRef = fbDb.ref(`rooms/${code}/voice/signals/${myClientId}`);
+    await voice.sigRef.remove().catch(() => {});
+    voice.sigRef.onDisconnect().remove();
+    voice.sigRef.on('child_added', (snap) => {
+      const val = snap.val();
+      snap.ref.remove().catch(() => {});
+      handleVoiceSignal(val);
+    });
+
+    voice.myPeerRef = fbDb.ref(`rooms/${code}/voice/peers/${myClientId}`);
+    voice.myPeerRef.onDisconnect().remove();
+    await voice.myPeerRef.set({ name: myName, hasMic: voice.hasMic, ts: Date.now() });
+    updateMicUI();
+  }
+
+  function leaveVoiceMesh() {
+    if (voice.sigRef) {
+      try { voice.sigRef.off(); voice.sigRef.remove().catch(() => {}); } catch (e) {}
+      voice.sigRef = null;
+    }
+    if (voice.myPeerRef) {
+      try { voice.myPeerRef.remove().catch(() => {}); } catch (e) {}
+      voice.myPeerRef = null;
+    }
+    Object.keys(voice.pcs).forEach(closeVoicePeer);
+    voice.meshJoined = false;
+    voice.speakerBlocked = false;
+    voice.forcedRelay = {};
+    voice.sigChains = {};
+    updateMicUI();
+  }
+
+  // Pantau siapa saja yang menyalakan Mic di room -> otomatis masuk Mode Dengar jika ada teman bicara!
+  function attachVoicePeersWatcher(code) {
+    if (voice.peersWatchRef) { try { voice.peersWatchRef.off(); } catch (e) {} }
+    voice.peersWatchRef = fbDb.ref(`rooms/${code}/voice/peers`);
+    voice.peersWatchRef.on('value', async (snap) => {
+      if (!isActive() || state.roomCode !== code) return;
+      const raw = snap.val() || {};
+      const nextPeers = {};
+      let anySpeakerActive = voice.hasMic;
+
+      Object.keys(raw).forEach(pid => {
+        if (pid === myClientId) return;
+        const info = raw[pid];
+        if (!info) return;
+        nextPeers[pid] = { name: info.name || 'Teman', hasMic: !!info.hasMic };
+        if (info.hasMic) anySpeakerActive = true;
+      });
+
+      voice.peerInfo = nextPeers;
+
+      if (!anySpeakerActive) {
+        if (voice.meshJoined) leaveVoiceMesh();
+        updateMicUI();
+        return;
+      }
+
+      if (!voice.meshJoined) {
+        await ensureMeshJoined();
+      }
+
+      // Tutup peer yang sudah keluar
+      Object.keys(voice.pcs).forEach(pid => {
+        if (!voice.peerInfo[pid]) closeVoicePeer(pid);
+      });
+
+      // Hubungkan ke peer baru (aturan anti-tabrakan: clientId lebih besar jadi pembuat Offer)
+      Object.keys(voice.peerInfo).forEach(pid => {
+        if (!voice.pcs[pid] && myClientId > pid) {
+          initiateVoiceOffer(pid, false);
+        }
+      });
+
+      updateMicUI();
+    });
+  }
+
+  async function enableRealTimeMic() {
     if (!isActive() || !fbDb || !state.roomCode) {
       showToast('Masuk Room Mabar dulu untuk pakai Mic! 🎙️');
       return;
     }
     if (typeof window._stopLobbyMicTest === 'function') window._stopLobbyMicTest(true);
-    unlockSpeakerAudio();
+    unlockAudioPool();
 
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-      showToast('Browser tidak mendukung Mic (pastikan link HTTPS). ❌');
+      showToast('Browser tidak mendukung Mic WebRTC (pastikan HTTPS). ❌');
       return;
     }
 
@@ -409,127 +721,74 @@
         audio: {
           echoCancellation: true,
           noiseSuppression: true,
-          autoGainControl: true
+          autoGainControl: true,
+          channelCount: 1
         },
         video: false
       });
     } catch (err) {
-      showToast('Izin mikrofon ditolak! Izinkan akses Mic di browser HP. 🎙️');
+      showToast('Izin mikrofon ditolak! Aktifkan izin Mic di browser HP. 🎙️');
       return;
     }
 
-    const AudioCtx = window.AudioContext || window.webkitAudioContext;
-    voice.vadCtx = new AudioCtx();
-    if (voice.vadCtx.state === 'suspended') await voice.vadCtx.resume().catch(() => {});
-    const src = voice.vadCtx.createMediaStreamSource(voice.localStream);
-    voice.vadAnalyser = voice.vadCtx.createAnalyser();
-    voice.vadAnalyser.fftSize = 256;
-    src.connect(voice.vadAnalyser);
-
-    voice.active = true;
+    voice.hasMic = true;
     voice.muted = false;
-    voice.noiseFloor = 0.008;
-    voice.hotFrames = 0;
-    updateMicUI();
-    showToast('🎙️ Mic AKTIF (Mode Halus)! Langsung ngomong santai saja!');
+    const myName = (state.myName || '').trim() || state.roomPlayers[state.mySlot]?.name || 'Pemain';
 
-    const buf = new Uint8Array(voice.vadAnalyser.fftSize);
-    function vadLoop() {
-      if (!voice.active || !voice.vadAnalyser) return;
-      voice.vadRaf = requestAnimationFrame(vadLoop);
+    await ensureMeshJoined();
+    if (voice.myPeerRef) {
+      await voice.myPeerRef.set({ name: myName, hasMic: true, ts: Date.now() }).catch(() => {});
+    }
 
-      if (voice.muted) {
-        if (voice.isRecording) stopClipRecording();
-        voice.hotFrames = 0;
-        return;
-      }
-
-      voice.vadAnalyser.getByteTimeDomainData(buf);
-      let sum = 0;
-      let peak = 0;
-      for (let i = 0; i < buf.length; i++) {
-        const v = (buf[i] - 128) / 128;
-        const av = Math.abs(v);
-        if (av > peak) peak = av;
-        sum += v * v;
-      }
-      const rms = Math.sqrt(sum / buf.length);
-      const now = Date.now();
-
-      if (!voice.isRecording) {
-        // Kalibrasi suara latar pelan-pelan saat sedang diam
-        if (!voice.isPlayingRemote && rms < 0.03) {
-          voice.noiseFloor = Math.max(0.004, Math.min(0.022, voice.noiseFloor * 0.985 + rms * 0.015));
-        }
-
-        // Saat suara teman diputar, butuh suara agak lebih jelas biar gema speaker tidak memicu rekam palsu
-        const startRms = voice.isPlayingRemote
-          ? Math.max(0.026, voice.noiseFloor * 2.8)
-          : Math.max(0.014, voice.noiseFloor * 2.1);
-        const startPeak = voice.isPlayingRemote ? 0.080 : 0.045;
-
-        if (rms > startRms || peak > startPeak) {
-          voice.hotFrames++;
-          if (voice.hotFrames >= 2) {
-            voice.hotFrames = 0;
-            startClipRecording();
-          }
-        } else {
-          voice.hotFrames = 0;
-        }
-      } else {
-        // Ambang rendah saat sudah merekam agar suara pelan / akhir kata tidak kepotong
-        const keepRms = Math.max(0.008, voice.noiseFloor * 1.35);
-        if (rms > keepRms || peak > 0.028) {
-          voice.lastVoiceTs = now;
-        }
-        // Jeda napas 1,15 detik & durasi maksimal 9 detik per kalimat
-        const silentTooLong = (now - voice.lastVoiceTs) > 1150;
-        const maxClipReached = (now - voice.recordStartTs) > 9000;
-        if (silentTooLong || maxClipReached) {
-          stopClipRecording();
-        }
+    // Upgrade semua koneksi yang sudah berjalan (dari Mode Dengar -> 2 Arah Full-Duplex)
+    const micTrack = voice.localStream.getAudioTracks()[0];
+    if (micTrack) {
+      for (const peerId of Object.keys(voice.pcs)) {
+        const pc = voice.pcs[peerId];
+        if (!pc) continue;
+        await attachLocalAudioToPC(pc);
+        limitAudioBitrate(pc);
       }
     }
-    vadLoop();
+
+    // Pastikan terhubung ke peer yang sudah ada
+    Object.keys(voice.peerInfo).forEach(pid => {
+      if (!voice.pcs[pid] && myClientId > pid) {
+        initiateVoiceOffer(pid, false);
+      }
+    });
+
+    updateMicUI();
+    showToast('🎙️ Mic Real-Time AKTIF! Teman di room otomatis langsung bisa mendengar!');
   }
 
-  function stopVoiceOpenMic(silent = true) {
-    voice.active = false;
-    voice.muted = false;
-    voice.hotFrames = 0;
-    if (voice.vadRaf) { cancelAnimationFrame(voice.vadRaf); voice.vadRaf = null; }
-    stopClipRecording();
-    voice.playQueue = [];
-    clearTimeout(voice.playGuardTimer);
-    voice.isPlayingRemote = false;
-
+  function leaveVoiceChat(silent = true) {
+    if (voice.peersWatchRef) { try { voice.peersWatchRef.off(); } catch (e) {} voice.peersWatchRef = null; }
+    leaveVoiceMesh();
     if (voice.localStream) {
       voice.localStream.getTracks().forEach(t => { try { t.stop(); } catch (e) {} });
       voice.localStream = null;
     }
-    if (voice.vadCtx) {
-      try { voice.vadCtx.close(); } catch (e) {}
-      voice.vadCtx = null;
-    }
-    voice.vadAnalyser = null;
-    showVoicePill('');
+    voice.hasMic = false;
+    voice.muted = false;
+    voice.peerInfo = {};
+    voice.peerStates = {};
     updateMicUI();
-    if (!silent) showToast('🎙️ Mic dimatikan.');
+    if (!silent) showToast('🎙️ Keluar dari obrolan suara.');
   }
 
   function toggleVoiceMic() {
     sfx.playClick();
-    unlockSpeakerAudio();
-    if (!voice.active) {
-      startVoiceOpenMic();
+    unlockAudioPool();
+    if (!voice.hasMic) {
+      enableRealTimeMic();
       return;
     }
     voice.muted = !voice.muted;
-    if (voice.muted) {
-      stopClipRecording();
-      if (!voice.isPlayingRemote) showVoicePill('');
+    if (voice.localStream) {
+      voice.localStream.getAudioTracks().forEach(tr => { tr.enabled = !voice.muted; });
     }
+    Object.values(voice.peerAudios).forEach(a => a.play().catch(() => {}));
     updateMicUI();
     showToast(voice.muted ? '🔇 Mic DIMUTE (suara teman tetap terdengar)' : '🎙️ Mic AKTIF kembali!');
   }
@@ -661,7 +920,6 @@
     if (state.actionsRef) { try { state.actionsRef.off(); } catch (e) {} state.actionsRef = null; }
     if (state.eventsRef) { try { state.eventsRef.off(); } catch (e) {} state.eventsRef = null; }
     if (state.chatRef) { try { state.chatRef.off(); } catch (e) {} state.chatRef = null; }
-    if (state.voiceRelayRef) { try { state.voiceRelayRef.off(); } catch (e) {} state.voiceRelayRef = null; }
   }
 
   function broadcastLobby() {
@@ -715,9 +973,7 @@
       }`;
     }
 
-    if (state.mode === 'host' && infoEl) {
-      infoEl.textContent = getLobbyInfoText();
-    }
+    if (state.mode === 'host' && infoEl) infoEl.textContent = getLobbyInfoText();
 
     if (listEl) {
       listEl.innerHTML = '';
@@ -750,10 +1006,7 @@
           kickBtn.type = 'button';
           kickBtn.className = 'btn-juicy bg-rose-500 hover:bg-rose-600 text-white text-[10px] font-black px-2 py-1 rounded-lg border border-rose-300';
           kickBtn.textContent = '👢 Kick';
-          kickBtn.onclick = (ev) => {
-            ev.stopPropagation();
-            kickPlayer(idx);
-          };
+          kickBtn.onclick = (ev) => { ev.stopPropagation(); kickPlayer(idx); };
           rightDiv.appendChild(kickBtn);
         }
 
@@ -797,9 +1050,7 @@
 
       if (ev.type === 'roll_exec') {
         clearTimeout(state.rollRetryTimer);
-        if (Number.isInteger(ev.slot) && !isAnimating) {
-          currentPlayerIdx = ev.slot;
-        }
+        if (Number.isInteger(ev.slot) && !isAnimating) currentPlayerIdx = ev.slot;
         handleRollDice({ d1: ev.d1, d2: ev.d2 });
       } else if (ev.type === 'turn_sync') {
         clearTimeout(state.rollRetryTimer);
@@ -860,10 +1111,7 @@
   }
 
   async function createRoom(reuseCode = null) {
-    if (!fbDb) {
-      showToast('Firebase belum siap, cek koneksi internet! 🌐');
-      return;
-    }
+    if (!fbDb) { showToast('Firebase belum siap, cek koneksi internet! 🌐'); return; }
 
     const cleanReuse = (reuseCode || '').trim().toUpperCase();
     leaveRoom(true, false);
@@ -903,16 +1151,10 @@
         existingList[0] = hostPlayer;
         const pObj = {};
         existingList.forEach((p, i) => { pObj[i] = p; });
-        await roomRef.update({
-          players: pObj,
-          info: getLobbyInfoText(),
-          updatedAt: firebase.database.ServerValue.TIMESTAMP
-        });
+        await roomRef.update({ players: pObj, info: getLobbyInfoText(), updatedAt: firebase.database.ServerValue.TIMESTAMP });
       } else {
         await roomRef.set({
-          hostClientId: myClientId,
-          status: 'lobby',
-          info: getLobbyInfoText(),
+          hostClientId: myClientId, status: 'lobby', info: getLobbyInfoText(),
           players: { 0: hostPlayer },
           createdAt: firebase.database.ServerValue.TIMESTAMP,
           updatedAt: firebase.database.ServerValue.TIMESTAMP
@@ -920,9 +1162,7 @@
       }
     } else {
       await roomRef.set({
-        hostClientId: myClientId,
-        status: 'lobby',
-        info: getLobbyInfoText(),
+        hostClientId: myClientId, status: 'lobby', info: getLobbyInfoText(),
         players: { 0: hostPlayer },
         createdAt: firebase.database.ServerValue.TIMESTAMP,
         updatedAt: firebase.database.ServerValue.TIMESTAMP
@@ -931,7 +1171,7 @@
 
     roomRef.child('players/0/connected').onDisconnect().set(false);
     attachChatListener(code);
-    attachVoiceRelayListener(code);
+    attachVoicePeersWatcher(code);
 
     roomRef.child('players').on('value', (snap) => {
       if (state.mode !== 'host') return;
@@ -949,7 +1189,6 @@
           }
         });
       }
-
       renderMabarUI();
     });
 
@@ -964,14 +1203,8 @@
         handleHostJoinRequest(msg);
       } else if (msg.type === 'roll_req') {
         if (isGameOver) return;
-        if (isAnimating) {
-          state.pendingRollSlot = msg.slot;
-          return;
-        }
-        if (msg.slot !== currentPlayerIdx) {
-          broadcastTurnSync();
-          return;
-        }
+        if (isAnimating) { state.pendingRollSlot = msg.slot; return; }
+        if (msg.slot !== currentPlayerIdx) { broadcastTurnSync(); return; }
         state.pendingRollSlot = null;
         executeHostRoll();
       }
@@ -995,12 +1228,8 @@
     }
 
     if (isInGame()) {
-      let rejoinIdx = list.findIndex(
-        (p, i) => i > 0 && p.connected === false && p.name.toLowerCase() === reqName.toLowerCase()
-      );
-      if (rejoinIdx === -1) {
-        rejoinIdx = list.findIndex((p, i) => i > 0 && p.connected === false);
-      }
+      let rejoinIdx = list.findIndex((p, i) => i > 0 && p.connected === false && p.name.toLowerCase() === reqName.toLowerCase());
+      if (rejoinIdx === -1) rejoinIdx = list.findIndex((p, i) => i > 0 && p.connected === false);
       if (rejoinIdx === -1) return;
 
       list[rejoinIdx].clientId = msg.clientId;
@@ -1027,15 +1256,9 @@
   }
 
   async function joinRoom(rawCode) {
-    if (!fbDb) {
-      showToast('Firebase belum siap, cek koneksi internet! 🌐');
-      return;
-    }
+    if (!fbDb) { showToast('Firebase belum siap, cek koneksi internet! 🌐'); return; }
     const code = (rawCode || '').trim().toUpperCase();
-    if (code.length < 4) {
-      showToast('Masukkan 5 huruf kode room dulu ya! 🔑');
-      return;
-    }
+    if (code.length < 4) { showToast('Masukkan 5 huruf kode room dulu ya! 🔑'); return; }
 
     leaveRoom(true);
     state.roomCode = code;
@@ -1080,7 +1303,6 @@
 
     showToast(`Room ${code} ditemukan! Masuk ke lobby... ⏳`);
     attachChatListener(code);
-    attachVoiceRelayListener(code);
 
     roomRef.on('value', (snap) => {
       if (state.mode !== 'guest') return;
@@ -1104,6 +1326,7 @@
           const connRef = roomRef.child(`players/${slot}/connected`);
           connRef.onDisconnect().set(false);
           connRef.set(true);
+          attachVoicePeersWatcher(code);
           showToast(`✅ Berhasil masuk Room ${code}!`);
           sfx.playClick();
         } else if (state.mySlot !== slot) {
@@ -1142,10 +1365,7 @@
   function startMabarMatch() {
     if (state.mode !== 'host' || !fbDb || !state.roomCode) return;
     state.roomPlayers = state.roomPlayers.filter((p, idx) => idx === 0 || p.connected !== false);
-    if (state.roomPlayers.length < 2) {
-      showToast('Minimal 2 pemain untuk mulai mabar! 👥');
-      return;
-    }
+    if (state.roomPlayers.length < 2) { showToast('Minimal 2 pemain untuk mulai mabar! 👥'); return; }
 
     const newSeed = String(Date.now() + Math.floor(Math.random() * 99999));
     const matchId = 'm_' + Date.now();
@@ -1173,12 +1393,12 @@
       finishOrder: []
     };
 
+    // Node `voice` tetap dijaga agar obrolan dari Lobby nyambung mulus ke dalam Game
     fbDb.ref(`rooms/${state.roomCode}`).update({
       status: 'playing',
       players: playersObj,
       events: null,
       actions: null,
-      voice_clips: null,
       game: gamePayload,
       updatedAt: firebase.database.ServerValue.TIMESTAMP
     });
@@ -1208,10 +1428,7 @@
     if (state.mode !== 'host' || !fbDb || !state.roomCode || !players.length) return;
     const syncData = buildTurnSyncPayload();
     fbDb.ref(`rooms/${state.roomCode}/game`).update(syncData).catch(() => {});
-    fbDb.ref(`rooms/${state.roomCode}/events`).push({
-      type: 'turn_sync',
-      ...syncData
-    });
+    fbDb.ref(`rooms/${state.roomCode}/events`).push({ type: 'turn_sync', ...syncData });
   }
 
   function executeHostRoll() {
@@ -1219,11 +1436,7 @@
     const d1 = Math.floor(Math.random() * 6) + 1;
     const d2 = Math.floor(Math.random() * 6) + 1;
     fbDb.ref(`rooms/${state.roomCode}/events`).push({
-      type: 'roll_exec',
-      matchId: state.activeMatchId,
-      slot: currentPlayerIdx,
-      d1,
-      d2
+      type: 'roll_exec', matchId: state.activeMatchId, slot: currentPlayerIdx, d1, d2
     });
     handleRollDice({ d1, d2 });
   }
@@ -1241,10 +1454,7 @@
       const rb = document.getElementById('btn-roll');
       if (rb) rb.disabled = true;
       fbDb.ref(`rooms/${state.roomCode}/actions`).push({
-        type: 'roll_req',
-        slot: state.mySlot,
-        clientId: myClientId,
-        ts: Date.now()
+        type: 'roll_req', slot: state.mySlot, clientId: myClientId, ts: Date.now()
       });
 
       clearTimeout(state.rollRetryTimer);
@@ -1291,19 +1501,13 @@
     if (!isActive() || !fbDb || !state.roomCode) return;
     if (typeof spawnPlayerEmote === 'function') spawnPlayerEmote(state.mySlot, emoji);
     fbDb.ref(`rooms/${state.roomCode}/events`).push({
-      type: 'emote',
-      slot: state.mySlot,
-      emoji,
-      senderId: myClientId
+      type: 'emote', slot: state.mySlot, emoji, senderId: myClientId
     });
   }
 
   function playAgain() {
-    if (state.mode === 'host') {
-      startMabarMatch();
-    } else {
-      showToast('⏳ Menunggu Host menekan Main Lagi...');
-    }
+    if (state.mode === 'host') startMabarMatch();
+    else showToast('⏳ Menunggu Host menekan Main Lagi...');
   }
 
   function backToLobby() {
@@ -1315,12 +1519,7 @@
       state.roomPlayers.forEach((p, idx) => { playersObj[idx] = p; });
 
       fbDb.ref(`rooms/${state.roomCode}`).update({
-        status: 'lobby',
-        players: playersObj,
-        game: null,
-        events: null,
-        actions: null,
-        voice_clips: null,
+        status: 'lobby', players: playersObj, game: null, events: null, actions: null,
         updatedAt: firebase.database.ServerValue.TIMESTAMP
       });
 
@@ -1347,8 +1546,7 @@
       state.roomPlayers[state.mySlot].name = cleanName;
       state.roomPlayers[state.mySlot].charIndex = state.myCharIndex;
       fbDb.ref(`rooms/${state.roomCode}/players/${state.mySlot}`).update({
-        name: cleanName,
-        charIndex: state.myCharIndex
+        name: cleanName, charIndex: state.myCharIndex
       }).catch(() => {});
     }
     renderMabarUI();
@@ -1371,15 +1569,11 @@
 
     let syncPayload = null;
     if (isInGame() && Array.isArray(players) && players[slotIdx]) {
-      if (players[slotIdx].mesh && typeof scene !== 'undefined') {
-        scene.remove(players[slotIdx].mesh);
-      }
+      if (players[slotIdx].mesh && typeof scene !== 'undefined') scene.remove(players[slotIdx].mesh);
       players.splice(slotIdx, 1);
       players.forEach((p, idx) => {
         p.id = idx;
-        if (p.mesh && typeof getPlayerSlotPosition === 'function') {
-          p.mesh.position.copy(getPlayerSlotPosition(p.tile, idx));
-        }
+        if (p.mesh && typeof getPlayerSlotPosition === 'function') p.mesh.position.copy(getPlayerSlotPosition(p.tile, idx));
       });
 
       if (currentPlayerIdx >= players.length) currentPlayerIdx = 0;
@@ -1388,25 +1582,18 @@
       if (typeof updateHUD === 'function') updateHUD();
 
       const updatedConfig = state.roomPlayers.map(p => ({ name: p.name, charIndex: p.charIndex }));
-      syncPayload = {
-        playersConfig: updatedConfig,
-        ...buildTurnSyncPayload()
-      };
+      syncPayload = { playersConfig: updatedConfig, ...buildTurnSyncPayload() };
       fbDb.ref(`rooms/${state.roomCode}/game`).update(syncPayload).catch(() => {});
     }
 
     fbDb.ref(`rooms/${state.roomCode}/players`).set(playersObj);
     fbDb.ref(`rooms/${state.roomCode}/events`).push({
-      type: 'player_kicked',
-      matchId: state.activeMatchId,
-      kickedClientId,
-      kickedName: targetName,
-      ...(syncPayload || {})
+      type: 'player_kicked', matchId: state.activeMatchId, kickedClientId, kickedName: targetName, ...(syncPayload || {})
     });
   }
 
   function leaveRoom(silent = false, clearSaved = true) {
-    stopVoiceOpenMic(true);
+    leaveVoiceChat(true);
     if (typeof window._stopLobbyMicTest === 'function') window._stopLobbyMicTest(true);
 
     if (clearSaved) {
@@ -1426,7 +1613,6 @@
     state.pendingRollSlot = null;
     state.activeMatchId = null;
     state.seenEvents.clear();
-    state.seenVoiceClips.clear();
     clearTimeout(state.rollRetryTimer);
     state.mode = 'offline';
     state.roomCode = '';
@@ -1473,8 +1659,7 @@
     const btnHear = document.getElementById('btn-mic-test-hear');
 
     function stopMicTest(silent = false) {
-      isTesting = false;
-      hearSelf = false;
+      isTesting = false; hearSelf = false;
       if (rafId) { cancelAnimationFrame(rafId); rafId = null; }
       if (testStream) { testStream.getTracks().forEach(t => { try { t.stop(); } catch (e) {} }); testStream = null; }
       if (audioCtx) { try { audioCtx.close(); } catch (e) {} audioCtx = null; }
@@ -1495,8 +1680,15 @@
     window._stopLobbyMicTest = stopMicTest;
 
     async function startMicTest() {
-      stopVoiceOpenMic(true);
-      unlockSpeakerAudio();
+      leaveVoiceMesh();
+      if (voice.localStream) {
+        voice.localStream.getTracks().forEach(t => { try { t.stop(); } catch (e) {} });
+        voice.localStream = null;
+      }
+      voice.hasMic = false;
+      updateMicUI();
+      unlockAudioPool();
+
       if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
         showToast('Browser tidak mendukung tes mic. ❌');
         return;
@@ -1519,13 +1711,9 @@
       audioCtx = new AudioCtx();
       if (audioCtx.state === 'suspended') await audioCtx.resume();
       const source = audioCtx.createMediaStreamSource(testStream);
-      analyser = audioCtx.createAnalyser();
-      analyser.fftSize = 256;
-      gainNode = audioCtx.createGain();
-      gainNode.gain.value = 0.0;
-      source.connect(analyser);
-      source.connect(gainNode);
-      gainNode.connect(audioCtx.destination);
+      analyser = audioCtx.createAnalyser(); analyser.fftSize = 256;
+      gainNode = audioCtx.createGain(); gainNode.gain.value = 0.0;
+      source.connect(analyser); source.connect(gainNode); gainNode.connect(audioCtx.destination);
 
       isTesting = true; hearSelf = false; detectedVoice = false;
       if (meterWrap) meterWrap.classList.remove('hidden');
@@ -1563,12 +1751,7 @@
       loopMeter();
     }
 
-    btnToggle.onclick = () => {
-      sfx.playClick();
-      if (isTesting) stopMicTest();
-      else startMicTest();
-    };
-
+    btnToggle.onclick = () => { sfx.playClick(); if (isTesting) stopMicTest(); else startMicTest(); };
     btnHear.onclick = () => {
       sfx.playClick();
       hearSelf = !hearSelf;
@@ -1617,20 +1800,13 @@
       btnHudChat.onclick = () => {
         sfx.playClick();
         state.chatOpen = !state.chatOpen;
-        if (state.chatOpen) {
-          state.unreadChat = 0;
-          setTimeout(() => chatInput?.focus(), 60);
-        }
+        if (state.chatOpen) { state.unreadChat = 0; setTimeout(() => chatInput?.focus(), 60); }
         updateChatUI();
       };
     }
 
     if (btnCloseChat) {
-      btnCloseChat.onclick = () => {
-        sfx.playClick();
-        state.chatOpen = false;
-        updateChatUI();
-      };
+      btnCloseChat.onclick = () => { sfx.playClick(); state.chatOpen = false; updateChatUI(); };
     }
 
     if (chatForm) {
@@ -1716,6 +1892,7 @@
     if (document.visibilityState === 'visible' && isActive() && fbDb && state.roomCode) {
       fbDb.goOnline();
       fbDb.ref(`rooms/${state.roomCode}/players/${state.mySlot}/connected`).set(true).catch(() => {});
+      Object.values(voice.peerAudios).forEach(a => a.play().catch(() => {}));
     }
   });
 
