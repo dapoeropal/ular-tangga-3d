@@ -1,6 +1,6 @@
 // =========================================================================
-// ARENA-MECHANICS.JS — 7 MEKANIK NAIK-TURUN BERTEMA ARENA + MODE ULAR TANGGA ORI
-// + PORTAL MISTERI (GACHA) + QUICK-TIME DODGE 1 DETIK (ON/OFF DI TAB ARENA)
+// ARENA-MECHANICS.JS V2 — HIGH-CONTRAST + JALUR ENERGI 3D MENYALA
+// 7 MEKANIK BERTEMA ARENA + MODE ULAR TANGGA ORI + PORTAL MISTERI + DODGE
 // =========================================================================
 (function applyThemedArenaMechanics() {
   if (window.__UT3D_ARENA_MECHANICS_LOADED) return;
@@ -27,7 +27,7 @@
     pantai:          { up: 'cannon',     down: 'whirlpool', label: '💣 Meriam & 🐙 Pusaran Air' },
     bikinibottom:    { up: 'bubble',     down: 'jellyfish', label: '🫧 Gelembung & 🪼 Ubur-Ubur' },
     laut:            { up: 'bubble',     down: 'jellyfish', label: '🫧 Gelembung & 🪼 Ubur-Ubur' },
-    salju:           { up: 'trampoline', down: 'snowball',  label: '🏂 Trampolin & ⛄ Bola Salju' },
+    salju:           { up: 'trampoline', down: 'snowball',  label: '🏂 Trampolin & ❄️ Bola Es' },
     permen:          { up: 'trampoline', down: 'snowball',  label: '🍩 Trampolin & 🍬 Bola Permen' },
     hotwheels_track: { up: 'firering',   down: 'oil',       label: '🔥 Cincin Api & 🛢️ Oli Licin' },
     balap:           { up: 'firering',   down: 'oil',       label: '🔥 Cincin Api & 🛢️ Oli Licin' },
@@ -49,7 +49,6 @@
   }
   window.getArenaMechanic = getActiveMechanic;
 
-  // Override isJetpackChasmArena agar mode Ori memaksa Ular & Tangga asli di SEMUA arena
   if (typeof isJetpackChasmArena === 'function') {
     isJetpackChasmArena = function (themeId) {
       if (mechanicMode === 'ori') return false;
@@ -60,7 +59,7 @@
   }
 
   // -----------------------------------------------------------------------
-  // 2. TEKSTUR & PEMBANTU 3D RINGAN (60FPS HP FRIENDLY)
+  // 2. TEKSTUR KONTRAS TINGGI & PEMBANTU JALUR 3D MENYALA
   // -----------------------------------------------------------------------
   const texCache = {};
   function makeMechTex(key, w, h, drawFn) {
@@ -74,19 +73,20 @@
   }
 
   function getWhirlpoolTex() {
-    return makeMechTex('whirlpool_tex', 256, 256, (ctx, w, h) => {
+    return makeMechTex('whirlpool_v2', 256, 256, (ctx) => {
       const g = ctx.createRadialGradient(128, 128, 12, 128, 128, 124);
-      g.addColorStop(0.0, '#082f49');
-      g.addColorStop(0.45, '#0284c7');
-      g.addColorStop(0.80, '#38bdf8');
+      g.addColorStop(0.0, '#020617');
+      g.addColorStop(0.38, '#4c1d95');
+      g.addColorStop(0.72, '#0284c7');
+      g.addColorStop(0.92, '#38bdf8');
       g.addColorStop(1.0, 'rgba(56,189,248,0)');
       ctx.fillStyle = g;
       ctx.beginPath(); ctx.arc(128, 128, 124, 0, Math.PI * 2); ctx.fill();
-      ctx.strokeStyle = '#e0f2fe'; ctx.lineWidth = 7; ctx.lineCap = 'round';
+      ctx.strokeStyle = '#fef08a'; ctx.lineWidth = 8; ctx.lineCap = 'round';
       for (let arm = 0; arm < 4; arm++) {
         ctx.beginPath();
         for (let s = 0; s < 36; s++) {
-          const f = s / 36, a = arm * (Math.PI / 2) + f * Math.PI * 2.4, r = 14 + f * 96;
+          const f = s / 36, a = arm * (Math.PI / 2) + f * Math.PI * 2.5, r = 14 + f * 96;
           const x = 128 + Math.cos(a) * r, y = 128 + Math.sin(a) * r;
           if (s === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
         }
@@ -96,69 +96,136 @@
   }
 
   function getOilTex() {
-    return makeMechTex('oil_slick_tex', 256, 256, (ctx) => {
+    return makeMechTex('oil_slick_v2', 256, 256, (ctx) => {
       ctx.clearRect(0, 0, 256, 256);
-      const g = ctx.createRadialGradient(118, 118, 16, 128, 128, 116);
-      g.addColorStop(0.0, '#020617');
-      g.addColorStop(0.45, '#1e1b4b');
-      g.addColorStop(0.68, '#0f766e');
-      g.addColorStop(0.84, '#581c87');
-      g.addColorStop(1.0, 'rgba(2,6,23,0)');
+      const g = ctx.createRadialGradient(118, 118, 14, 128, 128, 120);
+      g.addColorStop(0.0, '#09090b');
+      g.addColorStop(0.40, '#581c87');
+      g.addColorStop(0.62, '#10b981');
+      g.addColorStop(0.80, '#ec4899');
+      g.addColorStop(0.92, '#facc15');
+      g.addColorStop(1.0, 'rgba(250,204,21,0)');
       ctx.fillStyle = g;
       ctx.beginPath();
-      ctx.ellipse(128, 128, 114, 96, 0.3, 0, Math.PI * 2);
+      ctx.ellipse(128, 128, 118, 102, 0.25, 0, Math.PI * 2);
       ctx.fill();
+      ctx.strokeStyle = '#facc15'; ctx.lineWidth = 6; ctx.setLineDash([14, 10]);
+      ctx.beginPath(); ctx.ellipse(128, 128, 106, 90, 0.25, 0, Math.PI * 2); ctx.stroke();
     });
+  }
+
+  function getQuestionMarkTex() {
+    return makeMechTex('mportal_qmark', 128, 128, (ctx) => {
+      ctx.clearRect(0, 0, 128, 128);
+      ctx.fillStyle = '#7e22ce';
+      ctx.beginPath(); ctx.arc(64, 64, 56, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = '#facc15'; ctx.lineWidth = 10; ctx.stroke();
+      ctx.fillStyle = '#fef08a';
+      ctx.font = '900 84px Fredoka, sans-serif';
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText('?', 64, 68);
+    });
+  }
+
+  // Tambah jalur penghubung 3D yang mencolok (tabung energi tipis + butiran cahaya)
+  function addVividArcGuide(grp, curve, mainCol, dotCol, isDown = false, beadCount = 9) {
+    const tube = new THREE.Mesh(
+      new THREE.TubeGeometry(curve, 22, isDown ? 0.055 : 0.068, 6, false),
+      new THREE.MeshBasicMaterial({ color: mainCol, transparent: true, opacity: isDown ? 0.42 : 0.52 })
+    );
+    grp.add(tube);
+
+    const beadGeo = isDown ? new THREE.OctahedronGeometry(0.11, 0) : new THREE.SphereGeometry(0.105, 8, 8);
+    const beadMat = new THREE.MeshBasicMaterial({ color: dotCol });
+    for (let s = 1; s <= beadCount; s++) {
+      const pt = curve.getPointAt(s / (beadCount + 1));
+      const b = new THREE.Mesh(beadGeo, beadMat);
+      b.position.copy(pt);
+      grp.add(b);
+    }
+
+    const pulseOrb = new THREE.Mesh(
+      new THREE.SphereGeometry(isDown ? 0.17 : 0.19, 10, 10),
+      new THREE.MeshBasicMaterial({ color: isDown ? 0xfef08a : 0xffffff })
+    );
+    const orbHalo = new THREE.Mesh(
+      new THREE.SphereGeometry(isDown ? 0.25 : 0.27, 10, 10),
+      new THREE.MeshBasicMaterial({ color: mainCol, transparent: true, opacity: 0.45 })
+    );
+    pulseOrb.add(orbHalo);
+    grp.add(pulseOrb);
+    return pulseOrb;
+  }
+
+  // Pijakan kontras + cincin menyala di kotak Start
+  function addStartPadGlow(grp, pos, ringCol, innerCol, radius = 0.62) {
+    const disc = new THREE.Mesh(
+      new THREE.CircleGeometry(radius * 0.92, 24),
+      new THREE.MeshBasicMaterial({ color: innerCol, transparent: true, opacity: 0.55, depthWrite: false })
+    );
+    disc.rotation.x = -Math.PI / 2;
+    disc.position.set(pos.x, pos.y + 0.03, pos.z);
+
+    const ring = new THREE.Mesh(
+      new THREE.TorusGeometry(radius, 0.075, 8, 26),
+      new THREE.MeshBasicMaterial({ color: ringCol })
+    );
+    ring.rotation.x = Math.PI / 2;
+    ring.position.set(pos.x, pos.y + 0.055, pos.z);
+    grp.add(disc, ring);
+    return ring;
   }
 
   function makeCarrier3D(isGaruda) {
     const g = new THREE.Group();
     if (isGaruda) {
-      const goldMat = new THREE.MeshStandardMaterial({ color: 0xfacc15, emissive: 0xd97706, emissiveIntensity: 0.35, metalness: 0.72, roughness: 0.22 });
-      const bronzeMat = new THREE.MeshStandardMaterial({ color: 0xb45309, metalness: 0.55, roughness: 0.32 });
-      const body = new THREE.Mesh(new THREE.SphereGeometry(0.24, 14, 12), bronzeMat);
-      body.scale.set(0.85, 0.80, 1.55);
-      const head = new THREE.Mesh(new THREE.SphereGeometry(0.16, 12, 10), goldMat);
-      head.position.set(0, 0.14, 0.32);
-      const beak = new THREE.Mesh(new THREE.ConeGeometry(0.06, 0.18, 6), goldMat);
-      beak.rotation.x = Math.PI / 2 + 0.2; beak.position.set(0, 0.12, 0.48);
-      const tail = new THREE.Mesh(new THREE.ConeGeometry(0.18, 0.42, 4), goldMat);
-      tail.rotation.x = -Math.PI / 2; tail.scale.set(1.2, 1.0, 0.28); tail.position.set(0, 0.02, -0.46);
+      const goldMat = new THREE.MeshStandardMaterial({ color: 0xfacc15, emissive: 0xd97706, emissiveIntensity: 0.45, metalness: 0.75, roughness: 0.20 });
+      const redMat = new THREE.MeshStandardMaterial({ color: 0xdc2626, emissive: 0x991b1b, emissiveIntensity: 0.25, roughness: 0.35 });
+      const body = new THREE.Mesh(new THREE.SphereGeometry(0.28, 14, 12), redMat);
+      body.scale.set(0.88, 0.82, 1.60);
+      const head = new THREE.Mesh(new THREE.SphereGeometry(0.19, 12, 10), goldMat);
+      head.position.set(0, 0.16, 0.38);
+      const beak = new THREE.Mesh(new THREE.ConeGeometry(0.07, 0.22, 6), goldMat);
+      beak.rotation.x = Math.PI / 2 + 0.2; beak.position.set(0, 0.14, 0.58);
+      const tail = new THREE.Mesh(new THREE.ConeGeometry(0.22, 0.48, 4), goldMat);
+      tail.rotation.x = -Math.PI / 2; tail.scale.set(1.25, 1.0, 0.28); tail.position.set(0, 0.02, -0.54);
       g.add(body, head, beak, tail);
 
-      const wingL = new THREE.Group(); wingL.position.set(-0.18, 0.08, 0.04);
-      const wingR = new THREE.Group(); wingR.position.set( 0.18, 0.08, 0.04);
+      const wingL = new THREE.Group(); wingL.position.set(-0.20, 0.10, 0.04);
+      const wingR = new THREE.Group(); wingR.position.set( 0.20, 0.10, 0.04);
       [[-1, wingL], [1, wingR]].forEach(([s, wg]) => {
-        const w1 = new THREE.Mesh(new THREE.BoxGeometry(0.64, 0.05, 0.32), goldMat);
-        w1.position.set(s * 0.32, 0.02, 0);
-        const w2 = new THREE.Mesh(new THREE.ConeGeometry(0.16, 0.48, 4), bronzeMat);
-        w2.rotation.z = s * -Math.PI / 2; w2.scale.set(0.3, 1.0, 1.2);
-        w2.position.set(s * 0.78, 0.02, -0.04);
+        const w1 = new THREE.Mesh(new THREE.BoxGeometry(0.82, 0.06, 0.38), goldMat);
+        w1.position.set(s * 0.40, 0.02, 0);
+        const w2 = new THREE.Mesh(new THREE.ConeGeometry(0.20, 0.58, 4), redMat);
+        w2.rotation.z = s * -Math.PI / 2; w2.scale.set(0.32, 1.0, 1.25);
+        w2.position.set(s * 0.96, 0.02, -0.04);
         wg.add(w1, w2);
         g.add(wg);
       });
       g.userData.wingL = wingL; g.userData.wingR = wingR;
     } else {
-      // Drone Sci-Fi Kota Pahlawan
-      const bodyMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, metalness: 0.75, roughness: 0.22 });
-      const darkMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.45 });
-      const cyanMat = new THREE.MeshBasicMaterial({ color: 0x38bdf8 });
-      const core = new THREE.Mesh(new THREE.SphereGeometry(0.24, 14, 12), bodyMat);
-      core.scale.set(1.25, 0.55, 1.35);
-      const eye = new THREE.Mesh(new THREE.SphereGeometry(0.09, 10, 8), cyanMat);
-      eye.position.set(0, -0.04, 0.24);
-      const beam = new THREE.Mesh(new THREE.ConeGeometry(0.38, 0.95, 14, 1, true), new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.22, side: THREE.DoubleSide, depthWrite: false }));
-      beam.position.y = -0.58;
+      const bodyMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, metalness: 0.72, roughness: 0.20 });
+      const darkMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.45 });
+      const cyanMat = new THREE.MeshBasicMaterial({ color: 0x22d3ee });
+      const core = new THREE.Mesh(new THREE.SphereGeometry(0.30, 14, 12), bodyMat);
+      core.scale.set(1.28, 0.58, 1.38);
+      const eye = new THREE.Mesh(new THREE.SphereGeometry(0.11, 10, 8), new THREE.MeshBasicMaterial({ color: 0xfacc15 }));
+      eye.position.set(0, -0.04, 0.30);
+      const beam = new THREE.Mesh(
+        new THREE.ConeGeometry(0.52, 1.35, 16, 1, true),
+        new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.28, side: THREE.DoubleSide, depthWrite: false })
+      );
+      beam.position.y = -0.78;
       g.add(core, eye, beam);
 
       const rotors = [];
-      [[-0.36, 0.30], [0.36, 0.30], [-0.36, -0.30], [0.36, -0.30]].forEach(([rx, rz]) => {
-        const arm = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.04, 0.42), darkMat);
+      [[-0.44, 0.36], [0.44, 0.36], [-0.44, -0.36], [0.44, -0.36]].forEach(([rx, rz]) => {
+        const arm = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.05, 0.52), darkMat);
         arm.position.set(rx * 0.55, 0.02, rz * 0.55); arm.rotation.y = Math.atan2(rx, rz);
-        const ring = new THREE.Mesh(new THREE.TorusGeometry(0.16, 0.024, 6, 16), cyanMat);
-        ring.rotation.x = Math.PI / 2; ring.position.set(rx, 0.06, rz);
-        const blade = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.015, 0.04), darkMat);
-        blade.position.set(rx, 0.07, rz);
+        const ring = new THREE.Mesh(new THREE.TorusGeometry(0.20, 0.032, 6, 16), cyanMat);
+        ring.rotation.x = Math.PI / 2; ring.position.set(rx, 0.07, rz);
+        const blade = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.02, 0.05), new THREE.MeshBasicMaterial({ color: 0xfef08a }));
+        blade.position.set(rx, 0.08, rz);
         g.add(arm, ring, blade);
         rotors.push(blade);
       });
@@ -168,7 +235,7 @@
   }
 
   // -----------------------------------------------------------------------
-  // 3. BUILDER 3D MEKANIK NAIK (PENGGANTI TANGGA SESUAI ARENA)
+  // 3. BUILDER 3D MEKANIK NAIK (KONTRAS TINGGI + JALUR ENERGI PENUH)
   // -----------------------------------------------------------------------
   const _origBuildLadders = typeof buildLadders === 'function' ? buildLadders : null;
   if (_origBuildLadders) {
@@ -183,7 +250,6 @@
       ladderPaths = {};
       animatedLadders = [];
 
-      const up = new THREE.Vector3(0, 1, 0);
       const isCandy = theme && theme.id === 'permen';
       const isKonoha = theme && theme.id === 'konoha';
       const isGaruda = theme && theme.id === 'nusantara';
@@ -203,35 +269,27 @@
 
         const arcH = mech.up === 'zipline'
           ? 0.65
-          : (isMega ? Math.max(3.8, ladder.arcHeight || 3.8) : Math.max(2.6, ladder.arcHeight || 2.6));
+          : (isMega ? Math.max(4.0, ladder.arcHeight || 4.0) : Math.max(2.8, ladder.arcHeight || 2.8));
         const mid = new THREE.Vector3().addVectors(start, end).multiplyScalar(0.5);
         mid.y = Math.max(start.y, end.y) + arcH;
         const curve = new THREE.QuadraticBezierCurve3(start, mid, end);
         ladderPaths[ladder.start] = { startVec: start.clone(), endVec: end.clone(), curve, isMega, oneTime: isOneTime, mechUp: mech.up };
 
         const grp = new THREE.Group();
-        const accentCol = isMega ? 0xfacc15 : (isOneTime ? 0xf472b6 : 0x38bdf8);
 
-        // Cincin tujuan di kotak atas (warna hijau terang biar gampang dibaca)
+        // Landasan tujuan hijau-emas menyala di kotak atas
         const endPad = new THREE.Mesh(
-          new THREE.TorusGeometry(0.46, 0.045, 8, 22),
-          new THREE.MeshBasicMaterial({ color: 0x4ade80, transparent: true, opacity: 0.82 })
+          new THREE.TorusGeometry(0.52, 0.065, 8, 24),
+          new THREE.MeshBasicMaterial({ color: 0x22c55e })
         );
         endPad.rotation.x = Math.PI / 2;
-        endPad.position.set(end.x, end.y + 0.03, end.z);
-        grp.add(endPad);
-
-        // Titik panduan lintasan tipis (kecuali Zipline yang sudah punya kabel 3D)
-        if (mech.up !== 'zipline') {
-          const dotGeo = new THREE.SphereGeometry(0.065, 6, 6);
-          const dotMat = new THREE.MeshBasicMaterial({ color: accentCol, transparent: true, opacity: 0.55 });
-          for (let s = 1; s <= 6; s++) {
-            const pt = curve.getPointAt(s / 7);
-            const dot = new THREE.Mesh(dotGeo, dotMat);
-            dot.position.copy(pt);
-            grp.add(dot);
-          }
-        }
+        endPad.position.set(end.x, end.y + 0.05, end.z);
+        const endCore = new THREE.Mesh(
+          new THREE.CircleGeometry(0.44, 20),
+          new THREE.MeshBasicMaterial({ color: 0x4ade80, transparent: true, opacity: 0.42, depthWrite: false })
+        );
+        endCore.rotation.x = -Math.PI / 2; endCore.position.set(end.x, end.y + 0.03, end.z);
+        grp.add(endPad, endCore);
 
         const animItem = {
           group: grp, curve, startPos: start.clone(), endPos: end.clone(),
@@ -239,112 +297,197 @@
         };
 
         if (mech.up === 'cannon') {
-          // 💣 MERIAM KAPAL 3D
+          // 💣 MERIAM KAPAL 3D BESAR + JALUR TEMBAKAN API EMAS
+          const padRing = addStartPadGlow(grp, start, 0xfacc15, 0xf97316, 0.66);
+          animItem.portalMesh = padRing;
+          animItem.pulseOrb = addVividArcGuide(grp, curve, isMega ? 0xfacc15 : 0xf97316, 0xfef08a, false, 10);
+
           const cGrp = new THREE.Group();
           cGrp.position.set(start.x, start.y, start.z);
           cGrp.rotation.y = yaw;
-          const ironMat = new THREE.MeshStandardMaterial({ color: isMega ? 0xfacc15 : 0x1e293b, metalness: 0.78, roughness: 0.25 });
-          const woodMat = new THREE.MeshStandardMaterial({ color: 0x78350f, roughness: 0.75 });
-          const base = new THREE.Mesh(new THREE.BoxGeometry(0.54, 0.20, 0.58), woodMat);
-          base.position.y = 0.16;
-          [-0.29, 0.29].forEach(wx => [-0.18, 0.18].forEach(wz => {
-            const wh = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 0.06, 10), woodMat);
-            wh.rotation.z = Math.PI / 2; wh.position.set(wx, 0.11, wz); cGrp.add(wh);
+          const ironMat = new THREE.MeshStandardMaterial({ color: isMega ? 0xd97706 : 0x1e293b, metalness: 0.75, roughness: 0.25 });
+          const woodMat = new THREE.MeshStandardMaterial({ color: 0x92400e, roughness: 0.65 });
+          const redTrim = new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.35 });
+          const goldMat = new THREE.MeshStandardMaterial({ color: 0xfacc15, metalness: 0.82, roughness: 0.2 });
+
+          const base = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.24, 0.74), woodMat); base.position.y = 0.20;
+          [-0.36, 0.36].forEach(wx => [-0.22, 0.22].forEach(wz => {
+            const wh = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.14, 0.08, 12), redTrim);
+            wh.rotation.z = Math.PI / 2; wh.position.set(wx, 0.14, wz); cGrp.add(wh);
           }));
-          const barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.19, 0.88, 14), ironMat);
-          barrel.rotation.x = Math.PI / 3.0; barrel.position.set(0, 0.44, 0.12);
-          const rim = new THREE.Mesh(new THREE.TorusGeometry(0.15, 0.032, 8, 16), new THREE.MeshStandardMaterial({ color: 0xfacc15, metalness: 0.8 }));
-          rim.rotation.x = -Math.PI / 6; rim.position.set(0, 0.65, 0.50);
-          const fuse = new THREE.Mesh(new THREE.SphereGeometry(0.065, 8, 8), new THREE.MeshBasicMaterial({ color: 0xf97316 }));
-          fuse.position.set(0, 0.34, -0.32);
-          cGrp.add(base, barrel, rim, fuse);
+          const barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.25, 1.12, 16), ironMat);
+          barrel.rotation.x = Math.PI / 3.0; barrel.position.set(0, 0.54, 0.16);
+          const band = new THREE.Mesh(new THREE.TorusGeometry(0.22, 0.036, 8, 18), goldMat);
+          band.rotation.x = -Math.PI / 6; band.position.set(0, 0.56, 0.16);
+          const rim = new THREE.Mesh(new THREE.TorusGeometry(0.19, 0.042, 8, 18), goldMat);
+          rim.rotation.x = -Math.PI / 6; rim.position.set(0, 0.82, 0.62);
+          const fuse = new THREE.Mesh(new THREE.SphereGeometry(0.10, 8, 8), new THREE.MeshBasicMaterial({ color: 0xfef08a }));
+          fuse.position.set(0, 0.40, -0.40);
+          cGrp.add(base, barrel, band, rim, fuse);
           grp.add(cGrp);
-          animItem.customProp = cGrp; animItem.spark = fuse;
+
+          // Cincin target melayang di puncak lintasan tembak!
+          const targetRing = new THREE.Mesh(new THREE.TorusGeometry(0.75, 0.07, 8, 22), new THREE.MeshBasicMaterial({ color: 0xfacc15 }));
+          targetRing.position.copy(mid); targetRing.rotation.y = yaw;
+          grp.add(targetRing);
+          animItem.customProp = cGrp; animItem.spark = fuse; animItem.fireRing = targetRing;
         } else if (mech.up === 'bubble') {
-          // 🫧 GELEMBUNG RAKSASA
-          const bMat = new THREE.MeshStandardMaterial({
-            color: isMega ? 0xfef08a : 0xbae6fd,
-            emissive: isMega ? 0xf59e0b : 0x38bdf8,
-            emissiveIntensity: 0.35, roughness: 0.05, metalness: 0.15,
-            transparent: true, opacity: 0.46, depthWrite: false
+          // 🫧 GELEMBUNG RAKSASA NEON MAGENTA-EMAS (KONTRAS DI LAUT BIRU!)
+          const padRing = addStartPadGlow(grp, start, 0xf472b6, 0xfacc15, 0.68);
+          animItem.portalMesh = padRing;
+          animItem.pulseOrb = addVividArcGuide(grp, curve, 0xf472b6, 0xfef08a, false, 11);
+
+          // Mesin Peniup Gelembung Warna Koral-Emas di Kotak Start
+          const blower = new THREE.Mesh(
+            new THREE.CylinderGeometry(0.38, 0.48, 0.28, 14),
+            new THREE.MeshStandardMaterial({ color: 0xf97316, emissive: 0xc2410c, emissiveIntensity: 0.35, roughness: 0.28 })
+          );
+          blower.position.set(start.x, start.y + 0.16, start.z);
+
+          // Gelembung Utama Besar + 2 Gelang Pelangi Neon (sangat jelas di air!)
+          const bubGrp = new THREE.Group();
+          bubGrp.position.set(start.x, start.y + 0.92, start.z);
+          const bub = new THREE.Mesh(
+            new THREE.SphereGeometry(0.70, 22, 18),
+            new THREE.MeshStandardMaterial({
+              color: 0xf9a8d4, emissive: 0xec4899, emissiveIntensity: 0.55,
+              roughness: 0.06, metalness: 0.2, transparent: true, opacity: 0.62, depthWrite: false
+            })
+          );
+          const ringA = new THREE.Mesh(new THREE.TorusGeometry(0.73, 0.048, 8, 24), new THREE.MeshBasicMaterial({ color: 0xfef08a }));
+          ringA.rotation.x = Math.PI / 3;
+          const ringB = new THREE.Mesh(new THREE.TorusGeometry(0.73, 0.042, 8, 24), new THREE.MeshBasicMaterial({ color: 0x22d3ee }));
+          ringB.rotation.y = Math.PI / 2.5;
+          const hi = new THREE.Mesh(new THREE.SphereGeometry(0.16, 10, 8), new THREE.MeshBasicMaterial({ color: 0xffffff }));
+          hi.position.set(-0.26, 0.28, 0.46);
+          bubGrp.add(bub, ringA, ringB, hi);
+
+          // 3 Gelembung mini melayang sepanjang lengkungan
+          [0.25, 0.52, 0.78].forEach((u, bi) => {
+            const mp = curve.getPointAt(u);
+            const mb = new THREE.Mesh(
+              new THREE.SphereGeometry(0.28 + (bi % 2) * 0.08, 12, 10),
+              new THREE.MeshBasicMaterial({ color: bi === 1 ? 0xfef08a : 0xf472b6, transparent: true, opacity: 0.72 })
+            );
+            mb.position.copy(mp); grp.add(mb);
           });
-          const bub = new THREE.Mesh(new THREE.SphereGeometry(0.56, 20, 16), bMat);
-          bub.position.set(start.x, start.y + 0.68, start.z);
-          const hi = new THREE.Mesh(new THREE.SphereGeometry(0.12, 8, 8), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.78 }));
-          hi.position.set(-0.20, 0.22, 0.38); bub.add(hi);
-          const pad = new THREE.Mesh(new THREE.TorusGeometry(0.52, 0.045, 8, 22), new THREE.MeshBasicMaterial({ color: 0x38bdf8 }));
-          pad.rotation.x = Math.PI / 2; pad.position.set(start.x, start.y + 0.04, start.z);
-          grp.add(bub, pad);
-          animItem.customProp = bub; animItem.portalMesh = pad;
+
+          grp.add(blower, bubGrp);
+          animItem.customProp = bubGrp;
         } else if (mech.up === 'trampoline') {
-          // 🍩 TRAMPOLIN EMPUK / SKI JUMP
+          // 🍩 TRAMPOLIN KONTRAS SUPER CERAH (ORANYE-MERAH + MATRAS HIJAU NEON!)
+          const padRing = addStartPadGlow(grp, start, 0xf97316, 0xfef08a, 0.74);
+          animItem.portalMesh = padRing;
+          animItem.pulseOrb = addVividArcGuide(grp, curve, isCandy ? 0x0ea5e9 : 0xf97316, 0x4ade80, false, 10);
+
           const tGrp = new THREE.Group();
           tGrp.position.set(start.x, start.y, start.z);
-          const rimCol = isMega ? 0xfacc15 : (isCandy ? 0xec4899 : 0x0284c7);
-          const matCol = isCandy ? 0xfef08a : 0xe0f2fe;
-          const rim = new THREE.Mesh(new THREE.TorusGeometry(0.58, 0.085, 10, 24), new THREE.MeshStandardMaterial({ color: rimCol, roughness: 0.28 }));
-          rim.rotation.x = Math.PI / 2; rim.position.y = 0.24;
-          const pad = new THREE.Mesh(new THREE.CylinderGeometry(0.54, 0.54, 0.08, 22), new THREE.MeshStandardMaterial({ color: matCol, roughness: 0.45 }));
-          pad.position.y = 0.22;
-          for (let k = 0; k < 4; k++) {
-            const a = (k / 4) * Math.PI * 2 + 0.4;
-            const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.038, 0.042, 0.24, 8), new THREE.MeshStandardMaterial({ color: 0x334155 }));
-            leg.position.set(Math.cos(a) * 0.52, 0.12, Math.sin(a) * 0.52); tGrp.add(leg);
+          const rimCol = isMega ? 0xfacc15 : (isCandy ? 0x0284c7 : 0xef4444);
+          const matCol = isCandy ? 0x22c55e : 0xfacc15;
+          const rim = new THREE.Mesh(
+            new THREE.TorusGeometry(0.74, 0.13, 12, 26),
+            new THREE.MeshStandardMaterial({ color: rimCol, emissive: rimCol, emissiveIntensity: 0.32, roughness: 0.22 })
+          );
+          rim.rotation.x = Math.PI / 2; rim.position.y = 0.34;
+          const pad = new THREE.Mesh(
+            new THREE.CylinderGeometry(0.68, 0.68, 0.12, 24),
+            new THREE.MeshStandardMaterial({ color: matCol, emissive: matCol, emissiveIntensity: 0.28, roughness: 0.32 })
+          );
+          pad.position.y = 0.32;
+          const bullseye = new THREE.Mesh(new THREE.RingGeometry(0.20, 0.36, 20), new THREE.MeshBasicMaterial({ color: 0xffffff, side: THREE.DoubleSide }));
+          bullseye.rotation.x = -Math.PI / 2; bullseye.position.y = 0.39;
+
+          for (let k = 0; k < 6; k++) {
+            const a = (k / 6) * Math.PI * 2;
+            const spring = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, 0.32, 8), new THREE.MeshStandardMaterial({ color: 0x0f172a, metalness: 0.7 }));
+            spring.position.set(Math.cos(a) * 0.64, 0.16, Math.sin(a) * 0.64); tGrp.add(spring);
           }
-          const arrow = new THREE.Mesh(new THREE.ConeGeometry(0.16, 0.32, 6), new THREE.MeshBasicMaterial({ color: 0xfacc15 }));
-          arrow.position.y = 0.68;
-          tGrp.add(rim, pad, arrow);
+
+          // 2 Panah Naik Besar Melayang di Atas Trampolin!
+          const arrowG = new THREE.Group();
+          arrowG.position.y = 0.92;
+          const a1 = new THREE.Mesh(new THREE.ConeGeometry(0.24, 0.42, 6), new THREE.MeshBasicMaterial({ color: 0x22c55e }));
+          const a2 = new THREE.Mesh(new THREE.ConeGeometry(0.18, 0.32, 6), new THREE.MeshBasicMaterial({ color: 0xfef08a }));
+          a2.position.y = 0.38;
+          arrowG.add(a1, a2);
+          tGrp.add(rim, pad, bullseye, arrowG);
           grp.add(tGrp);
-          animItem.customProp = arrow; animItem.bounceBase = tGrp;
+
+          // 3 Cincin Lompat Neon di sepanjang kurva udara!
+          [0.26, 0.50, 0.74].forEach((u, ri) => {
+            const rp = curve.getPointAt(u);
+            const rt = curve.getTangentAt(u);
+            const jRing = new THREE.Mesh(
+              new THREE.TorusGeometry(0.62, 0.065, 8, 22),
+              new THREE.MeshBasicMaterial({ color: ri === 1 ? 0xfacc15 : (isCandy ? 0x0ea5e9 : 0xf97316) })
+            );
+            jRing.position.copy(rp); jRing.lookAt(rp.clone().add(rt));
+            grp.add(jRing);
+          });
+          animItem.customProp = arrowG;
         } else if (mech.up === 'firering') {
-          // 🔥 TANJAKAN ORANYE + CINCIN API DI TENGAH LOMPATAN
+          // 🔥 TANJAKAN HOT WHEELS + 3 CINCIN API BERURUTAN!
+          const padRing = addStartPadGlow(grp, start, 0xf97316, 0xfacc15, 0.68);
+          animItem.portalMesh = padRing;
+          animItem.pulseOrb = addVividArcGuide(grp, curve, 0xf97316, 0xfef08a, false, 10);
+
           const ramp = new THREE.Group();
           ramp.position.set(start.x, start.y, start.z);
           ramp.rotation.y = yaw;
-          const orangeM = new THREE.MeshStandardMaterial({ color: isMega ? 0xfacc15 : 0xf97316, roughness: 0.28 });
-          const slope = new THREE.Mesh(new THREE.BoxGeometry(0.86, 0.12, 1.15), orangeM);
-          slope.position.set(0, 0.24, 0.12); slope.rotation.x = -0.44;
-          const strip = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.14, 1.05), new THREE.MeshBasicMaterial({ color: 0xfef08a }));
-          strip.position.set(0, 0.25, 0.12); strip.rotation.x = -0.44;
+          const orangeM = new THREE.MeshStandardMaterial({ color: 0xf97316, emissive: 0xea580c, emissiveIntensity: 0.38, roughness: 0.22 });
+          const slope = new THREE.Mesh(new THREE.BoxGeometry(1.06, 0.16, 1.38), orangeM);
+          slope.position.set(0, 0.30, 0.14); slope.rotation.x = -0.45;
+          const strip = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.18, 1.28), new THREE.MeshBasicMaterial({ color: 0xfef08a }));
+          strip.position.set(0, 0.31, 0.14); strip.rotation.x = -0.45;
           ramp.add(slope, strip);
+          grp.add(ramp);
 
-          const fireRing = new THREE.Group();
-          fireRing.position.copy(mid);
-          fireRing.rotation.y = yaw;
-          const ringMesh = new THREE.Mesh(
-            new THREE.TorusGeometry(0.95, 0.11, 10, 26),
-            new THREE.MeshBasicMaterial({ color: 0xf97316 })
-          );
-          const innerFire = new THREE.Mesh(
-            new THREE.TorusGeometry(0.85, 0.06, 8, 24),
-            new THREE.MeshBasicMaterial({ color: 0xfef08a })
-          );
-          fireRing.add(ringMesh, innerFire);
-          grp.add(ramp, fireRing);
-          animItem.fireRing = fireRing;
+          const rings = [];
+          [0.30, 0.52, 0.74].forEach((u, ri) => {
+            const rp = curve.getPointAt(u);
+            const rt = curve.getTangentAt(u);
+            const fr = new THREE.Group();
+            fr.position.copy(rp); fr.lookAt(rp.clone().add(rt));
+            const rOut = new THREE.Mesh(new THREE.TorusGeometry(ri === 1 ? 1.05 : 0.82, 0.12, 10, 26), new THREE.MeshBasicMaterial({ color: 0xf97316 }));
+            const rIn = new THREE.Mesh(new THREE.TorusGeometry(ri === 1 ? 0.94 : 0.72, 0.065, 8, 24), new THREE.MeshBasicMaterial({ color: 0xfef08a }));
+            fr.add(rOut, rIn);
+            grp.add(fr); rings.push(fr);
+          });
+          animItem.fireRings = rings;
         } else if (mech.up === 'carrier') {
-          // 🦅 GARUDA EMAS (NUSANTARA) / 🚁 DRONE (KOTA)
-          const pad = new THREE.Mesh(
-            new THREE.TorusGeometry(0.56, 0.055, 8, 24),
-            new THREE.MeshBasicMaterial({ color: isGaruda ? 0xfacc15 : 0x38bdf8 })
+          // 🦅 GARUDA EMAS (NUSANTARA) / 🚁 DRONE (KOTA) + SOROT CAHAYA VERTIKAL!
+          const mainCol = isGaruda ? 0xfacc15 : 0x22d3ee;
+          const padRing = addStartPadGlow(grp, start, mainCol, isGaruda ? 0xdc2626 : 0x0284c7, 0.68);
+          animItem.portalMesh = padRing;
+          animItem.pulseOrb = addVividArcGuide(grp, curve, mainCol, 0xffffff, false, 10);
+
+          // Tiang cahaya vertikal penjemputan biar langsung kelihatan dari jauh!
+          const beam = new THREE.Mesh(
+            new THREE.CylinderGeometry(0.42, 0.60, 2.2, 16, 1, true),
+            new THREE.MeshBasicMaterial({ color: mainCol, transparent: true, opacity: 0.24, side: THREE.DoubleSide, depthWrite: false })
           );
-          pad.rotation.x = Math.PI / 2; pad.position.set(start.x, start.y + 0.04, start.z);
+          beam.position.set(start.x, start.y + 1.1, start.z);
+
           const carrier = makeCarrier3D(isGaruda);
-          carrier.position.set(start.x, start.y + 1.35, start.z);
+          carrier.position.set(start.x, start.y + 1.55, start.z);
           carrier.rotation.y = yaw;
-          grp.add(pad, carrier);
-          animItem.carrierMesh = carrier; animItem.portalMesh = pad;
+          grp.add(beam, carrier);
+          animItem.carrierMesh = carrier;
         } else if (mech.up === 'portal') {
-          // 🌀 PORTAL TELEPORTASI / JUTSU KILAT
-          const pCol = isKonoha ? 0xf97316 : (isMega ? 0xfacc15 : 0x38bdf8);
-          const pInCol = isKonoha ? 0xfef08a : 0xa855f7;
+          // 🌀 PORTAL TELEPORTASI / JUTSU KILAT + BERKAS CAHAYA PENGHUBUNG!
+          const pCol = isKonoha ? 0xf97316 : (isMega ? 0xfacc15 : 0x22d3ee);
+          const pInCol = isKonoha ? 0xfef08a : 0xc084fc;
+          animItem.portalMesh = addStartPadGlow(grp, start, pCol, pInCol, 0.68);
+          animItem.pulseOrb = addVividArcGuide(grp, curve, pCol, pInCol, false, 10);
+
           const makeGate = (posVec) => {
             const pg = new THREE.Group();
-            pg.position.set(posVec.x, posVec.y + 0.72, posVec.z);
+            pg.position.set(posVec.x, posVec.y + 0.85, posVec.z);
             pg.rotation.y = yaw;
-            const ring = new THREE.Mesh(new THREE.TorusGeometry(0.52, 0.075, 10, 26), new THREE.MeshBasicMaterial({ color: pCol }));
-            const disc = new THREE.Mesh(new THREE.CircleGeometry(0.46, 22), new THREE.MeshBasicMaterial({ color: pInCol, transparent: true, opacity: 0.45, side: THREE.DoubleSide }));
-            pg.add(ring, disc);
+            const ring1 = new THREE.Mesh(new THREE.TorusGeometry(0.68, 0.09, 10, 26), new THREE.MeshBasicMaterial({ color: pCol }));
+            const ring2 = new THREE.Mesh(new THREE.TorusGeometry(0.52, 0.05, 8, 22), new THREE.MeshBasicMaterial({ color: 0xffffff }));
+            const disc = new THREE.Mesh(new THREE.CircleGeometry(0.60, 22), new THREE.MeshBasicMaterial({ color: pInCol, transparent: true, opacity: 0.52, side: THREE.DoubleSide }));
+            pg.add(ring1, ring2, disc);
             return pg;
           };
           const gateA = makeGate(start);
@@ -352,26 +495,34 @@
           grp.add(gateA, gateB);
           animItem.gateA = gateA; animItem.gateB = gateB;
         } else if (mech.up === 'zipline') {
-          // 🚡 ZIPLINE / FLYING FOX (TIANG + KABEL + KATROL)
-          const postMat = new THREE.MeshStandardMaterial({ color: 0x78350f, roughness: 0.75 });
-          const cableMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, metalness: 0.75, roughness: 0.25 });
-          const hStart = 1.65, hEnd = 1.85;
+          // 🚡 ZIPLINE / FLYING FOX BERBENDERA + KABEL EMAS MENYALA!
+          animItem.portalMesh = addStartPadGlow(grp, start, 0xfacc15, 0x22c55e, 0.62);
+          const postMat = new THREE.MeshStandardMaterial({ color: 0x92400e, roughness: 0.65 });
+          const cableMat = new THREE.MeshBasicMaterial({ color: isMega ? 0xfacc15 : 0x38bdf8 });
+          const hStart = 1.90, hEnd = 2.15;
           const pTopA = start.clone().add(new THREE.Vector3(0, hStart, 0));
           const pTopB = end.clone().add(new THREE.Vector3(0, hEnd, 0));
-          const postA = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.09, hStart, 8), postMat);
+          const postA = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.12, hStart, 8), postMat);
           postA.position.set(start.x, start.y + hStart / 2, start.z);
-          const postB = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.09, hEnd, 8), postMat);
+          const postB = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.12, hEnd, 8), postMat);
           postB.position.set(end.x, end.y + hEnd / 2, end.z);
+          // Bendera penanda di puncak kedua tiang
+          const flA = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.24, 0.04), new THREE.MeshBasicMaterial({ color: 0xfacc15 }));
+          flA.position.set(start.x + 0.22, start.y + hStart + 0.12, start.z);
+          const flB = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.24, 0.04), new THREE.MeshBasicMaterial({ color: 0x22c55e }));
+          flB.position.set(end.x + 0.22, end.y + hEnd + 0.12, end.z);
 
           const midCable = new THREE.Vector3().addVectors(pTopA, pTopB).multiplyScalar(0.5);
-          midCable.y -= 0.25;
+          midCable.y -= 0.22;
           const zCurve = new THREE.QuadraticBezierCurve3(pTopA, midCable, pTopB);
-          const cable = new THREE.Mesh(new THREE.TubeGeometry(zCurve, 24, 0.032, 6, false), cableMat);
-          const trolley = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.14, 0.22), new THREE.MeshStandardMaterial({ color: isMega ? 0xfacc15 : 0xef4444 }));
+          const cable = new THREE.Mesh(new THREE.TubeGeometry(zCurve, 24, 0.062, 8, false), cableMat);
+          const trolley = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.22, 0.30), new THREE.MeshStandardMaterial({ color: 0xef4444, emissive: 0x991b1b, emissiveIntensity: 0.35 }));
           trolley.position.copy(pTopA);
-          grp.add(postA, postB, cable, trolley);
+
+          grp.add(postA, postB, flA, flB, cable, trolley);
           ladderPaths[ladder.start].zipCurve = zCurve;
-          animItem.trolley = trolley; animItem.zipCurve = zCurve;
+          animItem.trolley = trolley; animItem.zipCurve = zCurve; animItem.curve = zCurve;
+          animItem.pulseOrb = addVividArcGuide(grp, zCurve, 0xfacc15, 0xffffff, false, 6);
         }
 
         laddersGroup.add(grp);
@@ -381,7 +532,7 @@
   }
 
   // -----------------------------------------------------------------------
-  // 4. BUILDER 3D MEKANIK TURUN (PENGGANTI ULAR SESUAI ARENA)
+  // 4. BUILDER 3D MEKANIK TURUN (KONTRAS TINGGI + JALUR BAHAYA JELAS!)
   // -----------------------------------------------------------------------
   const _origBuildSnakes = typeof buildSnakes === 'function' ? buildSnakes : null;
   if (_origBuildSnakes) {
@@ -410,114 +561,156 @@
         for (let i = 0; i <= 14; i++) {
           const t = i / 14;
           const pt = new THREE.Vector3().lerpVectors(start, end, t);
-          pt.addScaledVector(perp, Math.sin(t * Math.PI * 2.5) * swayDir * Math.min(1.4, Math.max(0.6, len * 0.14)) * Math.sin(t * Math.PI));
-          pt.y += Math.sin(t * Math.PI) * (mech.down === 'tornado' ? 2.2 : 0.75) + 0.08;
+          pt.addScaledVector(perp, Math.sin(t * Math.PI * 2.5) * swayDir * Math.min(1.5, Math.max(0.65, len * 0.15)) * Math.sin(t * Math.PI));
+          pt.y += Math.sin(t * Math.PI) * (mech.down === 'tornado' ? 2.3 : 1.05) + 0.14;
           pts.push(pt);
         }
         const curve = new THREE.CatmullRomCurve3(pts);
         snakeCurves[snake.start] = curve;
 
         const grp = new THREE.Group();
-        const warnCol = isBoss ? 0xef4444 : 0xa855f7;
+        const warnCol = isBoss ? 0xef4444 : 0xd946ef;
+
+        // Jalur Bahaya 3D Menyala dari Start ke End (biar papan ramai & arah turun langsung terbaca!)
+        const dangerOrb = addVividArcGuide(grp, curve, warnCol, isBoss ? 0xfacc15 : 0xf43f5e, true, 8);
 
         const exitRing = new THREE.Mesh(
-          new THREE.TorusGeometry(0.44, 0.042, 8, 22),
-          new THREE.MeshBasicMaterial({ color: warnCol, transparent: true, opacity: 0.78 })
+          new THREE.TorusGeometry(0.50, 0.06, 8, 22),
+          new THREE.MeshBasicMaterial({ color: warnCol })
         );
         exitRing.rotation.x = Math.PI / 2;
-        exitRing.position.set(end.x, end.y + 0.04, end.z);
+        exitRing.position.set(end.x, end.y + 0.05, end.z);
         grp.add(exitRing);
 
         const animObj = {
-          startTile: snake.start, headPos: start.clone(), isCustomDown: true,
-          mechDown: mech.down, isBoss, exitRing, phase: idx * 1.25
+          startTile: snake.start, headPos: start.clone(), curve, dangerOrb,
+          isCustomDown: true, mechDown: mech.down, isBoss, exitRing, phase: idx * 1.25
         };
 
         if (mech.down === 'whirlpool') {
-          // 🐙 PUSARAN AIR & TENTAKEL KRAKEN
-          const rad = isBoss ? 0.72 : 0.58;
+          // 🐙 PUSARAN AIR + CORONG BERDIRI + 4 TENTAKEL KRAKEN NEON!
+          const rad = isBoss ? 0.86 : 0.72;
           const disc = new THREE.Mesh(
             new THREE.CircleGeometry(rad, 28),
             new THREE.MeshBasicMaterial({ map: getWhirlpoolTex(), transparent: true, depthWrite: false })
           );
-          disc.rotation.x = -Math.PI / 2; disc.position.set(start.x, start.y + 0.04, start.z);
-          const tentMat = new THREE.MeshStandardMaterial({ color: isBoss ? 0xef4444 : 0x9333ea, roughness: 0.35 });
+          disc.rotation.x = -Math.PI / 2; disc.position.set(start.x, start.y + 0.05, start.z);
+          const spout = new THREE.Mesh(
+            new THREE.CylinderGeometry(rad * 0.72, rad * 0.25, 1.15, 16, 1, true),
+            new THREE.MeshBasicMaterial({ color: 0x9333ea, transparent: true, opacity: 0.36, side: THREE.DoubleSide, depthWrite: false })
+          );
+          spout.position.set(start.x, start.y + 0.58, start.z);
+          const tentMat = new THREE.MeshStandardMaterial({ color: isBoss ? 0xef4444 : 0xc026d3, emissive: 0x701a75, emissiveIntensity: 0.38, roughness: 0.30 });
           const tents = [];
-          for (let k = 0; k < 3; k++) {
-            const a = (k / 3) * Math.PI * 2;
-            const tn = new THREE.Mesh(new THREE.ConeGeometry(0.11, isBoss ? 0.92 : 0.68, 7), tentMat);
-            tn.position.set(start.x + Math.cos(a) * rad, start.y + 0.32, start.z + Math.sin(a) * rad);
+          for (let k = 0; k < 4; k++) {
+            const a = (k / 4) * Math.PI * 2;
+            const tn = new THREE.Mesh(new THREE.ConeGeometry(0.14, isBoss ? 1.25 : 0.96, 8), tentMat);
+            tn.position.set(start.x + Math.cos(a) * rad * 0.9, start.y + 0.45, start.z + Math.sin(a) * rad * 0.9);
             grp.add(tn); tents.push(tn);
           }
-          grp.add(disc);
+          grp.add(disc, spout);
           animObj.spinDisc = disc; animObj.tents = tents;
         } else if (mech.down === 'jellyfish') {
-          // 🪼 UBUR-UBUR PENYENGAT
+          // 🪼 UBUR-UBUR LISTRIK NEON HOT-PINK & KUNING!
+          addStartPadGlow(grp, start, 0xf43f5e, 0xd946ef, 0.62);
           const jf = new THREE.Group();
-          jf.position.set(start.x, start.y + 0.95, start.z);
+          jf.position.set(start.x, start.y + 1.05, start.z);
           const jCol = isBoss ? 0xf43f5e : 0xe879f9;
-          const jMat = new THREE.MeshStandardMaterial({ color: jCol, emissive: jCol, emissiveIntensity: 0.45, transparent: true, opacity: 0.85, roughness: 0.2 });
-          const dome = new THREE.Mesh(new THREE.SphereGeometry(isBoss ? 0.42 : 0.32, 16, 12, 0, Math.PI * 2, 0, Math.PI * 0.55), jMat);
-          jf.add(dome);
-          for (let t = 0; t < 4; t++) {
-            const a = (t / 4) * Math.PI * 2;
-            const tent = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.015, 0.52, 6), jMat);
-            tent.position.set(Math.cos(a) * 0.16, -0.24, Math.sin(a) * 0.16); jf.add(tent);
+          const jMat = new THREE.MeshStandardMaterial({ color: jCol, emissive: jCol, emissiveIntensity: 0.65, roughness: 0.18 });
+          const dome = new THREE.Mesh(new THREE.SphereGeometry(isBoss ? 0.52 : 0.42, 16, 12, 0, Math.PI * 2, 0, Math.PI * 0.58), jMat);
+          const zapRing = new THREE.Mesh(new THREE.TorusGeometry(isBoss ? 0.54 : 0.44, 0.045, 8, 20), new THREE.MeshBasicMaterial({ color: 0xfef08a }));
+          zapRing.rotation.x = Math.PI / 2;
+          jf.add(dome, zapRing);
+          for (let t = 0; t < 6; t++) {
+            const a = (t / 6) * Math.PI * 2;
+            const tent = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.018, 0.68, 6), new THREE.MeshBasicMaterial({ color: t % 2 === 0 ? 0xfef08a : jCol }));
+            tent.position.set(Math.cos(a) * 0.22, -0.32, Math.sin(a) * 0.22); jf.add(tent);
           }
           grp.add(jf);
-          animObj.bobProp = jf; animObj.baseY = start.y + 0.95;
+          animObj.bobProp = jf; animObj.baseY = start.y + 1.05;
         } else if (mech.down === 'snowball') {
-          // ⛄ BOLA SALJU / PERMEN MENGGELINDING
-          const sbMat = new THREE.MeshStandardMaterial({
-            color: isCandy ? (isBoss ? 0xf43f5e : 0xf472b6) : 0xf0f9ff,
-            roughness: isCandy ? 0.22 : 0.55
-          });
-          const ball = new THREE.Mesh(new THREE.SphereGeometry(isBoss ? 0.50 : 0.38, 16, 14), sbMat);
-          ball.position.set(start.x, start.y + (isBoss ? 0.52 : 0.40), start.z);
-          const ring = new THREE.Mesh(new THREE.TorusGeometry(isBoss ? 0.54 : 0.42, 0.04, 8, 20), new THREE.MeshBasicMaterial({ color: isCandy ? 0xfacc15 : 0x38bdf8 }));
-          ring.rotation.x = Math.PI / 2; ring.position.set(start.x, start.y + 0.04, start.z);
-          grp.add(ball, ring);
-          animObj.rollProp = ball;
+          // ❄️ BOLA ES BIRU TUA BERDURI / 🍬 BOLA PERMEN MERAH-KUNING (TIDAK NYARU DI SALJU!)
+          addStartPadGlow(grp, start, 0xef4444, isCandy ? 0xfacc15 : 0x1d4ed8, 0.66);
+          const ballG = new THREE.Group();
+          const rad = isBoss ? 0.58 : 0.46;
+          ballG.position.set(start.x, start.y + rad + 0.08, start.z);
+          const bCol = isCandy ? 0xdc2626 : 0x1d4ed8;
+          const spCol = isCandy ? 0xfacc15 : 0x38bdf8;
+          const core = new THREE.Mesh(
+            new THREE.SphereGeometry(rad, 16, 14),
+            new THREE.MeshStandardMaterial({ color: bCol, emissive: bCol, emissiveIntensity: 0.30, roughness: 0.24 })
+          );
+          ballG.add(core);
+          // 6 Duri kristal menyala + pita kuning biar langsung mencolok!
+          const spMat = new THREE.MeshBasicMaterial({ color: spCol });
+          for (let k = 0; k < 6; k++) {
+            const a = (k / 6) * Math.PI * 2;
+            const sp = new THREE.Mesh(new THREE.ConeGeometry(0.11, 0.34, 5), spMat);
+            sp.position.set(Math.cos(a) * rad, 0.05, Math.sin(a) * rad);
+            sp.rotation.z = -Math.cos(a) * 1.4; sp.rotation.x = Math.sin(a) * 1.4;
+            ballG.add(sp);
+          }
+          const band = new THREE.Mesh(new THREE.TorusGeometry(rad * 1.02, 0.055, 8, 22), new THREE.MeshBasicMaterial({ color: 0xfef08a }));
+          ballG.add(band);
+          grp.add(ballG);
+          animObj.rollProp = ballG;
         } else if (mech.down === 'oil') {
-          // 🛢️ TUMPAHAN OLI LICIN + TONG OLI
+          // 🛢️ TUMPAHAN OLI NEON + DRUM MERAH + 2 KERUCUT JALAN ORANYE-PUTIH!
           const oil = new THREE.Mesh(
-            new THREE.CircleGeometry(isBoss ? 0.72 : 0.58, 22),
+            new THREE.CircleGeometry(isBoss ? 0.84 : 0.70, 24),
             new THREE.MeshBasicMaterial({ map: getOilTex(), transparent: true, depthWrite: false })
           );
-          oil.rotation.x = -Math.PI / 2; oil.position.set(start.x, start.y + 0.035, start.z);
+          oil.rotation.x = -Math.PI / 2; oil.position.set(start.x, start.y + 0.045, start.z);
+
           const drum = new THREE.Mesh(
-            new THREE.CylinderGeometry(0.16, 0.16, 0.44, 12),
-            new THREE.MeshStandardMaterial({ color: isBoss ? 0xdc2626 : 0xeab308, metalness: 0.4, roughness: 0.35 })
+            new THREE.CylinderGeometry(0.22, 0.22, 0.56, 12),
+            new THREE.MeshStandardMaterial({ color: 0xdc2626, emissive: 0x991b1b, emissiveIntensity: 0.30, metalness: 0.45, roughness: 0.3 })
           );
-          drum.position.set(start.x + 0.54, start.y + 0.18, start.z);
-          drum.rotation.z = 1.15;
+          drum.position.set(start.x + 0.58, start.y + 0.24, start.z); drum.rotation.z = 1.12;
+          const drumStripe = new THREE.Mesh(new THREE.CylinderGeometry(0.23, 0.23, 0.14, 12), new THREE.MeshBasicMaterial({ color: 0xfacc15 }));
+          drum.add(drumStripe);
+
+          // 2 Traffic Cone Oranye-Putih penanda bahaya di kiri-kanan oli!
+          [-0.56, 0.34].forEach((cx, ci) => {
+            const coneG = new THREE.Group();
+            coneG.position.set(start.x + cx, start.y + 0.04, start.z + (ci === 0 ? 0.32 : -0.45));
+            const cBase = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.05, 0.28), new THREE.MeshBasicMaterial({ color: 0xf97316 }));
+            const cBody = new THREE.Mesh(new THREE.ConeGeometry(0.11, 0.38, 10), new THREE.MeshBasicMaterial({ color: 0xf97316 })); cBody.position.y = 0.20;
+            const cRing = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.085, 0.09, 10), new THREE.MeshBasicMaterial({ color: 0xffffff })); cRing.position.y = 0.22;
+            coneG.add(cBase, cBody, cRing); grp.add(coneG);
+          });
           grp.add(oil, drum);
           animObj.pulseProp = oil;
         } else if (mech.down === 'tornado') {
-          // 🌪️ ANGIN PUYUH MINI
+          // 🌪️ ANGIN PUYUH MINI NEON BERGELANG!
+          addStartPadGlow(grp, start, 0xef4444, 0x38bdf8, 0.64);
           const tw = new THREE.Group();
-          tw.position.set(start.x, start.y + 0.05, start.z);
-          const cCol = isBoss ? 0xef4444 : 0x38bdf8;
+          tw.position.set(start.x, start.y + 0.06, start.z);
+          const cCol = isBoss ? 0xef4444 : 0x22d3ee;
           const cone = new THREE.Mesh(
-            new THREE.CylinderGeometry(0.54, 0.12, 1.35, 14, 1, true),
-            new THREE.MeshBasicMaterial({ color: cCol, transparent: true, opacity: 0.36, side: THREE.DoubleSide, depthWrite: false })
+            new THREE.CylinderGeometry(0.72, 0.16, 1.75, 16, 1, true),
+            new THREE.MeshBasicMaterial({ color: cCol, transparent: true, opacity: 0.45, side: THREE.DoubleSide, depthWrite: false })
           );
-          cone.position.y = 0.68;
+          cone.position.y = 0.88;
           tw.add(cone);
-          for (let r = 0; r < 3; r++) {
-            const b = new THREE.Mesh(new THREE.TorusGeometry(0.20 + r * 0.16, 0.03, 6, 18), new THREE.MeshBasicMaterial({ color: 0xe0f2fe, transparent: true, opacity: 0.7 }));
-            b.rotation.x = Math.PI / 2 + 0.16; b.position.y = 0.28 + r * 0.40; tw.add(b);
+          for (let r = 0; r < 4; r++) {
+            const b = new THREE.Mesh(
+              new THREE.TorusGeometry(0.24 + r * 0.18, 0.048, 8, 20),
+              new THREE.MeshBasicMaterial({ color: r % 2 === 0 ? 0xfef08a : 0xffffff })
+            );
+            b.rotation.x = Math.PI / 2 + 0.16; b.position.y = 0.30 + r * 0.42; tw.add(b);
           }
           grp.add(tw);
           animObj.spinYProp = tw;
         } else if (mech.down === 'blackhole') {
-          // 🕳️ LUBANG HITAM (BLACK HOLE)
+          // 🕳️ LUBANG HITAM BESAR + CINCIN AKRESI API-UNGU MENYALA!
+          addStartPadGlow(grp, start, 0xf97316, 0x7e22ce, 0.68);
           const bh = new THREE.Group();
-          bh.position.set(start.x, start.y + 0.52, start.z);
-          const core = new THREE.Mesh(new THREE.SphereGeometry(isBoss ? 0.34 : 0.26, 16, 14), new THREE.MeshBasicMaterial({ color: 0x020617 }));
-          const ring1 = new THREE.Mesh(new THREE.TorusGeometry(isBoss ? 0.54 : 0.42, 0.055, 8, 26), new THREE.MeshBasicMaterial({ color: isBoss ? 0xf97316 : 0xa855f7 }));
+          bh.position.set(start.x, start.y + 0.72, start.z);
+          const core = new THREE.Mesh(new THREE.SphereGeometry(isBoss ? 0.42 : 0.34, 16, 14), new THREE.MeshBasicMaterial({ color: 0x020617 }));
+          const ring1 = new THREE.Mesh(new THREE.TorusGeometry(isBoss ? 0.68 : 0.56, 0.08, 10, 26), new THREE.MeshBasicMaterial({ color: 0xf97316 }));
           ring1.rotation.x = Math.PI / 2.6;
-          const ring2 = new THREE.Mesh(new THREE.TorusGeometry(isBoss ? 0.44 : 0.34, 0.032, 8, 22), new THREE.MeshBasicMaterial({ color: 0x38bdf8 }));
+          const ring2 = new THREE.Mesh(new THREE.TorusGeometry(isBoss ? 0.56 : 0.45, 0.048, 8, 22), new THREE.MeshBasicMaterial({ color: 0xe879f9 }));
           ring2.rotation.x = -Math.PI / 3.2;
           bh.add(core, ring1, ring2);
           grp.add(bh);
@@ -531,7 +724,7 @@
   }
 
   // -----------------------------------------------------------------------
-  // 5. ANIMASI IDLE 60FPS UNTUK SEMUA PROP NAIK & TURUN + PORTAL MISTERI
+  // 5. ANIMASI IDLE 60FPS UNTUK SEMUA PROP NAIK, TURUN & PORTAL MISTERI
   // -----------------------------------------------------------------------
   const _origUpdateLaddersAnim = typeof updateLaddersAnimation === 'function' ? updateLaddersAnimation : null;
   if (_origUpdateLaddersAnim) {
@@ -541,38 +734,41 @@
         const ld = animatedLadders[i];
         const ph = ld.phase || 0;
         if (ld.mechUp === 'cannon' && ld.spark) {
-          ld.spark.scale.setScalar(0.85 + Math.sin(elapsed * 16 + ph) * 0.35);
+          ld.spark.scale.setScalar(0.85 + Math.sin(elapsed * 16 + ph) * 0.38);
+          if (ld.fireRing) ld.fireRing.rotation.z = elapsed * 2.5 + ph;
         } else if (ld.mechUp === 'bubble' && ld.customProp) {
-          ld.customProp.position.y = ld.startPos.y + 0.68 + Math.sin(elapsed * 3.0 + ph) * 0.14;
-          ld.customProp.scale.setScalar(1 + Math.sin(elapsed * 4.5 + ph) * 0.06);
+          ld.customProp.position.y = ld.startPos.y + 0.92 + Math.sin(elapsed * 3.0 + ph) * 0.16;
+          ld.customProp.rotation.y = elapsed * 1.4 + ph;
+          ld.customProp.scale.setScalar(1 + Math.sin(elapsed * 4.5 + ph) * 0.07);
         } else if (ld.mechUp === 'trampoline' && ld.customProp) {
-          ld.customProp.position.y = 0.68 + Math.abs(Math.sin(elapsed * 5.2 + ph)) * 0.24;
-        } else if (ld.mechUp === 'firering' && ld.fireRing) {
-          ld.fireRing.rotation.z = elapsed * 2.8 + ph;
-          ld.fireRing.scale.setScalar(1 + Math.sin(elapsed * 9 + ph) * 0.05);
+          ld.customProp.position.y = 0.92 + Math.abs(Math.sin(elapsed * 5.6 + ph)) * 0.28;
+        } else if (ld.mechUp === 'firering' && Array.isArray(ld.fireRings)) {
+          ld.fireRings.forEach((fr, ri) => {
+            fr.rotation.z = elapsed * (2.6 + ri * 0.6) + ph;
+            fr.scale.setScalar(1 + Math.sin(elapsed * 9 + ri + ph) * 0.06);
+          });
         } else if (ld.mechUp === 'carrier' && ld.carrierMesh) {
-          ld.carrierMesh.position.y = ld.startPos.y + 1.35 + Math.sin(elapsed * 3.4 + ph) * 0.15;
+          ld.carrierMesh.position.y = ld.startPos.y + 1.55 + Math.sin(elapsed * 3.4 + ph) * 0.18;
           if (ld.carrierMesh.userData.wingL) {
-            const f = Math.sin(elapsed * 7 + ph) * 0.42;
+            const f = Math.sin(elapsed * 7 + ph) * 0.45;
             ld.carrierMesh.userData.wingL.rotation.z = f;
             ld.carrierMesh.userData.wingR.rotation.z = -f;
           }
           if (ld.carrierMesh.userData.rotors) {
-            ld.carrierMesh.userData.rotors.forEach(r => { r.rotation.y += 0.45; });
+            ld.carrierMesh.userData.rotors.forEach(r => { r.rotation.y += 0.55; });
           }
         } else if (ld.mechUp === 'portal' && ld.gateA) {
-          ld.gateA.rotation.z = elapsed * 2.2 + ph;
-          if (ld.gateB) ld.gateB.rotation.z = -elapsed * 2.2 + ph;
+          ld.gateA.rotation.z = elapsed * 2.4 + ph;
+          if (ld.gateB) ld.gateB.rotation.z = -elapsed * 2.4 + ph;
         } else if (ld.mechUp === 'zipline' && ld.trolley && ld.zipCurve) {
-          const u = 0.06 + (Math.sin(elapsed * 1.4 + ph) * 0.5 + 0.5) * 0.12;
+          const u = 0.06 + (Math.sin(elapsed * 1.5 + ph) * 0.5 + 0.5) * 0.14;
           ld.trolley.position.copy(ld.zipCurve.getPointAt(u));
         }
       }
       if (mysteryPortal && mysteryPortal.mesh && !mysteryPortal.used) {
         mysteryPortal.mesh.rotation.y = elapsed * 1.6;
         if (mysteryPortal.orb) {
-          mysteryPortal.orb.rotation.y = -elapsed * 3.2;
-          mysteryPortal.orb.position.y = 0.76 + Math.sin(elapsed * 4.0) * 0.12;
+          mysteryPortal.orb.position.y = 1.65 + Math.sin(elapsed * 4.0) * 0.16;
         }
       }
     };
@@ -589,25 +785,30 @@
       for (let i = 0; i < animatedSnakes.length; i++) {
         const sn = animatedSnakes[i];
         const ph = sn.phase || 0;
-        if (sn.spinDisc) sn.spinDisc.rotation.z -= dt * (sn.isBoss ? 3.8 : 2.6);
-        if (sn.tents) sn.tents.forEach((tn, ti) => { tn.rotation.z = Math.sin(elapsed * 3.4 + ti * 2 + ph) * 0.30; });
+        if (sn.dangerOrb && sn.curve) {
+          const prog = (elapsed * 0.72 + ph) % 1.0;
+          sn.dangerOrb.position.copy(sn.curve.getPointAt(prog));
+          sn.dangerOrb.scale.setScalar(0.85 + Math.sin(elapsed * 10 + ph) * 0.22);
+        }
+        if (sn.spinDisc) sn.spinDisc.rotation.z -= dt * (sn.isBoss ? 4.2 : 2.8);
+        if (sn.tents) sn.tents.forEach((tn, ti) => { tn.rotation.z = Math.sin(elapsed * 3.6 + ti * 1.6 + ph) * 0.34; });
         if (sn.bobProp) {
-          sn.bobProp.position.y = sn.baseY + Math.sin(elapsed * 3.2 + ph) * 0.16;
-          sn.bobProp.rotation.y += dt * 0.9;
+          sn.bobProp.position.y = sn.baseY + Math.sin(elapsed * 3.2 + ph) * 0.18;
+          sn.bobProp.rotation.y += dt * 1.1;
         }
         if (sn.rollProp) {
-          sn.rollProp.rotation.x += dt * 1.8;
-          sn.rollProp.rotation.z = Math.sin(elapsed * 3 + ph) * 0.12;
+          sn.rollProp.rotation.x += dt * 2.2;
+          sn.rollProp.rotation.y += dt * 1.4;
         }
-        if (sn.pulseProp) sn.pulseProp.scale.setScalar(1 + Math.sin(elapsed * 3.5 + ph) * 0.05);
-        if (sn.spinYProp) sn.spinYProp.rotation.y += dt * (sn.isBoss ? 6.5 : 4.6);
-        if (sn.exitRing) sn.exitRing.scale.setScalar(1 + Math.sin(elapsed * 4.5 + ph) * 0.08);
+        if (sn.pulseProp) sn.pulseProp.scale.setScalar(1 + Math.sin(elapsed * 4.0 + ph) * 0.06);
+        if (sn.spinYProp) sn.spinYProp.rotation.y += dt * (sn.isBoss ? 7.0 : 5.0);
+        if (sn.exitRing) sn.exitRing.scale.setScalar(1 + Math.sin(elapsed * 4.5 + ph) * 0.10);
       }
     };
   }
 
   // -----------------------------------------------------------------------
-  // 6. ANIMASI NAIK BERTEMA (MERIAM, GELEMBUNG, TRAMPOLIN, API, GARUDA, PORTAL, ZIPLINE)
+  // 6. ANIMASI NAIK BERTEMA
   // -----------------------------------------------------------------------
   const _origAnimateLadder = typeof animateLadderClimb === 'function' ? animateLadderClimb : null;
   if (_origAnimateLadder) {
@@ -630,9 +831,9 @@
 
         const banners = {
           cannon:     [`💣 MERIAM KAPAL 3D! ${player.name} DITEMBAKKAN!`, `Meluncur tinggi dari Kotak ${ladder.start} → ${ladder.end}! 🔥`, 'from-amber-500 via-orange-600 to-red-600'],
-          bubble:     [`🫧 GELEMBUNG RAKSASA! ${player.name} MENGAPUNG!`, `Naik mulus di dalam gelembung ke Kotak ${ladder.end}! ✨`, 'from-cyan-400 via-sky-500 to-teal-500'],
-          trampoline: [`🍩 BOING!! ${player.name} LOMPAT TRAMPOLIN!`, `Terbang melambung tinggi ke Kotak ${ladder.end}! 🦘`, 'from-pink-500 via-amber-400 to-sky-500'],
-          firering:   [`🔥 CINCIN API STUNT! ${player.name} MELESAT!`, `Lompat menembus lingkaran api menuju Kotak ${ladder.end}! 🏎️`, 'from-orange-500 via-red-600 to-yellow-400'],
+          bubble:     [`🫧 GELEMBUNG RAKSASA! ${player.name} MENGAPUNG!`, `Naik mulus di dalam gelembung ke Kotak ${ladder.end}! ✨`, 'from-fuchsia-500 via-pink-500 to-amber-400'],
+          trampoline: [`🍩 BOING!! ${player.name} LOMPAT TRAMPOLIN!`, `Terbang melambung tinggi ke Kotak ${ladder.end}! 🦘`, 'from-orange-500 via-amber-400 to-emerald-500'],
+          firering:   [`🔥 CINCIN API STUNT! ${player.name} MELESAT!`, `Lompat menembus 3 lingkaran api menuju Kotak ${ladder.end}! 🏎️`, 'from-orange-500 via-red-600 to-yellow-400'],
           carrier:    [isGaruda ? `🦅 GARUDA PENJEMPUT! ${player.name} TERBANG!` : `🚁 DRONE PENJEMPUT! ${player.name} DIANGKUT!`, `Diantar melintasi langit menuju Kotak ${ladder.end}! ✨`, isGaruda ? 'from-red-600 via-amber-500 to-yellow-400' : 'from-sky-500 via-indigo-600 to-cyan-400'],
           portal:     [`🌀 PORTAL TELEPORTASI! ${player.name} MENGHILANG!`, `Langsung muncul sekejap mata di Kotak ${ladder.end}! ⚡`, 'from-indigo-600 via-purple-600 to-cyan-400'],
           zipline:    [`🚡 ZIPLINE TURBO! ${player.name} MELUNCUR!`, `Bergelantungan kencang ke Kotak ${ladder.end}! 🌿`, 'from-emerald-500 via-green-600 to-amber-500']
@@ -640,18 +841,21 @@
         const bn = banners[mech.up];
         if (bn && typeof showActionBanner === 'function') showActionBanner(bn[0], bn[1], bn[2]);
 
-        // Siapkan properti sementara (gelembung pembungkus atau pembawa Garuda/Drone)
         let tempObj = null;
         if (mech.up === 'bubble') {
-          tempObj = new THREE.Mesh(
-            new THREE.SphereGeometry(0.76, 18, 16),
-            new THREE.MeshStandardMaterial({ color: 0xbae6fd, emissive: 0x38bdf8, emissiveIntensity: 0.35, transparent: true, opacity: 0.42, roughness: 0.05, depthWrite: false })
+          tempObj = new THREE.Group();
+          tempObj.position.y = 0.68;
+          tempObj.add(
+            new THREE.Mesh(
+              new THREE.SphereGeometry(0.84, 18, 16),
+              new THREE.MeshStandardMaterial({ color: 0xf9a8d4, emissive: 0xec4899, emissiveIntensity: 0.45, transparent: true, opacity: 0.50, roughness: 0.05, depthWrite: false })
+            ),
+            new THREE.Mesh(new THREE.TorusGeometry(0.86, 0.045, 8, 22), new THREE.MeshBasicMaterial({ color: 0xfef08a }))
           );
-          tempObj.position.y = 0.65;
           player.mesh.add(tempObj);
         } else if (mech.up === 'carrier') {
           tempObj = makeCarrier3D(isGaruda);
-          tempObj.position.set(0, 1.38, 0);
+          tempObj.position.set(0, 1.48, 0);
           player.mesh.add(tempObj);
         }
 
@@ -711,7 +915,7 @@
             const pt = useCurve.getPointAt(ease);
 
             if (mech.up === 'zipline') {
-              player.mesh.position.set(pt.x, pt.y - 1.25, pt.z);
+              player.mesh.position.set(pt.x, pt.y - 1.35, pt.z);
               player.mesh.rotation.set(0.18, yaw, Math.sin(t * Math.PI * 6) * 0.14);
               if (now - lastTrail > 60 && typeof spawnMoveTrail === 'function') {
                 lastTrail = now; spawnMoveTrail(pt.clone(), flatDir.clone().negate(), 'star');
@@ -725,13 +929,13 @@
             } else if (mech.up === 'bubble') {
               player.mesh.position.set(pt.x + Math.sin(t * Math.PI * 4) * 0.25, pt.y, pt.z);
               player.mesh.rotation.set(0, yaw + Math.sin(t * Math.PI * 3) * 0.35, Math.sin(t * Math.PI * 4) * 0.14);
-              if (now - lastTrail > 75 && typeof spawnMoveTrail === 'function') {
-                lastTrail = now; spawnMoveTrail(pt.clone(), new THREE.Vector3(0, -1, 0), 'nos');
+              if (now - lastTrail > 70 && typeof spawnMoveTrail === 'function') {
+                lastTrail = now; spawnMoveTrail(pt.clone(), new THREE.Vector3(0, -1, 0), 'sakura');
               }
             } else if (mech.up === 'trampoline') {
               player.mesh.position.copy(pt);
               player.mesh.rotation.set(t * Math.PI * 2, yaw, 0);
-              if (now - lastTrail > 55 && typeof spawnMoveTrail === 'function') {
+              if (now - lastTrail > 50 && typeof spawnMoveTrail === 'function') {
                 lastTrail = now; spawnMoveTrail(pt.clone(), flatDir.clone().negate(), 'star');
               }
             } else if (mech.up === 'firering') {
@@ -809,7 +1013,7 @@
     return ov;
   }
 
-  function runQuickTimeDodgePrompt(player) {
+  function runQuickTimeDodgePrompt() {
     return new Promise(resolve => {
       const ov = ensureQteOverlay();
       const btn = document.getElementById('btn-qte-dodge');
@@ -848,10 +1052,9 @@
   const _origAnimateSnake = typeof animateSnakeSlide === 'function' ? animateSnakeSlide : null;
   if (_origAnimateSnake) {
     animateSnakeSlide = async function (player, snake) {
-      // 1. Cek Quick-Time Dodge (khusus Offline & pemain manusia, maksimal 1x per pemain!)
       const isMabar = !!(window.Mabar && window.Mabar.isActive());
       if (qteDodgeEnabled && !isMabar && player && !player.isBot && !player._usedQteDodge) {
-        const dodged = await runQuickTimeDodgePrompt(player);
+        const dodged = await runQuickTimeDodgePrompt();
         if (dodged) {
           player._usedQteDodge = true;
           player.tile = snake.start;
@@ -874,7 +1077,6 @@
         return await _origAnimateSnake(player, snake);
       }
 
-      // 2. Animasi Turun Bertema (Pusaran Air, Ubur-Ubur, Bola Salju, Oli, Angin Puyuh, Black Hole)
       return await new Promise(resolve => {
         const isBoss = !!snake.isBoss;
         const isCandy = currentThemeId === 'permen';
@@ -888,7 +1090,7 @@
         const banners = {
           whirlpool: [`🐙 PUSARAN AIR KRAKEN! ${player.name} Tersedot!`, `Berputar terbawa arus sampai Kotak ${snake.end}! 🌊`, 'from-blue-700 via-indigo-600 to-purple-700'],
           jellyfish: [`🪼 SENGATAN UBUR-UBUR! ${player.name} Kesetrum!`, `Terlempar mengikuti arus ke Kotak ${snake.end}! ⚡`, 'from-fuchsia-600 via-pink-500 to-purple-700'],
-          snowball:  [isCandy ? `🍬 BOLA PERMEN RAKSASA! ${player.name} Tergulung!` : `⛄ BOLA SALJU MENGGELINDING! ${player.name} Tergulung!`, `Menggelinding deras sampai pecah di Kotak ${snake.end}! ❄️`, isCandy ? 'from-pink-500 via-rose-500 to-amber-500' : 'from-sky-500 via-blue-600 to-indigo-700'],
+          snowball:  [isCandy ? `🍬 BOLA PERMEN RAKSASA! ${player.name} Tergulung!` : `❄️ BOLA ES RAKSASA! ${player.name} Tergulung!`, `Menggelinding deras sampai pecah di Kotak ${snake.end}! 💥`, isCandy ? 'from-red-600 via-rose-500 to-amber-400' : 'from-blue-700 via-indigo-600 to-cyan-500'],
           oil:       [`🛢️ TUMPAHAN OLI LICIN! ${player.name} Selip!`, `Berputar 360° meluncur mundur ke Kotak ${snake.end}! 😵`, 'from-slate-800 via-amber-600 to-red-600'],
           tornado:   [`🌪️ ANGIN PUYUH MINI! ${player.name} Terbawa!`, `Terhempas berputar-putar ke Kotak ${snake.end}! 💨`, 'from-teal-600 via-sky-600 to-indigo-700'],
           blackhole: [`🕳️ LUBANG HITAM! ${player.name} Tertarik Gravitasi!`, `Terlempar keluar lewat celah ruang di Kotak ${snake.end}! 🌌`, 'from-slate-900 via-purple-700 to-rose-600']
@@ -898,10 +1100,13 @@
 
         let rollingBall = null;
         if (mech.down === 'snowball') {
-          rollingBall = new THREE.Mesh(
-            new THREE.SphereGeometry(0.68, 16, 14),
-            new THREE.MeshStandardMaterial({ color: isCandy ? 0xf472b6 : 0xf0f9ff, roughness: isCandy ? 0.25 : 0.65 })
+          rollingBall = new THREE.Group();
+          const bMesh = new THREE.Mesh(
+            new THREE.SphereGeometry(0.72, 16, 14),
+            new THREE.MeshStandardMaterial({ color: isCandy ? 0xdc2626 : 0x1d4ed8, emissive: isCandy ? 0x991b1b : 0x1e3a8a, emissiveIntensity: 0.35, roughness: 0.25 })
           );
+          const bRing = new THREE.Mesh(new THREE.TorusGeometry(0.75, 0.06, 8, 22), new THREE.MeshBasicMaterial({ color: 0xfef08a }));
+          rollingBall.add(bMesh, bRing);
           rollingBall.position.copy(startPos);
           scene.add(rollingBall);
           player.mesh.visible = false;
@@ -917,10 +1122,10 @@
           const pt = curve ? curve.getPointAt(t) : new THREE.Vector3().lerpVectors(startPos, endPos, t);
 
           if (mech.down === 'snowball' && rollingBall) {
-            const sc = 0.75 + Math.sin(t * Math.PI) * 0.45;
-            rollingBall.position.set(pt.x, pt.y + 0.55 * sc, pt.z);
+            const sc = 0.78 + Math.sin(t * Math.PI) * 0.45;
+            rollingBall.position.set(pt.x, pt.y + 0.58 * sc, pt.z);
             rollingBall.scale.setScalar(sc);
-            rollingBall.rotation.x += 0.24; rollingBall.rotation.z += 0.16;
+            rollingBall.rotation.x += 0.26; rollingBall.rotation.z += 0.16;
             if (autoCamera) focusCameraOn(rollingBall.position, new THREE.Vector3(0, 6.4, 7.6));
           } else if (mech.down === 'whirlpool' || mech.down === 'blackhole') {
             player.mesh.position.copy(pt);
@@ -934,9 +1139,9 @@
             if (autoCamera) focusCameraOn(pt, new THREE.Vector3(0, 6.2, 7.4));
           }
 
-          if (now - lastTrail > 48 && typeof spawnMoveTrail === 'function') {
+          if (now - lastTrail > 45 && typeof spawnMoveTrail === 'function') {
             lastTrail = now;
-            const tk = mech.down === 'oil' ? 'dust' : (mech.down === 'jellyfish' ? 'thunder' : 'snake');
+            const tk = mech.down === 'oil' ? 'fire' : (mech.down === 'jellyfish' ? 'thunder' : 'snake');
             spawnMoveTrail(pt.clone(), new THREE.Vector3(0, 1, 0), tk);
           }
           if (dizzyRing) dizzyRing.rotation.y += 0.34;
@@ -962,12 +1167,12 @@
   }
 
   // -----------------------------------------------------------------------
-  // 8. PORTAL MISTERI (1 PORTAL GACHA NAIK / TURUN DI TENGAH PAPAN)
+  // 8. PORTAL MISTERI (TIANG CAHAYA + TANDA ? BESAR BERPUTAR)
   // -----------------------------------------------------------------------
   const mysteryPortalGroup = new THREE.Group();
   mysteryPortalGroup.name = 'ut3d_mystery_portal';
   let portalGroupAttached = false;
-  let mysteryPortal = null; // { tile, mesh, orb, used }
+  let mysteryPortal = null;
 
   function buildMysteryPortal() {
     if (typeof scene === 'undefined' || !scene || typeof getTilePosition !== 'function') return;
@@ -992,20 +1197,26 @@
 
     const g = new THREE.Group();
     g.position.set(pos.x, pos.y + 0.04, pos.z);
-    const ring = new THREE.Mesh(new THREE.TorusGeometry(0.56, 0.075, 10, 26), new THREE.MeshBasicMaterial({ color: 0xa855f7 }));
-    ring.position.y = 0.72;
-    const goldRim = new THREE.Mesh(new THREE.TorusGeometry(0.64, 0.032, 8, 26), new THREE.MeshBasicMaterial({ color: 0xfacc15 }));
-    goldRim.position.y = 0.72;
-    const disc = new THREE.Mesh(new THREE.CircleGeometry(0.50, 22), new THREE.MeshBasicMaterial({ color: 0x7e22ce, transparent: true, opacity: 0.45, side: THREE.DoubleSide }));
-    disc.position.y = 0.72;
-    const orb = new THREE.Mesh(new THREE.OctahedronGeometry(0.20, 0), new THREE.MeshStandardMaterial({ color: 0xfef08a, emissive: 0xf59e0b, emissiveIntensity: 0.9 }));
-    orb.position.y = 0.76;
-    const floorRing = new THREE.Mesh(new THREE.RingGeometry(0.42, 0.56, 22), new THREE.MeshBasicMaterial({ color: 0xfacc15, transparent: true, opacity: 0.75, side: THREE.DoubleSide }));
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(0.66, 0.095, 10, 26), new THREE.MeshBasicMaterial({ color: 0xa855f7 }));
+    ring.position.y = 0.80;
+    const goldRim = new THREE.Mesh(new THREE.TorusGeometry(0.76, 0.045, 8, 26), new THREE.MeshBasicMaterial({ color: 0xfacc15 }));
+    goldRim.position.y = 0.80;
+    const disc = new THREE.Mesh(new THREE.CircleGeometry(0.60, 22), new THREE.MeshBasicMaterial({ color: 0x7e22ce, transparent: true, opacity: 0.58, side: THREE.DoubleSide }));
+    disc.position.y = 0.80;
+    const beam = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.36, 0.56, 2.4, 14, 1, true),
+      new THREE.MeshBasicMaterial({ color: 0xc084fc, transparent: true, opacity: 0.24, side: THREE.DoubleSide, depthWrite: false })
+    );
+    beam.position.y = 1.20;
+    const qSprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: getQuestionMarkTex(), transparent: true }));
+    qSprite.scale.set(0.72, 0.72, 1);
+    qSprite.position.y = 1.65;
+    const floorRing = new THREE.Mesh(new THREE.RingGeometry(0.48, 0.66, 22), new THREE.MeshBasicMaterial({ color: 0xfacc15, transparent: true, opacity: 0.88, side: THREE.DoubleSide }));
     floorRing.rotation.x = -Math.PI / 2; floorRing.position.y = 0.02;
 
-    g.add(ring, goldRim, disc, orb, floorRing);
+    g.add(ring, goldRim, disc, beam, qSprite, floorRing);
     mysteryPortalGroup.add(g);
-    mysteryPortal = { tile, mesh: g, orb, used: false };
+    mysteryPortal = { tile, mesh: g, orb: qSprite, used: false };
   }
 
   async function checkMysteryPortalTrigger(player) {
@@ -1050,7 +1261,6 @@
     await sleep(420);
   }
 
-  // Hook sikus game untuk Portal Misteri, Dodge 1x & passing obstacle
   if (typeof startGame === 'function') {
     const _origStartM = startGame;
     startGame = function (mabarData = null) {
@@ -1113,9 +1323,7 @@
         isOri ? 'bg-gradient-to-r from-emerald-500 to-green-600 text-white border-white ring-2 ring-amber-300 shadow' : 'bg-white text-indigo-950 border-slate-200'
       }`;
     }
-    if (badge) {
-      badge.textContent = getActiveMechanic(currentThemeId).label;
-    }
+    if (badge) badge.textContent = getActiveMechanic(currentThemeId).label;
     if (btnMP) {
       btnMP.textContent = portalMisteriEnabled ? '❓ Portal Misteri: ON' : '❓ Portal Misteri: OFF';
       btnMP.className = `btn-juicy flex-1 py-1 px-2 rounded-xl text-[10px] font-black border ${
