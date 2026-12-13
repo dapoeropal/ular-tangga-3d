@@ -1,7 +1,8 @@
-// ============================================================================
-// SERVICE WORKER AUTO-UPDATE (NETWORK-FIRST STRICT) UNTUK GITHUB PAGES
-// ============================================================================
+// =========================================================================
+// SW.JS — SERVICE WORKER ULAR TANGGA 3D (NETWORK-FIRST + AUTO CLEAN CACHE)
+// =========================================================================
 const CACHE_NAME = 'ular-tangga-3d-v91';
+
 const ASSETS = [
   './',
   './index.html',
@@ -13,49 +14,74 @@ const ASSETS = [
   './ui-battle.js',
   './battle-ctr.js',
   './fx-gameplay.js',
-  './gameplay-extras.js',
-  './battle-shop.js',
   './arena-race.js',
   './characters-upgrade.js',
   './characters-polish.js',
+  './gameplay-extras.js',
+  './battle-shop.js',
   './mabar.js',
   './manifest.json',
   './icon.png'
 ];
 
+// 1. Install: simpan semua aset secara aman & langsung aktifkan SW baru
 self.addEventListener('install', (event) => {
+  self.skipWaiting();
   event.waitUntil(
     caches.open(CACHE_NAME).then((cache) =>
-      Promise.all(ASSETS.map((url) => cache.add(new Request(url, { cache: 'reload' }))))
+      Promise.allSettled(
+        ASSETS.map((url) =>
+          fetch(url, { cache: 'no-cache' })
+            .then((res) => {
+              if (res && res.ok) return cache.put(url, res);
+            })
+            .catch(() => {})
+        )
+      )
     )
   );
-  self.skipWaiting();
 });
 
+// 2. Activate: hapus seluruh cache versi lama & ambil alih halaman aktif
 self.addEventListener('activate', (event) => {
   event.waitUntil(
     caches.keys()
-      .then((keys) => Promise.all(keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k))))
+      .then((keys) =>
+        Promise.all(
+          keys
+            .filter((key) => key !== CACHE_NAME)
+            .map((key) => caches.delete(key))
+        )
+      )
       .then(() => self.clients.claim())
   );
 });
 
+// 3. Fetch: Network-First untuk file lokal (update cepat, tetap jalan offline)
 self.addEventListener('fetch', (event) => {
-  if (event.request.method !== 'GET') return;
-  const url = new URL(event.request.url);
-  if (url.origin !== self.location.origin) return;
+  const req = event.request;
+  if (req.method !== 'GET') return;
+
+  const url = new URL(req.url);
+  // Biarkan Firebase, CDN (Three.js/Tailwind/Font), & request cek versi lewat langsung
+  if (url.origin !== self.location.origin || url.searchParams.has('cek')) return;
 
   event.respondWith(
-    fetch(event.request, { cache: 'no-store' })
-      .then((networkResponse) => {
-        if (networkResponse && networkResponse.status === 200) {
-          if (!url.searchParams.has('upd') && !url.searchParams.has('cek')) {
-            const clone = networkResponse.clone();
-            caches.open(CACHE_NAME).then((cache) => cache.put(event.request, clone));
-          }
+    fetch(req)
+      .then((networkRes) => {
+        if (networkRes && networkRes.ok && networkRes.type === 'basic') {
+          const clone = networkRes.clone();
+          const cleanUrl = url.pathname;
+          caches.open(CACHE_NAME).then((cache) => cache.put(cleanUrl, clone)).catch(() => {});
         }
-        return networkResponse;
+        return networkRes;
       })
-      .catch(() => caches.match(event.request, { ignoreSearch: true }))
+      .catch(() =>
+        caches.match(req, { ignoreSearch: true }).then((cached) => {
+          if (cached) return cached;
+          if (req.mode === 'navigate') return caches.match('./index.html');
+          return new Response('', { status: 504, statusText: 'Offline' });
+        })
+      )
   );
 });
