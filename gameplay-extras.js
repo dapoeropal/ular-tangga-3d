@@ -645,8 +645,11 @@
         }
       }
 
-      // Slow-Motion 0.8 detik tepat saat menyentuh garis FINISH (Kotak 100)!
-      if (lastTile === 100) {
+      // Slow-Motion FINISH hanya muncul jika benar-benar mendarat di 100 (bukan memantul lewat!)
+      if (lastTile === 100 && !window.__ut3dBouncingBack) {
+        await triggerDramaticSlowMo(`🏆 ${player.name.toUpperCase()} FINISH!!`, getTilePosition(100), 'from-amber-400 via-orange-500 to-rose-500');
+      }
+{
         await triggerDramaticSlowMo(`🏆 ${player.name.toUpperCase()} FINISH!!`, getTilePosition(100), 'from-amber-400 via-orange-500 to-rose-500');
       }
     };

@@ -21,6 +21,7 @@
 
   async function checkFileUpdated() {
     if (isChecking || !navigator.onLine || !canReloadNow()) return;
+    if (window.Mabar && window.Mabar.isActive()) return;
     isChecking = true;
     try {
       const res = await fetch(location.pathname + '?cek=' + Date.now(), { method: 'HEAD', cache: 'no-store' });
@@ -2958,6 +2959,7 @@ async function handleRollDice(forcedRoll = null) {
       for (let s = player.tile + 1; s <= 100; s++) steps.push(s);
       for (let s = 99; s >= 100 - (targetTile - 100); s--) steps.push(s);
     }
+    window.__ut3dBouncingBack = bouncedBack;
 
     const overtookIds = new Set();
     let overtakeCount = 0;
@@ -2995,6 +2997,7 @@ async function handleRollDice(forcedRoll = null) {
       player.tile = restSeg[restSeg.length - 1];
       await animateSmoothPath(player, restSeg);
     }
+    window.__ut3dBouncingBack = false;
     rearrangeTileOccupants(oldTile);
     rearrangeTileOccupants(player.tile);
 
@@ -3089,7 +3092,7 @@ async function handleRollDice(forcedRoll = null) {
 
     syncDiceModeUI(isSingleDieTurn(player));
 
-    const newFinishers = players.filter(p => p.tile === 100 && !p.finishedRank);
+    const newFinishers = players.filter(p => p.tile === 100 && !p.finishedRank && !window.__ut3dBouncingBack);
     if (newFinishers.length > 0) {
       for (const fin of newFinishers) {
         finishOrder.push(fin.id);
@@ -3100,7 +3103,7 @@ async function handleRollDice(forcedRoll = null) {
       }
 
       const remaining = players.filter(p => !p.finishedRank);
-            if (finishOrder.length >= 1) {
+            if (finishOrder.length >= 1) {checkFileUpdated
 
         isGameOver = true;
         updateHUD('PERTANDINGAN SELESAI! 🏆');
@@ -3122,6 +3125,7 @@ async function handleRollDice(forcedRoll = null) {
       await advanceToNextActivePlayer();
       const nextP = players[currentPlayerIdx];
       isAnimating = false;
+      window.__ut3dBouncingBack = false;
       updateHUD(isSingleDieTurn(nextP) ? '🎯 Zona 91–100: Lempar 1 Dadu!' : 'Tekan Lempar Dadu!');
       if (autoCamera) focusCameraOn(nextP.mesh.position, new THREE.Vector3(0, 9.5, 11));
       return;
