@@ -1,5 +1,5 @@
 // =========================================================================
-// MABAR.JS V4 — FIREBASE REALTIME DB ANTI-PUTUS + RECONNECT .info/connected
+// MABAR.JS V4.1 — FIREBASE REALTIME DB ANTI-PUTUS + RECONNECT .info/connected
 // + HEARTBEAT + GRACE PERIOD BOT 15 DETIK + WAKE LOCK + VOICE WEBRTC V3
 // =========================================================================
 (function () {
@@ -83,7 +83,7 @@
     pendingTurnSync: null,
     syncFlushInterval: null,
     heartbeatTimer: null,
-    heartbeatLocalTs: {}, // { slotStr: hostLocalDateNow }
+    heartbeatLocalTs: {},
     botTakeoverTimer: null,
     botTakeoverSlot: null,
     wakeLock: null,
@@ -213,6 +213,40 @@
       state.botTakeoverTimer = null;
     }
     state.botTakeoverSlot = null;
+  }
+
+  function checkDisconnectedTurn() {
+    if (state.mode !== 'host' || isAnimating || isGameOver) return;
+    const slot = currentPlayerIdx;
+    const rp = state.roomPlayers[slot];
+    if (!rp || slot === 0 || rp.connected !== false) {
+      if (state.botTakeoverSlot === slot) cancelBotTakeoverTimer();
+      return;
+    }
+
+    const lastBeat = state.heartbeatLocalTs[String(slot)] || 0;
+    if (lastBeat && (Date.now() - lastBeat) < 12000) return;
+
+    if (state.botTakeoverTimer && state.botTakeoverSlot === slot) return;
+    cancelBotTakeoverTimer();
+
+    state.botTakeoverSlot = slot;
+    showToast(`⚠️ Sinyal ${rp.name} terganggu, menunggu 15 detik sebelum diambil Bot...`);
+    state.botTakeoverTimer = setTimeout(() => {
+      state.botTakeoverTimer = null;
+      const targetSlot = state.botTakeoverSlot;
+      state.botTakeoverSlot = null;
+      if (state.mode !== 'host' || isAnimating || isGameOver) return;
+      if (currentPlayerIdx !== targetSlot) return;
+
+      const curRp = state.roomPlayers[targetSlot];
+      const freshBeat = state.heartbeatLocalTs[String(targetSlot)] || 0;
+      if (!curRp || curRp.connected !== false) return;
+      if (freshBeat && (Date.now() - freshBeat) < 12000) return;
+
+      showToast(`🤖 Bot melempar dadu untuk ${curRp.name}...`);
+      executeHostRoll();
+    }, BOT_GRACE_MS);
   }
 
   function startPendingSyncFlusher() {
@@ -1118,15 +1152,18 @@
   }
 
   function renderMabarUI() {
+    const maxChar = (Array.isArray(CHARACTERS) && CHARACTERS.length) ? CHARACTERS.length - 1 : 0;
+    if (state.myCharIndex < 0 || state.myCharIndex > maxChar) state.myCharIndex = Math.min(30, maxChar);
+
     const myChar = CHARACTERS[state.myCharIndex] || CHARACTERS[0];
     const av = document.getElementById('mabar-my-avatar');
     const lbl = document.getElementById('mabar-my-char-label');
     const inp = document.getElementById('mabar-my-name');
-    if (av) {
+    if (av && myChar) {
       av.textContent = myChar.emoji;
       av.className = `btn-juicy ${myChar.bg} w-12 h-12 rounded-2xl flex items-center justify-center text-3xl border-2 border-white shrink-0`;
     }
-    if (lbl) lbl.textContent = `✨ ${myChar.label}`;
+    if (lbl && myChar) lbl.textContent = `✨ ${myChar.label}`;
     if (inp && document.activeElement !== inp) inp.value = state.myName;
 
     const menuBox = document.getElementById('mabar-menu-box');
@@ -1410,7 +1447,6 @@
       if (msg.type === 'join_req') {
         handleHostJoinRequest(msg);
       } else if (msg.type === 'roll_req') {
-        // Jika Tamu mengirim roll_req padahal status connected masih false, langsung anggap online!
         if (Number.isInteger(msg.slot) && state.roomPlayers[msg.slot] && state.roomPlayers[msg.slot].connected === false) {
           state.roomPlayers[msg.slot].connected = true;
           fbDb.ref(`rooms/${state.roomCode}/players/${msg.slot}/connected`).set(true).catch(() => {});
@@ -1552,7 +1588,6 @@
     attachChatListener(code);
     startPendingSyncFlusher();
 
-    // Listener RINGAN per-child (bukan root rooms/{code}) agar anti lag & stabil di 4G!
     state.infoRef = roomRef.child('info');
     state.infoRef.on('value', (snap) => {
       const infoEl = document.getElementById('mabar-lobby-info');
@@ -2063,7 +2098,10 @@
     const openMabarPicker = () => {
       window.isPickingMabarChar = true;
       sfx.playClick();
-      pickerCharIdx = state.myCharIndex;
+      const maxChar = (Array.isArray(CHARACTERS) && CHARACTERS.length) ? CHARACTERS.length - 1 : 0;
+      const safeIdx = Math.max(0, Math.min(maxChar, Number(state.myCharIndex) || 0));
+      state.myCharIndex = safeIdx;
+      pickerCharIdx = safeIdx;
       previewEvolved = false;
       isCharPickerOpen = true;
       document.getElementById('char-picker-modal').classList.remove('hidden');
