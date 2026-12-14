@@ -55,8 +55,11 @@
 
   const bananaTrapsGroup = new THREE.Group();
   bananaTrapsGroup.name = 'ut3d_banana_traps';
+  const weatherGroup = new THREE.Group();
+  weatherGroup.name = 'ut3d_dynamic_weather';
+
   let extrasAttached = false;
-  let bananaTraps = []; // [{ tile, ownerId, mesh }]
+  let bananaTraps = [];
   let itemRollCounter = 0;
 
   function ensureExtrasGroups() {
@@ -127,7 +130,7 @@
 
   function grantItemToPlayer(player, preferredKey = null) {
     if (!player) return;
-    if (window.Mabar && window.Mabar.isActive()) return; // Mode Mabar dijaga 100% sinkron
+    if (window.Mabar && window.Mabar.isActive()) return;
     itemRollCounter++;
     const key = preferredKey && ITEMS[preferredKey]
       ? preferredKey
@@ -250,7 +253,6 @@
           rearrangeTileOccupants(tarOld);
           await sleep(420);
         } else {
-          // Sudah di posisi 1 -> beri bonus maju +3 biar kartu tidak mubazir
           const prevTile = player.tile;
           const destTile = Math.min(99, player.tile + 3);
           player.tile = destTile;
@@ -362,11 +364,8 @@
   // =======================================================================
   // 4. CUACA DINAMIS REAL-TIME TIAP 3 PUTARAN (PETIR / ANGIN / METEOR EMAS)
   // =======================================================================
-  const weatherGroup = new THREE.Group();
-  weatherGroup.name = 'ut3d_dynamic_weather';
-
   let weatherRoundCounter = 0;
-  let currentWeather = 'clear'; // 'clear' | 'storm' | 'wind' | 'meteor'
+  let currentWeather = 'clear';
   let rainPoints = null;
   let windPoints = null;
   let goldenPadMeshes = [];
@@ -466,7 +465,6 @@
       actionTiles[tileNum] = { type: 'turbo', delta: 3, isGoldenMeteor: true };
 
       const targetPos = getTilePosition(tileNum);
-      // Meteor 3D jatuh dari langit ke targetPos
       const meteor = new THREE.Mesh(
         new THREE.SphereGeometry(0.32, 12, 10),
         new THREE.MeshBasicMaterial({ color: 0xfef08a })
@@ -509,7 +507,7 @@
     const rng = typeof seededRand === 'function'
       ? seededRand(`${boardSeed || '1'}_wcycle_${weatherRoundCounter}`)
       : Math.random;
-    const nextW = seq[Math.floor(rng() * 3)]; // Selalu pilih 1 dari 3 cuaca seru!
+    const nextW = seq[Math.floor(rng() * 3)];
     currentWeather = nextW;
     updateWeatherPill();
 
@@ -549,6 +547,7 @@
           p._itemShield = false;
           p._shieldBubble = null;
           p._traversedTiles = [];
+          p._finishSlowMoShown = false;
         });
       }
       syncItemButtonUI();
@@ -580,7 +579,6 @@
     };
   }
 
-  // Beri kartu item saat dapat Kotak Kejutan (?!)
   if (typeof animateSurpriseBox === 'function') {
     const _origBoxEx = animateSurpriseBox;
     animateSurpriseBox = async function (player, boxObj) {
@@ -592,7 +590,6 @@
     };
   }
 
-  // Cek Perisai Item & Slow-Motion saat kena Ular Bos!
   if (typeof animateSnakeSlide === 'function') {
     const _origSnakeEx = animateSnakeSlide;
     animateSnakeSlide = async function (player, snake) {
@@ -616,7 +613,6 @@
     };
   }
 
-  // Catat langkah untuk Jebakan Pisang, Cek Final Lap, Bonus Kartu tiap kelipatan 15 & Slow-Mo Finish
   if (typeof animateSmoothPath === 'function') {
     const _origSmoothEx = animateSmoothPath;
     animateSmoothPath = async function (player, stepTiles) {
@@ -626,36 +622,30 @@
       await _origSmoothEx(player, stepTiles);
 
       if (!player) return;
-      const lastTile = Array.isArray(stepTiles) && stepTiles.length ? stepTiles[stepTiles.length - 1] : player.tile;
+      const lastTile = Array.isArray(stepTiles) && stepTiles.length ? Number(stepTiles[stepTiles.length - 1]) : Number(player.tile);
 
-      // Final Lap saat masuk Zona 91-100!
       if (!finalLapActive && lastTile >= 91 && lastTile < 100) {
         triggerFinalLap(player.name);
       }
 
-      // Bonus Kartu Item tiap mendarat di kelipatan 15 (15, 30, 45, 60, 75) jika slot kosong
       if (!player.itemCard && lastTile > 1 && lastTile < 90 && lastTile % 15 === 0) {
         grantItemToPlayer(player);
       }
 
-      // Bonus +15 Koin jika mendarat di Kotak Meteor Emas!
       if (actionTiles && actionTiles[lastTile] && actionTiles[lastTile].isGoldenMeteor) {
         if (window.UT3DShop && typeof window.UT3DShop.addBonusCoins === 'function' && !player.isBot) {
           window.UT3DShop.addBonusCoins(15, '☄️ Meteor Emas');
         }
       }
 
-      // Slow-Motion FINISH hanya muncul jika benar-benar mendarat di 100 (bukan memantul lewat!)
-      if (lastTile === 100 && !window.__ut3dBouncingBack) {
-        await triggerDramaticSlowMo(`🏆 ${player.name.toUpperCase()} FINISH!!`, getTilePosition(100), 'from-amber-400 via-orange-500 to-rose-500');
-      }
-{
+      // Slow-Motion FINISH hanya muncul jika BENAR-BENAR mendarat di Kotak 100 (bukan pantulan!)
+      if (lastTile === 100 && Number(player.tile) === 100 && !window.__ut3dBouncingBack && !player._finishSlowMoShown) {
+        player._finishSlowMoShown = true;
         await triggerDramaticSlowMo(`🏆 ${player.name.toUpperCase()} FINISH!!`, getTilePosition(100), 'from-amber-400 via-orange-500 to-rose-500');
       }
     };
   }
 
-  // Cek Jebakan Pisang tepat sebelum Battle VS
   if (typeof resolveSameTileBattles === 'function') {
     const _origResolveEx = resolveSameTileBattles;
     resolveSameTileBattles = async function (activePlayer) {
@@ -664,7 +654,6 @@
     };
   }
 
-  // Bot AI otomatis memakai Kartu Item sebelum lempar dadu (khusus Offline)
   if (typeof scheduleBotTurnIfNeeded === 'function') {
     const _origBotSched = scheduleBotTurnIfNeeded;
     scheduleBotTurnIfNeeded = function () {
@@ -683,7 +672,6 @@
     };
   }
 
-  // Cuaca Dinamis berubah tiap 3 putaran (dimulai putaran ke-2 biar cepat terasa!)
   if (typeof relocateOneSnakeAfterRound === 'function') {
     const _origRelocWeather = relocateOneSnakeAfterRound;
     relocateOneSnakeAfterRound = async function () {
@@ -706,7 +694,6 @@
     lastWNow = now;
     const t = now * 0.001;
 
-    // Animasi hujan petir
     if (rainPoints) {
       const arr = rainPoints.geometry.attributes.position.array;
       for (let i = 0; i < arr.length; i += 3) {
@@ -732,7 +719,6 @@
       }
     }
 
-    // Animasi angin kencang miring deras
     if (windPoints) {
       const arr = windPoints.geometry.attributes.position.array;
       for (let i = 0; i < arr.length; i += 3) {
@@ -745,7 +731,6 @@
       windPoints.geometry.attributes.position.needsUpdate = true;
     }
 
-    // Animasi meteor emas jatuh dari langit -> berubah jadi Pad Bonus Emas!
     for (let i = fallingMeteors.length - 1; i >= 0; i--) {
       const m = fallingMeteors[i];
       const ud = m.userData;
@@ -764,7 +749,6 @@
       }
     }
 
-    // Putar bintang meteor emas & gelembung perisai
     goldenPadMeshes.forEach((gp, idx) => {
       if (gp.userData.star) {
         gp.userData.star.rotation.y += dt * 2.6;
