@@ -257,6 +257,13 @@
     if (id === 'tf_grimlock')  return { style: 'Mecha-Rex Juggernaut',  rageName: 'METEOR FLAIL & FLAME!!',   colA: 0xd97706, colB: 0xf97316, fx: 'fire',     grad: 'from-amber-600 via-orange-600 to-red-600' };
     // Avengers
     if (id === 'ironman')      return { style: 'Repulsor Striker',      rageName: 'MK-85 UNIBEAM CANNON!!',   colA: 0xdc2626, colB: 0x38bdf8, fx: 'beam',     grad: 'from-red-600 via-amber-500 to-cyan-400' };
+        // Justice League
+    if (id === 'jl_superman')    return { style: 'Kryptonian Brawler',  rageName: 'HEAT VISION SOLAR PUNCH!!', colA: 0x1d4ed8, colB: 0xef4444, fx: 'beam',      grad: 'from-blue-600 via-red-600 to-amber-400' };
+    if (id === 'jl_batman')      return { style: 'Dark Knight Martial', rageName: 'BATARANG NIGHTMARE!!',      colA: 0x1e293b, colB: 0xfacc15, fx: 'slash',     grad: 'from-slate-900 via-slate-700 to-amber-400' };
+    if (id === 'jl_wonderwoman') return { style: 'Amazon Warrior Arts', rageName: 'LASSO OF TRUTH SLASH!!',    colA: 0xb91c1c, colB: 0xfacc15, fx: 'slash',     grad: 'from-red-700 via-amber-500 to-blue-700' };
+    if (id === 'jl_flash')       return { style: 'Speed Force Striker', rageName: 'INFINITE MASS PUNCH!!',     colA: 0xdc2626, colB: 0xfacc15, fx: 'lightning', grad: 'from-red-600 via-orange-500 to-yellow-300' };
+    if (id === 'jl_cyborg')      return { style: 'Cybernetic Artillery',rageName: 'WHITE NOISE CANNON!!',      colA: 0x38bdf8, colB: 0xef4444, fx: 'beam',      grad: 'from-slate-700 via-cyan-500 to-red-500' };
+
     if (id === 'cap')          return { style: 'Shield Martial Arts',   rageName: 'VIBRANIUM SHIELD THROW!!', colA: 0x1d4ed8, colB: 0xef4444, fx: 'shield',   grad: 'from-blue-700 via-red-600 to-slate-200' };
     if (id === 'thor')         return { style: 'Asgardian Brawler',     rageName: 'MJOLNIR THUNDER STRIKE!!', colA: 0x38bdf8, colB: 0xfacc15, fx: 'lightning',grad: 'from-slate-800 via-sky-500 to-yellow-400' };
     if (id === 'spiderman')    return { style: 'Acrobatic Web-Fu',      rageName: 'IRON SPIDER METEOR KICK!!',colA: 0xdc2626, colB: 0xffffff, fx: 'web',      grad: 'from-red-600 via-rose-500 to-blue-700' };
