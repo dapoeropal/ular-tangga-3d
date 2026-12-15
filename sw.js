@@ -1,7 +1,7 @@
 // =========================================================================
 // SW.JS — SERVICE WORKER ULAR TANGGA 3D (NETWORK-FIRST + AUTO CLEAN CACHE)
 // =========================================================================
-const CACHE_NAME = 'ular-tangga-3d-v112';
+const CACHE_NAME = 'ular-tangga-3d-v113';
 
 const ASSETS = [
   './',
@@ -26,6 +26,7 @@ const ASSETS = [
   './dice-arenas.js',
   './mabar.js',
   './tekken-battle-perf.js',
+  './track-shapes.js',
   './manifest.json',
   './icon.png'
 ];
