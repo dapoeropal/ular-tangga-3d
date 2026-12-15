@@ -3307,11 +3307,34 @@ function animate() {
   });
 
   mysteryBoxes.forEach(mb => {
-    if (!mb.collected && mb.mesh.userData.cube) {
+    if (!mb.collected && mb.mesh && mb.mesh.userData.cube) {
       const ud = mb.mesh.userData;
-      ud.cube.rotation.y += dt * 1.8;
-      ud.cube.position.y = 0.68 + Math.sin(elapsed * 3.0 + ud.offset) * 0.14;
-      ud.halo.scale.setScalar(1 + Math.sin(elapsed * 4.0 + ud.offset) * 0.12);
+      const bp = mb.mesh.position;
+      let hasPlayerHere = false;
+      for (let i = 0; i < players.length; i++) {
+        const pl = players[i];
+        if (!pl || !pl.mesh) continue;
+        const pp = pl.mesh.position;
+        if (pl.tile === mb.tile || (Math.hypot(pp.x - bp.x, pp.z - bp.z) < 1.35 && Math.abs(pp.y - bp.y) < 2.2)) {
+          hasPlayerHere = true;
+          break;
+        }
+      }
+
+      // Jika ada karakter lewat atau berdiri di kotak ini, kubus melayang naik ke atas kepala (anti-tembus!)
+      const targetY = hasPlayerHere
+        ? (2.35 + Math.sin(elapsed * 4.5 + ud.offset) * 0.10)
+        : (0.68 + Math.sin(elapsed * 3.0 + ud.offset) * 0.14);
+      const targetSc = hasPlayerHere ? 0.58 : 1.0;
+      const smooth = 1 - Math.exp(-10 * dt);
+
+      ud.cube.rotation.y += dt * (hasPlayerHere ? 4.0 : 1.8);
+      ud.cube.position.y = THREE.MathUtils.lerp(ud.cube.position.y, targetY, smooth);
+      const nextSc = THREE.MathUtils.lerp(ud.cube.scale.x, targetSc, smooth);
+      ud.cube.scale.setScalar(nextSc);
+      if (ud.halo) {
+        ud.halo.scale.setScalar(1 + Math.sin(elapsed * 4.0 + ud.offset) * 0.12);
+      }
     }
   });
 

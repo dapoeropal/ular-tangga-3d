@@ -507,31 +507,118 @@
     };
   }
 
+  // Helper cek apakah ada jembatan/lantai atas di atas karakter atau menghalangi kamera
+  function getOverheadRoadY(x, z, py) {
+    if (typeof tilePositions === 'undefined' || !Array.isArray(tilePositions) || tilePositions.length < 100) return null;
+    let lowestCeil = null;
+    for (let i = 0; i < 100; i += 2) {
+      const tp = tilePositions[i];
+      if (tp.y > py + 1.35 && Math.hypot(tp.x - x, tp.z - z) < 2.8) {
+        if (lowestCeil === null || tp.y < lowestCeil) lowestCeil = tp.y;
+      }
+    }
+    return lowestCeil;
+  }
+
+  function isLineBlockedByUpperTrack(camP, tgtP) {
+    if (typeof tilePositions === 'undefined' || !Array.isArray(tilePositions) || tilePositions.length < 100) return false;
+    const top100 = tilePositions[99];
+    for (let s = 1; s <= 3; s++) {
+      const u = s * 0.25;
+      const sx = tgtP.x + (camP.x - tgtP.x) * u;
+      const sy = tgtP.y + 0.7 + (camP.y - (tgtP.y + 0.7)) * u;
+      const sz = tgtP.z + (camP.z - tgtP.z) * u;
+
+      // Terhalang Menara / Gerbang FINISH di Kotak 100
+      if (tgtP.y < top100.y - 0.6 && Math.hypot(sx - top100.x, sz - top100.z) < 3.4 && sy < top100.y + 3.6) {
+        return true;
+      }
+      // Terhalang jalur lantai atas / jembatan layang
+      for (let i = 0; i < 100; i += 3) {
+        const tp = tilePositions[i];
+        if (tp.y > tgtP.y + 1.1 && Math.hypot(sx - tp.x, sz - tp.z) < 2.2 && Math.abs(sy - tp.y) < 1.85) {
+          return true;
+        }
+      }
+    }
+    return false;
+  }
+
+  const _povCamOut = new THREE.Vector3();
+  const _povLookOut = new THREE.Vector3();
+
+  function computeClearPovCamera(pos, fx, fz) {
+    const overheadY = getOverheadRoadY(pos.x, pos.z, pos.y);
+    let dist = 5.2;
+    let camH = 3.1;
+
+    // 1. Jika sedang tepat di bawah jembatan/lantai 2 -> merunduk masuk kolong bersama karakter!
+    if (overheadY !== null) {
+      dist = 3.45;
+      camH = Math.max(1.35, Math.min(2.15, overheadY - pos.y - 0.68));
+      _povCamOut.set(pos.x - fx * dist, pos.y + camH, pos.z - fz * dist);
+      _povLookOut.set(pos.x + fx * 2.2, pos.y + 0.60, pos.z + fz * 2.2);
+      return;
+    }
+
+    // 2. Uji posisi POV normal
+    _povCamOut.set(pos.x - fx * dist, Math.max(pos.y + 2.0, pos.y + camH), pos.z - fz * dist);
+    if (isLineBlockedByUpperTrack(_povCamOut, pos)) {
+      // Coba geser kamera ke sisi LUAR arena menjauhi menara/gerbang Finish tengah
+      const rLen = Math.hypot(pos.x, pos.z);
+      if (rLen > 1.2) {
+        const ox = pos.x / rLen, oz = pos.z / rLen;
+        const bx = -fx * 0.45 + ox * 0.85;
+        const bz = -fz * 0.45 + oz * 0.85;
+        const bLen = Math.hypot(bx, bz) || 1;
+        _povCamOut.set(pos.x + (bx / bLen) * 4.4, pos.y + 2.65, pos.z + (bz / bLen) * 4.4);
+      }
+      // Jika masih terhalang, rapatkan jarak di belakang karakter
+      if (isLineBlockedByUpperTrack(_povCamOut, pos)) {
+        _povCamOut.set(pos.x - fx * 3.1, pos.y + 2.15, pos.z - fz * 3.1);
+      }
+    }
+    _povLookOut.set(pos.x + fx * 2.3, pos.y + 0.68, pos.z + fz * 2.3);
+  }
+
+  function computeClearSantaiCamera(targetVec) {
+    const isPortrait = window.innerHeight > window.innerWidth;
+    let offY = isPortrait ? 14.5 : 11.4;
+    let offZ = isPortrait ? 15.2 : 12.2;
+    _santaiCamPos.set(targetVec.x * 0.82, Math.max(6.2, targetVec.y + offY), targetVec.z * 0.82 + offZ);
+    if (isLineBlockedByUpperTrack(_santaiCamPos, targetVec)) {
+      // Naikkan sudut lebih tinggi dari atas agar melewati Gerbang FINISH / jembatan atas!
+      _santaiCamPos.set(targetVec.x * 0.90, Math.max(10.5, targetVec.y + offY + 4.8), targetVec.z * 0.90 + offZ * 0.62);
+    }
+    _santaiLookPos.set(targetVec.x * 0.88, targetVec.y + 0.45, targetVec.z * 0.88);
+  }
+
   if (typeof updateChaseCamera === 'function') {
-    const _origChaseCam = updateChaseCamera;
     updateChaseCamera = function (player, forwardDir, extraFov = 0) {
       if (camMode === 'papan') {
         isChaseCam = false;
         return;
       }
-      if (camMode === 'pov') {
-        return _origChaseCam(player, forwardDir, comfortMode ? 0 : extraFov);
-      }
       if (!autoCamera || !player || !player.mesh) return;
       isChaseCam = true;
       isCameraLerping = true;
 
-      const isPortrait = window.innerHeight > window.innerWidth;
-      const offY = isPortrait ? 14.5 : 11.4;
-      const offZ = isPortrait ? 15.2 : 12.2;
-      targetFov = 45;
-
       const pos = player.mesh.position;
-      _santaiCamPos.set(pos.x * 0.80, Math.max(6.2, pos.y + offY), pos.z * 0.82 + offZ);
-      _santaiLookPos.set(pos.x * 0.86, pos.y + 0.45, pos.z * 0.86);
+      if (camMode === 'pov') {
+        const fwd = forwardDir ? forwardDir.clone() : new THREE.Vector3(0, 0, 1);
+        fwd.y = 0;
+        if (fwd.lengthSq() < 0.001) fwd.set(0, 0, 1); else fwd.normalize();
+        targetFov = comfortMode ? 45 : (46 + Math.min(4, extraFov * 0.35));
+        computeClearPovCamera(pos, fwd.x, fwd.z);
+        cameraTargetPos.lerp(_povCamOut, 0.14);
+        controlsTargetPos.lerp(_povLookOut, 0.16);
+        return;
+      }
 
-      cameraTargetPos.lerp(_santaiCamPos, 0.08);
-      controlsTargetPos.lerp(_santaiLookPos, 0.10);
+      targetFov = 45;
+      computeClearSantaiCamera(pos);
+      cameraTargetPos.lerp(_santaiCamPos, 0.09);
+      controlsTargetPos.lerp(_santaiLookPos, 0.11);
     };
   }
 
@@ -543,11 +630,9 @@
         if (!autoCamera || !targetVec) return;
         isChaseCam = false;
         targetFov = 45;
-        const isPortrait = window.innerHeight > window.innerWidth;
-        const offY = isPortrait ? 14.5 : 11.4;
-        const offZ = isPortrait ? 15.2 : 12.2;
-        controlsTargetPos.set(targetVec.x * 0.84, targetVec.y + 0.45, targetVec.z * 0.84);
-        cameraTargetPos.set(targetVec.x * 0.80, Math.max(6.2, targetVec.y + offY), targetVec.z * 0.82 + offZ);
+        computeClearSantaiCamera(targetVec);
+        controlsTargetPos.copy(_santaiLookPos);
+        cameraTargetPos.copy(_santaiCamPos);
         isCameraLerping = true;
         return;
       }
@@ -572,19 +657,17 @@
     if (camMode === 'santai') {
       isChaseCam = false;
       targetFov = 45;
-      const isPortrait = window.innerHeight > window.innerWidth;
-      const offY = isPortrait ? 14.5 : 11.4;
-      const offZ = isPortrait ? 15.2 : 12.2;
-      controlsTargetPos.set(pos.x * 0.84, pos.y + 0.45, pos.z * 0.84);
-      cameraTargetPos.set(pos.x * 0.80, Math.max(6.2, pos.y + offY), pos.z * 0.82 + offZ);
+      computeClearSantaiCamera(pos);
+      controlsTargetPos.copy(_santaiLookPos);
+      cameraTargetPos.copy(_santaiCamPos);
       isCameraLerping = true;
     } else if (camMode === 'pov') {
       isChaseCam = false;
       targetFov = 46;
       const yaw = activeP.mesh.rotation ? activeP.mesh.rotation.y : 0;
-      const fx = Math.sin(yaw), fz = Math.cos(yaw);
-      controlsTargetPos.set(pos.x + fx * 2.4, pos.y + 0.7, pos.z + fz * 2.4);
-      cameraTargetPos.set(pos.x - fx * 5.6, Math.max(pos.y + 2.2, pos.y + 3.4), pos.z - fz * 5.6);
+      computeClearPovCamera(pos, Math.sin(yaw), Math.cos(yaw));
+      controlsTargetPos.copy(_povLookOut);
+      cameraTargetPos.copy(_povCamOut);
       isCameraLerping = true;
     }
   }
@@ -756,6 +839,176 @@
       syncCameraAndComfortUI();
     }, 460);
   });
+
+  // -----------------------------------------------------------------------
+  // 8. AUTO-TRANSPARAN PENGHALANG (X-RAY) + CINCIN PENANDA KARAKTER AKTIF
+  // -----------------------------------------------------------------------
+  const _occRay = new THREE.Raycaster();
+  const _occDir = new THREE.Vector3();
+  const _occTarget = new THREE.Vector3();
+  const _fadedMaterials = new Map(); // Material -> { transparent, opacity, depthWrite }
+  let _xrayBeacon = null;
+  let _lastOccCheck = 0;
+
+  function ensureXrayBeacon() {
+    if (_xrayBeacon || typeof scene === 'undefined' || !scene) return _xrayBeacon;
+    const g = new THREE.Group();
+    const ring = new THREE.Mesh(
+      new THREE.RingGeometry(0.42, 0.56, 22),
+      new THREE.MeshBasicMaterial({ color: 0xfef08a, transparent: true, opacity: 0.92, side: THREE.DoubleSide, depthTest: false })
+    );
+    ring.rotation.x = -Math.PI / 2;
+    ring.renderOrder = 998;
+    const dot = new THREE.Mesh(
+      new THREE.OctahedronGeometry(0.18, 0),
+      new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.95, depthTest: false })
+    );
+    dot.position.y = 1.65;
+    dot.renderOrder = 998;
+    g.add(ring, dot);
+    g.userData.dot = dot;
+    g.visible = false;
+    scene.add(g);
+    _xrayBeacon = g;
+    return g;
+  }
+
+  function restoreAllFadedMaterials() {
+    if (!_fadedMaterials.size) return;
+    _fadedMaterials.forEach((orig, mat) => {
+      if (!mat) return;
+      mat.opacity = orig.opacity;
+      mat.depthWrite = orig.depthWrite;
+      if (mat.transparent !== orig.transparent) {
+        mat.transparent = orig.transparent;
+        mat.needsUpdate = true;
+      }
+    });
+    _fadedMaterials.clear();
+  }
+
+  function markObjectForFade(obj, opacityVal, nextFadeMap) {
+    if (!obj) return;
+    obj.traverse(ch => {
+      if (!ch.isMesh || !ch.material) return;
+      const mats = Array.isArray(ch.material) ? ch.material : [ch.material];
+      mats.forEach(m => {
+        if (!m || m.opacity === undefined) return;
+        const prev = nextFadeMap.get(m);
+        if (prev === undefined || opacityVal < prev) nextFadeMap.set(m, opacityVal);
+      });
+    });
+  }
+
+  function findGroupDirectChild(obj, rootGroup) {
+    let cur = obj;
+    while (cur && cur.parent && cur.parent !== rootGroup) cur = cur.parent;
+    return (cur && cur.parent === rootGroup) ? cur : obj;
+  }
+
+  function occlusionXrayLoop(now) {
+    requestAnimationFrame(occlusionXrayLoop);
+    if (_xrayBeacon && _xrayBeacon.visible && _xrayBeacon.userData.dot) {
+      _xrayBeacon.userData.dot.rotation.y = now * 0.005;
+      _xrayBeacon.userData.dot.position.y = 1.62 + Math.sin(now * 0.008) * 0.14;
+    }
+    if (now - _lastOccCheck < 85) return;
+    _lastOccCheck = now;
+
+    const hud = document.getElementById('game-hud');
+    const inGame = !!(hud && !hud.classList.contains('hidden'));
+    const activeP = (inGame && Array.isArray(players)) ? players[currentPlayerIdx] : null;
+    const skip = !activeP || !activeP.mesh || typeof camera === 'undefined' || !camera ||
+      (typeof isBattleVSActive !== 'undefined' && isBattleVSActive) ||
+      (typeof isShakingDice !== 'undefined' && isShakingDice);
+
+    if (skip) {
+      restoreAllFadedMaterials();
+      if (_xrayBeacon) _xrayBeacon.visible = false;
+      return;
+    }
+
+    const raceGrp = scene.getObjectByName('ut3d_race_structures');
+    const archGrp = scene.getObjectByName('ut3d_track_architecture');
+    const gGrp = typeof gatesGroup !== 'undefined' ? gatesGroup : null;
+    const tGrp = typeof trophyGroup !== 'undefined' ? trophyGroup : null;
+    const bGrp = typeof boardGroup !== 'undefined' ? boardGroup : null;
+    const targets = [raceGrp, archGrp, gGrp, tGrp, bGrp].filter(Boolean);
+
+    const nextFadeMap = new Map();
+    const pPos = activeP.mesh.position;
+    let isOccluded = false;
+
+    [0.75, 0.25].forEach(yOff => {
+      _occTarget.set(pPos.x, pPos.y + yOff, pPos.z);
+      _occDir.subVectors(_occTarget, camera.position);
+      const dist = _occDir.length();
+      if (dist < 1.2) return;
+      _occDir.divideScalar(dist);
+
+      _occRay.set(camera.position, _occDir);
+      _occRay.near = 0.2;
+      _occRay.far = dist - 0.65;
+
+      const hits = _occRay.intersectObjects(targets, true);
+      for (let i = 0; i < hits.length; i++) {
+        const hitObj = hits[i].object;
+        if (!hitObj || !hitObj.visible) continue;
+        isOccluded = true;
+
+        if (raceGrp && raceGrp.getObjectById(hitObj.id)) {
+          // Buat 1 kesatuan Gerbang START/FINISH transparan!
+          markObjectForFade(findGroupDirectChild(hitObj, raceGrp), 0.16, nextFadeMap);
+        } else if (gGrp && gGrp.getObjectById(hitObj.id)) {
+          markObjectForFade(findGroupDirectChild(hitObj, gGrp), 0.16, nextFadeMap);
+        } else if (tGrp && tGrp.getObjectById(hitObj.id)) {
+          markObjectForFade(tGrp, 0.18, nextFadeMap);
+        } else if (archGrp && archGrp.getObjectById(hitObj.id)) {
+          markObjectForFade(findGroupDirectChild(hitObj, archGrp), 0.18, nextFadeMap);
+        } else {
+          // Bagian jalan/kotak atas yang tepat menghalangi dibuat tembus pandang!
+          markObjectForFade(hitObj, 0.26, nextFadeMap);
+        }
+      }
+    });
+
+    // Pulihkan material yang sudah tidak menghalangi kamera
+    _fadedMaterials.forEach((orig, mat) => {
+      if (!nextFadeMap.has(mat)) {
+        mat.opacity = orig.opacity;
+        mat.depthWrite = orig.depthWrite;
+        if (mat.transparent !== orig.transparent) {
+          mat.transparent = orig.transparent;
+          mat.needsUpdate = true;
+        }
+        _fadedMaterials.delete(mat);
+      }
+    });
+
+    // Terapkan transparan pada material yang menghalangi
+    nextFadeMap.forEach((targetOp, mat) => {
+      if (!_fadedMaterials.has(mat)) {
+        _fadedMaterials.set(mat, {
+          transparent: mat.transparent,
+          opacity: mat.opacity,
+          depthWrite: mat.depthWrite
+        });
+        if (!mat.transparent) {
+          mat.transparent = true;
+          mat.needsUpdate = true;
+        }
+      }
+      mat.depthWrite = false;
+      mat.opacity = targetOp;
+    });
+
+    const beacon = ensureXrayBeacon();
+    if (beacon) {
+      beacon.visible = isOccluded;
+      if (isOccluded) beacon.position.copy(pPos);
+    }
+  }
+  requestAnimationFrame(occlusionXrayLoop);
 
   window.setComfortCamMode = setCamMode;
 })();

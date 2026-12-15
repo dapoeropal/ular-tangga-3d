@@ -1258,6 +1258,17 @@
         if (players[idx].mesh) players[idx].mesh.position.copy(getPlayerSlotPosition(ps.tile, idx));
       }
     });
+    if (Array.isArray(ev.collectedTiles) && typeof mysteryBoxes !== 'undefined' && Array.isArray(mysteryBoxes)) {
+      const colSet = new Set(ev.collectedTiles);
+      mysteryBoxes.forEach(mb => {
+        if (!mb.collected && colSet.has(mb.tile)) {
+          mb.collected = true;
+          if (typeof mysteryBoxGroup !== 'undefined' && mysteryBoxGroup && mb.mesh) {
+            mysteryBoxGroup.remove(mb.mesh);
+          }
+        }
+      });
+    }
     if (Array.isArray(ev.finishOrder)) finishOrder = [...ev.finishOrder];
     if (Number.isInteger(ev.currentPlayerIdx)) currentPlayerIdx = ev.currentPlayerIdx;
 
