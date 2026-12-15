@@ -195,10 +195,11 @@ html, body {
     padding: 1px 5px !important;
   }
 
-  /* 6 Tombol kanan atas jadi 1 baris ikon ramping (tidak makan tempat) */
+  /* Tombol kanan atas jadi 1 baris ikon ramping (tidak makan tempat) */
   #btn-landscape,
   #btn-theme-quick,
   #btn-sound,
+  #btn-mabar-mic,
   #btn-autocam,
   #btn-resetcam,
   #btn-restart {
@@ -210,6 +211,7 @@ html, body {
   }
   #btn-landscape span:nth-child(2),
   #btn-theme-quick span:nth-child(2),
+  #btn-mabar-mic span:nth-child(2),
   #btn-autocam span:nth-child(2),
   #btn-resetcam span:nth-child(2),
   #btn-restart span:nth-child(2) {
