@@ -1,6 +1,6 @@
 // =========================================================================
-// MABAR.JS V4.1 — FIREBASE REALTIME DB ANTI-PUTUS + RECONNECT .info/connected
-// + HEARTBEAT + GRACE PERIOD BOT 15 DETIK + WAKE LOCK + VOICE WEBRTC V3
+// MABAR.JS V4.5 — LATE-JOIN SAAT MAIN + MODE PENONTON + DEFAULT AUTO-MIC
+// + FIX UNDEFINED HOST + ANTI-PUTUS + RECONNECT .info/connected + WEBRTC V3
 // =========================================================================
 (function () {
   const firebaseConfig = {
@@ -77,6 +77,7 @@
     pendingRollSlot: null,
     rollRetryTimer: null,
     joinedOk: false,
+    isSpectator: false,
     fbOnline: true,
     hostConfirmedGameOver: false,
     winWaitTimer: null,
@@ -140,6 +141,7 @@
   function registerMyPresence() {
     if (!fbDb || !state.roomCode || !isActive()) return;
     if (state.mode === 'guest' && !state.joinedOk) return;
+    if (state.isSpectator) return;
     const slot = state.mySlot;
     if (!Number.isInteger(slot) || slot < 0) return;
     const connRef = fbDb.ref(`rooms/${state.roomCode}/players/${slot}/connected`);
@@ -150,6 +152,7 @@
   function sendHeartbeatNow() {
     if (!fbDb || !state.roomCode || !isActive()) return;
     if (state.mode === 'guest' && !state.joinedOk) return;
+    if (state.isSpectator || !Number.isInteger(state.mySlot) || state.mySlot < 0) return;
     fbDb.ref(`rooms/${state.roomCode}/heartbeats/${state.mySlot}`).set(Date.now()).catch(() => {});
   }
 
@@ -231,7 +234,7 @@
     cancelBotTakeoverTimer();
 
     state.botTakeoverSlot = slot;
-    showToast(`⚠️ Sinyal ${rp.name} terganggu, menunggu 15 detik sebelum diambil Bot...`);
+    showToast(`⚠️ Sinyal ${rp.name || 'Pemain'} terganggu, menunggu 15 detik sebelum diambil Bot...`);
     state.botTakeoverTimer = setTimeout(() => {
       state.botTakeoverTimer = null;
       const targetSlot = state.botTakeoverSlot;
@@ -244,7 +247,7 @@
       if (!curRp || curRp.connected !== false) return;
       if (freshBeat && (Date.now() - freshBeat) < 12000) return;
 
-      showToast(`🤖 Bot melempar dadu untuk ${curRp.name}...`);
+      showToast(`🤖 Bot melempar dadu untuk ${curRp.name || 'Pemain'}...`);
       executeHostRoll();
     }, BOT_GRACE_MS);
   }
@@ -309,7 +312,7 @@
   }
 
   // =========================================================================
-  // REALTIME VOICE CHAT V3 (WEBRTC FULL-DUPLEX + AUTO-LISTEN + FORCE TURN)
+  // REALTIME VOICE CHAT V3 (DEFAULT AUTO-MIC + FULL-DUPLEX + FORCE TURN)
   // =========================================================================
   const SILENT_WAV = 'data:audio/wav;base64,UklGRigAAABXQVZFZm10IBIAAAABAAEARKwAAIhYAQACABAAAABkYXRhAgAAAAEA';
 
@@ -317,6 +320,11 @@
     meshJoined: false,
     hasMic: false,
     muted: false,
+    autoMicWanted: true,
+    userMutedMic: false,
+    pendingAutoMic: false,
+    micInitPromise: null,
+    meshJoinPromise: null,
     speakerBlocked: false,
     localStream: null,
     pcs: {},
@@ -377,8 +385,15 @@
     });
   }
 
-  document.addEventListener('pointerdown', unlockAudioPool, { passive: true });
-  document.addEventListener('touchstart', unlockAudioPool, { passive: true });
+  function onFirstTouchAutoMic() {
+    unlockAudioPool();
+    if (isActive() && state.joinedOk && voice.pendingAutoMic && !voice.hasMic && !voice.userMutedMic) {
+      voice.pendingAutoMic = false;
+      enableRealTimeMic(true);
+    }
+  }
+  document.addEventListener('pointerdown', onFirstTouchAutoMic, { passive: true });
+  document.addEventListener('touchstart', onFirstTouchAutoMic, { passive: true });
 
   function claimAudioElement(peerId) {
     initAudioPool();
@@ -450,7 +465,10 @@
       pill.onclick = () => {
         unlockAudioPool();
         Object.values(voice.peerAudios).forEach(a => a.play().catch(() => {}));
-        if (voice.speakerBlocked) {
+        if (voice.pendingAutoMic && !voice.hasMic) {
+          voice.pendingAutoMic = false;
+          enableRealTimeMic(false);
+        } else if (voice.speakerBlocked) {
           voice.speakerBlocked = false;
           updateVoiceStatusPill();
           showToast('🔊 Speaker suara teman dibuka!');
@@ -462,7 +480,7 @@
       document.body.appendChild(pill);
     }
 
-    if (!isActive() || !voice.meshJoined) {
+    if (!isActive() || (!voice.meshJoined && !voice.pendingAutoMic)) {
       pill.classList.add('hidden');
       return;
     }
@@ -473,6 +491,12 @@
 
     pill.classList.remove('hidden');
     pill.style.pointerEvents = 'auto';
+
+    if (voice.pendingAutoMic && !voice.hasMic) {
+      pill.className = 'btn-juicy bg-amber-500 text-slate-950 text-[11px] font-black px-3 py-1 rounded-full border-2 border-white shadow-lg whitespace-nowrap animate-bounce';
+      pill.textContent = '🎙️ Tap layar untuk aktifkan Mic & Suara!';
+      return;
+    }
 
     if (voice.speakerBlocked) {
       pill.className = 'btn-juicy bg-amber-500 text-slate-950 text-[11px] font-black px-3 py-1 rounded-full border-2 border-white shadow-lg whitespace-nowrap animate-bounce';
@@ -839,29 +863,64 @@
     });
   }
 
-  async function ensureMeshJoined() {
-    if (voice.meshJoined || !isActive() || !fbDb || !state.roomCode) return;
-    voice.meshJoined = true;
-    voice.joinedAtTs = Date.now();
-    const code = state.roomCode;
-    const myName = (state.myName || '').trim() || state.roomPlayers[state.mySlot]?.name || 'Pemain';
+  function preacquireMicStream() {
+    if (voice.localStream) return Promise.resolve(voice.localStream);
+    if (voice.micInitPromise) return voice.micInitPromise;
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return Promise.resolve(null);
 
-    voice.sigRef = fbDb.ref(`rooms/${code}/voice/signals/${myClientId}`);
-    await voice.sigRef.remove().catch(() => {});
-    voice.sigRef.onDisconnect().remove();
-    voice.sigRef.on('child_added', (snap) => {
-      const val = snap.val();
-      snap.ref.remove().catch(() => {});
-      handleVoiceSignal(val);
+    voice.micInitPromise = navigator.mediaDevices.getUserMedia({
+      audio: {
+        echoCancellation: true,
+        noiseSuppression: true,
+        autoGainControl: true,
+        channelCount: 1
+      },
+      video: false
+    }).then(stream => {
+      voice.localStream = stream;
+      voice.micInitPromise = null;
+      return stream;
+    }).catch(() => {
+      voice.micInitPromise = null;
+      return null;
     });
+    return voice.micInitPromise;
+  }
 
-    voice.myPeerRef = fbDb.ref(`rooms/${code}/voice/peers/${myClientId}`);
-    voice.myPeerRef.onDisconnect().remove();
-    await voice.myPeerRef.set({ name: myName, hasMic: voice.hasMic, ts: Date.now() });
-    updateMicUI();
+  async function ensureMeshJoined() {
+    if (!isActive() || !fbDb || !state.roomCode) return;
+    if (voice.meshJoined && voice.myPeerRef) return;
+    if (voice.meshJoinPromise) return voice.meshJoinPromise;
+
+    voice.meshJoinPromise = (async () => {
+      voice.meshJoined = true;
+      voice.joinedAtTs = Date.now();
+      const code = state.roomCode;
+      const myName = (state.myName || '').trim()
+        || (state.mySlot >= 0 && state.roomPlayers[state.mySlot]?.name)
+        || (state.isSpectator ? 'Penonton' : 'Pemain');
+
+      voice.sigRef = fbDb.ref(`rooms/${code}/voice/signals/${myClientId}`);
+      await voice.sigRef.remove().catch(() => {});
+      voice.sigRef.onDisconnect().remove();
+      voice.sigRef.on('child_added', (snap) => {
+        const val = snap.val();
+        snap.ref.remove().catch(() => {});
+        handleVoiceSignal(val);
+      });
+
+      voice.myPeerRef = fbDb.ref(`rooms/${code}/voice/peers/${myClientId}`);
+      voice.myPeerRef.onDisconnect().remove();
+      await voice.myPeerRef.set({ name: myName, hasMic: voice.hasMic, ts: Date.now() }).catch(() => {});
+      updateMicUI();
+    })().finally(() => {
+      voice.meshJoinPromise = null;
+    });
+    return voice.meshJoinPromise;
   }
 
   function leaveVoiceMesh() {
+    voice.meshJoinPromise = null;
     if (voice.sigRef) {
       try { voice.sigRef.off(); voice.sigRef.remove().catch(() => {}); } catch (e) {}
       voice.sigRef = null;
@@ -903,7 +962,7 @@
         return;
       }
 
-      if (!voice.meshJoined) await ensureMeshJoined();
+      await ensureMeshJoined();
 
       Object.keys(voice.pcs).forEach(pid => {
         if (!voice.peerInfo[pid]) closeVoicePeer(pid);
@@ -919,37 +978,39 @@
     });
   }
 
-  async function enableRealTimeMic() {
+  async function enableRealTimeMic(isAuto = false) {
     if (!isActive() || !fbDb || !state.roomCode) {
-      showToast('Masuk Room Mabar dulu untuk pakai Mic! 🎙️');
+      if (!isAuto) showToast('Masuk Room Mabar dulu untuk pakai Mic! 🎙️');
       return;
     }
+    if (voice.hasMic) return;
     if (typeof window._stopLobbyMicTest === 'function') window._stopLobbyMicTest(true);
     unlockAudioPool();
 
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-      showToast('Browser tidak mendukung Mic WebRTC (pastikan HTTPS). ❌');
+      if (!isAuto) showToast('Browser tidak mendukung Mic WebRTC (pastikan HTTPS). ❌');
       return;
     }
 
-    try {
-      voice.localStream = await navigator.mediaDevices.getUserMedia({
-        audio: {
-          echoCancellation: true,
-          noiseSuppression: true,
-          autoGainControl: true,
-          channelCount: 1
-        },
-        video: false
-      });
-    } catch (err) {
-      showToast('Izin mikrofon ditolak! Aktifkan izin Mic di browser HP. 🎙️');
+    const stream = await preacquireMicStream();
+    if (!stream || !isActive() || !state.roomCode) {
+      if (isAuto && isActive()) {
+        voice.pendingAutoMic = true;
+        updateVoiceStatusPill();
+        showToast('🎙️ Sentuh layar sekali untuk aktifkan Mic & Suara otomatis!');
+      } else if (!isAuto) {
+        showToast('Izin mikrofon ditolak! Aktifkan izin Mic di browser HP. 🎙️');
+      }
       return;
     }
 
     voice.hasMic = true;
     voice.muted = false;
-    const myName = (state.myName || '').trim() || state.roomPlayers[state.mySlot]?.name || 'Pemain';
+    voice.userMutedMic = false;
+    voice.pendingAutoMic = false;
+    const myName = (state.myName || '').trim()
+      || (state.mySlot >= 0 && state.roomPlayers[state.mySlot]?.name)
+      || (state.isSpectator ? 'Penonton' : 'Pemain');
 
     await ensureMeshJoined();
     if (voice.myPeerRef) {
@@ -973,7 +1034,7 @@
     });
 
     updateMicUI();
-    showToast('🎙️ Mic Real-Time AKTIF! Teman di room otomatis langsung bisa mendengar!');
+    showToast('🎙️ Mic Real-Time OTOMATIS AKTIF! Langsung bisa ngobrol!');
   }
 
   function leaveVoiceChat(silent = true) {
@@ -983,6 +1044,9 @@
       voice.localStream.getTracks().forEach(t => { try { t.stop(); } catch (e) {} });
       voice.localStream = null;
     }
+    voice.micInitPromise = null;
+    voice.pendingAutoMic = false;
+    voice.userMutedMic = false;
     voice.hasMic = false;
     voice.muted = false;
     voice.peerInfo = {};
@@ -995,10 +1059,12 @@
     sfx.playClick();
     unlockAudioPool();
     if (!voice.hasMic) {
-      enableRealTimeMic();
+      voice.userMutedMic = false;
+      enableRealTimeMic(false);
       return;
     }
     voice.muted = !voice.muted;
+    voice.userMutedMic = voice.muted;
     if (voice.localStream) {
       voice.localStream.getAudioTracks().forEach(tr => { tr.enabled = !voice.muted; });
     }
@@ -1100,7 +1166,9 @@
     if (!isActive() || !fbDb || !state.roomCode) return;
     const clean = (rawText || '').trim().slice(0, 120);
     if (!clean) return;
-    const senderName = (state.myName || '').trim() || state.roomPlayers[state.mySlot]?.name || (state.mode === 'host' ? 'Host' : 'Tamu');
+    const senderName = (state.myName || '').trim()
+      || (state.mySlot >= 0 ? state.roomPlayers[state.mySlot]?.name : '')
+      || (state.mode === 'host' ? 'Host' : (state.isSpectator ? 'Penonton' : 'Tamu'));
     fbDb.ref(`rooms/${state.roomCode}/chat`).push({
       senderId: myClientId,
       senderName,
@@ -1138,6 +1206,7 @@
     });
   }
 
+  // Hanya update info & timestamp agar TIDAK pernah menimpa node players!
   function broadcastLobby() {
     if (state.mode !== 'host' || !fbDb || !state.roomCode) return;
     const info = getLobbyInfoText();
@@ -1183,9 +1252,13 @@
 
     if (codeDisplay) codeDisplay.textContent = state.roomCode || '-----';
     if (roleBadge) {
-      roleBadge.textContent = state.mode === 'host' ? '👑 HOST ROOM' : '🎮 TAMU';
+      roleBadge.textContent = state.mode === 'host'
+        ? '👑 HOST ROOM'
+        : (state.isSpectator ? '👀 PENONTON' : '🎮 TAMU');
       roleBadge.className = `text-[11px] font-black px-2.5 py-0.5 rounded-full ${
-        state.mode === 'host' ? 'bg-amber-200 text-amber-950' : 'bg-sky-200 text-sky-950'
+        state.mode === 'host'
+          ? 'bg-amber-200 text-amber-950'
+          : (state.isSpectator ? 'bg-purple-200 text-purple-950' : 'bg-sky-200 text-sky-950')
       }`;
     }
 
@@ -1194,8 +1267,12 @@
     if (listEl) {
       listEl.innerHTML = '';
       state.roomPlayers.forEach((p, idx) => {
-        const c = CHARACTERS[p.charIndex] || CHARACTERS[0];
-        const isMe = idx === state.mySlot;
+        const isMe = !state.isSpectator && idx === state.mySlot;
+        const cIdx = Number.isInteger(p.charIndex) ? p.charIndex : (isMe ? state.myCharIndex : 0);
+        const c = CHARACTERS[cIdx] || CHARACTERS[0];
+        const safeName = (p.name && String(p.name).trim())
+          ? p.name
+          : (isMe ? ((state.myName || '').trim() || (idx === 0 ? 'Host' : 'Tamu')) : (idx === 0 ? 'Host' : `Pemain ${idx + 1}`));
         const canKick = state.mode === 'host' && idx > 0;
         const row = document.createElement('div');
         row.className = `flex items-center justify-between gap-2 px-3 py-2 rounded-xl border-2 text-xs font-extrabold ${
@@ -1206,7 +1283,7 @@
         leftDiv.className = 'flex items-center gap-2 min-w-0';
         leftDiv.innerHTML = `
           <span class="text-xl">${c.emoji}</span>
-          <span class="truncate">${p.name} ${idx === 0 ? '👑' : ''} ${isMe ? '(Kamu)' : ''}</span>
+          <span class="truncate">${safeName} ${idx === 0 ? '👑' : ''} ${isMe ? '(Kamu)' : ''}</span>
         `;
 
         const rightDiv = document.createElement('div');
@@ -1324,6 +1401,45 @@
           state.pendingTurnSync = null;
           applyTurnSyncPayload(ev);
         }
+      } else if (ev.type === 'player_late_join') {
+        if (ev.player && Number.isInteger(ev.slot) && Array.isArray(players) && !players[ev.slot]) {
+          const cIdx = Number.isInteger(ev.player.charIndex) ? ev.player.charIndex : 0;
+          const charData = (typeof CHARACTERS !== 'undefined' && CHARACTERS[cIdx]) ? CHARACTERS[cIdx] : CHARACTERS[0];
+          const mesh = createCuteCharacterMesh(charData, false);
+          if (typeof scene !== 'undefined' && scene) scene.add(mesh);
+          const pos1 = typeof getPlayerSlotPosition === 'function' ? getPlayerSlotPosition(1, ev.slot) : new THREE.Vector3(0, 0.5, 0);
+          mesh.position.copy(pos1);
+
+          players[ev.slot] = {
+            id: ev.slot,
+            name: ev.player.name || `Pemain ${ev.slot + 1}`,
+            char: charData,
+            tile: 1,
+            mesh,
+            bobOffset: ev.slot * 1.3,
+            evoLevel: 0,
+            skipTurns: 0,
+            isBot: false,
+            finishedRank: 0,
+            itemCard: null,
+            _itemShield: false,
+            _traversedTiles: [],
+            _finishSlowMoShown: false,
+            stats: { ladders: 0, snakes: 0, duels: 0, boxes: 0, rolls: 0 }
+          };
+          if (typeof setupPlayersConfig !== 'undefined') {
+            setupPlayersConfig[ev.slot] = { name: players[ev.slot].name, charIndex: cIdx, isBot: false };
+            setupPlayerCount = players.length;
+          }
+          if (typeof rearrangeTileOccupants === 'function') rearrangeTileOccupants(1);
+          if (typeof updateHUD === 'function') updateHUD();
+          showToast(`🎉 ${players[ev.slot].name} masuk belakangan & ikut bermain!`);
+        }
+        if (!isAnimating && Array.isArray(ev.playersState)) {
+          applyTurnSyncPayload(ev);
+        } else if (Array.isArray(ev.playersState)) {
+          state.pendingTurnSync = ev;
+        }
       } else if (ev.type === 'player_kicked') {
         if (ev.kickedClientId === myClientId) {
           showToast('👢 Kamu dikeluarkan dari room oleh Host!');
@@ -1350,11 +1466,15 @@
     });
   }
 
-  async function createRoom(reuseCode = null) {
+  async function createRoom(reuseCode = null, opts = {}) {
     if (!fbDb) { showToast('Firebase belum siap, cek koneksi internet! 🌐'); return; }
 
     const cleanReuse = (reuseCode || '').trim().toUpperCase();
     leaveRoom(true, false);
+    if (opts.fromGesture && voice.autoMicWanted) {
+      unlockAudioPool();
+      preacquireMicStream();
+    }
 
     let code = cleanReuse;
     if (!code) {
@@ -1370,13 +1490,18 @@
     state.mode = 'host';
     state.mySlot = 0;
     state.joinedOk = true;
+    state.isSpectator = false;
     state.seenEvents.clear();
     state.hostConfirmedGameOver = false;
+
+    const maxChar = (Array.isArray(CHARACTERS) && CHARACTERS.length) ? CHARACTERS.length - 1 : 0;
+    const safeCharIdx = Math.max(0, Math.min(maxChar, Number(state.myCharIndex) || 0));
+    state.myCharIndex = safeCharIdx;
 
     const hostPlayer = {
       clientId: myClientId,
       name: (state.myName || '').trim() || 'Host',
-      charIndex: state.myCharIndex,
+      charIndex: safeCharIdx,
       connected: true
     };
 
@@ -1436,7 +1561,7 @@
         nextList[0] = {
           clientId: myClientId,
           name: (state.myName || '').trim() || 'Host',
-          charIndex: Number(state.myCharIndex) || 0,
+          charIndex: state.myCharIndex,
           connected: true
         };
         roomRef.child('players/0').set(nextList[0]).catch(() => {});
@@ -1451,7 +1576,7 @@
           }
           if (idx > 0 && p.connected !== false && prevPlayers[idx] && prevPlayers[idx].connected === false) {
             if (state.botTakeoverSlot === idx) cancelBotTakeoverTimer();
-            showToast(`🟢 ${p.name} tersambung kembali!`);
+            showToast(`🟢 ${p.name || 'Pemain'} tersambung kembali!`);
           }
         });
       }
@@ -1485,6 +1610,7 @@
     attachSharedEventsListener(code);
     showToast(`✅ Room ${code} aktif! Kirim ke WA atau bagikan kodenya! 🎉`);
     renderMabarUI();
+    if (voice.autoMicWanted && !voice.userMutedMic) enableRealTimeMic(true);
   }
 
   function handleHostJoinRequest(msg) {
@@ -1502,18 +1628,95 @@
     }
 
     if (isInGame()) {
-      let rejoinIdx = list.findIndex((p, i) => i > 0 && p.connected === false && p.name.toLowerCase() === reqName.toLowerCase());
+      let rejoinIdx = list.findIndex((p, i) => i > 0 && p.connected === false && (p.name || '').toLowerCase() === reqName.toLowerCase());
       if (rejoinIdx === -1) rejoinIdx = list.findIndex((p, i) => i > 0 && p.connected === false);
-      if (rejoinIdx === -1) return;
+      if (rejoinIdx !== -1) {
+        list[rejoinIdx].clientId = msg.clientId;
+        list[rejoinIdx].connected = true;
+        state.heartbeatLocalTs[String(rejoinIdx)] = Date.now();
+        fbDb.ref(`rooms/${state.roomCode}/players/${rejoinIdx}`).set(list[rejoinIdx]);
+        if (state.botTakeoverSlot === rejoinIdx) cancelBotTakeoverTimer();
+        broadcastTurnSync();
+        showToast(`🔄 ${list[rejoinIdx].name || 'Pemain'} masuk kembali ke permainan!`);
+        sfx.playClick();
+        return;
+      }
 
-      list[rejoinIdx].clientId = msg.clientId;
-      list[rejoinIdx].connected = true;
-      state.heartbeatLocalTs[String(rejoinIdx)] = Date.now();
-      fbDb.ref(`rooms/${state.roomCode}/players/${rejoinIdx}`).set(list[rejoinIdx]);
-      if (state.botTakeoverSlot === rejoinIdx) cancelBotTakeoverTimer();
-      broadcastTurnSync();
-      showToast(`🔄 ${list[rejoinIdx].name} masuk kembali ke permainan!`);
-      sfx.playClick();
+      // Pemain BARU masuk belakangan saat permainan sedang berlangsung (slot < 5)
+      if (list.length < 5 && !isGameOver) {
+        const slot = list.length;
+        const maxChar = (Array.isArray(CHARACTERS) && CHARACTERS.length) ? CHARACTERS.length - 1 : 0;
+        const safeChar = Number.isInteger(msg.charIndex) ? Math.max(0, Math.min(maxChar, msg.charIndex)) : (slot % Math.max(1, CHARACTERS.length));
+        const newPlayer = {
+          clientId: msg.clientId,
+          name: reqName || `Pemain ${slot + 1}`,
+          charIndex: safeChar,
+          connected: true
+        };
+
+        const charData = CHARACTERS[safeChar] || CHARACTERS[0];
+        const mesh = createCuteCharacterMesh(charData, false);
+        if (typeof scene !== 'undefined' && scene) scene.add(mesh);
+        const pos1 = typeof getPlayerSlotPosition === 'function' ? getPlayerSlotPosition(1, slot) : new THREE.Vector3(0, 0.5, 0);
+        mesh.position.copy(pos1);
+
+        players[slot] = {
+          id: slot,
+          name: newPlayer.name,
+          char: charData,
+          tile: 1,
+          mesh,
+          bobOffset: slot * 1.3,
+          evoLevel: 0,
+          skipTurns: 0,
+          isBot: false,
+          finishedRank: 0,
+          itemCard: null,
+          _itemShield: false,
+          _traversedTiles: [],
+          _finishSlowMoShown: false,
+          stats: { ladders: 0, snakes: 0, duels: 0, boxes: 0, rolls: 0 }
+        };
+        if (typeof setupPlayersConfig !== 'undefined') {
+          setupPlayersConfig[slot] = { name: newPlayer.name, charIndex: safeChar, isBot: false };
+          setupPlayerCount = players.length;
+        }
+        if (typeof rearrangeTileOccupants === 'function') rearrangeTileOccupants(1);
+        if (typeof updateHUD === 'function') updateHUD();
+
+        list.push(newPlayer);
+        state.roomPlayers = list;
+        state.heartbeatLocalTs[String(slot)] = Date.now();
+
+        const safeConfig = list.map((p, i) => ({
+          name: (p && p.name) || (i === 0 ? 'Host' : `Pemain ${i + 1}`),
+          charIndex: (p && Number.isInteger(p.charIndex)) ? p.charIndex : 0
+        }));
+        const syncData = buildTurnSyncPayload();
+
+        const updates = {};
+        updates[`players/${slot}`] = newPlayer;
+        updates['game/playersConfig'] = safeConfig;
+        updates['game/playersState'] = syncData.playersState;
+        updates['game/collectedTiles'] = syncData.collectedTiles;
+        updates['game/currentPlayerIdx'] = syncData.currentPlayerIdx;
+        updates['game/finishOrder'] = syncData.finishOrder;
+        updates['game/isGameOver'] = syncData.isGameOver;
+        fbDb.ref(`rooms/${state.roomCode}`).update(updates).catch(() => {});
+
+        fbDb.ref(`rooms/${state.roomCode}/events`).push({
+          type: 'player_late_join',
+          matchId: state.activeMatchId,
+          slot,
+          player: newPlayer,
+          playersConfig: safeConfig,
+          ...syncData
+        }).catch(() => {});
+
+        showToast(`🎉 ${newPlayer.name} masuk belakangan & langsung ikut main!`);
+        sfx.playClick();
+        renderMabarUI();
+      }
       return;
     }
 
@@ -1548,24 +1751,39 @@
       state.hostConfirmedGameOver = !!game.isGameOver;
       window.__ut3dBouncingBack = false;
       attachSharedEventsListener(state.roomCode);
+
+      const cfgSource = (Array.isArray(game.playersConfig) && game.playersConfig.length)
+        ? game.playersConfig
+        : state.roomPlayers.map((p, idx) => ({
+            name: p.name || (idx === 0 ? 'Host' : `Pemain ${idx + 1}`),
+            charIndex: Number.isInteger(p.charIndex) ? p.charIndex : 0
+          }));
+
       startGame({
         ...game,
-        playersConfig: state.roomPlayers.map(p => ({ name: p.name, charIndex: p.charIndex }))
+        playersConfig: cfgSource
       });
       updateChatUI();
-      if (isRejoin) showToast('🔄 Berhasil tersambung kembali ke permainan!');
+      if (state.isSpectator) showToast('👀 Masuk sebagai Penonton! Suara & Chat aktif!');
+      else if (isRejoin) showToast('🔄 Berhasil masuk ke permainan yang sedang berjalan!');
     } catch (e) {}
   }
 
-  async function joinRoom(rawCode) {
+  async function joinRoom(rawCode, opts = {}) {
     if (!fbDb) { showToast('Firebase belum siap, cek koneksi internet! 🌐'); return; }
     const code = (rawCode || '').trim().toUpperCase();
     if (code.length < 4) { showToast('Masukkan 5 huruf kode room dulu ya! 🔑'); return; }
 
     leaveRoom(true);
+    if (opts.fromGesture && voice.autoMicWanted) {
+      unlockAudioPool();
+      preacquireMicStream();
+    }
+
     state.roomCode = code;
     state.mode = 'guest';
     state.joinedOk = false;
+    state.isSpectator = false;
     state.hostConfirmedGameOver = false;
     state.seenEvents.clear();
     showToast(`Mencari Room ${code}... ⏳`);
@@ -1580,8 +1798,11 @@
 
     const initRoom = initSnap.val();
     const initPlayers = normalizePlayers(initRoom.players);
+    const isPlayingNow = initRoom.status === 'playing';
     const hasEmptySlot = initPlayers.length < 5 || initPlayers.some((p, i) => i > 0 && p.connected === false);
-    if (!hasEmptySlot && !initPlayers.some(p => p.clientId === myClientId)) {
+    const alreadyInRoom = initPlayers.some(p => p.clientId === myClientId);
+
+    if (!hasEmptySlot && !alreadyInRoom && !isPlayingNow) {
       showToast('Room sudah penuh (maksimal 5 pemain)! 😅');
       leaveRoom(true);
       return;
@@ -1590,22 +1811,28 @@
     state.roomRef = roomRef;
     try { sessionStorage.removeItem('ut3d_active_host_room'); } catch (e) {}
 
-    const joinTimeout = setTimeout(() => {
-      if (!state.joinedOk && state.mode === 'guest') {
-        showToast('⏳ Host belum merespons. Pastikan HP Host membuka tab game.');
-        leaveRoom(true);
-      }
-    }, 20000);
+    // Jika permainan sudah mulai & penuh 5 orang -> masuk sebagai Penonton + Suara & Chat tetap aktif!
+    const enterAsSpectator = isPlayingNow && !hasEmptySlot && !alreadyInRoom;
+    let joinTimeout = null;
 
-    roomRef.child('actions').push({
-      type: 'join_req',
-      clientId: myClientId,
-      name: (state.myName || '').trim() || 'Tamu',
-      charIndex: state.myCharIndex,
-      ts: Date.now()
-    });
+    if (!enterAsSpectator) {
+      joinTimeout = setTimeout(() => {
+        if (!state.joinedOk && state.mode === 'guest') {
+          showToast('⏳ Host belum merespons. Pastikan HP Host membuka tab game.');
+          leaveRoom(true);
+        }
+      }, 20000);
 
-    showToast(`Room ${code} ditemukan! Masuk ke lobby... ⏳`);
+      roomRef.child('actions').push({
+        type: 'join_req',
+        clientId: myClientId,
+        name: (state.myName || '').trim() || 'Tamu',
+        charIndex: state.myCharIndex,
+        ts: Date.now()
+      });
+      showToast(isPlayingNow ? `Room ${code} sedang main! Menyusul masuk... ⏳` : `Room ${code} ditemukan! Masuk ke lobby... ⏳`);
+    }
+
     attachChatListener(code);
     startPendingSyncFlusher();
 
@@ -1615,13 +1842,27 @@
       if (infoEl && snap.val()) infoEl.textContent = snap.val();
     });
 
+    if (enterAsSpectator) {
+      state.isSpectator = true;
+      state.joinedOk = true;
+      state.mySlot = -1;
+      state.roomPlayers = initPlayers;
+      try { sessionStorage.setItem('ut3d_active_guest_room', code); } catch (e) {}
+      attachConnectionMonitor();
+      requestWakeLock();
+      attachVoicePeersWatcher(code);
+      if (voice.autoMicWanted && !voice.userMutedMic) enableRealTimeMic(true);
+      maybeStartGuestMatch();
+    }
+
     state.playersRef = roomRef.child('players');
     state.playersRef.on('value', (snap) => {
       if (state.mode !== 'guest') return;
       const list = normalizePlayers(snap.val());
       state.roomPlayers = list;
-      const slot = list.findIndex(p => p.clientId === myClientId);
+      if (state.isSpectator) { renderMabarUI(); return; }
 
+      const slot = list.findIndex(p => p.clientId === myClientId);
       if (slot !== -1) {
         if (!state.joinedOk) {
           state.joinedOk = true;
@@ -1635,6 +1876,7 @@
           attachVoicePeersWatcher(code);
           showToast(`✅ Berhasil masuk Room ${code}!`);
           sfx.playClick();
+          if (voice.autoMicWanted && !voice.userMutedMic) enableRealTimeMic(true);
           maybeStartGuestMatch();
         } else if (state.mySlot !== slot) {
           state.mySlot = slot;
@@ -1783,6 +2025,10 @@
 
   function requestRoll() {
     if (isAnimating || isGameOver) return;
+    if (state.isSpectator) {
+      showToast('👀 Kamu di Mode Penonton — suara & chat tetap aktif!');
+      return;
+    }
     if (currentPlayerIdx !== state.mySlot) {
       const curName = players[currentPlayerIdx]?.name || 'lawan';
       showToast(`⏳ Sabar ya, sekarang giliran ${curName}!`);
@@ -1835,7 +2081,7 @@
   }
 
   function sendEmote(emoji) {
-    if (!isActive() || !fbDb || !state.roomCode) return;
+    if (!isActive() || !fbDb || !state.roomCode || state.isSpectator || state.mySlot < 0) return;
     if (typeof spawnPlayerEmote === 'function') spawnPlayerEmote(state.mySlot, emoji);
     fbDb.ref(`rooms/${state.roomCode}/events`).push({
       type: 'emote', slot: state.mySlot, emoji, senderId: myClientId
@@ -1885,7 +2131,7 @@
     }
 
     const cleanName = (state.myName || '').trim() || (state.mode === 'host' ? 'Host' : 'Tamu');
-    if (isActive() && state.joinedOk && fbDb && state.roomCode && state.roomPlayers[state.mySlot]) {
+    if (isActive() && state.joinedOk && !state.isSpectator && fbDb && state.roomCode && state.mySlot >= 0 && state.roomPlayers[state.mySlot]) {
       state.roomPlayers[state.mySlot].name = cleanName;
       state.roomPlayers[state.mySlot].charIndex = state.myCharIndex;
       fbDb.ref(`rooms/${state.roomCode}/players/${state.mySlot}`).update({
@@ -1900,7 +2146,7 @@
     if (!Number.isInteger(slotIdx) || slotIdx <= 0 || slotIdx >= state.roomPlayers.length) return;
 
     const target = state.roomPlayers[slotIdx];
-    const targetName = target ? target.name : `Pemain ${slotIdx + 1}`;
+    const targetName = target ? (target.name || `Pemain ${slotIdx + 1}`) : `Pemain ${slotIdx + 1}`;
     const kickedClientId = target ? target.clientId : '';
 
     if (state.botTakeoverSlot === slotIdx) cancelBotTakeoverTimer();
@@ -1955,7 +2201,7 @@
     if (fbDb && state.roomCode) {
       if (state.mode === 'host') {
         fbDb.ref(`rooms/${state.roomCode}`).remove().catch(() => {});
-      } else if (state.mode === 'guest' && state.joinedOk && state.mySlot > 0) {
+      } else if (state.mode === 'guest' && state.joinedOk && !state.isSpectator && state.mySlot > 0) {
         fbDb.ref(`rooms/${state.roomCode}/players/${state.mySlot}/connected`).set(false).catch(() => {});
       }
     }
@@ -1966,6 +2212,7 @@
     state.activeMatchId = null;
     state.seenEvents.clear();
     state.joinedOk = false;
+    state.isSpectator = false;
     state.hostConfirmedGameOver = false;
     state.heartbeatLocalTs = {};
     clearTimeout(state.rollRetryTimer);
@@ -2181,12 +2428,12 @@
     }
 
     const btnHost = document.getElementById('btn-mabar-host');
-    if (btnHost) btnHost.onclick = () => { sfx.playClick(); createRoom(); };
+    if (btnHost) btnHost.onclick = () => { sfx.playClick(); createRoom(null, { fromGesture: true }); };
 
     const btnJoin = document.getElementById('btn-mabar-join');
     if (btnJoin) btnJoin.onclick = () => {
       sfx.playClick();
-      joinRoom(document.getElementById('mabar-join-code')?.value);
+      joinRoom(document.getElementById('mabar-join-code')?.value, { fromGesture: true });
     };
 
     const btnCopy = document.getElementById('btn-mabar-copy');
@@ -2209,9 +2456,8 @@
         `🔑 Kode Room: *${state.roomCode}*`,
         ``,
         `📌 *Cara Masuk Room:*`,
-        `1. Klik link di bawah ini`,
-        `2. Tulis namamu & pilih karakter 3D`,
-        `3. Klik tombol *Masuk Room* (kode otomatis terisi!)`,
+        `1. Klik link di bawah ini (otomatis masuk room & Mic langsung aktif!)`,
+        `2. Kalau permainan sudah mulai, tetap bisa langsung menyusul masuk!`,
         ``,
         `👉 *Link Mabar:*`,
         inviteLink
@@ -2225,7 +2471,7 @@
       const joinInp = document.getElementById('mabar-join-code');
       if (joinInp) joinInp.value = cleanCode;
       if (typeof switchSetupTab === 'function') switchSetupTab('mabar');
-      showToast(`🔑 Kode Room ${cleanCode} siap! Tulis namamu lalu klik Masuk Room!`);
+      joinRoom(cleanCode, { fromGesture: false, fromLink: true });
     } else {
       let savedHostRoom = '';
       let savedGuestRoom = '';
@@ -2285,6 +2531,7 @@
     isActive,
     get mySlot() { return state.mySlot; },
     get mode() { return state.mode; },
+    get isSpectator() { return state.isSpectator; },
     requestRoll,
     sendEmote,
     playAgain,
