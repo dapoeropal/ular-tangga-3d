@@ -1141,11 +1141,8 @@
   function broadcastLobby() {
     if (state.mode !== 'host' || !fbDb || !state.roomCode) return;
     const info = getLobbyInfoText();
-    const playersObj = {};
-    state.roomPlayers.forEach((p, idx) => { playersObj[idx] = p; });
     fbDb.ref(`rooms/${state.roomCode}`).update({
       info,
-      players: playersObj,
       updatedAt: firebase.database.ServerValue.TIMESTAMP
     }).catch(() => {});
     renderMabarUI();
@@ -1384,12 +1381,14 @@
     if (cleanReuse) {
       const snap = await roomRef.once('value');
       if (snap.exists() && snap.val().hostClientId === myClientId) {
-        const existingList = normalizePlayers(snap.val().players);
+        const existingList = normalizePlayers(snap.val().players).filter(p => p && p.clientId);
         existingList[0] = hostPlayer;
+        state.roomPlayers = existingList;
         const pObj = {};
         existingList.forEach((p, i) => { pObj[i] = p; });
         await roomRef.update({ players: pObj, info: getLobbyInfoText(), updatedAt: firebase.database.ServerValue.TIMESTAMP });
       } else {
+        state.roomPlayers = [hostPlayer];
         await roomRef.set({
           hostClientId: myClientId, status: 'lobby', info: getLobbyInfoText(),
           players: { 0: hostPlayer },
@@ -1398,6 +1397,7 @@
         });
       }
     } else {
+      state.roomPlayers = [hostPlayer];
       await roomRef.set({
         hostClientId: myClientId, status: 'lobby', info: getLobbyInfoText(),
         players: { 0: hostPlayer },
@@ -1420,6 +1420,16 @@
       const prevPlayers = [...state.roomPlayers];
       const nextList = normalizePlayers(snap.val());
       if (!nextList.length) return;
+
+      if (!nextList[0] || !nextList[0].name || !Number.isInteger(nextList[0].charIndex)) {
+        nextList[0] = {
+          clientId: myClientId,
+          name: (state.myName || '').trim() || 'Host',
+          charIndex: Number(state.myCharIndex) || 0,
+          connected: true
+        };
+        roomRef.child('players/0').set(nextList[0]).catch(() => {});
+      }
 
       state.roomPlayers = nextList;
 
@@ -1679,17 +1689,32 @@
     const mysteryTiles = buildMysteryBoxes();
 
     const playersObj = {};
-    state.roomPlayers.forEach((p, idx) => { playersObj[idx] = p; });
+    const safeConfig = [];
+    state.roomPlayers.forEach((p, idx) => {
+      const safeName = (p && p.name && String(p.name).trim())
+        ? String(p.name).trim()
+        : (idx === 0 ? ((state.myName || '').trim() || 'Host') : `Pemain ${idx + 1}`);
+      const safeChar = (p && Number.isInteger(p.charIndex))
+        ? p.charIndex
+        : (idx === 0 ? (Number(state.myCharIndex) || 0) : 0);
+      playersObj[idx] = {
+        clientId: (p && p.clientId) || (idx === 0 ? myClientId : `p_${idx}`),
+        name: safeName,
+        charIndex: safeChar,
+        connected: p ? p.connected !== false : true
+      };
+      safeConfig.push({ name: safeName, charIndex: safeChar });
+    });
 
     const gamePayload = {
       matchId,
       boardSeed: newSeed,
-      themeId: currentThemeId,
-      boardMode: currentBoardMode,
-      levelId: currentLevelId,
+      themeId: currentThemeId || 'kota',
+      boardMode: currentBoardMode || 'petualangan',
+      levelId: currentLevelId || 'mudah',
       prize: (document.getElementById('input-prize')?.value || '').trim(),
-      playersConfig: state.roomPlayers.map(p => ({ name: p.name, charIndex: p.charIndex })),
-      mysteryTiles,
+      playersConfig: safeConfig,
+      mysteryTiles: Array.isArray(mysteryTiles) ? mysteryTiles : [],
       currentPlayerIdx: 0,
       isGameOver: false,
       finishOrder: []

@@ -1133,7 +1133,9 @@ function startGame(mabarData = null) {
     const prizeInp = document.getElementById('input-prize');
     if (prizeInp) prizeInp.value = mabarData.prize || '';
     setupPlayerCount = mabarData.playersConfig.length;
-    setupPlayersConfig = mabarData.playersConfig.map(p => ({ name: p.name, charIndex: p.charIndex }));
+    mabarData.playersConfig.forEach((p, idx) => {
+      setupPlayersConfig[idx] = { name: p.name, charIndex: p.charIndex, isBot: false };
+    });
     buildMysteryBoxes(mabarData.mysteryTiles);
   } else {
     boardSeed = String(Date.now() + Math.floor(Math.random() * 99999));
@@ -1669,6 +1671,7 @@ function runInteractiveBattleVS(p1, p2) {
       setTimeout(() => {
         modal.classList.add('hidden');
         isBattleVSActive = false;
+        window.__ut3dBouncingBack = false;
         p1.mesh.position.copy(p1OrigPos); p1.mesh.rotation.set(0, 0, 0); p1.mesh.scale.setScalar(p1Scale);
         p2.mesh.position.copy(p2OrigPos); p2.mesh.rotation.set(0, 0, 0); p2.mesh.scale.setScalar(p2Scale);
         resolve(p1Won);
@@ -3103,7 +3106,7 @@ async function handleRollDice(forcedRoll = null) {
       }
 
       const remaining = players.filter(p => !p.finishedRank);
-            if (finishOrder.length >= 1) {checkFileUpdated
+            if (finishOrder.length >= 1) {
 
         isGameOver = true;
         updateHUD('PERTANDINGAN SELESAI! 🏆');
@@ -3162,6 +3165,7 @@ async function handleRollDice(forcedRoll = null) {
     updateHUD('Tekan Lempar Dadu!');
   } finally {
     isAnimating = false;
+    window.__ut3dBouncingBack = false;
     syncDiceModeUI(isSingleDieTurn(players[currentPlayerIdx]));
     if (window.Mabar && window.Mabar.isActive()) {
       if (window.Mabar.onTurnFinished) window.Mabar.onTurnFinished();
