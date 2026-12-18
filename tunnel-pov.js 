@@ -1,0 +1,688 @@
+// =========================================================================
+// TUNNEL-POV.JS — AUTO TEROWONGAN 3D SAAT JALAN MENEMBUS GUNUNG / TEBING
+// + AUTO KAMERA POV BALAP DI DALAM TEROWONGAN (MENGIKUTI LENGKUNGAN JALAN)
+// =========================================================================
+(function applyAutoMountainTunnelsAndRacingPOV() {
+  if (window.__UT3D_TUNNEL_POV_LOADED) return;
+  window.__UT3D_TUNNEL_POV_LOADED = true;
+
+  // -----------------------------------------------------------------------
+  // 1. CSS HUD MINI & EFEK SPEED VIGNETTE SAAT POV BALAP DI TEROWONGAN
+  // -----------------------------------------------------------------------
+  if (!document.getElementById('ut3d-tunnel-style')) {
+    const st = document.createElement('style');
+    st.id = 'ut3d-tunnel-style';
+    st.textContent = `
+      #ut-tunnel-vignette {
+        background: radial-gradient(circle at center, transparent 54%, rgba(2, 6, 23, 0.62) 100%);
+        transition: opacity 0.25s ease;
+      }
+      #ut-tunnel-badge {
+        transition: opacity 0.22s ease, transform 0.22s ease;
+      }
+    `;
+    document.head.appendChild(st);
+  }
+
+  function ensureTunnelHudUI() {
+    if (!document.getElementById('ut-tunnel-vignette')) {
+      const vig = document.createElement('div');
+      vig.id = 'ut-tunnel-vignette';
+      vig.className = 'fixed inset-0 z-[15] pointer-events-none opacity-0';
+      document.body.appendChild(vig);
+    }
+    if (!document.getElementById('ut-tunnel-badge')) {
+      const b = document.createElement('div');
+      b.id = 'ut-tunnel-badge';
+      b.className = 'fixed top-14 left-1/2 -translate-x-1/2 z-[25] pointer-events-none opacity-0 -translate-y-2 bg-slate-950/85 text-amber-300 border-2 border-amber-400/90 px-3.5 py-1 rounded-full font-display font-black text-[11px] sm:text-xs shadow-xl tracking-wide';
+      b.textContent = '🏎️ POV BALAP • TEROWONGAN GUNUNG';
+      document.body.appendChild(b);
+    }
+  }
+
+  let racingHudOn = false;
+  let lastTunnelSfxAt = 0;
+
+  function setTunnelRacingHUD(active) {
+    ensureTunnelHudUI();
+    if (racingHudOn === active) return;
+    racingHudOn = active;
+    const vig = document.getElementById('ut-tunnel-vignette');
+    const badge = document.getElementById('ut-tunnel-badge');
+    if (vig) vig.style.opacity = active ? '1' : '0';
+    if (badge) {
+      badge.style.opacity = active ? '1' : '0';
+      badge.style.transform = active ? 'translate(-50%, 0)' : 'translate(-50%, -8px)';
+    }
+    if (active && typeof sfx !== 'undefined' && performance.now() - lastTunnelSfxAt > 1200) {
+      lastTunnelSfxAt = performance.now();
+      if (typeof sfx.playTone === 'function') sfx.playTone(190, 0.28, 'sine', 0.12, 340);
+    }
+  }
+
+  // -----------------------------------------------------------------------
+  // 2. MANAJEMEN GRUP TEROWONGAN & PEMULIHAN OBJEK GUNUNG (ANTI MEMORY LEAK)
+  // -----------------------------------------------------------------------
+  const tunnelGroup = new THREE.Group();
+  tunnelGroup.name = 'ut3d_tunnels';
+  let tunnelGroupAttached = false;
+  let activeTunnels = []; // [{ uStart, uEnd, bounds, samples, startIdx, endIdx }]
+  let hiddenUnits = [];   // [{ obj, prevVis }]
+  let nudgedUnits = [];   // [{ obj, origPos }]
+
+  const THEME_LIGHT_ACCENT = {
+    hotwheels_track: 0xfacc15,
+    kota:            0x38bdf8,
+    balap:           0xef4444,
+    naga:            0xf97316,
+    salju:           0x7dd3fc,
+    konoha:          0x4ade80,
+    bajak_laut:      0xfbbf24,
+    pantai:          0x22d3ee,
+    bikinibottom:    0xf472b6,
+    laut:            0x38bdf8,
+    nusantara:       0xfacc15,
+    purba:           0xf97316,
+    permen:          0xf472b6,
+    taman:           0x86efac,
+    angkasa:         0x22d3ee
+  };
+
+  function disposeTunnelGroup() {
+    while (tunnelGroup.children.length) {
+      const ch = tunnelGroup.children[0];
+      tunnelGroup.remove(ch);
+      if (typeof window.disposeObject3D === 'function') {
+        window.disposeObject3D(ch);
+      } else {
+        ch.traverse(o => {
+          if (o.geometry) try { o.geometry.dispose(); } catch (e) {}
+          if (o.material) {
+            (Array.isArray(o.material) ? o.material : [o.material]).forEach(m => {
+              try { m.dispose(); } catch (e) {}
+            });
+          }
+        });
+      }
+    }
+    activeTunnels = [];
+  }
+
+  function restoreModifiedScenery() {
+    hiddenUnits.forEach(item => {
+      if (item.obj) item.obj.visible = item.prevVis;
+    });
+    hiddenUnits = [];
+    nudgedUnits.forEach(item => {
+      if (item.obj && item.origPos) item.obj.position.copy(item.origPos);
+    });
+    nudgedUnits = [];
+  }
+
+  // -----------------------------------------------------------------------
+  // 3. DETEKSI GUNUNG / TEBING / HIASAN YANG TERTEMBUS LINTASAN
+  // -----------------------------------------------------------------------
+  function buildIgnoredRootSet() {
+    const set = new Set([tunnelGroup]);
+    const names = [
+      'ut3d_track_architecture', 'ut3d_banana_traps', 'ut3d_dynamic_weather',
+      'ut3d_race_structures', 'ut3d_tunnels'
+    ];
+    names.forEach(n => {
+      const o = scene.getObjectByName(n);
+      if (o) set.add(o);
+    });
+    const globals = [
+      typeof boardGroup !== 'undefined' ? boardGroup : null,
+      typeof laddersGroup !== 'undefined' ? laddersGroup : null,
+      typeof snakesGroup !== 'undefined' ? snakesGroup : null,
+      typeof mysteryBoxGroup !== 'undefined' ? mysteryBoxGroup : null,
+      typeof gatesGroup !== 'undefined' ? gatesGroup : null,
+      typeof trophyGroup !== 'undefined' ? trophyGroup : null,
+      typeof duelEffectsGroup !== 'undefined' ? duelEffectsGroup : null,
+      typeof shakerGroup !== 'undefined' ? shakerGroup : null
+    ];
+    globals.forEach(g => { if (g) set.add(g); });
+    if (typeof diceMeshes !== 'undefined' && Array.isArray(diceMeshes)) diceMeshes.forEach(d => set.add(d));
+    if (typeof diceLandingRings !== 'undefined' && Array.isArray(diceLandingRings)) diceLandingRings.forEach(r => set.add(r));
+    if (typeof players !== 'undefined' && Array.isArray(players)) players.forEach(p => { if (p && p.mesh) set.add(p.mesh); });
+    if (typeof orbitObjects !== 'undefined' && Array.isArray(orbitObjects)) orbitObjects.forEach(o => set.add(o));
+    if (typeof floatingObjects !== 'undefined' && Array.isArray(floatingObjects)) floatingObjects.forEach(o => set.add(o));
+    if (typeof dragonsList !== 'undefined' && Array.isArray(dragonsList)) dragonsList.forEach(o => set.add(o));
+    if (typeof ambientParticles !== 'undefined' && Array.isArray(ambientParticles)) ambientParticles.forEach(o => set.add(o));
+    return set;
+  }
+
+  function isUnderIgnored(obj, ignoredSet) {
+    let cur = obj;
+    while (cur) {
+      if (ignoredSet.has(cur)) return true;
+      cur = cur.parent;
+    }
+    return false;
+  }
+
+  function getSceneryUnit(mesh) {
+    let cur = mesh;
+    const tmpBox = new THREE.Box3();
+    const tmpSz = new THREE.Vector3();
+    while (cur.parent && cur.parent !== scene) {
+      tmpBox.setFromObject(cur.parent);
+      tmpBox.getSize(tmpSz);
+      // Berhenti jika parent adalah wadah besar seluruh dunia (mis. envGroup)
+      if (Math.max(tmpSz.x, tmpSz.z) > 28) break;
+      cur = cur.parent;
+    }
+    return cur;
+  }
+
+  function extractUnitColors(unit) {
+    let baseHex = 0x78716c;
+    let capHex = null;
+    let biggestVol = -1;
+    let highestY = -999;
+    const tmpBox = new THREE.Box3();
+    const tmpSz = new THREE.Vector3();
+
+    unit.traverse(ch => {
+      if (!ch.isMesh || !ch.material) return;
+      const mat = Array.isArray(ch.material) ? ch.material[0] : ch.material;
+      if (!mat || !mat.color) return;
+      tmpBox.setFromObject(ch);
+      tmpBox.getSize(tmpSz);
+      const vol = tmpSz.x * tmpSz.y * tmpSz.z;
+      if (vol > biggestVol) {
+        biggestVol = vol;
+        baseHex = mat.color.getHex();
+      }
+      if (tmpBox.max.y > highestY) {
+        highestY = tmpBox.max.y;
+        const cHex = mat.color.getHex();
+        if (cHex !== baseHex) capHex = cHex;
+      }
+    });
+    return { baseHex, capHex };
+  }
+
+  function pointIntersectsUnit(pt, unitInfo) {
+    const b = unitInfo.box;
+    if (pt.y + 0.2 > b.max.y + 0.25 || pt.y + 1.4 < b.min.y) return false;
+    const pad = 0.72;
+    if (pt.x < b.min.x - pad || pt.x > b.max.x + pad || pt.z < b.min.z - pad || pt.z > b.max.z + pad) return false;
+
+    // Untuk gunung kerucut/piramida, cek radius yang mengerucut ke atas agar deteksinya presisi
+    if (unitInfo.isConical) {
+      const hFrac = THREE.MathUtils.clamp((pt.y - b.min.y) / Math.max(0.5, unitInfo.size.y), 0, 1);
+      const rBase = Math.max(unitInfo.size.x, unitInfo.size.z) * 0.5;
+      const rAtY = rBase * (1 - hFrac * 0.80) + 0.68;
+      return Math.hypot(pt.x - unitInfo.center.x, pt.z - unitInfo.center.z) <= rAtY;
+    }
+    return true;
+  }
+
+  // -----------------------------------------------------------------------
+  // 4. PEMBANGUN TEROWONGAN 3D MELENGKUNG + PUNCAK GUNUNG + LAMPU BALAP
+  // -----------------------------------------------------------------------
+  function createTunnelArchShell(curve, uStart, uEnd, halfW, height, segLen, segArc, mat) {
+    const positions = [];
+    const indices = [];
+    const up = new THREE.Vector3(0, 1, 0);
+    const right = new THREE.Vector3();
+
+    for (let i = 0; i <= segLen; i++) {
+      const u = THREE.MathUtils.lerp(uStart, uEnd, i / segLen);
+      const pt = curve.getPointAt(u);
+      const tan = curve.getTangentAt(u);
+      tan.y = 0;
+      if (tan.lengthSq() < 0.0001) tan.set(0, 0, 1); else tan.normalize();
+      right.crossVectors(tan, up).normalize();
+
+      for (let j = 0; j <= segArc; j++) {
+        const theta = THREE.MathUtils.lerp(-0.04 * Math.PI, 1.04 * Math.PI, j / segArc);
+        const lx = Math.cos(theta) * halfW;
+        const ly = Math.max(-0.22, Math.sin(theta) * height);
+        positions.push(pt.x + right.x * lx, pt.y + ly, pt.z + right.z * lx);
+      }
+    }
+
+    const row = segArc + 1;
+    for (let i = 0; i < segLen; i++) {
+      for (let j = 0; j < segArc; j++) {
+        const a = i * row + j;
+        const b = a + 1;
+        const c = (i + 1) * row + j;
+        const d = c + 1;
+        indices.push(a, c, b, b, c, d);
+      }
+    }
+
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+    geo.setIndex(indices);
+    geo.computeVertexNormals();
+    return new THREE.Mesh(geo, mat);
+  }
+
+  function createPortalFrame(curve, uPos, halfW, height, stoneMat, glowMat) {
+    const pt = curve.getPointAt(uPos);
+    const tan = curve.getTangentAt(uPos);
+    tan.y = 0;
+    if (tan.lengthSq() < 0.0001) tan.set(0, 0, 1); else tan.normalize();
+
+    const grp = new THREE.Group();
+    grp.position.copy(pt);
+    grp.rotation.y = Math.atan2(tan.x, tan.z);
+
+    // 2 Pilar Kiri-Kanan Portal
+    [-halfW - 0.14, halfW + 0.14].forEach(px => {
+      const pil = new THREE.Mesh(new THREE.BoxGeometry(0.46, height * 0.72, 0.56), stoneMat);
+      pil.position.set(px, height * 0.34, 0);
+      grp.add(pil);
+    });
+
+    // Lengkungan Portal Batu/Beton + Garis Lampu Menyala
+    const archCurvePts = [];
+    for (let k = 0; k <= 14; k++) {
+      const th = (k / 14) * Math.PI;
+      archCurvePts.push(new THREE.Vector3(Math.cos(th) * (halfW + 0.12), Math.sin(th) * (height + 0.14), 0));
+    }
+    const archCurve = new THREE.CatmullRomCurve3(archCurvePts);
+    const archMesh = new THREE.Mesh(new THREE.TubeGeometry(archCurve, 18, 0.25, 7, false), stoneMat);
+    grp.add(archMesh);
+
+    const glowPts = [];
+    for (let k = 1; k <= 13; k++) {
+      const th = (k / 14) * Math.PI;
+      glowPts.push(new THREE.Vector3(Math.cos(th) * (halfW - 0.04), Math.sin(th) * (height - 0.02), 0));
+    }
+    const glowMesh = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(glowPts), 14, 0.075, 6, false), glowMat);
+    grp.add(glowMesh);
+
+    return grp;
+  }
+
+  function createGlowingInteriorRib(curve, uPos, halfW, height, glowMat) {
+    const pt = curve.getPointAt(uPos);
+    const tan = curve.getTangentAt(uPos);
+    tan.y = 0;
+    if (tan.lengthSq() < 0.0001) tan.set(0, 0, 1); else tan.normalize();
+
+    const grp = new THREE.Group();
+    grp.position.copy(pt);
+    grp.rotation.y = Math.atan2(tan.x, tan.z);
+
+    const ribPts = [];
+    for (let k = 1; k <= 11; k++) {
+      const th = (k / 12) * Math.PI;
+      ribPts.push(new THREE.Vector3(Math.cos(th) * (halfW - 0.05), Math.sin(th) * (height - 0.05), 0));
+    }
+    const rib = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(ribPts), 12, 0.055, 5, false), glowMat);
+    grp.add(rib);
+    return grp;
+  }
+
+  function buildSingleTunnel3D(span, themeId) {
+    const curve = currentPathCurve;
+    const totalTiles = tilePositions.length;
+    const uStart = Math.max(0.015, span.startIdx / Math.max(1, totalTiles - 1));
+    const uEnd = Math.min(0.985, span.endIdx / Math.max(1, totalTiles - 1));
+    if (uEnd - uStart < 0.015) return;
+
+    const innerW = 1.54, innerH = 2.85;
+    const outerW = 1.76, outerH = 3.08;
+    const accentHex = THEME_LIGHT_ACCENT[themeId] || 0x38bdf8;
+
+    const innerMat = new THREE.MeshStandardMaterial({
+      color: 0x0f172a,
+      emissive: 0x090d1a,
+      emissiveIntensity: 0.35,
+      roughness: 0.72,
+      metalness: 0.15,
+      side: THREE.DoubleSide
+    });
+    const outerMat = new THREE.MeshStandardMaterial({
+      color: span.baseHex || 0x57534e,
+      roughness: 0.85,
+      flatShading: true,
+      side: THREE.DoubleSide
+    });
+    const stoneMat = new THREE.MeshStandardMaterial({
+      color: 0x475569,
+      roughness: 0.65,
+      metalness: 0.22
+    });
+    const glowMat = new THREE.MeshBasicMaterial({ color: accentHex });
+    const capMat = span.capHex
+      ? new THREE.MeshStandardMaterial({ color: span.capHex, roughness: 0.75, flatShading: true })
+      : null;
+
+    const segLen = Math.max(14, Math.min(40, Math.round((uEnd - uStart) * 220)));
+
+    // A. Cangkang Dalam (Gelap Elegan) & Luar (Batu Gunung)
+    tunnelGroup.add(createTunnelArchShell(curve, uStart, uEnd, innerW, innerH, segLen, 12, innerMat));
+    tunnelGroup.add(createTunnelArchShell(curve, uStart, uEnd, outerW, outerH, segLen, 10, outerMat));
+
+    // B. Gerbang Masuk & Keluar Terowongan
+    tunnelGroup.add(createPortalFrame(curve, uStart, innerW, innerH, stoneMat, glowMat));
+    tunnelGroup.add(createPortalFrame(curve, uEnd, innerW, innerH, stoneMat, glowMat));
+
+    // C. Lampu Lengkungan di Dalam Terowongan (Sensasi Kecepatan saat POV Balap!)
+    const approxLen = (uEnd - uStart) * curve.getLength();
+    const ribCount = Math.max(3, Math.min(10, Math.floor(approxLen / 2.2)));
+    for (let r = 1; r <= ribCount; r++) {
+      const uRib = THREE.MathUtils.lerp(uStart, uEnd, r / (ribCount + 1));
+      tunnelGroup.add(createGlowingInteriorRib(curve, uRib, innerW, innerH, glowMat));
+    }
+
+    // D. Puncak & Lereng Gunung di ATAS dan SAMPING LUAR Terowongan (100% Tidak Tembus ke Dalam!)
+    const up = new THREE.Vector3(0, 1, 0);
+    const right = new THREE.Vector3();
+    const moundCount = Math.max(2, Math.min(5, Math.round(approxLen / 3.8)));
+
+    for (let m = 0; m < moundCount; m++) {
+      const frac = (m + 0.5) / moundCount;
+      const uM = THREE.MathUtils.lerp(uStart + (uEnd - uStart) * 0.14, uEnd - (uEnd - uStart) * 0.14, frac);
+      const pt = curve.getPointAt(uM);
+      const tan = curve.getTangentAt(uM);
+      tan.y = 0;
+      if (tan.lengthSq() < 0.0001) tan.set(0, 0, 1); else tan.normalize();
+      right.crossVectors(tan, up).normalize();
+
+      // Puncak gunung duduk tepat di ATAS atap luar terowongan (y >= pt.y + outerH)
+      const peakH = 2.6 + (m % 2) * 1.1;
+      const peakR = 2.3 + (m % 2) * 0.45;
+      const roofPeak = new THREE.Mesh(new THREE.ConeGeometry(peakR, peakH, 7), outerMat);
+      roofPeak.position.set(pt.x, pt.y + outerH + peakH * 0.42, pt.z);
+      tunnelGroup.add(roofPeak);
+
+      if (capMat) {
+        const snowCap = new THREE.Mesh(new THREE.ConeGeometry(peakR * 0.46, peakH * 0.46, 7), capMat);
+        snowCap.position.set(pt.x, pt.y + outerH + peakH * 0.72, pt.z);
+        tunnelGroup.add(snowCap);
+      }
+
+      // Tebing pengapit Kiri & Kanan (jarak pusat 3.72, radius 1.85 -> tepi dalam 1.87 > outerW 1.76!)
+      [-1, 1].forEach(side => {
+        const flankH = outerH + 1.8 + ((m + (side > 0 ? 1 : 0)) % 2) * 0.9;
+        const flank = new THREE.Mesh(new THREE.ConeGeometry(1.85, flankH, 6), outerMat);
+        flank.position.set(pt.x + right.x * side * 3.72, pt.y + flankH * 0.44 - 0.5, pt.z + right.z * side * 3.72);
+        tunnelGroup.add(flank);
+      });
+    }
+
+    // E. Simpan Data Sampel Kurva untuk Deteksi Instan POV Balap
+    const samples = [];
+    const bounds = new THREE.Box3();
+    const sCount = Math.max(18, Math.round(approxLen * 2.5));
+    for (let k = 0; k <= sCount; k++) {
+      const u = THREE.MathUtils.lerp(uStart, uEnd, k / sCount);
+      const pos = curve.getPointAt(u);
+      const tan = curve.getTangentAt(u);
+      tan.y = 0;
+      if (tan.lengthSq() < 0.0001) tan.set(0, 0, 1); else tan.normalize();
+      samples.push({ u, pos, tan });
+      bounds.expandByPoint(pos);
+    }
+    bounds.expandByVector(new THREE.Vector3(2.2, 3.2, 2.2));
+
+    activeTunnels.push({
+      uStart,
+      uEnd,
+      startIdx: span.startIdx,
+      endIdx: span.endIdx,
+      bounds,
+      samples,
+      innerH
+    });
+  }
+
+  function scanAndBuildTunnels(themeId) {
+    if (typeof scene === 'undefined' || !scene) return;
+    if (!tunnelGroupAttached) {
+      tunnelGroupAttached = true;
+      scene.add(tunnelGroup);
+    }
+
+    restoreModifiedScenery();
+    disposeTunnelGroup();
+    setTunnelRacingHUD(false);
+
+    if (typeof tilePositions === 'undefined' || !Array.isArray(tilePositions) || tilePositions.length < 20) return;
+
+    const ignored = buildIgnoredRootSet();
+    const seenUnits = new Set();
+    const candidates = [];
+    const tmpBox = new THREE.Box3();
+    const tmpSz = new THREE.Vector3();
+    const tmpCtr = new THREE.Vector3();
+
+    scene.traverse(obj => {
+      if (!obj.isMesh || !obj.visible) return;
+      if (isUnderIgnored(obj, ignored)) return;
+      if (obj.geometry && (obj.geometry.type === 'TorusGeometry' || obj.geometry.type === 'RingGeometry')) return;
+
+      const unit = getSceneryUnit(obj);
+      if (!unit || seenUnits.has(unit) || isUnderIgnored(unit, ignored)) return;
+      seenUnits.add(unit);
+
+      tmpBox.setFromObject(unit);
+      tmpBox.getSize(tmpSz);
+      tmpBox.getCenter(tmpCtr);
+
+      const maxXZ = Math.max(tmpSz.x, tmpSz.z);
+      // Abaikan tanah, laut, langit, awan tinggi, atau hiasan sangat kecil
+      if (maxXZ > 32 || tmpSz.y < 1.35 || maxXZ < 0.75 || tmpCtr.y > 14) return;
+
+      let isConical = false;
+      unit.traverse(ch => {
+        if (ch.isMesh && ch.geometry && (ch.geometry.type === 'ConeGeometry' || ch.geometry.type === 'CylinderGeometry')) {
+          isConical = true;
+        }
+      });
+
+      candidates.push({
+        unit,
+        box: tmpBox.clone(),
+        size: tmpSz.clone(),
+        center: tmpCtr.clone(),
+        maxXZ,
+        isConical
+      });
+    });
+
+    const N = tilePositions.length;
+    const rawSpans = [];
+
+    candidates.forEach(cand => {
+      const hitIndices = [];
+      for (let i = 2; i < N - 3; i++) {
+        if (pointIntersectsUnit(tilePositions[i], cand)) {
+          hitIndices.push(i);
+        }
+      }
+      if (!hitIndices.length) return;
+
+      const isBigMountain = currentBoardMode !== 'klasik' && (cand.maxXZ >= 2.85 || cand.size.y >= 3.2 || hitIndices.length >= 3);
+
+      if (!isBigMountain) {
+        // Pohon / hiasan kecil / mode Klasik: geser halus keluar dari jalan agar tidak tembus!
+        const midTile = tilePositions[hitIndices[Math.floor(hitIndices.length / 2)]];
+        let dx = cand.center.x - midTile.x;
+        let dz = cand.center.z - midTile.z;
+        let len = Math.hypot(dx, dz);
+        if (len < 0.05) { dx = cand.center.x || 1; dz = cand.center.z || 1; len = Math.hypot(dx, dz); }
+        const pushDist = Math.max(2.3, cand.maxXZ * 0.65 + 1.45);
+        nudgedUnits.push({ obj: cand.unit, origPos: cand.unit.position.clone() });
+        cand.unit.position.x += (dx / len) * pushDist;
+        cand.unit.position.z += (dz / len) * pushDist;
+        return;
+      }
+
+      // Gunung / Tebing besar: tandai untuk dibuatkan Terowongan 3D!
+      const colors = extractUnitColors(cand.unit);
+      hiddenUnits.push({ obj: cand.unit, prevVis: cand.unit.visible });
+      cand.unit.visible = false;
+
+      // Pisahkan jika gunung yang sama menyentuh 2 cabang jalur berbeda (jarak indeks > 6)
+      let segStart = hitIndices[0], segPrev = hitIndices[0];
+      for (let k = 1; k <= hitIndices.length; k++) {
+        const cur = k < hitIndices.length ? hitIndices[k] : 99999;
+        if (cur - segPrev > 5) {
+          rawSpans.push({
+            startIdx: Math.max(2, segStart - 1),
+            endIdx: Math.min(N - 3, segPrev + 1),
+            baseHex: colors.baseHex,
+            capHex: colors.capHex
+          });
+          segStart = cur;
+        }
+        segPrev = cur;
+      }
+    });
+
+    if (!rawSpans.length || typeof currentPathCurve === 'undefined' || !currentPathCurve) return;
+
+    // Gabungkan rentang terowongan yang berdekatan / tumpang tindih
+    rawSpans.sort((a, b) => a.startIdx - b.startIdx);
+    const merged = [];
+    rawSpans.forEach(sp => {
+      // Pastikan minimal panjang terowongan 4 kotak biar POV Balap terasa seru!
+      if (sp.endIdx - sp.startIdx < 4) {
+        const need = 4 - (sp.endIdx - sp.startIdx);
+        sp.startIdx = Math.max(2, sp.startIdx - Math.ceil(need / 2));
+        sp.endIdx = Math.min(N - 3, sp.endIdx + Math.floor(need / 2));
+      }
+      const last = merged[merged.length - 1];
+      if (last && sp.startIdx <= last.endIdx + 2) {
+        last.endIdx = Math.max(last.endIdx, sp.endIdx);
+      } else {
+        merged.push(sp);
+      }
+    });
+
+    merged.forEach(sp => buildSingleTunnel3D(sp, themeId));
+  }
+
+  // -----------------------------------------------------------------------
+  // 5. DETEKSI POSISI DI TEROWONGAN & AUTO POV BALAP
+  // -----------------------------------------------------------------------
+  function findTunnelAtPosition(pos) {
+    if (!activeTunnels.length || !pos) return null;
+    for (let i = 0; i < activeTunnels.length; i++) {
+      const tun = activeTunnels[i];
+      if (!tun.bounds.containsPoint(pos)) continue;
+
+      let best = null, bestD2 = 999;
+      for (let k = 0; k < tun.samples.length; k++) {
+        const s = tun.samples[k];
+        const dx = pos.x - s.pos.x, dz = pos.z - s.pos.z;
+        const d2 = dx * dx + dz * dz;
+        if (d2 < bestD2) { bestD2 = d2; best = s; }
+      }
+      // Hanya aktif jika benar-benar di dalam lorong terowongan (bukan sedang terbang tinggi lewat tangga/jetpack)
+      if (best && bestD2 <= 2.9 && pos.y <= best.pos.y + tun.innerH - 0.15 && pos.y >= best.pos.y - 0.8) {
+        return { tunnel: tun, sample: best };
+      }
+    }
+    return null;
+  }
+
+  function applyTunnelRacingCamera(hit, forwardDir, snapFast = false) {
+    if (typeof currentPathCurve === 'undefined' || !currentPathCurve) return;
+    const curveLen = Math.max(20, currentPathCurve.getLength());
+    const uCur = hit.sample.u;
+
+    // Deteksi arah jalan (maju atau memantul mundur) agar kamera selalu di belakang punggung karakter!
+    let dirSign = 1;
+    if (forwardDir && forwardDir.lengthSq() > 0.001) {
+      const dot = forwardDir.x * hit.sample.tan.x + forwardDir.z * hit.sample.tan.z;
+      if (dot < -0.15) dirSign = -1;
+    }
+
+    const duBehind = (2.45 / curveLen) * dirSign;
+    const duAhead  = (4.80 / curveLen) * dirSign;
+
+    const uCam  = THREE.MathUtils.clamp(uCur - duBehind, 0.002, 0.998);
+    const uLook = THREE.MathUtils.clamp(uCur + duAhead,  0.002, 0.998);
+
+    const camPt  = currentPathCurve.getPointAt(uCam);
+    const lookPt = currentPathCurve.getPointAt(uLook);
+
+    isChaseCam = true;
+    isCameraLerping = true;
+    targetFov = 62; // FOV lebar khas game balap saat menerobos terowongan!
+
+    cameraTargetPos.set(camPt.x, camPt.y + 1.38, camPt.z);
+    controlsTargetPos.set(lookPt.x, lookPt.y + 0.82, lookPt.z);
+
+    if (snapFast && typeof camera !== 'undefined' && camera && typeof controls !== 'undefined' && controls) {
+      camera.position.lerp(cameraTargetPos, 0.24);
+      controls.target.lerp(controlsTargetPos, 0.28);
+    }
+  }
+
+  // Hook updateChaseCamera: otomatis beralih ke POV Balap saat lewat terowongan!
+  if (typeof updateChaseCamera === 'function') {
+    const _origChaseTunnel = updateChaseCamera;
+    updateChaseCamera = function (player, forwardDir, extraFov = 0) {
+      const skip = !autoCamera || !player || !player.mesh ||
+        (typeof isBattleVSActive !== 'undefined' && isBattleVSActive);
+
+      if (!skip) {
+        const hit = findTunnelAtPosition(player.mesh.position);
+        if (hit) {
+          applyTunnelRacingCamera(hit, forwardDir, true);
+          setTunnelRacingHUD(true);
+          return;
+        }
+      }
+
+      if (racingHudOn) {
+        setTunnelRacingHUD(false);
+        targetFov = 45;
+      }
+      return _origChaseTunnel(player, forwardDir, extraFov);
+    };
+  }
+
+  // Hook focusCameraOn: jika karakter berhenti / menunggu giliran di dalam terowongan, tetap terlihat jelas!
+  if (typeof focusCameraOn === 'function') {
+    const _origFocusTunnel = focusCameraOn;
+    focusCameraOn = function (targetVec, offset) {
+      if (autoCamera && targetVec && !(typeof isBattleVSActive !== 'undefined' && isBattleVSActive) && !(typeof isShakingDice !== 'undefined' && isShakingDice)) {
+        const hit = findTunnelAtPosition(targetVec);
+        if (hit) {
+          applyTunnelRacingCamera(hit, hit.sample.tan, false);
+          targetFov = 54;
+          setTunnelRacingHUD(false);
+          return;
+        }
+      }
+      return _origFocusTunnel(targetVec, offset);
+    };
+  }
+
+  // Bersihkan HUD POV Balap saat animasi selesai atau kembali ke Home
+  setInterval(() => {
+    if (racingHudOn && (typeof isAnimating === 'undefined' || !isAnimating || (typeof isBattleVSActive !== 'undefined' && isBattleVSActive))) {
+      setTunnelRacingHUD(false);
+    }
+  }, 350);
+
+  // Hook applyTheme agar setiap ganti arena / ganti panjang (100-200) otomatis membangun terowongan
+  if (typeof applyTheme === 'function') {
+    const _origApplyThemeTun = applyTheme;
+    applyTheme = function (themeId) {
+      _origApplyThemeTun(themeId);
+      scanAndBuildTunnels(themeId);
+    };
+  }
+
+  window.addEventListener('load', () => {
+    setTimeout(() => {
+      if (typeof currentThemeId !== 'undefined') scanAndBuildTunnels(currentThemeId);
+    }, 450);
+  });
+
+  window.rescanArenaTunnels = () => scanAndBuildTunnels(typeof currentThemeId !== 'undefined' ? currentThemeId : 'kota');
+})();

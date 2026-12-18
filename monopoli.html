@@ -1,0 +1,1824 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#dc2626" />
+  <title>Monopoli 3D — Keliling Indonesia 🏦🇮🇩</title>
+
+  <link rel="icon" type="image/png" href="./icon.png" />
+  <link rel="apple-touch-icon" href="./icon.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@600;700&family=Nunito:wght@700;800;900&display=swap" rel="stylesheet" />
+
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+
+  <style>
+    body { margin: 0; overflow: hidden; font-family: 'Nunito', sans-serif; user-select: none; touch-action: manipulation; }
+    .font-display { font-family: 'Fredoka', sans-serif; }
+    .btn-juicy { transition: transform 0.12s ease, filter 0.12s ease; }
+    .btn-juicy:active:not(:disabled) { transform: scale(0.95); }
+    .custom-scroll::-webkit-scrollbar { width: 5px; height: 5px; }
+    .custom-scroll::-webkit-scrollbar-thumb { background: rgba(148,163,184,0.6); border-radius: 99px; }
+  </style>
+</head>
+<body class="in-setup bg-sky-200">
+  <canvas id="mono-canvas" class="fixed inset-0 w-full h-full block"></canvas>
+
+  <!-- TOAST NOTIFIKASI -->
+  <div id="mono-toast" class="hidden fixed top-3 left-1/2 -translate-x-1/2 z-[70] bg-slate-900/92 text-white text-xs sm:text-sm font-extrabold px-4 py-2 rounded-full border-2 border-amber-300 shadow-xl pointer-events-none text-center max-w-[92vw]"></div>
+
+  <!-- MODAL SETUP AWAL -->
+  <div id="mono-setup-modal" class="fixed inset-0 z-30 flex items-center justify-center p-2.5 sm:p-4 bg-slate-950/40 backdrop-blur-[2px]">
+    <div class="w-full max-w-md max-h-[93vh] flex flex-col bg-white/95 rounded-3xl border-4 border-white shadow-2xl overflow-hidden">
+      <div class="flex items-center justify-between gap-2 bg-gradient-to-r from-red-600 via-rose-600 to-amber-500 text-white p-3.5 shadow shrink-0">
+        <div class="min-w-0">
+          <h1 class="font-display font-bold text-lg sm:text-xl leading-tight truncate">🏦 Monopoli 3D Indonesia</h1>
+          <div class="text-[11px] font-bold opacity-95 truncate">40 Kota Nusantara • Dana Umum & Kesempatan</div>
+        </div>
+        <a href="./index.html" class="btn-juicy bg-white/20 hover:bg-white/30 text-white text-[11px] font-black px-2.5 py-1.5 rounded-xl border border-white/60 shrink-0">🎲 Ular Tangga</a>
+      </div>
+
+      <div class="p-3.5 overflow-y-auto custom-scroll space-y-3 flex-1">
+        <div>
+          <div class="text-xs font-black text-slate-600 mb-1">👥 Jumlah Pemain</div>
+          <div id="mono-count-btns" class="grid grid-cols-3 gap-2"></div>
+        </div>
+
+        <div>
+          <div class="text-xs font-black text-slate-600 mb-1">💰 Uang Modal Awal</div>
+          <div id="mono-cash-btns" class="grid grid-cols-3 gap-2"></div>
+        </div>
+
+        <div>
+          <div class="text-xs font-black text-slate-600 mb-1">🌍 Tema Arena 3D</div>
+          <div id="mono-arena-btns" class="grid grid-cols-2 gap-2"></div>
+        </div>
+
+        <div>
+          <div class="flex items-center justify-between mb-1">
+            <span class="text-xs font-black text-slate-600">🎭 Pemain & Karakter 3D</span>
+            <span class="text-[10px] font-extrabold text-sky-600">Tap ikon untuk ganti 3D!</span>
+          </div>
+          <div id="mono-players-setup" class="space-y-1.5"></div>
+        </div>
+      </div>
+
+      <div class="p-3 bg-slate-50 border-t border-slate-200 shrink-0">
+        <button id="btn-mono-start" type="button" class="btn-juicy w-full py-3 rounded-2xl bg-gradient-to-r from-emerald-500 to-green-600 text-white font-display font-bold text-lg border-2 border-white shadow-lg">
+          🚀 MULAI MAIN MONOPOLI!
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL PICKER KARAKTER 3D -->
+  <div id="mono-picker-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-3 bg-slate-950/65 backdrop-blur-sm">
+    <div class="w-full max-w-sm bg-white rounded-3xl border-4 border-sky-300 shadow-2xl p-3.5 space-y-2.5">
+      <div class="flex items-center justify-between">
+        <span class="font-display font-bold text-base text-slate-900">Pilih Karakter 3D</span>
+        <span id="mono-picker-count" class="text-xs font-black px-2.5 py-0.5 rounded-full bg-sky-100 text-sky-800">1 / 1</span>
+      </div>
+      <div id="mono-picker-cats" class="flex items-center gap-1 overflow-x-auto custom-scroll pb-1"></div>
+      <div class="relative w-full h-44 rounded-2xl bg-gradient-to-b from-sky-200 to-indigo-100 overflow-hidden border-2 border-sky-200">
+        <canvas id="mono-picker-canvas" class="w-full h-full block"></canvas>
+        <button id="btn-mp-prev" type="button" class="btn-juicy absolute left-2 top-1/2 -translate-y-1/2 w-9 h-9 rounded-full bg-white/90 text-slate-900 font-black border-2 border-sky-300 shadow">◀</button>
+        <button id="btn-mp-next" type="button" class="btn-juicy absolute right-2 top-1/2 -translate-y-1/2 w-9 h-9 rounded-full bg-white/90 text-slate-900 font-black border-2 border-sky-300 shadow">▶</button>
+      </div>
+      <div id="mono-picker-name" class="text-center font-display font-bold text-base text-indigo-950 truncate"></div>
+      <div class="grid grid-cols-2 gap-2">
+        <button id="btn-mp-close" type="button" class="btn-juicy py-2 rounded-xl bg-rose-100 text-rose-700 font-black text-sm">Batal</button>
+        <button id="btn-mp-ok" type="button" class="btn-juicy py-2 rounded-xl bg-emerald-500 text-white font-display font-bold text-sm">✓ Pakai Karakter</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- HUD DALAM PERMAINAN -->
+  <div id="mono-hud" class="hidden fixed inset-0 z-20 pointer-events-none flex flex-col justify-between p-2.5 sm:p-4">
+    <!-- BARIS ATAS -->
+    <div class="flex items-start justify-between gap-2">
+      <!-- KARTU GILIRAN AKTIF -->
+      <div class="pointer-events-auto bg-white/95 rounded-2xl border-2 border-amber-400 shadow-lg px-3 py-2 flex items-center gap-2.5 max-w-[58vw]">
+        <div id="hud-cur-avatar" class="w-10 h-10 rounded-xl bg-amber-100 flex items-center justify-center text-2xl shrink-0"></div>
+        <div class="min-w-0">
+          <div id="hud-cur-name" class="font-display font-bold text-sm text-slate-900 truncate"></div>
+          <div id="hud-cur-money" class="text-xs font-black text-emerald-700"></div>
+          <div id="hud-cur-tile" class="text-[10px] font-extrabold text-slate-500 truncate"></div>
+        </div>
+      </div>
+
+      <!-- KONTROL ATAS KANAN -->
+      <div class="pointer-events-auto flex flex-col items-end gap-1.5">
+        <div class="flex items-center gap-1">
+          <button id="btn-mono-sound" type="button" class="btn-juicy bg-amber-400 text-amber-950 text-xs font-black px-2 py-2 rounded-xl border-2 border-white shadow">🔊</button>
+          <button id="btn-mono-cam" type="button" data-mode="santai" class="btn-juicy bg-sky-600 text-white text-xs font-black px-2.5 py-2 rounded-xl border-2 border-white shadow">🎥 Santai</button>
+          <button id="btn-mono-home" type="button" class="btn-juicy bg-rose-500 text-white text-xs font-black px-2.5 py-2 rounded-xl border-2 border-white shadow">🏠 Home</button>
+        </div>
+        <div id="hud-parking-pot" class="bg-emerald-600/95 text-white text-[10px] font-black px-2.5 py-1 rounded-full border border-white shadow"></div>
+        <div id="hud-players-bar" class="w-40 sm:w-52 space-y-1"></div>
+      </div>
+    </div>
+
+    <!-- BARIS BAWAH -->
+    <div class="flex flex-col items-center gap-1.5">
+      <div id="mono-dice-pill" class="hidden bg-slate-900/90 text-amber-300 text-xs font-black px-3.5 py-1 rounded-full border border-white/60 shadow"></div>
+      <div id="mono-log-pill" class="bg-white/90 text-slate-800 text-[11px] font-extrabold px-3 py-1 rounded-full shadow max-w-[92vw] truncate"></div>
+      <div class="pointer-events-auto flex items-center gap-2">
+        <button id="btn-mono-props" type="button" class="btn-juicy bg-indigo-600 text-white font-display font-bold text-sm px-4 py-3 rounded-2xl border-2 border-white shadow-lg">
+          🏘️ Properti
+        </button>
+        <button id="btn-mono-roll" type="button" class="btn-juicy bg-gradient-to-b from-amber-400 to-orange-500 text-white font-display font-bold text-base sm:text-lg px-6 py-3 rounded-full border-4 border-white shadow-xl">
+          🎲 LEMPAR 2 DADU!
+        </button>
+        <button id="btn-mono-end" type="button" class="hidden btn-juicy bg-gradient-to-b from-emerald-500 to-green-600 text-white font-display font-bold text-base sm:text-lg px-6 py-3 rounded-full border-4 border-white shadow-xl">
+          ✅ SELESAI GILIRAN
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL AKSI (BELI / KARTU / PENJARA) -->
+  <div id="mono-action-modal" class="hidden fixed inset-0 z-40 flex items-center justify-center p-4 bg-slate-950/55">
+    <div id="mono-action-card" class="w-full max-w-sm bg-white rounded-3xl border-4 border-white shadow-2xl p-4"></div>
+  </div>
+
+  <!-- MODAL KELOLA PROPERTI -->
+  <div id="mono-props-modal" class="hidden fixed inset-0 z-40 flex items-center justify-center p-3 bg-slate-950/55">
+    <div class="w-full max-w-md max-h-[85vh] flex flex-col bg-white rounded-3xl border-4 border-white shadow-2xl p-4">
+      <div class="flex items-center justify-between pb-2 border-b">
+        <div>
+          <h3 class="font-display font-bold text-lg text-slate-900">🏘️ Kelola Properti & Bangunan</h3>
+          <div id="mono-props-cash" class="text-xs font-black text-emerald-700"></div>
+        </div>
+        <button id="btn-mono-props-close" type="button" class="btn-juicy bg-slate-200 text-slate-800 font-black px-3 py-1.5 rounded-xl text-xs">✕ Tutup</button>
+      </div>
+      <div id="mono-props-list" class="flex-1 overflow-y-auto custom-scroll space-y-2 py-3"></div>
+    </div>
+  </div>
+
+  <!-- MODAL PEMENANG -->
+  <div id="mono-win-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/65">
+    <div class="w-full max-w-sm bg-white rounded-3xl border-4 border-amber-400 shadow-2xl p-5 text-center space-y-3">
+      <div id="mono-winner-emoji" class="text-6xl">🏆</div>
+      <h2 id="mono-winner-name" class="font-display font-bold text-2xl text-indigo-950"></h2>
+      <div id="mono-winner-money" class="text-sm font-black text-emerald-700"></div>
+      <button id="btn-mono-replay" type="button" class="btn-juicy w-full py-3 rounded-2xl bg-gradient-to-r from-amber-400 to-orange-500 text-white font-display font-bold text-base border-2 border-white shadow-lg">🔄 MAIN LAGI!</button>
+      <a href="./index.html" class="block text-xs font-black text-sky-600 pt-1">🎲 Kembali ke Ular Tangga 3D</a>
+    </div>
+  </div>
+
+  <!-- VARIABEL GLOBAL PENGAMAN UNTUK FILE KARAKTER ULAR TANGGA -->
+  <script>
+    var scene = null;
+    var players = [];
+    var currentPlayerIdx = 0;
+    var isAnimating = false;
+    var isGameOver = false;
+    var isBattleVSActive = false;
+    var isCharPickerOpen = false;
+    var previewMesh = null;
+    var autoCamera = true;
+    var currentThemeId = 'kota';
+  </script>
+
+  <!-- MUAT SEMUA KARAKTER 3D & SFX YANG SUDAH ADA DI PROYEKMU -->
+  <script src="./data.js?v=91"></script>
+  <script src="./characters.js?v=91"></script>
+  <script src="./characters-upgrade.js?v=91"></script>
+  <script src="./characters-polish.js?v=91"></script>
+  <script src="./transformers-upgrade.js?v=102"></script>
+  <script src="./heroes-upgrade.js?v=107"></script>
+  <script src="./justice-league.js?v=119"></script>
+
+  <!-- MESIN UTUH MONOPOLI 3D KELILING INDONESIA (DATA + 3D WORLD + GAMEPLAY) -->
+  <script>
+    (function runMonopoliIndonesia3D() {
+      // =====================================================================
+      // 1. DATA 40 PETAK KELILING INDONESIA + 32 KARTU DANA UMUM & KESEMPATAN
+      // =====================================================================
+      const MONO_GROUPS = {
+        cokelat:  { name: 'Sumatera Barat-Utara', color: '#78350f', hex: 0x78350f, houseCost: 50000,  tiles: [1, 3] },
+        birumuda: { name: 'Sumatera Selatan',     color: '#38bdf8', hex: 0x38bdf8, houseCost: 50000,  tiles: [6, 8, 9] },
+        pink:     { name: 'Jawa Barat & Tengah',  color: '#ec4899', hex: 0xec4899, houseCost: 100000, tiles: [11, 13, 14] },
+        oranye:   { name: 'Jawa Budaya',          color: '#f97316', hex: 0xf97316, houseCost: 100000, tiles: [16, 18, 19] },
+        merah:    { name: 'Jawa Timur & Borneo',  color: '#ef4444', hex: 0xef4444, houseCost: 150000, tiles: [21, 23, 24] },
+        kuning:   { name: 'Sulawesi & Nusa',      color: '#eab308', hex: 0xeab308, houseCost: 150000, tiles: [26, 27, 29] },
+        hijau:    { name: 'Indonesia Timur',      color: '#16a34a', hex: 0x16a34a, houseCost: 200000, tiles: [31, 32, 34] },
+        birutua:  { name: 'Kawasan Sultan',       color: '#1d4ed8', hex: 0x1d4ed8, houseCost: 200000, tiles: [37, 39] }
+      };
+
+      const MONO_TILES = [
+        { id: 0,  type: 'start',      name: 'START',             short: 'START',       icon: '🏁', sub: 'Gaji +200rb' },
+        { id: 1,  type: 'city',       name: 'Banda Aceh',        short: 'B. ACEH',     group: 'cokelat',  price: 60000,  rent: [2000, 10000, 30000, 90000, 160000, 250000] },
+        { id: 2,  type: 'dana',       name: 'Dana Umum',         short: 'DANA UMUM',   icon: '🏛️' },
+        { id: 3,  type: 'city',       name: 'Padang',            short: 'PADANG',      group: 'cokelat',  price: 60000,  rent: [4000, 20000, 60000, 180000, 320000, 450000] },
+        { id: 4,  type: 'tax',        name: 'Pajak Penghasilan', short: 'PAJAK',       icon: '💸', amount: 200000 },
+        { id: 5,  type: 'transport',  name: 'Stasiun Gambir',    short: 'ST. GAMBIR',  icon: '🚆', price: 200000 },
+        { id: 6,  type: 'city',       name: 'Medan',             short: 'MEDAN',       group: 'birumuda', price: 100000, rent: [6000, 30000, 90000, 270000, 400000, 550000] },
+        { id: 7,  type: 'kesempatan', name: 'Kesempatan',        short: 'KESEMPATAN',  icon: '❓' },
+        { id: 8,  type: 'city',       name: 'Palembang',         short: 'PALEMBANG',   group: 'birumuda', price: 100000, rent: [6000, 30000, 90000, 270000, 400000, 550000] },
+        { id: 9,  type: 'city',       name: 'Lampung',           short: 'LAMPUNG',     group: 'birumuda', price: 120000, rent: [8000, 40000, 100000, 300000, 450000, 600000] },
+
+        { id: 10, type: 'jail',       name: 'PENJARA',           short: 'PENJARA',     icon: '🚔', sub: 'Hanya Lewat' },
+        { id: 11, type: 'city',       name: 'Bandung',           short: 'BANDUNG',     group: 'pink',     price: 140000, rent: [10000, 50000, 150000, 450000, 625000, 750000] },
+        { id: 12, type: 'utility',    name: 'Listrik (PLN)',     short: 'PLN',         icon: '⚡', price: 150000 },
+        { id: 13, type: 'city',       name: 'Cirebon',           short: 'CIREBON',     group: 'pink',     price: 140000, rent: [10000, 50000, 150000, 450000, 625000, 750000] },
+        { id: 14, type: 'city',       name: 'Semarang',          short: 'SEMARANG',    group: 'pink',     price: 160000, rent: [12000, 60000, 180000, 500000, 700000, 900000] },
+        { id: 15, type: 'transport',  name: 'Bandara Soetta',    short: 'SOETTA',      icon: '✈️', price: 200000 },
+        { id: 16, type: 'city',       name: 'Solo',              short: 'SOLO',        group: 'oranye',   price: 180000, rent: [14000, 70000, 200000, 550000, 750000, 950000] },
+        { id: 17, type: 'dana',       name: 'Dana Umum',         short: 'DANA UMUM',   icon: '🏛️' },
+        { id: 18, type: 'city',       name: 'Yogyakarta',        short: 'JOGJA',       group: 'oranye',   price: 180000, rent: [14000, 70000, 200000, 550000, 750000, 950000] },
+        { id: 19, type: 'city',       name: 'Malang',            short: 'MALANG',      group: 'oranye',   price: 200000, rent: [16000, 80000, 220000, 600000, 800000, 1000000] },
+
+        { id: 20, type: 'parking',    name: 'PARKIR BEBAS',      short: 'PARKIR',      icon: '🅿️', sub: 'Ambil Dana!' },
+        { id: 21, type: 'city',       name: 'Surabaya',          short: 'SURABAYA',    group: 'merah',    price: 220000, rent: [18000, 90000, 250000, 700000, 875000, 1050000] },
+        { id: 22, type: 'kesempatan', name: 'Kesempatan',        short: 'KESEMPATAN',  icon: '❓' },
+        { id: 23, type: 'city',       name: 'Pontianak',         short: 'PONTIANAK',   group: 'merah',    price: 220000, rent: [18000, 90000, 250000, 700000, 875000, 1050000] },
+        { id: 24, type: 'city',       name: 'Balikpapan',        short: 'BALIKPAPAN',  group: 'merah',    price: 240000, rent: [20000, 100000, 300000, 750000, 925000, 1100000] },
+        { id: 25, type: 'transport',  name: 'Pel. Tj. Perak',    short: 'TJ. PERAK',   icon: '🚢', price: 200000 },
+        { id: 26, type: 'city',       name: 'Makassar',          short: 'MAKASSAR',    group: 'kuning',   price: 260000, rent: [22000, 110000, 330000, 800000, 975000, 1150000] },
+        { id: 27, type: 'city',       name: 'Manado',            short: 'MANADO',      group: 'kuning',   price: 260000, rent: [22000, 110000, 330000, 800000, 975000, 1150000] },
+        { id: 28, type: 'utility',    name: 'Air Bersih (PDAM)', short: 'PDAM',        icon: '💧', price: 150000 },
+        { id: 29, type: 'city',       name: 'Lombok',            short: 'LOMBOK',      group: 'kuning',   price: 280000, rent: [24000, 120000, 360000, 850000, 1025000, 1200000] },
+
+        { id: 30, type: 'gotojail',   name: 'MASUK PENJARA',     short: 'KE PENJARA',  icon: '🚨', sub: 'Langsung!' },
+        { id: 31, type: 'city',       name: 'Labuan Bajo',       short: 'LABUAN BAJO', group: 'hijau',    price: 300000, rent: [26000, 130000, 390000, 900000, 1100000, 1275000] },
+        { id: 32, type: 'city',       name: 'Raja Ampat',        short: 'RAJA AMPAT',  group: 'hijau',    price: 300000, rent: [26000, 130000, 390000, 900000, 1100000, 1275000] },
+        { id: 33, type: 'dana',       name: 'Dana Umum',         short: 'DANA UMUM',   icon: '🏛️' },
+        { id: 34, type: 'city',       name: 'Jayapura',          short: 'JAYAPURA',    group: 'hijau',    price: 320000, rent: [28000, 150000, 450000, 1000000, 1200000, 1400000] },
+        { id: 35, type: 'transport',  name: 'Bandara Ngurah Rai',short: 'NGURAH RAI',  icon: '🛫', price: 200000 },
+        { id: 36, type: 'kesempatan', name: 'Kesempatan',        short: 'KESEMPATAN',  icon: '❓' },
+        { id: 37, type: 'city',       name: 'Bali (Denpasar)',   short: 'BALI',        group: 'birutua',  price: 350000, rent: [35000, 175000, 500000, 1100000, 1300000, 1500000] },
+        { id: 38, type: 'tax',        name: 'Pajak Mewah',       short: 'PAJAK MEWAH', icon: '💎', amount: 100000 },
+        { id: 39, type: 'city',       name: 'Jakarta (SCBD)',    short: 'JAKARTA',     group: 'birutua',  price: 400000, rent: [50000, 200000, 600000, 1400000, 1700000, 2000000] }
+      ];
+
+      const DANA_UMUM_CARDS = [
+        { title: 'Maju ke START!', desc: 'Langsung maju ke petak START dan terima gaji Rp 200.000.', action: 'move_to', tile: 0, collectStart: true },
+        { title: 'Salah Hitung Bank', desc: 'Bank kelebihan potong! Terima pengembalian Rp 200.000.', action: 'gain', amount: 200000 },
+        { title: 'Bonus THR Cair!', desc: 'Selamat! Kamu mendapat bonus THR sebesar Rp 100.000.', action: 'gain', amount: 100000 },
+        { title: 'Juara Lomba 17-an', desc: 'Menang lomba panjat pinang! Terima hadiah Rp 50.000.', action: 'gain', amount: 50000 },
+        { title: 'Pengembalian Pajak', desc: 'Restitusi pajak disetujui. Terima Rp 25.000.', action: 'gain', amount: 25000 },
+        { title: 'Hasil Jualan Online', desc: 'Daganganmu laris manis! Terima laba Rp 75.000.', action: 'gain', amount: 75000 },
+        { title: 'Warisan Keluarga', desc: 'Kamu menerima warisan tunai sebesar Rp 100.000.', action: 'gain', amount: 100000 },
+        { title: 'Hari Ulang Tahun!', desc: 'Selamat ulang tahun! Terima kado Rp 25.000 dari setiap pemain lain.', action: 'collect_all', amount: 25000 },
+        { title: 'Kartu Bebas Penjara', desc: 'Simpan kartu ini! Bisa dipakai keluar dari Penjara gratis.', action: 'jail_free' },
+        { title: 'Biaya Rumah Sakit', desc: 'Bayar biaya berobat ke kas sebesar Rp 100.000.', action: 'pay', amount: 100000 },
+        { title: 'Bayar Uang Sekolah', desc: 'Bayar biaya pendidikan sebesar Rp 50.000.', action: 'pay', amount: 50000 },
+        { title: 'Iuran Keamanan RT', desc: 'Bayar iuran ronda & kebersihan Rp 30.000.', action: 'pay', amount: 30000 },
+        { title: 'Perbaikan Jalan Lingkungan', desc: 'Bayar Rp 40.000 per Rumah dan Rp 115.000 per Hotel yang kamu miliki.', action: 'repairs', house: 40000, hotel: 115000 },
+        { title: 'Kena Razia!', desc: 'Masuk Penjara langsung! Tidak melewati START dan tidak dapat gaji.', action: 'go_jail' },
+        { title: 'Cashback Belanja', desc: 'Hoki! Dapat cashback transfer Rp 45.000.', action: 'gain', amount: 45000 },
+        { title: 'Traktir Kopi Bareng', desc: 'Bayar Rp 20.000 untuk beli kopi dan gorengan.', action: 'pay', amount: 20000 }
+      ];
+
+      const KESEMPATAN_CARDS = [
+        { title: 'Maju ke START!', desc: 'Terbang langsung ke START dan terima gaji Rp 200.000.', action: 'move_to', tile: 0, collectStart: true },
+        { title: 'Bisnis di Jakarta SCBD', desc: 'Maju langsung ke Jakarta (SCBD)!', action: 'move_to', tile: 39, collectStart: true },
+        { title: 'Liburan ke Yogyakarta', desc: 'Maju ke kota Yogyakarta. Jika melewati START, terima Rp 200.000.', action: 'move_to', tile: 18, collectStart: true },
+        { title: 'Jalan-Jalan ke Surabaya', desc: 'Maju ke Surabaya. Jika melewati START, terima Rp 200.000.', action: 'move_to', tile: 21, collectStart: true },
+        { title: 'Terbang dari Bandara Soetta', desc: 'Maju ke Bandara Soetta. Jika lewat START, terima Rp 200.000.', action: 'move_to', tile: 15, collectStart: true },
+        { title: 'Mundur 3 Langkah!', desc: 'Ada jalan ditutup perbaikan! Mundur 3 petak ke belakang.', action: 'move_rel', delta: -3 },
+        { title: 'Dividen Saham Bank', desc: 'Bank membagikan dividen keuntungan. Terima Rp 50.000.', action: 'gain', amount: 50000 },
+        { title: 'Deposito Jatuh Tempo', desc: 'Tabungan deposito cair! Terima Rp 150.000.', action: 'gain', amount: 150000 },
+        { title: 'Kartu Bebas Penjara', desc: 'Simpan kartu ini! Bisa dipakai keluar dari Penjara tanpa bayar denda.', action: 'jail_free' },
+        { title: 'Renovasi Semua Properti', desc: 'Bayar Rp 25.000 untuk tiap Rumah dan Rp 100.000 untuk tiap Hotel.', action: 'repairs', house: 25000, hotel: 100000 },
+        { title: 'Denda Tilang Elektronik', desc: 'Kena kamera ETLE! Bayar denda Rp 35.000.', action: 'pay', amount: 35000 },
+        { title: 'Terpilih Jadi Ketua RT!', desc: 'Syukuran! Bayar Rp 25.000 kepada setiap pemain lain.', action: 'pay_all', amount: 25000 },
+        { title: 'Masuk Penjara!', desc: 'Langsung menuju Penjara tanpa melewati START.', action: 'go_jail' },
+        { title: 'Pariwisata Bali Ramai!', desc: 'Maju ke Bali (Denpasar). Jika lewat START, terima Rp 200.000.', action: 'move_to', tile: 37, collectStart: true },
+        { title: 'Menang Undian Berhadiah', desc: 'Selamat! Kamu dapat hadiah hiburan Rp 100.000.', action: 'gain', amount: 100000 },
+        { title: 'Servis Kendaraan', desc: 'Ganti oli dan ban! Bayar Rp 40.000.', action: 'pay', amount: 40000 }
+      ];
+
+      const MONO_ARENAS = {
+        nusantara: { id: 'nusantara', name: 'Nusantara Cerah',  icon: '🏝️', sky: 0x7dd3fc, fog: 0xbae6fd, ground: 0x22c55e, boardBg: 0xecfdf5, rim: 0x065f46, cardBg: 'from-emerald-500 to-teal-600' },
+        kota:      { id: 'kota',      name: 'Kota Neon Malam',  icon: '🌃', sky: 0x0f172a, fog: 0x1e293b, ground: 0x1e293b, boardBg: 0xe2e8f0, rim: 0x0f172a, cardBg: 'from-slate-800 to-indigo-700' },
+        pantai:    { id: 'pantai',    name: 'Pantai Tropis',    icon: '🏖️', sky: 0x38bdf8, fog: 0x7dd3fc, ground: 0x0284c7, boardBg: 0xfefce8, rim: 0xd97706, cardBg: 'from-sky-500 to-amber-500' },
+        salju:     { id: 'salju',     name: 'Puncak Salju',     icon: '🏔️', sky: 0xcbd5e1, fog: 0xe2e8f0, ground: 0xf1f5f9, boardBg: 0xf8fafc, rim: 0x334155, cardBg: 'from-slate-500 to-sky-600' }
+      };
+
+      const PLAYER_COLORS = ['#ef4444', '#2563eb', '#16a34a', '#f59e0b'];
+      const PLAYER_COLOR_HEX = [0xef4444, 0x2563eb, 0x16a34a, 0xf59e0b];
+
+      function formatRp(n) {
+        const neg = n < 0;
+        return (neg ? '-Rp ' : 'Rp ') + Math.abs(Math.round(n || 0)).toLocaleString('id-ID');
+      }
+
+      function formatRpShort(n) {
+        const neg = n < 0;
+        const abs = Math.abs(Math.round(n || 0));
+        let s;
+        if (abs >= 1000000) s = (abs / 1000000).toFixed(abs % 1000000 === 0 ? 0 : 2).replace('.', ',') + ' Jt';
+        else if (abs >= 1000) s = Math.round(abs / 1000) + 'rb';
+        else s = String(abs);
+        return (neg ? '-Rp ' : 'Rp ') + s;
+      }
+
+      const PLAY_SFX = (fn, ...args) => {
+        try { if (typeof sfx !== 'undefined' && sfx && typeof sfx[fn] === 'function') sfx[fn](...args); } catch (e) {}
+      };
+
+      // =====================================================================
+      // 2. MESIN DUNIA 3D (PAPAN 40 PETAK + BANGUNAN + DADU + EFEK PARTIKEL)
+      // =====================================================================
+      let camera, renderer, controls, envMap = null;
+      const boardGroup = new THREE.Group();
+      const envGroup = new THREE.Group();
+      let buildingGroups = [];
+      let tileAnchors = [];
+      let diceMeshes = [];
+      let fxParticles = [];
+      let activeTurnRing = null;
+      const sharedPartGeo = new THREE.OctahedronGeometry(0.13, 0);
+
+      let camMode = 'santai';
+      const camTargetPos = new THREE.Vector3(0, 22, 20);
+      const ctrlTargetPos = new THREE.Vector3(0, 0.3, 0);
+      let isCamLerping = false;
+      const clock = new THREE.Clock();
+
+      const CORNER_POS = 9.125;
+      const SIDE_W = 1.75;
+      const SIDE_D = 2.50;
+      const CORNER_S = 2.50;
+
+      function getTileLayout(idx) {
+        if (idx === 0)  return { x:  CORNER_POS, z:  CORNER_POS, rotY: 0,            w: CORNER_S, d: CORNER_S, isCorner: true };
+        if (idx === 10) return { x: -CORNER_POS, z:  CORNER_POS, rotY: 0,            w: CORNER_S, d: CORNER_S, isCorner: true };
+        if (idx === 20) return { x: -CORNER_POS, z: -CORNER_POS, rotY: 0,            w: CORNER_S, d: CORNER_S, isCorner: true };
+        if (idx === 30) return { x:  CORNER_POS, z: -CORNER_POS, rotY: 0,            w: CORNER_S, d: CORNER_S, isCorner: true };
+        if (idx < 10)   return { x:  8.75 - idx * SIDE_W,        z:  CORNER_POS,     rotY: 0,            w: SIDE_W, d: SIDE_D, isCorner: false };
+        if (idx < 20)   return { x: -CORNER_POS,                 z:  8.75 - (idx - 10) * SIDE_W, rotY: -Math.PI / 2, w: SIDE_W, d: SIDE_D, isCorner: false };
+        if (idx < 30)   return { x: -8.75 + (idx - 20) * SIDE_W, z: -CORNER_POS,     rotY: Math.PI,      w: SIDE_W, d: SIDE_D, isCorner: false };
+        return                 { x:  CORNER_POS,                 z: -8.75 + (idx - 30) * SIDE_W, rotY:  Math.PI / 2, w: SIDE_W, d: SIDE_D, isCorner: false };
+      }
+
+      function createTileCanvasTexture(tile) {
+        const isCorner = tile.id % 10 === 0;
+        const c = document.createElement('canvas');
+        c.width = isCorner ? 256 : 196;
+        c.height = 256;
+        const ctx = c.getContext('2d');
+
+        ctx.fillStyle = tile.type === 'start' ? '#fef08a'
+          : tile.type === 'jail' ? '#fed7aa'
+          : tile.type === 'parking' ? '#bbf7d0'
+          : tile.type === 'gotojail' ? '#fecaca'
+          : '#f8fafc';
+        ctx.fillRect(0, 0, c.width, c.height);
+
+        ctx.strokeStyle = '#1e293b';
+        ctx.lineWidth = 8;
+        ctx.strokeRect(4, 4, c.width - 8, c.height - 8);
+
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+
+        if (tile.type === 'city') {
+          const grp = MONO_GROUPS[tile.group];
+          ctx.fillStyle = grp ? grp.color : '#64748b';
+          ctx.fillRect(8, 8, c.width - 16, 62);
+          ctx.strokeStyle = '#0f172a';
+          ctx.lineWidth = 4;
+          ctx.beginPath(); ctx.moveTo(8, 70); ctx.lineTo(c.width - 8, 70); ctx.stroke();
+
+          ctx.fillStyle = '#0f172a';
+          ctx.font = '900 24px Nunito, sans-serif';
+          const words = tile.short.split(' ');
+          if (words.length > 1) {
+            ctx.fillText(words[0], c.width / 2, 118);
+            ctx.fillText(words.slice(1).join(' '), c.width / 2, 146);
+          } else {
+            ctx.fillText(tile.short, c.width / 2, 132);
+          }
+          ctx.fillStyle = '#0369a1';
+          ctx.font = '900 22px Nunito, sans-serif';
+          ctx.fillText(formatRpShort(tile.price), c.width / 2, 214);
+        } else if (isCorner) {
+          ctx.font = '86px sans-serif';
+          ctx.fillText(tile.icon || '🏁', c.width / 2, 92);
+          ctx.fillStyle = '#0f172a';
+          ctx.font = '900 30px Fredoka, sans-serif';
+          ctx.fillText(tile.short, c.width / 2, 166);
+          if (tile.sub) {
+            ctx.fillStyle = '#b91c1c';
+            ctx.font = '900 22px Nunito, sans-serif';
+            ctx.fillText(tile.sub, c.width / 2, 212);
+          }
+        } else {
+          ctx.fillStyle = tile.type === 'dana' ? '#0284c7'
+            : tile.type === 'kesempatan' ? '#ea580c'
+            : tile.type === 'tax' ? '#be123c' : '#334155';
+          ctx.font = '900 22px Nunito, sans-serif';
+          const words = tile.short.split(' ');
+          if (words.length > 1) {
+            ctx.fillText(words[0], c.width / 2, 34);
+            ctx.fillText(words.slice(1).join(' '), c.width / 2, 58);
+          } else {
+            ctx.fillText(tile.short, c.width / 2, 46);
+          }
+          ctx.font = '68px sans-serif';
+          ctx.fillText(tile.icon || '✨', c.width / 2, 132);
+          const bot = tile.price ? formatRpShort(tile.price) : (tile.amount ? ('-' + formatRpShort(tile.amount)) : 'AMBIL KARTU');
+          ctx.fillStyle = tile.amount ? '#dc2626' : '#0f172a';
+          ctx.font = '900 21px Nunito, sans-serif';
+          ctx.fillText(bot, c.width / 2, 216);
+        }
+        const tex = new THREE.CanvasTexture(c);
+        tex.anisotropy = 4;
+        return tex;
+      }
+
+      function createCenterBoardTexture(arena) {
+        const c = document.createElement('canvas'); c.width = 512; c.height = 512;
+        const ctx = c.getContext('2d');
+        ctx.fillStyle = '#' + new THREE.Color(arena.boardBg).getHexString();
+        ctx.fillRect(0, 0, 512, 512);
+        ctx.strokeStyle = 'rgba(15,23,42,0.18)'; ctx.lineWidth = 10; ctx.strokeRect(18, 18, 476, 476);
+
+        ctx.save();
+        ctx.translate(256, 256); ctx.rotate(-Math.PI / 4);
+        ctx.fillStyle = '#dc2626'; ctx.fillRect(-210, -56, 420, 112);
+        ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 8; ctx.strokeRect(-204, -50, 408, 100);
+        ctx.fillStyle = '#ffffff'; ctx.font = '900 54px Fredoka, sans-serif';
+        ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.fillText('MONOPOLI', 0, -8);
+        ctx.fillStyle = '#fef08a'; ctx.font = '900 22px Nunito, sans-serif';
+        ctx.fillText('KELILING INDONESIA 3D', 0, 32);
+        ctx.restore();
+
+        ctx.fillStyle = 'rgba(2,132,199,0.15)'; ctx.fillRect(46, 52, 150, 102);
+        ctx.strokeStyle = '#0284c7'; ctx.lineWidth = 4; ctx.strokeRect(46, 52, 150, 102);
+        ctx.fillStyle = '#0369a1'; ctx.font = '900 18px Nunito, sans-serif'; ctx.textAlign = 'center';
+        ctx.fillText('DANA UMUM', 121, 108);
+
+        ctx.fillStyle = 'rgba(234,88,12,0.15)'; ctx.fillRect(316, 358, 150, 102);
+        ctx.strokeStyle = '#ea580c'; ctx.lineWidth = 4; ctx.strokeRect(316, 358, 150, 102);
+        ctx.fillStyle = '#c2410c'; ctx.font = '900 18px Nunito, sans-serif';
+        ctx.fillText('KESEMPATAN', 391, 414);
+
+        const tex = new THREE.CanvasTexture(c);
+        tex.anisotropy = 4;
+        return tex;
+      }
+
+      function disposeGroupChildren(grp) {
+        while (grp.children.length) {
+          const ch = grp.children[0];
+          grp.remove(ch);
+          ch.traverse(o => {
+            if (o.geometry) try { o.geometry.dispose(); } catch (e) {}
+            if (o.material) {
+              const ms = Array.isArray(o.material) ? o.material : [o.material];
+              ms.forEach(m => {
+                if (m.map) try { m.map.dispose(); } catch (e) {}
+                try { m.dispose(); } catch (e) {}
+              });
+            }
+          });
+        }
+      }
+
+      function applyArena(arenaId) {
+        const arena = MONO_ARENAS[arenaId] || MONO_ARENAS.nusantara;
+        disposeGroupChildren(boardGroup);
+        disposeGroupChildren(envGroup);
+        buildingGroups = new Array(40).fill(null);
+        tileAnchors = new Array(40).fill(null);
+
+        // Lingkungan & Langit
+        scene.background = new THREE.Color(arena.sky);
+        scene.fog = new THREE.Fog(arena.fog, 36, 92);
+
+        const floor = new THREE.Mesh(
+          new THREE.CircleGeometry(65, 36),
+          new THREE.MeshStandardMaterial({ color: arena.ground, roughness: 0.85 })
+        );
+        floor.rotation.x = -Math.PI / 2; floor.position.y = -0.52; floor.receiveShadow = true;
+        envGroup.add(floor);
+
+        for (let i = 0; i < 20; i++) {
+          const a = (i / 20) * Math.PI * 2 + 0.15;
+          const r = 17.5 + (i % 3) * 3.8;
+          const x = Math.cos(a) * r, z = Math.sin(a) * r;
+          if (arena.id === 'kota') {
+            const h = 3.5 + (i % 4) * 2.2;
+            const b = new THREE.Mesh(new THREE.BoxGeometry(2.2, h, 2.2), new THREE.MeshStandardMaterial({ color: i % 2 === 0 ? 0x334155 : 0x1e293b, roughness: 0.35, metalness: 0.4 }));
+            b.position.set(x, h / 2 - 0.5, z);
+            const gTop = new THREE.Mesh(new THREE.BoxGeometry(2.26, 0.22, 2.26), new THREE.MeshBasicMaterial({ color: i % 2 === 0 ? 0x38bdf8 : 0xfacc15 }));
+            gTop.position.set(x, h - 0.45, z);
+            envGroup.add(b, gTop);
+          } else if (arena.id === 'salju') {
+            const h = 3.2 + (i % 3) * 1.4;
+            const pine = new THREE.Mesh(new THREE.ConeGeometry(1.3, h, 7), new THREE.MeshStandardMaterial({ color: i % 2 === 0 ? 0xe0f2fe : 0x0f766e, roughness: 0.65 }));
+            pine.position.set(x, h / 2 - 0.5, z);
+            envGroup.add(pine);
+          } else {
+            const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.28, 2.2, 8), new THREE.MeshStandardMaterial({ color: 0x78350f, roughness: 0.8 }));
+            trunk.position.set(x, 0.6, z);
+            const crown = new THREE.Mesh(new THREE.DodecahedronGeometry(1.25, 0), new THREE.MeshStandardMaterial({ color: arena.id === 'pantai' ? 0x10b981 : 0x16a34a, roughness: 0.65 }));
+            crown.position.set(x, 2.2, z);
+            envGroup.add(trunk, crown);
+          }
+        }
+
+        // Alas Papan + Tengah + 2 Tumpukan Kartu 3D
+        const baseMat = new THREE.MeshStandardMaterial({ color: arena.rim, roughness: 0.45, metalness: 0.2 });
+        const baseMesh = new THREE.Mesh(new THREE.BoxGeometry(21.4, 0.7, 21.4), baseMat);
+        baseMesh.position.y = -0.15; baseMesh.receiveShadow = true;
+        boardGroup.add(baseMesh);
+
+        const centerMat = new THREE.MeshStandardMaterial({ map: createCenterBoardTexture(arena), roughness: 0.55 });
+        const centerMesh = new THREE.Mesh(new THREE.BoxGeometry(15.72, 0.44, 15.72), [baseMat, baseMat, centerMat, baseMat, baseMat, baseMat]);
+        centerMesh.position.y = 0.02; centerMesh.receiveShadow = true;
+        boardGroup.add(centerMesh);
+
+        const stackDana = new THREE.Mesh(new THREE.BoxGeometry(3.2, 0.42, 2.0), new THREE.MeshStandardMaterial({ color: 0x0284c7, roughness: 0.35 }));
+        stackDana.position.set(-4.1, 0.44, -4.1); stackDana.rotation.y = Math.PI / 4; stackDana.castShadow = true;
+        const stackKes = new THREE.Mesh(new THREE.BoxGeometry(3.2, 0.42, 2.0), new THREE.MeshStandardMaterial({ color: 0xea580c, roughness: 0.35 }));
+        stackKes.position.set(4.1, 0.44, 4.1); stackKes.rotation.y = Math.PI / 4; stackKes.castShadow = true;
+        boardGroup.add(stackDana, stackKes);
+
+        const sideMat = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.6 });
+        MONO_TILES.forEach((tile, idx) => {
+          const lay = getTileLayout(idx);
+          const tGroup = new THREE.Group();
+          tGroup.position.set(lay.x, 0.25, lay.z);
+          tGroup.rotation.y = lay.rotY;
+
+          const topMat = new THREE.MeshStandardMaterial({ map: createTileCanvasTexture(tile), roughness: 0.52 });
+          const mesh = new THREE.Mesh(new THREE.BoxGeometry(lay.w - 0.04, 0.26, lay.d - 0.04), [sideMat, sideMat, topMat, sideMat, sideMat, sideMat]);
+          mesh.position.y = -0.13; mesh.receiveShadow = true;
+          tGroup.add(mesh);
+
+          const bGrp = new THREE.Group();
+          tGroup.add(bGrp);
+          buildingGroups[idx] = bGrp;
+          tileAnchors[idx] = { x: lay.x, y: 0.26, z: lay.z };
+          boardGroup.add(tGroup);
+        });
+      }
+
+      function updateTileBuilding(tileIdx, ownerColorHex, houses, isMortgaged) {
+        const grp = buildingGroups[tileIdx];
+        if (!grp) return;
+        disposeGroupChildren(grp);
+        if (ownerColorHex === null || ownerColorHex === undefined) return;
+
+        const stripMat = new THREE.MeshStandardMaterial({
+          color: isMortgaged ? 0x64748b : ownerColorHex,
+          emissive: isMortgaged ? 0x000000 : ownerColorHex,
+          emissiveIntensity: 0.25, roughness: 0.35
+        });
+        const strip = new THREE.Mesh(new THREE.BoxGeometry(1.52, 0.09, 0.22), stripMat);
+        strip.position.set(0, 0.05, 1.08);
+        grp.add(strip);
+
+        if (isMortgaged || houses <= 0) return;
+
+        if (houses >= 5) {
+          const hBody = new THREE.Mesh(new THREE.BoxGeometry(0.82, 0.68, 0.44), new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.28, metalness: 0.15 }));
+          hBody.position.set(0, 0.34, -0.88); hBody.castShadow = true;
+          const hRoof = new THREE.Mesh(new THREE.ConeGeometry(0.60, 0.30, 4), new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.22, metalness: 0.5 }));
+          hRoof.rotation.y = Math.PI / 4; hRoof.position.set(0, 0.82, -0.88);
+          grp.add(hBody, hRoof);
+        } else {
+          const wallMat = new THREE.MeshStandardMaterial({ color: 0x16a34a, roughness: 0.35 });
+          const roofMat = new THREE.MeshStandardMaterial({ color: 0x14532d, roughness: 0.45 });
+          const spacing = 0.36;
+          const startX = -((houses - 1) * spacing) / 2;
+          for (let i = 0; i < houses; i++) {
+            const hx = startX + i * spacing;
+            const house = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.26, 0.28), wallMat);
+            house.position.set(hx, 0.13, -0.88); house.castShadow = true;
+            const roof = new THREE.Mesh(new THREE.ConeGeometry(0.23, 0.18, 4), roofMat);
+            roof.rotation.y = Math.PI / 4; roof.position.set(hx, 0.35, -0.88);
+            grp.add(house, roof);
+          }
+        }
+      }
+
+      // Dadu 3D
+      function makeDieFaceTex(val) {
+        const c = document.createElement('canvas'); c.width = 128; c.height = 128;
+        const ctx = c.getContext('2d');
+        ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, 128, 128);
+        ctx.strokeStyle = '#cbd5e1'; ctx.lineWidth = 8; ctx.strokeRect(4, 4, 120, 120);
+        const pips = {
+          1: [[64, 64]], 2: [[36, 36], [92, 92]], 3: [[34, 34], [64, 64], [94, 94]],
+          4: [[36, 36], [92, 36], [36, 92], [92, 92]], 5: [[34, 34], [94, 34], [64, 64], [34, 94], [94, 94]],
+          6: [[36, 30], [92, 30], [36, 64], [92, 64], [36, 98], [92, 98]]
+        }[val] || [];
+        ctx.fillStyle = val === 1 ? '#dc2626' : '#0f172a';
+        pips.forEach(([x, y]) => { ctx.beginPath(); ctx.arc(x, y, val === 1 ? 16 : 11, 0, Math.PI * 2); ctx.fill(); });
+        return new THREE.CanvasTexture(c);
+      }
+
+      function buildDice3D() {
+        const faceVals = [3, 4, 1, 6, 2, 5];
+        const mats = faceVals.map(v => new THREE.MeshStandardMaterial({ map: makeDieFaceTex(v), roughness: 0.25 }));
+        diceMeshes = [];
+        for (let i = 0; i < 2; i++) {
+          const m = new THREE.Mesh(new THREE.BoxGeometry(1.15, 1.15, 1.15), mats);
+          m.position.set(i === 0 ? -1.1 : 1.1, 0.82, 0);
+          m.castShadow = true;
+          scene.add(m);
+          diceMeshes.push(m);
+        }
+      }
+
+      function getDieEulerForTop(val) {
+        if (val === 6) return new THREE.Euler(Math.PI, 0, 0);
+        if (val === 2) return new THREE.Euler(-Math.PI / 2, 0, 0);
+        if (val === 5) return new THREE.Euler(Math.PI / 2, 0, 0);
+        if (val === 3) return new THREE.Euler(0, 0, Math.PI / 2);
+        if (val === 4) return new THREE.Euler(0, 0, -Math.PI / 2);
+        return new THREE.Euler(0, 0, 0);
+      }
+
+      function animateDice3D(d1, d2) {
+        return new Promise(resolve => {
+          const targets = [getDieEulerForTop(d1), getDieEulerForTop(d2)];
+          const endPos = [new THREE.Vector3(-1.35, 0.84, 0.35), new THREE.Vector3(1.35, 0.84, -0.35)];
+          const startPos = [new THREE.Vector3(-4.2, 5.2, 2.2), new THREE.Vector3(4.2, 5.2, -2.2)];
+          const spins = [new THREE.Vector3(Math.PI * 6, Math.PI * 4, Math.PI * 2), new THREE.Vector3(Math.PI * 4, Math.PI * 6, -Math.PI * 2)];
+          const dur = 1100;
+          let t0 = null, b1 = false, b2 = false;
+          PLAY_SFX('playDiceRattle');
+
+          function step(now) {
+            if (t0 === null) t0 = now;
+            const t = Math.min(1, (now - t0) / dur);
+            const ease = 1 - Math.pow(1 - t, 2.6);
+            let bounce = 0;
+            if (t < 0.55) bounce = Math.sin((t / 0.55) * Math.PI) * 3.8;
+            else if (t < 0.82) {
+              if (!b1) { b1 = true; PLAY_SFX('playDiceBounce', 0.9); }
+              bounce = Math.sin(((t - 0.55) / 0.27) * Math.PI) * 1.1;
+            } else {
+              if (!b2) { b2 = true; PLAY_SFX('playDiceBounce', 0.45); }
+              bounce = Math.sin(((t - 0.82) / 0.18) * Math.PI) * 0.32;
+            }
+            const rem = 1 - ease;
+            for (let i = 0; i < 2; i++) {
+              const m = diceMeshes[i];
+              m.position.lerpVectors(startPos[i], endPos[i], ease);
+              m.position.y = endPos[i].y + bounce;
+              m.rotation.set(targets[i].x + spins[i].x * rem, targets[i].y + spins[i].y * rem, targets[i].z + spins[i].z * rem);
+            }
+            if (t < 1) requestAnimationFrame(step);
+            else {
+              for (let i = 0; i < 2; i++) {
+                diceMeshes[i].position.copy(endPos[i]);
+                diceMeshes[i].rotation.copy(targets[i]);
+              }
+              resolve();
+            }
+          }
+          requestAnimationFrame(step);
+        });
+      }
+
+      function spawnBurst(pos, hexColor = 0xfacc15, count = 14) {
+        if (!scene) return;
+        for (let i = 0; i < count; i++) {
+          const m = new THREE.Mesh(sharedPartGeo, new THREE.MeshBasicMaterial({ color: hexColor, transparent: true, opacity: 1 }));
+          m.position.set(pos.x, pos.y + 0.7, pos.z);
+          const a = Math.random() * Math.PI * 2;
+          const spd = 1.4 + Math.random() * 2.2;
+          m.userData = { vel: new THREE.Vector3(Math.cos(a) * spd, 2.8 + Math.random() * 2.5, Math.sin(a) * spd), life: 1.0 };
+          scene.add(m);
+          fxParticles.push(m);
+        }
+        while (fxParticles.length > 48) {
+          const old = fxParticles.shift();
+          scene.remove(old);
+          old.material.dispose();
+        }
+      }
+
+      // Efek jejak kilat Flash / terbang Superman / repulsor Cyborg saat jalan di Monopoli!
+      window.spawnMoveTrail = function (pos, dir, kind) {
+        if (!scene || !pos) return;
+        const col = kind === 'thunder' ? 0xfacc15 : (kind === 'fire' ? 0xf97316 : (kind === 'repulsor' ? 0x38bdf8 : 0xe2e8f0));
+        const m = new THREE.Mesh(sharedPartGeo, new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.9 }));
+        m.position.copy(pos);
+        m.scale.setScalar(0.75);
+        m.userData = { vel: new THREE.Vector3((Math.random() - 0.5) * 0.6, 0.8, (Math.random() - 0.5) * 0.6), life: 0.6 };
+        scene.add(m);
+        fxParticles.push(m);
+        while (fxParticles.length > 48) {
+          const old = fxParticles.shift();
+          scene.remove(old);
+          old.material.dispose();
+        }
+      };
+
+      function getPlayerTilePos(tileIdx, slot) {
+        const anc = tileAnchors[tileIdx] || { x: CORNER_POS, y: 0.26, z: CORNER_POS };
+        const offs = [[-0.42, -0.34], [0.42, -0.34], [-0.42, 0.40], [0.42, 0.40]];
+        const o = offs[slot % 4];
+        return new THREE.Vector3(anc.x + o[0], anc.y, anc.z + o[1]);
+      }
+
+      function focusOnPos(vec, close = false) {
+        if (camMode === 'papan') return;
+        const isPort = window.innerHeight > window.innerWidth;
+        ctrlTargetPos.set(vec.x * 0.72, vec.y + 0.4, vec.z * 0.72);
+        camTargetPos.set(
+          vec.x * 0.65,
+          close ? (isPort ? 14.5 : 11.0) : (isPort ? 22.0 : 16.5),
+          vec.z * 0.65 + (close ? (isPort ? 13.5 : 10.5) : (isPort ? 18.0 : 14.5))
+        );
+        isCamLerping = true;
+      }
+
+      function resetCamera() {
+        const isPort = window.innerHeight > window.innerWidth;
+        ctrlTargetPos.set(0, 0.2, 0);
+        camTargetPos.set(0, isPort ? 28.0 : 21.5, isPort ? 25.0 : 19.5);
+        isCamLerping = true;
+      }
+
+      function initThreeWorld() {
+        scene = new THREE.Scene();
+        camera = new THREE.PerspectiveCamera(44, window.innerWidth / window.innerHeight, 0.1, 200);
+        camera.position.set(0, 22, 20);
+
+        renderer = new THREE.WebGLRenderer({ canvas: document.getElementById('mono-canvas'), antialias: true, powerPreference: 'high-performance' });
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.4));
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        renderer.shadowMap.enabled = true;
+        renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+        renderer.toneMapping = THREE.ACESFilmicToneMapping;
+        renderer.toneMappingExposure = 1.04;
+
+        if (typeof createStudioEnvMap === 'function') {
+          envMap = createStudioEnvMap(renderer);
+          window.charEnvMap = envMap;
+        }
+
+        scene.add(new THREE.AmbientLight(0xffffff, 0.62));
+        scene.add(new THREE.HemisphereLight(0xffffff, 0x94a3b8, 0.55));
+        const dir = new THREE.DirectionalLight(0xfffbeb, 0.95);
+        dir.position.set(16, 28, 18); dir.castShadow = true;
+        dir.shadow.mapSize.set(1024, 1024);
+        dir.shadow.camera.left = -16; dir.shadow.camera.right = 16;
+        dir.shadow.camera.top = 16; dir.shadow.camera.bottom = -16;
+        scene.add(dir);
+
+        controls = new THREE.OrbitControls(camera, renderer.domElement);
+        controls.enableDamping = true; controls.dampingFactor = 0.08;
+        controls.maxPolarAngle = Math.PI / 2.15; controls.minDistance = 8; controls.maxDistance = 42;
+        controls.addEventListener('start', () => { isCamLerping = false; });
+
+        scene.add(envGroup, boardGroup);
+        buildDice3D();
+
+        activeTurnRing = new THREE.Mesh(
+          new THREE.RingGeometry(0.55, 0.72, 24),
+          new THREE.MeshBasicMaterial({ color: 0xfacc15, side: THREE.DoubleSide, transparent: true, opacity: 0.85 })
+        );
+        activeTurnRing.rotation.x = -Math.PI / 2;
+        activeTurnRing.visible = false;
+        scene.add(activeTurnRing);
+
+        applyArena('nusantara');
+        resetCamera();
+
+        window.addEventListener('resize', () => {
+          camera.aspect = window.innerWidth / window.innerHeight;
+          camera.updateProjectionMatrix();
+          renderer.setSize(window.innerWidth, window.innerHeight);
+        });
+
+        function renderLoop() {
+          requestAnimationFrame(renderLoop);
+          const dt = Math.min(0.05, clock.getDelta());
+          const elapsed = clock.getElapsedTime();
+
+          if (isCamLerping) {
+            const a = 1 - Math.exp(-4.5 * dt);
+            camera.position.lerp(camTargetPos, a);
+            controls.target.lerp(ctrlTargetPos, a);
+            if (camera.position.distanceTo(camTargetPos) < 0.08) isCamLerping = false;
+          }
+
+          if (document.body.classList.contains('in-setup')) {
+            const ang = elapsed * 0.14;
+            camera.position.set(Math.sin(ang) * 23, 17.5, Math.cos(ang) * 23);
+            controls.target.set(0, 0.2, 0);
+          }
+
+          const curP = players[currentPlayerIdx];
+          if (curP && curP.mesh && !curP.bankrupt) {
+            activeTurnRing.visible = true;
+            activeTurnRing.position.set(curP.mesh.position.x, 0.29, curP.mesh.position.z);
+            activeTurnRing.scale.setScalar(1 + Math.sin(elapsed * 5) * 0.10);
+          } else {
+            activeTurnRing.visible = false;
+          }
+
+          for (let i = fxParticles.length - 1; i >= 0; i--) {
+            const pt = fxParticles[i];
+            pt.userData.vel.y -= 8.0 * dt;
+            pt.position.addScaledVector(pt.userData.vel, dt);
+            pt.rotation.x += 5 * dt; pt.rotation.y += 5 * dt;
+            pt.userData.life -= 1.5 * dt;
+            pt.material.opacity = Math.max(0, pt.userData.life);
+            if (pt.userData.life <= 0) {
+              scene.remove(pt); pt.material.dispose(); fxParticles.splice(i, 1);
+            }
+          }
+
+          controls.update();
+          renderer.render(scene, camera);
+        }
+        renderLoop();
+      }
+
+      // =====================================================================
+      // 3. LOGIKA GAME MONOPOLI INDONESIA + BOT AI + PEMILIH KARAKTER 3D
+      // =====================================================================
+      let setupCount = 4;
+      let setupStartCash = 1500000;
+      let setupArena = 'nusantara';
+      let setupConfigs = [
+        { name: 'Pemain 1', charIndex: 0, isBot: false },
+        { name: 'Bot 2',    charIndex: 1, isBot: true },
+        { name: 'Bot 3',    charIndex: 2, isBot: true },
+        { name: 'Bot 4',    charIndex: 3, isBot: true }
+      ];
+
+      let tileOwnership = [];
+      let parkingPot = 100000;
+      let danaDeck = [];
+      let kesDeck = [];
+      let hasRolledThisTurn = false;
+      let extraTurnPending = false;
+      let doublesStreak = 0;
+      let lastDiceSum = 7;
+      let botTimer = null;
+
+      let pickerSlot = 0, pickerCharIdx = 0;
+      let pScene = null, pCam = null, pRend = null;
+
+      function getCharsSafe() {
+        if (typeof CHARACTERS !== 'undefined' && Array.isArray(CHARACTERS) && CHARACTERS.length) return CHARACTERS;
+        return [
+          { id: 'p1', defaultName: 'Merah', label: 'Bidak Merah', emoji: '🔴', hex: 0xef4444, bg: 'bg-red-500' },
+          { id: 'p2', defaultName: 'Biru',  label: 'Bidak Biru',  emoji: '🔵', hex: 0x2563eb, bg: 'bg-blue-500' },
+          { id: 'p3', defaultName: 'Hijau', label: 'Bidak Hijau', emoji: '🟢', hex: 0x16a34a, bg: 'bg-green-500' },
+          { id: 'p4', defaultName: 'Kuning',label: 'Bidak Kuning',emoji: '🟡', hex: 0xeab308, bg: 'bg-amber-500' }
+        ];
+      }
+
+      function createPawnMesh(charData) {
+        if (typeof createCuteCharacterMesh === 'function') {
+          const m = createCuteCharacterMesh(charData, false, envMap);
+          m.scale.setScalar(0.84);
+          return m;
+        }
+        const g = new THREE.Group();
+        const mat = new THREE.MeshStandardMaterial({ color: charData.hex || 0xef4444, roughness: 0.3 });
+        const body = new THREE.Mesh(new THREE.ConeGeometry(0.32, 0.85, 16), mat); body.position.y = 0.42;
+        const head = new THREE.Mesh(new THREE.SphereGeometry(0.24, 16, 12), mat); head.position.y = 0.92;
+        g.add(body, head);
+        return g;
+      }
+
+      const sleep = (ms) => new Promise(r => setTimeout(r, ms));
+      function shuffle(arr) {
+        const a = [...arr];
+        for (let i = a.length - 1; i > 0; i--) {
+          const j = Math.floor(Math.random() * (i + 1));
+          [a[i], a[j]] = [a[j], a[i]];
+        }
+        return a;
+      }
+
+      window.showToast = function (msg) {
+        const el = document.getElementById('mono-toast');
+        if (!el) return;
+        el.textContent = msg;
+        el.classList.remove('hidden');
+        clearTimeout(el._t);
+        el._t = setTimeout(() => el.classList.add('hidden'), 2600);
+      };
+
+      function logActivity(msg) {
+        const el = document.getElementById('mono-log-pill');
+        if (el) el.textContent = msg;
+      }
+
+      function initDefaultChars() {
+        const chars = getCharsSafe();
+        const jlIdx = chars.findIndex(c => c.id === 'jl_superman');
+        const picks = [jlIdx >= 0 ? jlIdx : 0, 30, 25, 40].map((v, i) => (v >= 0 && v < chars.length) ? v : (i % chars.length));
+        setupConfigs.forEach((cfg, i) => {
+          cfg.charIndex = picks[i];
+          cfg.name = chars[cfg.charIndex].defaultName || `Pemain ${i + 1}`;
+        });
+      }
+
+      function renderSetupUI() {
+        const chars = getCharsSafe();
+        const cntBox = document.getElementById('mono-count-btns'); cntBox.innerHTML = '';
+        [2, 3, 4].forEach(n => {
+          const b = document.createElement('button'); b.type = 'button';
+          b.className = `btn-juicy py-2 rounded-xl font-display font-bold text-sm border-2 ${setupCount === n ? 'bg-sky-500 text-white border-white ring-2 ring-sky-300' : 'bg-white text-slate-700 border-slate-200'}`;
+          b.textContent = `${n} Pemain`;
+          b.onclick = () => { PLAY_SFX('playClick'); setupCount = n; renderSetupUI(); };
+          cntBox.appendChild(b);
+        });
+
+        const cashBox = document.getElementById('mono-cash-btns'); cashBox.innerHTML = '';
+        [1500000, 2000000, 3000000].forEach(val => {
+          const b = document.createElement('button'); b.type = 'button';
+          b.className = `btn-juicy py-1.5 rounded-xl font-bold text-xs border-2 ${setupStartCash === val ? 'bg-emerald-500 text-white border-white' : 'bg-white text-slate-700 border-slate-200'}`;
+          b.textContent = formatRpShort(val);
+          b.onclick = () => { PLAY_SFX('playClick'); setupStartCash = val; renderSetupUI(); };
+          cashBox.appendChild(b);
+        });
+
+        const arenaBox = document.getElementById('mono-arena-btns'); arenaBox.innerHTML = '';
+        Object.values(MONO_ARENAS).forEach(ar => {
+          const b = document.createElement('button'); b.type = 'button';
+          b.className = `btn-juicy p-2 rounded-xl font-bold text-xs text-white border-2 bg-gradient-to-r ${ar.cardBg} ${setupArena === ar.id ? 'border-amber-300 ring-2 ring-amber-400 scale-[1.02]' : 'border-white/60 opacity-85'}`;
+          b.textContent = `${ar.icon} ${ar.name}`;
+          b.onclick = () => { PLAY_SFX('playClick'); setupArena = ar.id; applyArena(ar.id); renderSetupUI(); };
+          arenaBox.appendChild(b);
+        });
+
+        const pBox = document.getElementById('mono-players-setup'); pBox.innerHTML = '';
+        for (let i = 0; i < setupCount; i++) {
+          const cfg = setupConfigs[i];
+          const ch = chars[cfg.charIndex] || chars[0];
+          const row = document.createElement('div');
+          row.className = 'flex items-center gap-2 p-2 rounded-2xl bg-slate-50 border-2 border-slate-200';
+          row.innerHTML = `
+            <button type="button" data-pick="${i}" class="btn-juicy ${ch.bg || 'bg-sky-500'} w-11 h-11 rounded-xl flex items-center justify-center text-2xl border-2 border-white shrink-0">${ch.emoji}</button>
+            <div class="flex-1 min-w-0">
+              <input type="text" maxlength="14" value="${cfg.name}" data-name="${i}" class="w-full font-extrabold text-sm text-slate-900 bg-white border border-slate-300 rounded-lg px-2 py-1 outline-none" />
+              <div class="text-[10px] font-bold text-slate-500 truncate mt-0.5">${ch.label}</div>
+            </div>
+            <button type="button" data-bot="${i}" class="btn-juicy px-2.5 py-1.5 rounded-xl font-black text-[11px] border-2 ${cfg.isBot ? 'bg-indigo-600 text-white border-indigo-300' : 'bg-emerald-100 text-emerald-900 border-emerald-300'}">${cfg.isBot ? '🤖 Bot' : '👤 Orang'}</button>
+          `;
+          row.querySelector(`[data-pick="${i}"]`).onclick = () => openCharPicker(i);
+          row.querySelector(`[data-name="${i}"]`).oninput = (e) => { cfg.name = e.target.value; };
+          row.querySelector(`[data-bot="${i}"]`).onclick = () => { PLAY_SFX('playClick'); cfg.isBot = !cfg.isBot; renderSetupUI(); };
+          pBox.appendChild(row);
+        }
+      }
+
+      function initPicker3D() {
+        if (pRend) return;
+        const canvas = document.getElementById('mono-picker-canvas');
+        pScene = new THREE.Scene();
+        pCam = new THREE.PerspectiveCamera(40, 1.8, 0.1, 30);
+        pCam.position.set(0, 1.35, 3.3); pCam.lookAt(0, 0.72, 0);
+        pRend = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
+        pRend.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+        pScene.add(new THREE.AmbientLight(0xffffff, 0.72));
+        const dl = new THREE.DirectionalLight(0xfffbeb, 0.9); dl.position.set(3, 6, 5); pScene.add(dl);
+        function pLoop() {
+          requestAnimationFrame(pLoop);
+          if (isCharPickerOpen && previewMesh) {
+            previewMesh.rotation.y += 0.02;
+            pRend.render(pScene, pCam);
+          }
+        }
+        pLoop();
+      }
+
+      function buildPickerQuickCats() {
+        const chars = getCharsSafe();
+        const box = document.getElementById('mono-picker-cats');
+        if (!box) return;
+        const jumps = [
+          { label: '🦸 Justice', find: c => c.isJusticeLeague },
+          { label: '🤖 TF', find: c => c.isTransformer },
+          { label: '⚡ BoBoiBoy', find: c => c.id && c.id.startsWith('bbb_') },
+          { label: '🔥 HW', find: c => c.isHotWheels },
+          { label: '🧽 SB', find: c => c.isSpongebob },
+          { label: '🍥 Naruto', find: c => c.isNaruto },
+          { label: '🛡️ Avengers', find: c => c.isAvenger },
+          { label: '⚡ Poke', find: c => c.isPokemon },
+          { label: '🐉 Naga', find: c => c.isDragon },
+          { label: '🏎️ Mobil', find: c => c.isCar && !c.isHotWheels }
+        ];
+        box.innerHTML = '';
+        jumps.forEach(j => {
+          const idx = chars.findIndex(j.find);
+          if (idx === -1) return;
+          const b = document.createElement('button'); b.type = 'button';
+          b.className = 'px-2 py-1 rounded-full bg-sky-50 hover:bg-sky-500 hover:text-white text-indigo-900 border border-sky-200 text-[10px] font-black whitespace-nowrap';
+          b.textContent = j.label;
+          b.onclick = () => { PLAY_SFX('playClick'); pickerCharIdx = idx; updatePickerDisplay(); };
+          box.appendChild(b);
+        });
+      }
+
+      function updatePickerDisplay() {
+        const chars = getCharsSafe();
+        const ch = chars[pickerCharIdx] || chars[0];
+        initPicker3D();
+        const rect = document.getElementById('mono-picker-canvas').parentElement.getBoundingClientRect();
+        if (rect.width > 0) {
+          pRend.setSize(rect.width, rect.height, false);
+          pCam.aspect = rect.width / rect.height;
+          pCam.updateProjectionMatrix();
+        }
+        if (previewMesh) pScene.remove(previewMesh);
+        previewMesh = createPawnMesh(ch);
+        previewMesh.scale.setScalar(1.02);
+        pScene.add(previewMesh);
+        document.getElementById('mono-picker-name').textContent = `${ch.emoji} ${ch.label}`;
+        document.getElementById('mono-picker-count').textContent = `${pickerCharIdx + 1} / ${chars.length}`;
+      }
+
+      function openCharPicker(slotIdx) {
+        PLAY_SFX('playClick');
+        pickerSlot = slotIdx;
+        pickerCharIdx = setupConfigs[slotIdx].charIndex;
+        isCharPickerOpen = true;
+        buildPickerQuickCats();
+        document.getElementById('mono-picker-modal').classList.remove('hidden');
+        requestAnimationFrame(updatePickerDisplay);
+      }
+
+      function countOwnedByType(playerId, type) {
+        return MONO_TILES.filter(t => t.type === type && tileOwnership[t.id].ownerId === playerId && !tileOwnership[t.id].mortgaged).length;
+      }
+
+      function ownsFullGroup(playerId, groupKey) {
+        const g = MONO_GROUPS[groupKey];
+        return !!(g && g.tiles.every(tid => tileOwnership[tid].ownerId === playerId && !tileOwnership[tid].mortgaged));
+      }
+
+      function calculateRent(tileIdx, diceSum) {
+        const tile = MONO_TILES[tileIdx];
+        const st = tileOwnership[tileIdx];
+        if (!st || st.ownerId === null || st.mortgaged) return 0;
+        if (tile.type === 'city') {
+          if (st.houses > 0) return tile.rent[Math.min(5, st.houses)];
+          return tile.rent[0] * (ownsFullGroup(st.ownerId, tile.group) ? 2 : 1);
+        }
+        if (tile.type === 'transport') {
+          return [0, 25000, 50000, 100000, 200000][Math.min(4, countOwnedByType(st.ownerId, 'transport'))];
+        }
+        if (tile.type === 'utility') {
+          return diceSum * (countOwnedByType(st.ownerId, 'utility') >= 2 ? 10000 : 4000);
+        }
+        return 0;
+      }
+
+      function countPlayerBuildings(playerId) {
+        let houses = 0, hotels = 0;
+        tileOwnership.forEach(st => {
+          if (st.ownerId === playerId) { if (st.houses >= 5) hotels++; else houses += st.houses; }
+        });
+        return { houses, hotels };
+      }
+
+      function getTotalLiquidationValue(playerId) {
+        let val = 0;
+        MONO_TILES.forEach(t => {
+          const st = tileOwnership[t.id];
+          if (st.ownerId !== playerId) return;
+          if (st.houses > 0 && t.group) val += st.houses * Math.round(MONO_GROUPS[t.group].houseCost * 0.5);
+          if (!st.mortgaged && t.price) val += Math.round(t.price * 0.5);
+        });
+        return val;
+      }
+
+      function adjustMoney(player, delta, reason = '') {
+        player.money += delta;
+        if (delta > 0 && player.mesh) spawnBurst(player.mesh.position, 0x22c55e, 14);
+        if (delta < 0 && player.mesh) spawnBurst(player.mesh.position, 0xef4444, 10);
+        if (reason) logActivity(`${player.name}: ${delta >= 0 ? '+' : ''}${formatRpShort(delta)} (${reason})`);
+        updateHUD();
+      }
+
+      function startGame() {
+        PLAY_SFX('playClick');
+        clearTimeout(botTimer);
+        document.body.classList.remove('in-setup');
+        document.getElementById('mono-setup-modal').classList.add('hidden');
+        document.getElementById('mono-win-modal').classList.add('hidden');
+        document.getElementById('mono-hud').classList.remove('hidden');
+
+        players.forEach(p => { if (p.mesh) scene.remove(p.mesh); });
+        players = [];
+        applyArena(setupArena);
+
+        tileOwnership = MONO_TILES.map(() => ({ ownerId: null, houses: 0, mortgaged: false }));
+        parkingPot = 100000;
+        danaDeck = shuffle(DANA_UMUM_CARDS);
+        kesDeck = shuffle(KESEMPATAN_CARDS);
+        isAnimating = false;
+        isGameOver = false;
+        hasRolledThisTurn = false;
+        extraTurnPending = false;
+        doublesStreak = 0;
+        currentPlayerIdx = 0;
+
+        const chars = getCharsSafe();
+        for (let i = 0; i < setupCount; i++) {
+          const cfg = setupConfigs[i];
+          const ch = chars[cfg.charIndex] || chars[0];
+          const mesh = createPawnMesh(ch);
+          mesh.position.copy(getPlayerTilePos(0, i));
+          scene.add(mesh);
+          players.push({
+            id: i, name: (cfg.name || '').trim() || `Pemain ${i + 1}`, char: ch,
+            color: PLAYER_COLORS[i], colorHex: PLAYER_COLOR_HEX[i], isBot: !!cfg.isBot,
+            tile: 0, money: setupStartCash, inJail: false, jailTurns: 0, jailFreeCards: 0,
+            bankrupt: false, mesh, evoLevel: 0
+          });
+        }
+
+        logActivity('🏁 Permainan Monopoli Keliling Indonesia Dimulai!');
+        updateHUD();
+        focusOnPos(players[0].mesh.position, false);
+        scheduleBotIfNeeded();
+      }
+
+      function updateHUD() {
+        const cur = players[currentPlayerIdx];
+        if (!cur) return;
+
+        document.getElementById('hud-parking-pot').textContent = `🅿️ Dana Parkir: ${formatRpShort(parkingPot)}`;
+        document.getElementById('hud-cur-avatar').textContent = cur.char.emoji;
+        document.getElementById('hud-cur-name').textContent = `${cur.isBot ? '🤖 ' : ''}${cur.name}${cur.inJail ? ' 🚔' : ''}`;
+        document.getElementById('hud-cur-money').textContent = formatRp(cur.money);
+        document.getElementById('hud-cur-tile').textContent = `📍 ${MONO_TILES[cur.tile].name}`;
+
+        const listEl = document.getElementById('hud-players-bar'); listEl.innerHTML = '';
+        players.forEach((p, idx) => {
+          const active = idx === currentPlayerIdx;
+          const ownedCount = tileOwnership.filter(s => s.ownerId === p.id).length;
+          const div = document.createElement('div');
+          div.className = `px-2.5 py-1.5 rounded-xl border-2 text-xs font-extrabold flex items-center justify-between gap-2 transition ${
+            p.bankrupt ? 'bg-slate-200/75 border-slate-300 opacity-50 line-through' :
+            active ? 'bg-white border-amber-400 ring-2 ring-amber-300 shadow-md scale-[1.02]' : 'bg-white/85 border-white/70'
+          }`;
+          div.innerHTML = `
+            <div class="flex items-center gap-1.5 min-w-0">
+              <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background:${p.color}"></span>
+              <span class="text-base leading-none">${p.char.emoji}</span>
+              <span class="truncate text-slate-900">${p.name}${p.inJail ? ' 🚔' : ''}</span>
+            </div>
+            <div class="text-right shrink-0">
+              <div class="${p.money < 0 ? 'text-rose-600' : 'text-emerald-700'} font-black">${formatRpShort(p.money)}</div>
+              <div class="text-[9px] text-slate-500">🏠 ${ownedCount} aset</div>
+            </div>
+          `;
+          listEl.appendChild(div);
+        });
+
+        const btnRoll = document.getElementById('btn-mono-roll');
+        const btnEnd = document.getElementById('btn-mono-end');
+        const btnProp = document.getElementById('btn-mono-props');
+        const isHuman = !cur.isBot && !cur.bankrupt && !isGameOver;
+
+        btnProp.disabled = isAnimating || !isHuman;
+        if (!isHuman || isAnimating) {
+          btnRoll.disabled = true;
+          btnRoll.classList.remove('hidden'); btnEnd.classList.add('hidden');
+          btnRoll.textContent = cur.isBot ? `🤖 Giliran ${cur.name}...` : '⏳ Berjalan...';
+        } else if (!hasRolledThisTurn || extraTurnPending) {
+          btnRoll.disabled = false;
+          btnRoll.classList.remove('hidden'); btnEnd.classList.add('hidden');
+          btnRoll.textContent = cur.inJail ? '🚔 Aksi Penjara!' : (extraTurnPending ? '🌟 LEMPAR LAGI (KEMBAR)!' : '🎲 LEMPAR 2 DADU!');
+        } else {
+          btnRoll.classList.add('hidden'); btnEnd.classList.remove('hidden');
+          btnEnd.disabled = cur.money < 0;
+          btnEnd.textContent = cur.money < 0 ? '⚠️ Lunasi Utang di Properti!' : '✅ SELESAI GILIRAN';
+        }
+      }
+
+      async function movePlayerSteps(player, steps) {
+        const dir = steps >= 0 ? 1 : -1;
+        const count = Math.abs(steps);
+        const isSmoothMover = !!(player.char && (player.char.isCar || player.char.isHotWheels || player.char.isDragon || player.char.id === 'jl_superman' || player.char.id === 'ironman' || player.char.id === 'thor' || player.mesh.userData._isHeroUpgrade));
+
+        for (let s = 0; s < count; s++) {
+          const nextTile = (player.tile + dir + 40) % 40;
+          const startPos = player.mesh.position.clone();
+          const endPos = getPlayerTilePos(nextTile, player.id);
+          const yaw = Math.atan2(endPos.x - startPos.x, endPos.z - startPos.z);
+
+          PLAY_SFX(player.char && (player.char.isCar || player.char.isHotWheels) ? 'playCarNos' : 'playHop');
+          await new Promise(resolve => {
+            const dur = 260;
+            let t0 = null;
+            function frame(now) {
+              if (t0 === null) t0 = now;
+              const t = Math.min(1, (now - t0) / dur);
+              player.mesh.position.lerpVectors(startPos, endPos, t);
+              player.mesh.position.y = endPos.y + (isSmoothMover ? 0 : Math.sin(t * Math.PI) * 0.58);
+              player.mesh.rotation.y = yaw;
+              if (t < 1) requestAnimationFrame(frame);
+              else { player.mesh.position.copy(endPos); resolve(); }
+            }
+            requestAnimationFrame(frame);
+          });
+
+          player.tile = nextTile;
+          focusOnPos(endPos, true);
+
+          if (dir > 0 && nextTile === 0) {
+            PLAY_SFX('playBonusSix');
+            adjustMoney(player, 200000, 'Lewat START');
+            showToast(`🏁 ${player.name} lewat START! Dapat gaji Rp 200.000!`);
+          }
+        }
+      }
+
+      async function movePlayerDirectTo(player, targetTile, collectStart = true) {
+        const dist = (targetTile - player.tile + 40) % 40;
+        if (collectStart && dist > 0) {
+          await movePlayerSteps(player, dist);
+        } else {
+          player.tile = targetTile;
+          const endPos = getPlayerTilePos(targetTile, player.id);
+          player.mesh.position.copy(endPos);
+          focusOnPos(endPos, true);
+        }
+      }
+
+      async function sendToJail(player) {
+        PLAY_SFX('playStartled');
+        player.inJail = true; player.jailTurns = 0;
+        extraTurnPending = false; doublesStreak = 0;
+        player.tile = 10;
+        player.mesh.position.copy(getPlayerTilePos(10, player.id));
+        focusOnPos(player.mesh.position, true);
+        showToast(`🚔 ${player.name} MASUK PENJARA!`);
+        logActivity(`🚔 ${player.name} masuk Penjara!`);
+        updateHUD();
+        await sleep(850);
+      }
+
+      function askJailChoice(player) {
+        return new Promise(resolve => {
+          if (player.isBot) {
+            if (player.jailFreeCards > 0) return resolve('card');
+            if (player.money >= 250000) return resolve('pay');
+            return resolve('roll');
+          }
+          const m = document.getElementById('mono-action-modal');
+          const card = document.getElementById('mono-action-card');
+          card.innerHTML = `
+            <div class="text-center">
+              <div class="text-5xl mb-1">🚔</div>
+              <h3 class="font-display font-bold text-xl text-slate-900">Di Dalam Penjara</h3>
+              <p class="text-xs font-bold text-slate-600 mt-1">Percobaan ke-${player.jailTurns + 1} dari 3. Pilih cara keluar:</p>
+            </div>
+            <div class="flex flex-col gap-2 mt-4">
+              <button id="j-roll" class="btn-juicy py-2.5 rounded-xl bg-sky-500 text-white font-display font-bold text-sm border-2 border-white">🎲 Coba Lempar Dadu Kembar</button>
+              <button id="j-pay" ${player.money < 50000 ? 'disabled' : ''} class="btn-juicy py-2.5 rounded-xl bg-amber-500 disabled:opacity-40 text-white font-display font-bold text-sm border-2 border-white">💵 Bayar Denda (Rp 50.000)</button>
+              ${player.jailFreeCards > 0 ? `<button id="j-card" class="btn-juicy py-2.5 rounded-xl bg-emerald-500 text-white font-display font-bold text-sm border-2 border-white">🎟️ Pakai Kartu Bebas Penjara (${player.jailFreeCards})</button>` : ''}
+            </div>
+          `;
+          m.classList.remove('hidden');
+          const done = (v) => { PLAY_SFX('playClick'); m.classList.add('hidden'); resolve(v); };
+          card.querySelector('#j-roll').onclick = () => done('roll');
+          card.querySelector('#j-pay').onclick = () => done('pay');
+          const cBtn = card.querySelector('#j-card');
+          if (cBtn) cBtn.onclick = () => done('card');
+        });
+      }
+
+      function askBuyProperty(player, tile) {
+        return new Promise(resolve => {
+          if (player.isBot) {
+            const shouldBuy = player.money >= tile.price + 120000 || (player.money >= tile.price && tile.price <= 200000);
+            return setTimeout(() => resolve(shouldBuy), 550);
+          }
+          const grp = tile.group ? MONO_GROUPS[tile.group] : null;
+          const headBg = grp ? grp.color : '#334155';
+          const rentInfo = tile.type === 'city'
+            ? `<div class="grid grid-cols-2 gap-1 text-[11px] bg-slate-50 p-2 rounded-xl border mt-2 text-left font-bold text-slate-700">
+                <div>Sewa Tanah:</div><div class="text-right">${formatRpShort(tile.rent[0])}</div>
+                <div>1 Komplek Penuh:</div><div class="text-right">${formatRpShort(tile.rent[0] * 2)}</div>
+                <div>1 Rumah 🏠:</div><div class="text-right">${formatRpShort(tile.rent[1])}</div>
+                <div>4 Rumah 🏠:</div><div class="text-right">${formatRpShort(tile.rent[4])}</div>
+                <div>Hotel 🏨:</div><div class="text-right text-rose-600">${formatRpShort(tile.rent[5])}</div>
+                <div>Harga 1 Rumah:</div><div class="text-right text-emerald-700">${formatRpShort(grp.houseCost)}</div>
+              </div>`
+            : (tile.type === 'transport'
+              ? `<div class="text-xs font-bold text-slate-600 mt-2 bg-slate-50 p-2 rounded-xl border">Sewa: 25rb (1), 50rb (2), 100rb (3), 200rb (4 Transportasi).</div>`
+              : `<div class="text-xs font-bold text-slate-600 mt-2 bg-slate-50 p-2 rounded-xl border">Sewa: 4× angka dadu (1 Perusahaan) atau 10× angka dadu (PLN + PDAM).</div>`);
+
+          const canAfford = player.money >= tile.price;
+          const m = document.getElementById('mono-action-modal');
+          const card = document.getElementById('mono-action-card');
+          card.innerHTML = `
+            <div class="rounded-2xl p-3 text-white text-center shadow" style="background:${headBg}">
+              <div class="text-[10px] font-black uppercase tracking-wider opacity-90">${grp ? grp.name : 'SERTIFIKAT ASET'}</div>
+              <div class="font-display font-bold text-xl mt-0.5">${tile.icon ? tile.icon + ' ' : ''}${tile.name}</div>
+              <div class="font-black text-base mt-0.5 bg-black/25 inline-block px-3 py-0.5 rounded-full">Harga: ${formatRp(tile.price)}</div>
+            </div>
+            ${rentInfo}
+            <div class="text-[11px] font-extrabold text-center text-slate-500 mt-2">Uangmu sekarang: ${formatRp(player.money)}</div>
+            <div class="grid grid-cols-2 gap-2 mt-3">
+              <button id="b-skip" class="btn-juicy py-2.5 rounded-xl bg-slate-200 text-slate-800 font-display font-bold text-sm border-2 border-white">Lewati</button>
+              <button id="b-buy" ${!canAfford ? 'disabled' : ''} class="btn-juicy py-2.5 rounded-xl bg-emerald-500 disabled:opacity-40 text-white font-display font-bold text-sm border-2 border-white">💰 BELI!</button>
+            </div>
+          `;
+          m.classList.remove('hidden');
+          const done = (v) => { PLAY_SFX('playClick'); m.classList.add('hidden'); resolve(v); };
+          card.querySelector('#b-skip').onclick = () => done(false);
+          card.querySelector('#b-buy').onclick = () => done(true);
+        });
+      }
+
+      function showCardModal(deckType, cardObj, player) {
+        return new Promise(resolve => {
+          const isDana = deckType === 'dana';
+          PLAY_SFX('playBonusSix');
+          const m = document.getElementById('mono-action-modal');
+          const card = document.getElementById('mono-action-card');
+          card.innerHTML = `
+            <div class="rounded-2xl p-4 text-white text-center shadow-lg ${isDana ? 'bg-gradient-to-br from-sky-500 to-blue-700' : 'bg-gradient-to-br from-amber-500 to-orange-600'}">
+              <div class="text-xs font-black uppercase tracking-widest opacity-90">${isDana ? '🏛️ KARTU DANA UMUM' : '❓ KARTU KESEMPATAN'}</div>
+              <div class="font-display font-bold text-2xl mt-1">${cardObj.title}</div>
+              <p class="text-sm font-bold mt-2 bg-black/20 rounded-xl p-2.5 leading-snug">${cardObj.desc}</p>
+            </div>
+            <button id="c-ok" class="btn-juicy w-full mt-3 py-2.5 rounded-xl bg-indigo-600 text-white font-display font-bold text-base border-2 border-white">LANJUTKAN ✓</button>
+          `;
+          m.classList.remove('hidden');
+          const done = () => { m.classList.add('hidden'); resolve(); };
+          card.querySelector('#c-ok').onclick = () => { PLAY_SFX('playClick'); done(); };
+          if (player.isBot) setTimeout(done, 1550);
+        });
+      }
+
+      async function executeCardEffect(player, deckType) {
+        if (deckType === 'dana' && !danaDeck.length) danaDeck = shuffle(DANA_UMUM_CARDS);
+        if (deckType === 'kesempatan' && !kesDeck.length) kesDeck = shuffle(KESEMPATAN_CARDS);
+        const cardObj = (deckType === 'dana' ? danaDeck : kesDeck).shift();
+        await showCardModal(deckType, cardObj, player);
+
+        if (cardObj.action === 'gain') {
+          adjustMoney(player, cardObj.amount, cardObj.title);
+        } else if (cardObj.action === 'pay') {
+          adjustMoney(player, -cardObj.amount, cardObj.title);
+          parkingPot += cardObj.amount;
+          await checkBankruptcy(player, null);
+        } else if (cardObj.action === 'jail_free') {
+          player.jailFreeCards++;
+          showToast(`🎟️ ${player.name} mendapat Kartu Bebas Penjara!`);
+        } else if (cardObj.action === 'go_jail') {
+          await sendToJail(player);
+        } else if (cardObj.action === 'move_to') {
+          await movePlayerDirectTo(player, cardObj.tile, !!cardObj.collectStart);
+          if (cardObj.tile !== 0) await handleTileLanding(player);
+        } else if (cardObj.action === 'move_rel') {
+          await movePlayerSteps(player, cardObj.delta);
+          await handleTileLanding(player);
+        } else if (cardObj.action === 'collect_all') {
+          let total = 0;
+          for (const other of players) {
+            if (other.id !== player.id && !other.bankrupt) {
+              const pay = Math.min(Math.max(0, other.money), cardObj.amount);
+              other.money -= pay; total += pay;
+            }
+          }
+          adjustMoney(player, total, cardObj.title);
+        } else if (cardObj.action === 'pay_all') {
+          let total = 0;
+          for (const other of players) {
+            if (other.id !== player.id && !other.bankrupt) { other.money += cardObj.amount; total += cardObj.amount; }
+          }
+          adjustMoney(player, -total, cardObj.title);
+          await checkBankruptcy(player, null);
+        } else if (cardObj.action === 'repairs') {
+          const b = countPlayerBuildings(player.id);
+          const cost = b.houses * cardObj.house + b.hotels * cardObj.hotel;
+          if (cost > 0) {
+            adjustMoney(player, -cost, `Perbaikan ${b.houses}🏠 ${b.hotels}🏨`);
+            parkingPot += cost;
+            await checkBankruptcy(player, null);
+          } else {
+            showToast(`✨ ${player.name} belum punya bangunan, bebas biaya perbaikan!`);
+          }
+        }
+        updateHUD();
+      }
+
+      async function handleTileLanding(player) {
+        if (player.bankrupt) return;
+        const tile = MONO_TILES[player.tile];
+
+        if (tile.type === 'start') {
+          showToast(`🏁 ${player.name} tepat di petak START!`);
+        } else if (tile.type === 'jail') {
+          showToast(`👀 ${player.name} hanya berkunjung lewat Penjara.`);
+        } else if (tile.type === 'parking') {
+          if (parkingPot > 0) {
+            const prize = parkingPot; parkingPot = 50000;
+            PLAY_SFX('playWin');
+            adjustMoney(player, prize, 'Bonus Parkir Bebas');
+            showToast(`🅿️ HOKI! ${player.name} dapat Dana Parkir Bebas ${formatRp(prize)}!`);
+          } else {
+            showToast(`🅿️ ${player.name} istirahat santai di Parkir Bebas.`);
+          }
+        } else if (tile.type === 'gotojail') {
+          await sendToJail(player);
+        } else if (tile.type === 'tax') {
+          PLAY_SFX('playStartled');
+          adjustMoney(player, -tile.amount, tile.name);
+          parkingPot += tile.amount;
+          showToast(`💸 ${player.name} bayar ${tile.name} ${formatRp(tile.amount)}!`);
+          await checkBankruptcy(player, null);
+        } else if (tile.type === 'dana' || tile.type === 'kesempatan') {
+          await executeCardEffect(player, tile.type);
+        } else if (tile.type === 'city' || tile.type === 'transport' || tile.type === 'utility') {
+          const st = tileOwnership[tile.id];
+          if (st.ownerId === null) {
+            const buy = await askBuyProperty(player, tile);
+            if (buy && player.money >= tile.price) {
+              st.ownerId = player.id; st.houses = 0; st.mortgaged = false;
+              PLAY_SFX('playBonusSix');
+              adjustMoney(player, -tile.price, `Beli ${tile.name}`);
+              updateTileBuilding(tile.id, player.colorHex, 0, false);
+              showToast(`🏡 ${player.name} membeli ${tile.name}!`);
+            }
+          } else if (st.ownerId !== player.id && !st.mortgaged) {
+            const owner = players[st.ownerId];
+            if (owner && !owner.bankrupt) {
+              const rent = calculateRent(tile.id, lastDiceSum);
+              PLAY_SFX('playGubrak');
+              adjustMoney(player, -rent, `Sewa ${tile.name}`);
+              adjustMoney(owner, rent, `Sewa dari ${player.name}`);
+              showToast(`💸 ${player.name} bayar sewa ${formatRp(rent)} ke ${owner.name}!`);
+              await checkBankruptcy(player, owner);
+            }
+          } else if (st.ownerId === player.id) {
+            showToast(`🏠 ${player.name} mampir di properti sendiri (${tile.name}).`);
+          }
+        }
+        updateHUD();
+      }
+
+      function renderPropertyModal(p) {
+        document.getElementById('mono-props-cash').textContent = `Uangmu: ${formatRp(p.money)}`;
+        const list = document.getElementById('mono-props-list');
+        const owned = MONO_TILES.filter(t => tileOwnership[t.id].ownerId === p.id);
+
+        if (!owned.length) {
+          list.innerHTML = `<div class="text-center text-sm font-bold text-slate-500 py-8">Belum punya properti. Beli kota saat mendarat di petak kosong! 🏡</div>`;
+          return;
+        }
+        list.innerHTML = '';
+        owned.forEach(tile => {
+          const st = tileOwnership[tile.id];
+          const grp = tile.group ? MONO_GROUPS[tile.group] : null;
+          const isMono = tile.type === 'city' && ownsFullGroup(p.id, tile.group);
+          const mortVal = Math.round(tile.price * 0.5);
+          const redeemVal = Math.round(tile.price * 0.55);
+
+          const canBuild = isMono && !st.mortgaged && st.houses < 5 && p.money >= grp.houseCost;
+          const canSellHouse = st.houses > 0;
+          const canMortgage = !st.mortgaged && st.houses === 0;
+          const canRedeem = st.mortgaged && p.money >= redeemVal;
+          const houseTag = st.mortgaged ? '🔒 DIGADAI' : (st.houses >= 5 ? '🏨 HOTEL' : (st.houses > 0 ? '🏠'.repeat(st.houses) : 'Tanah Kosong'));
+
+          const row = document.createElement('div');
+          row.className = 'p-2.5 rounded-2xl border-2 border-slate-200 bg-slate-50 flex flex-col gap-2';
+          row.innerHTML = `
+            <div class="flex items-center justify-between gap-2">
+              <div class="flex items-center gap-2 min-w-0">
+                <span class="w-4 h-8 rounded-lg shrink-0" style="background:${grp ? grp.color : '#334155'}"></span>
+                <div class="min-w-0">
+                  <div class="font-display font-bold text-sm text-slate-900 truncate">${tile.name}</div>
+                  <div class="text-[11px] font-extrabold text-slate-600">${houseTag} ${isMono ? '• ⭐ 1 Komplek Penuh!' : ''}</div>
+                </div>
+              </div>
+              <div class="text-right text-[11px] font-black text-sky-700 shrink-0">Sewa: ${formatRpShort(calculateRent(tile.id, 7))}</div>
+            </div>
+            <div class="flex flex-wrap gap-1.5">
+              ${tile.type === 'city' ? `<button data-act="build" ${!canBuild ? 'disabled' : ''} class="btn-juicy flex-1 py-1.5 px-2 rounded-xl bg-emerald-500 disabled:opacity-35 text-white text-[11px] font-black">+ ${st.houses === 4 ? '🏨 Hotel' : '🏠 Rumah'} (${formatRpShort(grp.houseCost)})</button>` : ''}
+              ${canSellHouse ? `<button data-act="sell" class="btn-juicy py-1.5 px-2.5 rounded-xl bg-amber-500 text-white text-[11px] font-black">- Jual (+${formatRpShort(grp.houseCost * 0.5)})</button>` : ''}
+              ${canMortgage ? `<button data-act="mort" class="btn-juicy py-1.5 px-2.5 rounded-xl bg-slate-700 text-white text-[11px] font-black">Gadai (+${formatRpShort(mortVal)})</button>` : ''}
+              ${st.mortgaged ? `<button data-act="redeem" ${!canRedeem ? 'disabled' : ''} class="btn-juicy py-1.5 px-2.5 rounded-xl bg-indigo-600 disabled:opacity-40 text-white text-[11px] font-black">Tebus (-${formatRpShort(redeemVal)})</button>` : ''}
+            </div>
+          `;
+
+          const bBuild = row.querySelector('[data-act="build"]');
+          if (bBuild) bBuild.onclick = () => {
+            if (!canBuild) return;
+            st.houses++; PLAY_SFX('playBonusSix');
+            adjustMoney(p, -grp.houseCost, `Bangun di ${tile.name}`);
+            updateTileBuilding(tile.id, p.colorHex, st.houses, false);
+            renderPropertyModal(p);
+          };
+          const bSell = row.querySelector('[data-act="sell"]');
+          if (bSell) bSell.onclick = () => {
+            st.houses--; PLAY_SFX('playClick');
+            adjustMoney(p, Math.round(grp.houseCost * 0.5), `Jual bangunan ${tile.name}`);
+            updateTileBuilding(tile.id, p.colorHex, st.houses, false);
+            renderPropertyModal(p);
+          };
+          const bMort = row.querySelector('[data-act="mort"]');
+          if (bMort) bMort.onclick = () => {
+            st.mortgaged = true; PLAY_SFX('playClick');
+            adjustMoney(p, mortVal, `Gadai ${tile.name}`);
+            updateTileBuilding(tile.id, p.colorHex, 0, true);
+            renderPropertyModal(p);
+          };
+          const bRed = row.querySelector('[data-act="redeem"]');
+          if (bRed) bRed.onclick = () => {
+            st.mortgaged = false; PLAY_SFX('playClick');
+            adjustMoney(p, -redeemVal, `Tebus ${tile.name}`);
+            updateTileBuilding(tile.id, p.colorHex, st.houses, false);
+            renderPropertyModal(p);
+          };
+          list.appendChild(row);
+        });
+      }
+
+      function botManageProperties(bot) {
+        if (bot.money < 0) {
+          for (const t of MONO_TILES) {
+            const st = tileOwnership[t.id];
+            if (st.ownerId !== bot.id) continue;
+            while (st.houses > 0 && bot.money < 0) {
+              st.houses--; bot.money += Math.round(MONO_GROUPS[t.group].houseCost * 0.5);
+              updateTileBuilding(t.id, bot.colorHex, st.houses, false);
+            }
+            if (!st.mortgaged && st.houses === 0 && bot.money < 0) {
+              st.mortgaged = true; bot.money += Math.round(t.price * 0.5);
+              updateTileBuilding(t.id, bot.colorHex, 0, true);
+            }
+          }
+          return;
+        }
+        Object.keys(MONO_GROUPS).forEach(gKey => {
+          if (!ownsFullGroup(bot.id, gKey)) return;
+          const grp = MONO_GROUPS[gKey];
+          for (const tid of grp.tiles) {
+            const st = tileOwnership[tid];
+            if (st.houses < 5 && bot.money >= grp.houseCost + 250000) {
+              st.houses++;
+              adjustMoney(bot, -grp.houseCost, `Bot bangun di ${MONO_TILES[tid].name}`);
+              updateTileBuilding(tid, bot.colorHex, st.houses, false);
+              showToast(`🏗️ Bot ${bot.name} bangun ${st.houses >= 5 ? '🏨 Hotel' : '🏠 Rumah'} di ${MONO_TILES[tid].name}!`);
+            }
+          }
+        });
+      }
+
+      async function checkBankruptcy(player, creditor) {
+        if (player.money >= 0) return;
+        if (player.isBot) botManageProperties(player);
+        if (player.money >= 0) return;
+
+        if (!player.isBot && player.money + getTotalLiquidationValue(player.id) >= 0) {
+          showToast('⚠️ Uang minus! Buka 🏘️ Properti untuk jual rumah / gadai tanah!');
+          updateHUD();
+          return;
+        }
+
+        player.bankrupt = true;
+        extraTurnPending = false;
+        PLAY_SFX('playStartled');
+        if (player.mesh) scene.remove(player.mesh);
+
+        MONO_TILES.forEach(t => {
+          const st = tileOwnership[t.id];
+          if (st.ownerId === player.id) {
+            st.ownerId = creditor && !creditor.bankrupt ? creditor.id : null;
+            st.houses = 0; st.mortgaged = false;
+            updateTileBuilding(t.id, st.ownerId !== null ? creditor.colorHex : null, 0, false);
+          }
+        });
+
+        showToast(`💀 ${player.name} BANGKRUT!`);
+        logActivity(`💀 ${player.name} dinyatakan BANGKRUT!`);
+
+        const alive = players.filter(p => !p.bankrupt);
+        if (alive.length <= 1) {
+          isGameOver = true;
+          const winner = alive[0] || players[0];
+          PLAY_SFX('playWin');
+          document.getElementById('mono-winner-emoji').textContent = winner.char.emoji;
+          document.getElementById('mono-winner-name').textContent = `${winner.name} — SULTAN INDONESIA! 🏆`;
+          document.getElementById('mono-winner-money').textContent = `Total Uang Tunai: ${formatRp(winner.money)}`;
+          document.getElementById('mono-win-modal').classList.remove('hidden');
+        }
+        updateHUD();
+      }
+
+      async function handleRoll() {
+        if (isAnimating || isGameOver) return;
+        const player = players[currentPlayerIdx];
+        if (!player || player.bankrupt) return;
+
+        isAnimating = true;
+        extraTurnPending = false;
+        updateHUD();
+
+        try {
+          if (player.inJail) {
+            const choice = await askJailChoice(player);
+            if (choice === 'card' && player.jailFreeCards > 0) {
+              player.jailFreeCards--; player.inJail = false;
+              showToast(`🎟️ ${player.name} bebas dari Penjara dengan Kartu!`);
+            } else if (choice === 'pay' && player.money >= 50000) {
+              adjustMoney(player, -50000, 'Denda Keluar Penjara');
+              parkingPot += 50000; player.inJail = false;
+              showToast(`🔓 ${player.name} bayar Rp 50.000 & bebas dari Penjara!`);
+            }
+          }
+
+          const d1 = Math.floor(Math.random() * 6) + 1;
+          const d2 = Math.floor(Math.random() * 6) + 1;
+          const isDouble = d1 === d2;
+          lastDiceSum = d1 + d2;
+
+          await animateDice3D(d1, d2);
+          const pill = document.getElementById('mono-dice-pill');
+          pill.textContent = `🎲 ${player.name}: ${d1} + ${d2} = ${lastDiceSum}${isDouble ? ' (KEMBAR!)' : ''}`;
+          pill.classList.remove('hidden');
+
+          if (player.inJail) {
+            if (isDouble) {
+              player.inJail = false; player.jailTurns = 0;
+              showToast(`🎉 Dadu Kembar (${d1}+${d2})! ${player.name} bebas dari Penjara!`);
+              await sleep(550);
+              await movePlayerSteps(player, lastDiceSum);
+              await handleTileLanding(player);
+            } else {
+              player.jailTurns++;
+              if (player.jailTurns >= 3) {
+                player.inJail = false; player.jailTurns = 0;
+                adjustMoney(player, -50000, 'Denda Wajib 3x Penjara');
+                parkingPot += 50000;
+                showToast(`🔓 Giliran ke-3: ${player.name} bayar Rp 50rb & melangkah!`);
+                await checkBankruptcy(player, null);
+                if (!player.bankrupt) {
+                  await movePlayerSteps(player, lastDiceSum);
+                  await handleTileLanding(player);
+                }
+              } else {
+                showToast(`🚔 Belum kembar (${d1}+${d2}). ${player.name} tetap di Penjara.`);
+              }
+            }
+            hasRolledThisTurn = true;
+          } else {
+            if (isDouble) {
+              doublesStreak++;
+              if (doublesStreak >= 3) {
+                showToast(`🚨 Dadu kembar 3x berturut-turut! ${player.name} masuk Penjara!`);
+                await sendToJail(player);
+                hasRolledThisTurn = true;
+              } else {
+                await movePlayerSteps(player, lastDiceSum);
+                await handleTileLanding(player);
+                if (!player.inJail && !player.bankrupt && !isGameOver) {
+                  extraTurnPending = true;
+                  showToast(`🌟 Dadu Kembar! ${player.name} boleh lempar dadu lagi!`);
+                }
+                hasRolledThisTurn = true;
+              }
+            } else {
+              doublesStreak = 0;
+              await movePlayerSteps(player, lastDiceSum);
+              await handleTileLanding(player);
+              hasRolledThisTurn = true;
+            }
+          }
+        } finally {
+          isAnimating = false;
+          updateHUD();
+          scheduleBotIfNeeded();
+        }
+      }
+
+      function endTurn() {
+        if (isAnimating || isGameOver) return;
+        const cur = players[currentPlayerIdx];
+        if (cur && !cur.bankrupt && cur.money < 0) {
+          showToast('⚠️ Uang masih minus! Buka Properti untuk jual/gadai aset dulu!');
+          return;
+        }
+        hasRolledThisTurn = false; extraTurnPending = false; doublesStreak = 0;
+        let guard = 0;
+        do {
+          currentPlayerIdx = (currentPlayerIdx + 1) % players.length;
+          guard++;
+        } while (players[currentPlayerIdx].bankrupt && guard < 8);
+
+        const nextP = players[currentPlayerIdx];
+        if (nextP && nextP.mesh) focusOnPos(nextP.mesh.position, false);
+        updateHUD();
+        scheduleBotIfNeeded();
+      }
+
+      function scheduleBotIfNeeded() {
+        clearTimeout(botTimer);
+        if (isGameOver || isAnimating) return;
+        const p = players[currentPlayerIdx];
+        if (!p || p.bankrupt || !p.isBot) return;
+        if (!hasRolledThisTurn || extraTurnPending) {
+          botTimer = setTimeout(() => handleRoll(), 850);
+        } else {
+          botTimer = setTimeout(() => { botManageProperties(p); endTurn(); }, 900);
+        }
+      }
+
+      function returnToSetup() {
+        PLAY_SFX('playClick');
+        clearTimeout(botTimer);
+        document.body.classList.add('in-setup');
+        document.getElementById('mono-hud').classList.add('hidden');
+        document.getElementById('mono-win-modal').classList.add('hidden');
+        document.getElementById('mono-props-modal').classList.add('hidden');
+        document.getElementById('mono-setup-modal').classList.remove('hidden');
+        resetCamera();
+        renderSetupUI();
+      }
+
+      // =====================================================================
+      // 4. INISIALISASI & EVENT TOMBOL
+      // =====================================================================
+      window.addEventListener('load', () => {
+        initThreeWorld();
+        initDefaultChars();
+        renderSetupUI();
+
+        document.getElementById('btn-mono-start').onclick = startGame;
+        document.getElementById('btn-mono-roll').onclick = handleRoll;
+        document.getElementById('btn-mono-end').onclick = () => { PLAY_SFX('playClick'); endTurn(); };
+        document.getElementById('btn-mono-props').onclick = () => {
+          const p = players[currentPlayerIdx];
+          if (!p || p.isBot) return;
+          PLAY_SFX('playClick');
+          renderPropertyModal(p);
+          document.getElementById('mono-props-modal').classList.remove('hidden');
+        };
+        document.getElementById('btn-mono-props-close').onclick = () => {
+          PLAY_SFX('playClick');
+          document.getElementById('mono-props-modal').classList.add('hidden');
+          updateHUD();
+        };
+        document.getElementById('btn-mono-home').onclick = returnToSetup;
+        document.getElementById('btn-mono-replay').onclick = startGame;
+
+        document.getElementById('btn-mono-sound').onclick = (e) => {
+          if (typeof sfx !== 'undefined' && sfx) {
+            sfx.muted = !sfx.muted;
+            e.currentTarget.textContent = sfx.muted ? '🔇' : '🔊';
+            if (!sfx.muted) PLAY_SFX('playClick');
+          }
+        };
+
+        document.getElementById('btn-mono-cam').onclick = (e) => {
+          PLAY_SFX('playClick');
+          const isPapan = e.currentTarget.dataset.mode !== 'papan';
+          e.currentTarget.dataset.mode = isPapan ? 'papan' : 'santai';
+          e.currentTarget.textContent = isPapan ? '🗺️ Papan' : '🎥 Santai';
+          camMode = isPapan ? 'papan' : 'santai';
+          if (camMode === 'papan') resetCamera();
+        };
+
+        document.getElementById('btn-mp-prev').onclick = () => {
+          PLAY_SFX('playClick');
+          const len = getCharsSafe().length;
+          pickerCharIdx = (pickerCharIdx - 1 + len) % len;
+          updatePickerDisplay();
+        };
+        document.getElementById('btn-mp-next').onclick = () => {
+          PLAY_SFX('playClick');
+          const len = getCharsSafe().length;
+          pickerCharIdx = (pickerCharIdx + 1) % len;
+          updatePickerDisplay();
+        };
+        document.getElementById('btn-mp-close').onclick = () => {
+          PLAY_SFX('playClick');
+          isCharPickerOpen = false;
+          document.getElementById('mono-picker-modal').classList.add('hidden');
+        };
+        document.getElementById('btn-mp-ok').onclick = () => {
+          PLAY_SFX('playClick');
+          const chars = getCharsSafe();
+          setupConfigs[pickerSlot].charIndex = pickerCharIdx;
+          setupConfigs[pickerSlot].name = chars[pickerCharIdx].defaultName || setupConfigs[pickerSlot].name;
+          isCharPickerOpen = false;
+          document.getElementById('mono-picker-modal').classList.add('hidden');
+          renderSetupUI();
+        };
+      });
+    })();
+  </script>
+</body>
+</html>
