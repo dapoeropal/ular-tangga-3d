@@ -1,24 +1,25 @@
 // =========================================================================
-// TRACK-SHAPES.JS V4.0 — ALL-IN-ONE: 15 BENTUK ARENA ESTETIK (100-200 KOTAK)
-// + ZONA STERIL 100% ANTI-NABRAK GUNUNG/GEDUNG/POHON + PERLUAS PULAU
-// + TEROWONGAN KACA BALAP & AUTO POV BALAP + KUNCI PIALA KOTAK FINISH
+// TRACK-SHAPES.JS V4.3 — 15 ARENA (100 / 125 / 150 KOTAK) + ATLAS 1–150
+// + ORNAMEN UTUH ALAMI (ANTI-PECAH HOKAGE/GARUDA/GEDUNG) + TEROWONGAN POV
 // =========================================================================
-(function applyAllInOneArenaMasterV4() {
-  if (window.__UT3D_TRACK_SHAPES_V4_LOADED) return;
+(function applyAllInOneArenaMasterV43() {
+  if (window.__UT3D_TRACK_SHAPES_V43_LOADED) return;
+  window.__UT3D_TRACK_SHAPES_V43_LOADED = true;
+  window.__UT3D_TRACK_SHAPES_V42_LOADED = true;
   window.__UT3D_TRACK_SHAPES_V4_LOADED = true;
   window.__UT3D_TRACK_SHAPES_V3_LOADED = true;
   window.__UT3D_TRACK_SHAPES_V2_LOADED = true;
   window.__UT3D_TRACK_SHAPES_LOADED = true;
-  // Cegah tunnel-pov.js lama bentrok jika masih terpasang di index.html
   window.__UT3D_TUNNEL_POV_V3_LOADED = true;
   window.__UT3D_TUNNEL_POV_V2_LOADED = true;
   window.__UT3D_TUNNEL_POV_LOADED = true;
 
-  const VALID_LENGTHS = [100, 125, 150, 175, 200];
+  const VALID_LENGTHS = [100, 125, 150];
   let boardLength = (() => {
     try {
       const saved = Number(localStorage.getItem('ut3d_board_length') || 100);
-      return VALID_LENGTHS.includes(saved) ? saved : 100;
+      if (VALID_LENGTHS.includes(saved)) return saved;
+      return saved > 150 ? 150 : 100;
     } catch (e) { return 100; }
   })();
 
@@ -26,10 +27,8 @@
   function getSingleDieStart() { return boardLength - 9; }
   function getLengthScale() {
     if (boardLength <= 100) return 1.00;
-    if (boardLength <= 125) return 1.07;
-    if (boardLength <= 150) return 1.14;
-    if (boardLength <= 175) return 1.21;
-    return 1.28;
+    if (boardLength <= 125) return 1.09;
+    return 1.18;
   }
 
   window.getMaxTile = getMaxTile;
@@ -37,24 +36,24 @@
   window.getBoardLengthScale = getLengthScale;
 
   // -----------------------------------------------------------------------
-  // 1. 15 ARENA -> 15 BENTUK LINTASAN & PALET WARNA KHAS
+  // 1. 15 ARENA -> 15 BENTUK LINTASAN + PALET JALAN & KOTAK KHAS
   // -----------------------------------------------------------------------
   const ARENA_TRACK_MAP = {
-    hotwheels_track: { shape: 'figure8_flyover', label: '♾️ Angka 8 Flyover',       pillar: 0x1d4ed8, accent: 0xfacc15, pad: 0x9a3412 },
-    kota:            { shape: 'city_overpass',   label: '🌉 Jalan Layang Kota',     pillar: 0x334155, accent: 0x38bdf8, pad: 0x1e293b },
-    balap:           { shape: 'double_deck',     label: '🏟️ Sirkuit 2 Lantai',      pillar: 0x475569, accent: 0xef4444, pad: 0x1e293b },
-    naga:            { shape: 'spiral_peak',     label: '🌀 Spiral Puncak Naga',    pillar: 0x292524, accent: 0xf97316, pad: 0x1c1917 },
-    salju:           { shape: 'snowflake_hex',   label: '❄️ Kristal 6 Sudut',       pillar: 0x64748b, accent: 0x7dd3fc, pad: 0xe0f2fe },
-    konoha:          { shape: 'shuriken_vortex', label: '🍥 Pusaran Shuriken',      pillar: 0x78350f, accent: 0x4ade80, pad: 0x15803d },
-    bajak_laut:      { shape: 'four_islands',    label: '🏝️ Jembatan 4 Pulau',      pillar: 0x78350f, accent: 0xfacc15, pad: 0xd97706 },
-    pantai:          { shape: 'twin_bays',       label: '🌊 Teluk Ombak Kembar',    pillar: 0x92400e, accent: 0x38bdf8, pad: 0xfbbf24 },
-    bikinibottom:    { shape: 'starfish_track',  label: '⭐ Bintang Laut 5 Ujung',  pillar: 0x0e7490, accent: 0xf472b6, pad: 0xf59e0b },
-    laut:            { shape: 'nautilus_shell',  label: '🐚 Cangkang Nautilus',     pillar: 0x0369a1, accent: 0x22d3ee, pad: 0x0c4a6e },
-    nusantara:       { shape: 'terraced_steps',  label: '⛰️ Terasering Nusantara',  pillar: 0x78350f, accent: 0xfacc15, pad: 0x15803d },
-    purba:           { shape: 'volcano_crater',  label: '🌋 Kawah Gunung Purba',    pillar: 0x44403c, accent: 0xf97316, pad: 0x365314 },
-    permen:          { shape: 'candy_heart',     label: '🩷 Hati & Lolipop Manis',  pillar: 0xec4899, accent: 0xfde047, pad: 0xf9a8d4 },
-    taman:           { shape: 'petal_orbit',     label: '🍀 Kelopak 5 Bunga',       pillar: 0x16a34a, accent: 0xf472b6, pad: 0x4ade80 },
-    angkasa:         { shape: 'saturn_orbit',    label: '🪐 Orbit Cincin Saturnus', pillar: 0x312e81, accent: 0x22d3ee, pad: 0x1e1b4b }
+    hotwheels_track: { shape: 'figure8_flyover', label: '♾️ Angka 8 Flyover',       pillar: 0x1d4ed8, accent: 0xfacc15, pad: 0x9a3412, roadStyle: 'hotwheels', under: 0x1e3a8a, tileA: '#1e293b', tileB: '#334155' },
+    kota:            { shape: 'city_overpass',   label: '🌉 Jalan Layang Kota',     pillar: 0x334155, accent: 0x38bdf8, pad: 0x1e293b, roadStyle: 'asphalt',   under: 0x0f172a, tileA: '#1e293b', tileB: '#334155' },
+    balap:           { shape: 'double_deck',     label: '🏟️ Sirkuit 2 Lantai',      pillar: 0x475569, accent: 0xef4444, pad: 0x1e293b, roadStyle: 'racing',    under: 0x111827, tileA: '#1f2937', tileB: '#374151' },
+    naga:            { shape: 'spiral_peak',     label: '🌀 Spiral Puncak Naga',    pillar: 0x292524, accent: 0xf97316, pad: 0x1c1917, roadStyle: 'lava',      under: 0x1c1917, tileA: '#292524', tileB: '#44403c' },
+    salju:           { shape: 'snowflake_hex',   label: '❄️ Kristal 6 Sudut',       pillar: 0x64748b, accent: 0x7dd3fc, pad: 0xe0f2fe, roadStyle: 'ice',       under: 0x334155, tileA: '#0f172a', tileB: '#1e3a8a' },
+    konoha:          { shape: 'shuriken_vortex', label: '🍥 Pusaran Shuriken',      pillar: 0x78350f, accent: 0x4ade80, pad: 0x15803d, roadStyle: 'stone',     under: 0x3f2e21, tileA: '#292524', tileB: '#3f3f46' },
+    bajak_laut:      { shape: 'four_islands',    label: '🏝️ Jembatan 4 Pulau',      pillar: 0x78350f, accent: 0xfacc15, pad: 0xd97706, roadStyle: 'wood',      under: 0x451a03, tileA: '#451a03', tileB: '#713f12' },
+    pantai:          { shape: 'twin_bays',       label: '🌊 Teluk Ombak Kembar',    pillar: 0x92400e, accent: 0x38bdf8, pad: 0xfbbf24, roadStyle: 'sand',      under: 0x78350f, tileA: '#0369a1', tileB: '#0284c7' },
+    bikinibottom:    { shape: 'starfish_track',  label: '⭐ Bintang Laut 5 Ujung',  pillar: 0x0e7490, accent: 0xf472b6, pad: 0xf59e0b, roadStyle: 'coral',     under: 0x0c4a6e, tileA: '#0f766e', tileB: '#0369a1' },
+    laut:            { shape: 'nautilus_shell',  label: '🐚 Cangkang Nautilus',     pillar: 0x0369a1, accent: 0x22d3ee, pad: 0x0c4a6e, roadStyle: 'coral',     under: 0x082f49, tileA: '#0c4a6e', tileB: '#155e75' },
+    nusantara:       { shape: 'terraced_steps',  label: '⛰️ Terasering Nusantara',  pillar: 0x78350f, accent: 0xfacc15, pad: 0x15803d, roadStyle: 'batik',     under: 0x451a03, tileA: '#14532d', tileB: '#166534' },
+    purba:           { shape: 'volcano_crater',  label: '🌋 Kawah Gunung Purba',    pillar: 0x44403c, accent: 0xf97316, pad: 0x365314, roadStyle: 'lava',      under: 0x292524, tileA: '#3f3f46', tileB: '#52525b' },
+    permen:          { shape: 'candy_heart',     label: '🩷 Hati & Lolipop Manis',  pillar: 0xec4899, accent: 0xfde047, pad: 0xf9a8d4, roadStyle: 'candy',     under: 0x9d174d, tileA: '#be185d', tileB: '#db2777' },
+    taman:           { shape: 'petal_orbit',     label: '🍀 Kelopak 5 Bunga',       pillar: 0x16a34a, accent: 0xf472b6, pad: 0x4ade80, roadStyle: 'garden',    under: 0x14532d, tileA: '#166534', tileB: '#15803d' },
+    angkasa:         { shape: 'saturn_orbit',    label: '🪐 Orbit Cincin Saturnus', pillar: 0x312e81, accent: 0x22d3ee, pad: 0x1e1b4b, roadStyle: 'neon',      under: 0x0f172a, tileA: '#1e1b4b', tileB: '#312e81' }
   };
 
   function getTrackSpec(themeId) {
@@ -63,52 +62,52 @@
   }
 
   // -----------------------------------------------------------------------
-  // 2. 15 KURVA LINTASAN 3D PROPORSIONAL, LEGA & ANTI-TUMPUK
+  // 2. 15 KURVA LINTASAN 3D (SEMUA Y >= 0.72, KEMIRINGAN HALUS & ANTI-TUMPUK)
   // -----------------------------------------------------------------------
   function buildRawControlPoints(shape) {
     const pts = [];
 
     if (shape === 'figure8_flyover') {
       return [
-        [-10.2, 0.45,  9.2], [ -3.6, 0.45, 10.2], [  3.8, 0.48, 10.0], [  9.8, 0.62,  8.2],
-        [ 11.6, 0.76,  3.2], [ 10.6, 0.78, -2.0], [  5.4, 0.58, -2.2], [  0.2, 0.46, -0.2],
-        [ -4.8, 0.54,  2.4], [ -9.8, 0.80,  4.4], [-11.6, 1.15,  0.4], [-10.8, 1.55, -5.4],
-        [ -7.0, 1.95, -9.4], [ -0.8, 2.25,-10.4], [  5.6, 2.65, -9.8], [ 10.6, 3.25, -7.2],
-        [  7.2, 3.90, -5.0], [  0.2, 4.25, -0.2], [ -5.0, 3.90,  5.0], [ -0.6, 3.65,  6.8],
-        [  5.2, 3.75,  6.0], [  7.8, 4.10,  2.2], [  3.8, 4.65,  2.0]
+        [-10.4, 0.72,  9.4], [ -3.6, 0.72, 10.4], [  3.8, 0.74, 10.2], [ 10.0, 0.85,  8.4],
+        [ 11.8, 0.96,  3.2], [ 10.8, 0.98, -2.0], [  5.4, 0.80, -2.2], [  0.2, 0.72, -0.2],
+        [ -4.8, 0.82,  2.4], [-10.0, 1.05,  4.4], [-11.8, 1.38,  0.4], [-11.0, 1.78, -5.4],
+        [ -7.2, 2.20, -9.6], [ -0.8, 2.55,-10.6], [  5.8, 2.95,-10.0], [ 10.8, 3.55, -7.4],
+        [  7.4, 4.15, -5.2], [  0.2, 4.45, -0.2], [ -5.2, 4.10,  5.0], [ -0.6, 3.90,  7.0],
+        [  5.4, 4.00,  6.2], [  8.0, 4.35,  2.2], [  4.0, 4.85,  2.0]
       ].map(p => new THREE.Vector3(p[0], p[1], p[2]));
     }
 
     if (shape === 'city_overpass') {
       return [
-        [-10.2, 0.42,  9.6], [ -3.4, 0.42,  9.6], [  3.6, 0.42,  9.6], [ 10.2, 0.42,  9.6],
-        [ 10.2, 0.50,  4.4], [ 10.2, 0.58, -0.6], [ 10.2, 0.68, -5.6], [ 10.2, 0.78, -9.6],
-        [  4.0, 0.92, -9.6], [ -2.2, 1.08, -9.6], [ -8.4, 1.25, -9.6], [-10.2, 1.48, -6.2],
-        [-10.2, 1.75, -1.2], [-10.2, 2.02,  3.8], [ -5.8, 2.40,  5.0], [ -0.4, 2.95,  5.0],
-        [  5.4, 3.55,  5.0], [  6.0, 4.05,  0.0], [  6.0, 4.40, -5.0], [  0.4, 4.65, -5.0],
-        [ -5.6, 4.85, -5.0], [ -5.6, 5.05, -0.2], [  0.0, 5.40, -0.2]
+        [-10.4, 0.72,  9.8], [ -3.4, 0.72,  9.8], [  3.6, 0.72,  9.8], [ 10.4, 0.72,  9.8],
+        [ 10.4, 0.80,  4.4], [ 10.4, 0.88, -0.6], [ 10.4, 0.98, -5.6], [ 10.4, 1.08, -9.8],
+        [  4.0, 1.22, -9.8], [ -2.2, 1.38, -9.8], [ -8.6, 1.55, -9.8], [-10.4, 1.78, -6.2],
+        [-10.4, 2.02, -1.2], [-10.4, 2.30,  3.8], [ -5.8, 2.68,  5.2], [ -0.4, 3.20,  5.2],
+        [  5.6, 3.78,  5.2], [  6.2, 4.25,  0.0], [  6.2, 4.60, -5.2], [  0.4, 4.85, -5.2],
+        [ -5.8, 5.05, -5.2], [ -5.8, 5.25, -0.2], [  0.0, 5.60, -0.2]
       ].map(p => new THREE.Vector3(p[0], p[1], p[2]));
     }
 
     if (shape === 'double_deck') {
       for (let i = 0; i <= 25; i++) {
-        const u = i / 25, ang = 0.68 * Math.PI - u * 1.66 * Math.PI;
+        const u = i / 25, ang = 0.68 * Math.PI - u * 1.62 * Math.PI;
         const c = Math.cos(ang), s = Math.sin(ang);
         pts.push(new THREE.Vector3(
-          Math.sign(c) * Math.pow(Math.abs(c), 0.84) * 11.8,
-          0.45 + 0.32 * Math.pow(Math.sin(u * Math.PI * 2), 2) + u * 0.45,
-          Math.sign(s) * Math.pow(Math.abs(s), 0.84) * 10.4
+          Math.sign(c) * Math.pow(Math.abs(c), 0.84) * 12.2,
+          0.74 + 0.25 * Math.pow(Math.sin(u * Math.PI * 2), 2) + u * 0.45,
+          Math.sign(s) * Math.pow(Math.abs(s), 0.84) * 10.8
         ));
       }
       for (let i = 1; i <= 33; i++) {
-        const u = i / 33, ang = (0.68 - 1.66) * Math.PI - u * 2.85 * Math.PI;
+        const u = i / 33, ang = (0.68 - 1.62) * Math.PI - u * 2.80 * Math.PI;
         let rx, rz, y;
-        if (u < 0.15) {
-          const tt = u / 0.15; rx = 11.8 * (1 - tt) + 7.8 * tt; rz = 10.4 * (1 - tt) + 6.8 * tt; y = 0.90 + 2.85 * tt;
+        if (u < 0.18) {
+          const tt = u / 0.18; rx = 12.2 * (1 - tt) + 7.4 * tt; rz = 10.8 * (1 - tt) + 6.4 * tt; y = 1.19 + 2.75 * tt;
         } else if (u < 0.68) {
-          const tt = (u - 0.15) / 0.53; rx = 7.8 - 0.6 * tt; rz = 6.8 - 0.6 * tt; y = 3.75 + 0.85 * tt + Math.sin(tt * Math.PI * 2) * 0.20;
+          const tt = (u - 0.18) / 0.50; rx = 7.4 - 0.5 * tt; rz = 6.4 - 0.5 * tt; y = 3.94 + 0.85 * tt + Math.sin(tt * Math.PI * 2) * 0.16;
         } else {
-          const tt = (u - 0.68) / 0.32; rx = 7.2 * (1 - tt) + 2.8 * tt; rz = 6.2 * (1 - tt) + 2.4 * tt; y = 4.60 + 1.00 * tt;
+          const tt = (u - 0.68) / 0.32; rx = 6.9 * (1 - tt) + 2.4 * tt; rz = 5.9 * (1 - tt) + 2.0 * tt; y = 4.79 + 0.90 * tt;
         }
         const c = Math.cos(ang), s = Math.sin(ang);
         pts.push(new THREE.Vector3(Math.sign(c) * Math.pow(Math.abs(c), 0.84) * rx, y, Math.sign(s) * Math.pow(Math.abs(s), 0.84) * rz));
@@ -118,17 +117,17 @@
 
     if (shape === 'spiral_peak') {
       for (let i = 0; i <= 45; i++) {
-        const u = i / 45, ang = 0.65 * Math.PI - u * 3.15 * Math.PI * 2, r = 12.0 - u * 10.5;
-        pts.push(new THREE.Vector3(Math.cos(ang) * r, 0.42 + 5.4 * Math.pow(u, 1.12) + Math.sin(u * Math.PI * 6) * 0.15, Math.sin(ang) * r * 0.92));
+        const u = i / 45, ang = 0.65 * Math.PI - u * 3.10 * Math.PI * 2, r = 12.2 - u * 10.6;
+        pts.push(new THREE.Vector3(Math.cos(ang) * r, 0.72 + 5.2 * Math.pow(u, 1.10) + Math.sin(u * Math.PI * 6) * 0.12, Math.sin(ang) * r * 0.92));
       }
       return pts;
     }
 
     if (shape === 'snowflake_hex') {
       for (let i = 0; i <= 48; i++) {
-        const u = i / 48, ang = 0.5 * Math.PI - u * 3.0 * Math.PI * 2;
-        const r = (11.8 - u * 10.2) * (1 + 0.10 * Math.cos(6 * ang));
-        const y = 0.45 + 5.3 * u + 0.20 * Math.cos(6 * ang) * (1 - u * 0.5);
+        const u = i / 48, ang = 0.5 * Math.PI - u * 2.95 * Math.PI * 2;
+        const r = (12.0 - u * 10.4) * (1 + 0.10 * Math.cos(6 * ang));
+        const y = 0.90 + 4.9 * u + 0.12 * Math.cos(6 * ang) * (1 - u * 0.5);
         pts.push(new THREE.Vector3(Math.cos(ang) * r, y, Math.sin(ang) * r * 0.94));
       }
       return pts;
@@ -140,13 +139,13 @@
         let ang, r, y;
         if (u <= 0.64) {
           const uu = u / 0.64, blade = Math.sin(uu * 4.0 * Math.PI * 2);
-          ang = 0.72 * Math.PI - uu * 0.88 * Math.PI * 2; r = 11.4 + 2.2 * blade; y = 0.45 + 1.35 * uu + 0.36 * blade;
-        } else if (u <= 0.72) {
-          const tt = (u - 0.64) / 0.08;
-          ang = (0.72 - 1.76) * Math.PI - tt * 0.12 * Math.PI * 2; r = 11.4 * (1 - tt) + 6.4 * tt; y = 1.80 + 2.00 * tt;
+          ang = 0.72 * Math.PI - uu * 0.88 * Math.PI * 2; r = 11.6 + 2.2 * blade; y = 0.88 + 1.35 * uu + 0.20 * blade;
+        } else if (u <= 0.74) {
+          const tt = (u - 0.64) / 0.10;
+          ang = (0.72 - 1.76) * Math.PI - tt * 0.14 * Math.PI * 2; r = 11.6 * (1 - tt) + 6.5 * tt; y = 2.23 + 1.65 * tt;
         } else {
-          const tt = (u - 0.72) / 0.28;
-          ang = (0.72 - 2.00) * Math.PI - tt * 1.55 * Math.PI * 2; r = 6.4 * (1 - tt) + 1.6 * tt; y = 3.80 + 1.75 * tt;
+          const tt = (u - 0.74) / 0.26;
+          ang = (0.72 - 2.04) * Math.PI - tt * 1.50 * Math.PI * 2; r = 6.5 * (1 - tt) + 1.6 * tt; y = 3.88 + 1.65 * tt;
         }
         pts.push(new THREE.Vector3(Math.cos(ang) * r, y, Math.sin(ang) * r * 0.94));
       }
@@ -155,29 +154,29 @@
 
     if (shape === 'four_islands') {
       return [
-        [-11.2, 0.48,  9.6], [ -6.2, 0.50, 10.4], [ -2.8, 0.56,  7.0], [ -6.4, 0.68,  3.4], [-10.6, 0.80,  4.4], [-10.0, 1.05,  1.0],
-        [ -2.4, 2.95,  1.4], [  3.0, 1.05,  3.0], [  3.6, 0.65,  8.4], [  8.2, 0.60, 10.4], [ 11.4, 0.72,  6.8], [ 10.2, 0.98,  2.4],
-        [ 10.8, 3.05, -1.6], [ 11.2, 1.25, -6.4], [  8.6, 1.18,-10.6], [  3.2, 1.28,-10.2], [  2.8, 1.55, -5.8], [  6.4, 1.85, -1.8],
-        [ -0.4, 3.70, -1.8], [ -6.4, 2.05, -1.8], [-11.0, 2.20, -3.4], [-11.4, 2.75, -8.2], [ -7.2, 3.40,-10.6], [ -2.2, 4.00, -9.6], [ -3.0, 4.65, -6.0]
+        [-11.6, 0.76,  9.8], [ -6.2, 0.78, 10.8], [ -2.6, 0.84,  7.4], [ -6.4, 0.94,  3.8], [-11.0, 1.04,  4.8], [-10.4, 1.24,  1.2],
+        [ -2.4, 2.25,  1.4], [  3.0, 1.28,  3.2], [  3.6, 0.96,  8.8], [  8.6, 0.92, 10.8], [ 11.8, 1.04,  7.0], [ 10.6, 1.28,  2.4],
+        [ 11.2, 2.35, -1.8], [ 11.6, 1.56, -6.8], [  8.8, 1.50,-11.0], [  3.2, 1.60,-10.6], [  2.8, 1.84, -6.2], [  6.6, 2.12, -2.0],
+        [ -0.4, 3.15, -2.0], [ -6.6, 2.30, -2.0], [-11.4, 2.46, -3.6], [-11.8, 2.95, -8.6], [ -7.6, 3.55,-11.0], [ -2.2, 4.15, -9.8], [ -3.0, 4.75, -6.0]
       ].map(p => new THREE.Vector3(p[0], p[1], p[2]));
     }
 
     if (shape === 'twin_bays') {
       const bayRows = [
-        { z:  9.6, y: 0.42, x0: -10.4, x1:  10.4, amp:  1.15 },
-        { z:  4.8, y: 1.25, x0:  10.4, x1: -10.4, amp: -1.15 },
-        { z:  0.0, y: 2.20, x0: -10.2, x1:  10.2, amp:  1.15 },
-        { z: -4.8, y: 3.25, x0:  10.0, x1: -10.0, amp: -1.15 },
-        { z: -9.6, y: 4.40, x0:  -9.6, x1:   9.6, amp:  1.00 }
+        { z:  9.8, y: 0.72, x0: -10.6, x1:  10.6, amp:  1.15 },
+        { z:  4.9, y: 1.50, x0:  10.6, x1: -10.6, amp: -1.15 },
+        { z:  0.0, y: 2.40, x0: -10.4, x1:  10.4, amp:  1.15 },
+        { z: -4.9, y: 3.40, x0:  10.2, x1: -10.2, amp: -1.15 },
+        { z: -9.8, y: 4.50, x0:  -9.8, x1:   9.8, amp:  1.00 }
       ];
       bayRows.forEach((row, idx) => {
         for (let k = 0; k <= 7; k++) {
           const u = k / 7, x = row.x0 + (row.x1 - row.x0) * u;
-          pts.push(new THREE.Vector3(x, row.y + u * 0.35 + Math.sin(u * Math.PI) * 0.28, row.z + Math.sin(u * Math.PI * 2) * row.amp));
+          pts.push(new THREE.Vector3(x, row.y + u * 0.35 + Math.sin(u * Math.PI) * 0.22, row.z + Math.sin(u * Math.PI * 2) * row.amp));
         }
         if (idx < bayRows.length - 1) {
           const nr = bayRows[idx + 1];
-          pts.push(new THREE.Vector3(row.x1 + (row.x1 > 0 ? 1.1 : -1.1), (row.y + 0.35 + nr.y) * 0.5 + 0.25, (row.z + nr.z) * 0.5));
+          pts.push(new THREE.Vector3(row.x1 + (row.x1 > 0 ? 1.1 : -1.1), (row.y + 0.35 + nr.y) * 0.5 + 0.18, (row.z + nr.z) * 0.5));
         }
       });
       return pts;
@@ -189,13 +188,13 @@
         let ang, r, y;
         if (u <= 0.66) {
           const uu = u / 0.66, star = Math.pow(Math.abs(Math.cos(uu * 2.5 * Math.PI * 2)), 1.35);
-          ang = 0.5 * Math.PI - uu * 0.88 * Math.PI * 2; r = 9.8 + 3.8 * star; y = 0.45 + 1.25 * uu + 0.40 * star;
-        } else if (u <= 0.74) {
-          const tt = (u - 0.66) / 0.08;
-          ang = (0.5 - 1.76) * Math.PI - tt * 0.14 * Math.PI * 2; r = 10.2 * (1 - tt) + 6.0 * tt; y = 1.70 + 2.15 * tt;
+          ang = 0.5 * Math.PI - uu * 0.88 * Math.PI * 2; r = 10.0 + 3.8 * star; y = 0.76 + 1.25 * uu + 0.30 * star;
+        } else if (u <= 0.75) {
+          const tt = (u - 0.66) / 0.09;
+          ang = (0.5 - 1.76) * Math.PI - tt * 0.16 * Math.PI * 2; r = 10.4 * (1 - tt) + 6.2 * tt; y = 2.01 + 1.90 * tt;
         } else {
-          const tt = (u - 0.74) / 0.26;
-          ang = (0.5 - 2.04) * Math.PI - tt * 1.45 * Math.PI * 2; r = 6.0 * (1 - tt) + 1.6 * tt; y = 3.85 + 1.65 * tt;
+          const tt = (u - 0.75) / 0.25;
+          ang = (0.5 - 2.08) * Math.PI - tt * 1.42 * Math.PI * 2; r = 6.2 * (1 - tt) + 1.6 * tt; y = 3.91 + 1.60 * tt;
         }
         pts.push(new THREE.Vector3(Math.cos(ang) * r, y, Math.sin(ang) * r * 0.95));
       }
@@ -204,29 +203,29 @@
 
     if (shape === 'nautilus_shell') {
       for (let i = 0; i <= 45; i++) {
-        const u = i / 45, ang = -0.35 * Math.PI + u * 3.15 * Math.PI * 2;
-        const r = 12.2 * Math.pow(1 - u * 0.88, 0.92);
-        pts.push(new THREE.Vector3(Math.cos(ang) * r + (1 - u) * 0.5, 0.45 + 5.2 * u + Math.sin(u * Math.PI * 5) * 0.28, Math.sin(ang) * r * 0.90));
+        const u = i / 45, ang = -0.35 * Math.PI + u * 3.10 * Math.PI * 2;
+        const r = 12.2 * Math.pow(1 - u * 0.87, 0.92);
+        pts.push(new THREE.Vector3(Math.cos(ang) * r + (1 - u) * 0.5, 0.75 + 5.0 * u + Math.sin(u * Math.PI * 5) * 0.20, Math.sin(ang) * r * 0.90));
       }
       return pts;
     }
 
     if (shape === 'volcano_crater') {
       for (let i = 0; i <= 47; i++) {
-        const u = i / 47, ang = 0.85 * Math.PI + u * 3.05 * Math.PI * 2, r = 12.2 - u * 8.8;
-        pts.push(new THREE.Vector3(Math.cos(ang) * r, 0.42 + 5.8 * Math.pow(u, 1.28) + Math.sin(u * Math.PI * 8) * 0.14, Math.sin(ang) * r * 0.92));
+        const u = i / 47, ang = 0.85 * Math.PI + u * 3.00 * Math.PI * 2, r = 12.4 - u * 8.8;
+        pts.push(new THREE.Vector3(Math.cos(ang) * r, 0.74 + 5.4 * Math.pow(u, 1.24) + Math.sin(u * Math.PI * 8) * 0.12, Math.sin(ang) * r * 0.92));
       }
       return pts;
     }
 
     if (shape === 'candy_heart') {
       return [
-        [  0.0, 0.45,  11.6], [ -5.8, 0.52,   9.4], [-10.9, 0.65,   4.7], [-12.8, 0.80,  -1.7],
-        [-11.1, 0.98,  -7.9], [ -5.8, 1.15, -11.1], [  0.0, 1.32,  -7.5], [  5.8, 1.50, -11.1],
-        [ 11.1, 1.72,  -7.9], [ 12.8, 2.00,  -1.7], [ 10.9, 2.35,   4.7], [  6.6, 2.75,   7.9],
-        [  2.2, 3.20,   6.2], [ -3.8, 3.55,   4.1], [ -7.7, 3.85,  -0.4], [ -6.4, 4.10,  -5.1],
-        [ -1.1, 4.30,  -4.1], [  3.8, 4.55,  -5.6], [  7.0, 4.80,  -1.3], [  4.3, 5.05,   2.4],
-        [  0.0, 5.40,   0.4]
+        [  0.0, 0.74,  11.6], [ -5.8, 0.80,   9.4], [-10.9, 0.92,   4.7], [-12.8, 1.06,  -1.7],
+        [-11.1, 1.24,  -7.9], [ -5.8, 1.40, -11.1], [  0.0, 1.56,  -7.5], [  5.8, 1.74, -11.1],
+        [ 11.1, 1.96,  -7.9], [ 12.8, 2.22,  -1.7], [ 10.9, 2.55,   4.7], [  6.6, 2.95,   7.9],
+        [  2.2, 3.38,   6.2], [ -3.8, 3.70,   4.1], [ -7.7, 3.98,  -0.4], [ -6.4, 4.22,  -5.1],
+        [ -1.1, 4.42,  -4.1], [  3.8, 4.65,  -5.6], [  7.0, 4.90,  -1.3], [  4.3, 5.15,   2.4],
+        [  0.0, 5.50,   0.4]
       ].map(p => new THREE.Vector3(p[0], p[1], p[2]));
     }
 
@@ -236,15 +235,15 @@
         let ang, r, y;
         if (u <= 0.62) {
           const uu = u / 0.62, petal = Math.sin(uu * 5.0 * Math.PI * 2);
-          ang = 0.62 * Math.PI - uu * 0.88 * Math.PI * 2; r = 11.2 + 2.2 * petal; y = 0.45 + 1.15 * uu + 0.30 * petal;
-        } else if (u <= 0.70) {
-          const tt = (u - 0.62) / 0.08;
-          ang = (0.62 - 1.76) * Math.PI - tt * 0.12 * Math.PI * 2; r = 11.2 * (1 - tt) + 6.4 * tt; y = 1.60 + 2.10 * tt;
+          ang = 0.62 * Math.PI - uu * 0.88 * Math.PI * 2; r = 11.4 + 2.2 * petal; y = 0.86 + 1.15 * uu + 0.18 * petal;
+        } else if (u <= 0.72) {
+          const tt = (u - 0.62) / 0.10;
+          ang = (0.62 - 1.76) * Math.PI - tt * 0.14 * Math.PI * 2; r = 11.4 * (1 - tt) + 6.5 * tt; y = 2.01 + 1.85 * tt;
         } else {
-          const tt = (u - 0.70) / 0.30;
-          ang = (0.62 - 2.00) * Math.PI - tt * 1.55 * Math.PI * 2;
-          r = 6.4 * (1 - tt) + 1.6 * tt + 0.28 * Math.sin(tt * 4.0 * Math.PI * 2) * (1 - tt);
-          y = 3.70 + 1.75 * tt;
+          const tt = (u - 0.72) / 0.28;
+          ang = (0.62 - 2.04) * Math.PI - tt * 1.52 * Math.PI * 2;
+          r = 6.5 * (1 - tt) + 1.6 * tt + 0.25 * Math.sin(tt * 4.0 * Math.PI * 2) * (1 - tt);
+          y = 3.86 + 1.65 * tt;
         }
         pts.push(new THREE.Vector3(Math.cos(ang) * r, y, Math.sin(ang) * r * 0.92));
       }
@@ -256,15 +255,15 @@
       for (let i = 0; i <= 27; i++) {
         const u = i / 27, ang = 0.72 * Math.PI - u * 1.60 * Math.PI;
         const x0 = Math.cos(ang) * 13.6, z0 = Math.sin(ang) * 10.4;
-        pts.push(new THREE.Vector3(x0 * ca - z0 * sa, 0.45 + 0.28 * Math.sin(u * Math.PI * 2) + u * 0.45, x0 * sa + z0 * ca));
+        pts.push(new THREE.Vector3(x0 * ca - z0 * sa, 0.76 + 0.22 * Math.sin(u * Math.PI * 2) + u * 0.45, x0 * sa + z0 * ca));
       }
       for (let i = 1; i <= 37; i++) {
-        const u = i / 37, ang = (0.72 - 1.60) * Math.PI - u * 3.30 * Math.PI;
+        const u = i / 37, ang = (0.72 - 1.60) * Math.PI - u * 3.25 * Math.PI;
         let rx, rz, y;
-        if (u < 0.14) {
-          const tt = u / 0.14; rx = 13.6 * (1 - tt) + 8.8 * tt; rz = 10.4 * (1 - tt) + 7.2 * tt; y = 0.90 + 3.00 * tt;
+        if (u < 0.16) {
+          const tt = u / 0.16; rx = 13.6 * (1 - tt) + 8.8 * tt; rz = 10.4 * (1 - tt) + 7.2 * tt; y = 1.21 + 2.75 * tt;
         } else {
-          const tt = (u - 0.14) / 0.86; rx = 8.8 * (1 - tt * 0.80); rz = 7.2 * (1 - tt * 0.78); y = 3.90 + 1.80 * tt;
+          const tt = (u - 0.16) / 0.84; rx = 8.8 * (1 - tt * 0.80); rz = 7.2 * (1 - tt * 0.78); y = 3.96 + 1.65 * tt;
         }
         const x0 = Math.cos(ang) * rx, z0 = Math.sin(ang) * rz;
         pts.push(new THREE.Vector3(x0 * ca - z0 * sa, y, x0 * sa + z0 * ca));
@@ -274,20 +273,20 @@
 
     // Default: terraced_steps (Arena Nusantara)
     const rows = [
-      { z:  9.6, y: 0.42, x0: -10.6, x1:  10.6 },
-      { z:  4.8, y: 1.38, x0:  10.6, x1: -10.6 },
-      { z:  0.0, y: 2.40, x0: -10.4, x1:  10.4 },
-      { z: -4.8, y: 3.48, x0:  10.0, x1: -10.0 },
-      { z: -9.6, y: 4.65, x0:  -9.6, x1:   9.6 }
+      { z:  9.8, y: 0.72, x0: -10.8, x1:  10.8 },
+      { z:  4.9, y: 1.60, x0:  10.8, x1: -10.8 },
+      { z:  0.0, y: 2.58, x0: -10.6, x1:  10.6 },
+      { z: -4.9, y: 3.60, x0:  10.2, x1: -10.2 },
+      { z: -9.8, y: 4.72, x0:  -9.8, x1:   9.8 }
     ];
     rows.forEach((row, idx) => {
       for (let k = 0; k <= 6; k++) {
         const u = k / 6, x = row.x0 + (row.x1 - row.x0) * u;
-        pts.push(new THREE.Vector3(x, row.y + u * 0.38 + Math.sin(u * Math.PI) * 0.16, row.z + Math.sin(u * Math.PI) * (idx % 2 === 0 ? 0.85 : -0.85)));
+        pts.push(new THREE.Vector3(x, row.y + u * 0.36 + Math.sin(u * Math.PI) * 0.15, row.z + Math.sin(u * Math.PI) * (idx % 2 === 0 ? 0.85 : -0.85)));
       }
       if (idx < rows.length - 1) {
         const nr = rows[idx + 1];
-        pts.push(new THREE.Vector3(row.x1 + (row.x1 > 0 ? 1.3 : -1.3), (row.y + 0.38 + nr.y) * 0.5, (row.z + nr.z) * 0.5));
+        pts.push(new THREE.Vector3(row.x1 + (row.x1 > 0 ? 1.3 : -1.3), (row.y + 0.36 + nr.y) * 0.5, (row.z + nr.z) * 0.5));
       }
     });
     return pts;
@@ -296,12 +295,276 @@
   function buildScaledControlPoints(shape) {
     const raw = buildRawControlPoints(shape);
     const sc = getLengthScale();
-    const ySc = 1 + (boardLength - 100) * 0.0016;
+    const ySc = 1 + (boardLength - 100) * 0.0014;
     return raw.map(v => new THREE.Vector3(v.x * sc, v.y * ySc, v.z * sc));
   }
 
   // -----------------------------------------------------------------------
-  // 3. OVERRIDE PATH, POSISI KOTAK & KUNCI PIALA DI KOTAK FINISH (RENDER WRAP)
+  // 3. PEMBANGUN PAPAN ULTRA-RINGAN (1 TEXTURE ATLAS + 1 MESH KOTAK 1–150)
+  // -----------------------------------------------------------------------
+  const roadTexCache = new Map();
+  let lastAtlasTex = null;
+
+  function getThemedRoadTexture(styleKey) {
+    if (roadTexCache.has(styleKey)) return roadTexCache.get(styleKey);
+    const c = document.createElement('canvas'); c.width = 256; c.height = 256;
+    const ctx = c.getContext('2d');
+
+    if (styleKey === 'hotwheels') {
+      ctx.fillStyle = '#ea580c'; ctx.fillRect(0, 0, 256, 256);
+      ctx.fillStyle = '#f97316'; ctx.fillRect(22, 0, 212, 256);
+      ctx.fillStyle = '#38bdf8'; ctx.fillRect(10, 0, 14, 256); ctx.fillRect(232, 0, 14, 256);
+      ctx.strokeStyle = 'rgba(254,240,138,0.65)'; ctx.lineWidth = 10;
+      for (let y = 32; y < 256; y += 64) { ctx.beginPath(); ctx.moveTo(86, y + 20); ctx.lineTo(128, y - 10); ctx.lineTo(170, y + 20); ctx.stroke(); }
+    } else if (styleKey === 'racing') {
+      ctx.fillStyle = '#1f2937'; ctx.fillRect(0, 0, 256, 256);
+      for (let y = 0; y < 256; y += 32) {
+        ctx.fillStyle = (y / 32) % 2 === 0 ? '#ef4444' : '#ffffff';
+        ctx.fillRect(0, y, 22, 32); ctx.fillRect(234, y, 22, 32);
+      }
+      ctx.fillStyle = 'rgba(255,255,255,0.55)';
+      for (let y = 14; y < 256; y += 64) ctx.fillRect(123, y, 10, 34);
+    } else if (styleKey === 'wood') {
+      ctx.fillStyle = '#78350f'; ctx.fillRect(0, 0, 256, 256);
+      for (let y = 0; y < 256; y += 32) { ctx.fillStyle = (y / 32) % 2 === 0 ? '#92400e' : '#b45309'; ctx.fillRect(14, y + 2, 228, 28); }
+      ctx.fillStyle = '#facc15'; ctx.fillRect(0, 0, 14, 256); ctx.fillRect(242, 0, 14, 256);
+    } else if (styleKey === 'candy') {
+      const grad = ctx.createLinearGradient(0, 0, 256, 0);
+      grad.addColorStop(0, '#f472b6'); grad.addColorStop(0.5, '#fbcfe8'); grad.addColorStop(1, '#f472b6');
+      ctx.fillStyle = grad; ctx.fillRect(0, 0, 256, 256);
+      for (let y = 0; y < 256; y += 32) { ctx.fillStyle = (y / 32) % 2 === 0 ? '#ffffff' : '#ec4899'; ctx.fillRect(0, y, 20, 32); ctx.fillRect(236, y, 20, 32); }
+    } else if (styleKey === 'ice') {
+      const grad = ctx.createLinearGradient(0, 0, 256, 0);
+      grad.addColorStop(0, '#0284c7'); grad.addColorStop(0.5, '#bae6fd'); grad.addColorStop(1, '#0284c7');
+      ctx.fillStyle = grad; ctx.fillRect(0, 0, 256, 256);
+      ctx.strokeStyle = 'rgba(255,255,255,0.65)'; ctx.lineWidth = 6;
+      for (let y = 0; y < 256; y += 64) { ctx.beginPath(); ctx.moveTo(20, y); ctx.lineTo(236, y + 32); ctx.stroke(); }
+    } else if (styleKey === 'lava') {
+      ctx.fillStyle = '#292524'; ctx.fillRect(0, 0, 256, 256);
+      ctx.fillStyle = '#f97316'; ctx.fillRect(0, 0, 16, 256); ctx.fillRect(240, 0, 16, 256);
+    } else if (styleKey === 'neon') {
+      ctx.fillStyle = '#0f172a'; ctx.fillRect(0, 0, 256, 256);
+      ctx.fillStyle = '#22d3ee'; ctx.fillRect(0, 0, 16, 256); ctx.fillRect(240, 0, 16, 256);
+      ctx.fillStyle = '#a855f7'; ctx.fillRect(124, 0, 8, 256);
+    } else if (styleKey === 'batik' || styleKey === 'garden') {
+      ctx.fillStyle = styleKey === 'batik' ? '#78350f' : '#15803d'; ctx.fillRect(0, 0, 256, 256);
+      ctx.fillStyle = styleKey === 'batik' ? '#facc15' : '#86efac';
+      ctx.fillRect(0, 0, 18, 256); ctx.fillRect(238, 0, 18, 256);
+    } else if (styleKey === 'sand' || styleKey === 'coral') {
+      ctx.fillStyle = styleKey === 'sand' ? '#fde68a' : '#0ea5e9'; ctx.fillRect(0, 0, 256, 256);
+      ctx.fillStyle = styleKey === 'sand' ? '#38bdf8' : '#f472b6';
+      ctx.fillRect(0, 0, 16, 256); ctx.fillRect(240, 0, 16, 256);
+    } else {
+      ctx.fillStyle = '#334155'; ctx.fillRect(0, 0, 256, 256);
+      ctx.fillStyle = '#38bdf8'; ctx.fillRect(0, 0, 14, 256); ctx.fillRect(242, 0, 14, 256);
+      ctx.fillStyle = '#facc15';
+      for (let y = 16; y < 256; y += 64) ctx.fillRect(123, y, 10, 32);
+    }
+
+    const tex = new THREE.CanvasTexture(c);
+    tex.wrapS = THREE.RepeatWrapping; tex.wrapT = THREE.RepeatWrapping;
+    tex.anisotropy = 4; tex.userData = { _keepAlive: true };
+    roadTexCache.set(styleKey, tex);
+    return tex;
+  }
+
+  function drawRoundedRect(ctx, x, y, w, h, r) {
+    ctx.beginPath();
+    ctx.moveTo(x + r, y); ctx.lineTo(x + w - r, y); ctx.quadraticCurveTo(x + w, y, x + w, y + r);
+    ctx.lineTo(x + w, y + h - r); ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+    ctx.lineTo(x + r, y + h); ctx.quadraticCurveTo(x, y + h, x, y + h - r);
+    ctx.lineTo(x, y + r); ctx.quadraticCurveTo(x, y, x + r, y);
+    ctx.closePath();
+  }
+
+  function buildTileAtlasTexture(maxT, spec) {
+    if (lastAtlasTex) { try { lastAtlasTex.dispose(); } catch (e) {} lastAtlasTex = null; }
+    const GRID = 16, CELL = 128, SIZE = GRID * CELL;
+    const c = document.createElement('canvas'); c.width = SIZE; c.height = SIZE;
+    const ctx = c.getContext('2d');
+    ctx.clearRect(0, 0, SIZE, SIZE);
+    const sdStart = getSingleDieStart();
+
+    for (let i = 0; i < maxT; i++) {
+      const num = i + 1;
+      const col = i % GRID, row = Math.floor(i / GRID);
+      const ox = col * CELL, oy = row * CELL;
+      const actType = (typeof actionTiles !== 'undefined' && actionTiles && actionTiles[num]) ? actionTiles[num].type : '';
+      const badgeKind = (typeof LADDER_MAP !== 'undefined' && LADDER_MAP && LADDER_MAP[num])
+        ? 'ladder'
+        : ((typeof SNAKE_MAP !== 'undefined' && SNAKE_MAP && SNAKE_MAP[num]) ? 'snake' : '');
+
+      const isStart = num === 1, isFinish = num === maxT;
+      const isOneDie = num >= sdStart && num < maxT;
+      const isMilestone = !isStart && !isFinish && !isOneDie && (num % 25 === 0);
+
+      const bg = isStart ? '#16a34a'
+        : isFinish ? '#facc15'
+        : actType === 'turbo' ? '#0284c7'
+        : actType === 'trap' ? '#7e22ce'
+        : isOneDie ? '#fef08a'
+        : isMilestone ? '#f59e0b'
+        : (num % 2 === 0 ? spec.tileA : spec.tileB);
+
+      drawRoundedRect(ctx, ox + 7, oy + 7, CELL - 14, CELL - 14, 18);
+      ctx.fillStyle = bg; ctx.fill();
+      ctx.strokeStyle = isFinish ? '#dc2626' : isOneDie ? '#ea580c' : badgeKind === 'ladder' ? '#4ade80' : badgeKind === 'snake' ? '#fb7185' : '#ffffff';
+      ctx.lineWidth = (isFinish || isOneDie || badgeKind) ? 8 : 5;
+      ctx.stroke();
+
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      const cx = ox + CELL * 0.5;
+      if (isStart) {
+        ctx.fillStyle = '#ffffff'; ctx.font = '900 22px Nunito, sans-serif'; ctx.fillText('START', cx, oy + 40);
+        ctx.font = '900 42px Fredoka, sans-serif'; ctx.fillText('1', cx, oy + 84);
+      } else if (isFinish) {
+        ctx.fillStyle = '#991b1b'; ctx.font = '900 20px Nunito, sans-serif'; ctx.fillText('FINISH', cx, oy + 38);
+        ctx.font = '900 38px Fredoka, sans-serif'; ctx.fillText(String(maxT), cx, oy + 82);
+      } else {
+        ctx.fillStyle = (isOneDie || isMilestone) ? '#7c2d12' : '#ffffff';
+        const hasSub = isOneDie || actType || badgeKind;
+        ctx.font = num >= 100 ? '900 40px Fredoka, sans-serif' : '900 48px Fredoka, sans-serif';
+        ctx.fillText(String(num), cx, oy + (hasSub ? 52 : 66));
+        if (isOneDie) { ctx.fillStyle = '#dc2626'; ctx.font = '900 18px Nunito, sans-serif'; ctx.fillText('1 DADU', cx, oy + 98); }
+        else if (actType === 'turbo') { ctx.fillStyle = '#fef08a'; ctx.font = '900 19px Nunito, sans-serif'; ctx.fillText('⚡ +4', cx, oy + 98); }
+        else if (actType === 'trap') { ctx.fillStyle = '#fbcfe8'; ctx.font = '900 19px Nunito, sans-serif'; ctx.fillText('🌀 -3', cx, oy + 98); }
+        else if (badgeKind === 'ladder') { ctx.fillStyle = '#86efac'; ctx.font = '900 18px Nunito, sans-serif'; ctx.fillText('▲ NAIK', cx, oy + 98); }
+        else if (badgeKind === 'snake') { ctx.fillStyle = '#fda4af'; ctx.font = '900 18px Nunito, sans-serif'; ctx.fillText('▼ AWAS', cx, oy + 98); }
+      }
+    }
+
+    const tex = new THREE.CanvasTexture(c);
+    tex.anisotropy = 4; tex.needsUpdate = true;
+    lastAtlasTex = tex;
+    return tex;
+  }
+
+  function buildMergedTilesMesh(maxT, tileSz, atlasTex) {
+    const GRID = 16, h = tileSz * 0.5, inset = 2 / 2048;
+    const positions = [], normals = [], uvs = [], indices = [];
+    const worldUp = new THREE.Vector3(0, 1, 0), fwd = new THREE.Vector3(), right = new THREE.Vector3(), upN = new THREE.Vector3();
+    const isClassic = currentBoardMode === 'klasik';
+
+    for (let i = 0; i < maxT; i++) {
+      const p = tilePositions[i];
+      if (isClassic) {
+        fwd.set(0, 0, -1); right.set(1, 0, 0); upN.set(0, 1, 0);
+      } else if (typeof currentPathCurve !== 'undefined' && currentPathCurve) {
+        fwd.copy(currentPathCurve.getTangentAt(i / Math.max(1, maxT - 1))).normalize();
+        right.crossVectors(fwd, worldUp);
+        if (right.lengthSq() < 0.0001) right.set(1, 0, 0); else right.normalize();
+        upN.crossVectors(right, fwd).normalize();
+      } else {
+        fwd.set(0, 0, 1); right.set(-1, 0, 0); upN.set(0, 1, 0);
+      }
+
+      const cx = p.x + upN.x * 0.045, cy = p.y + upN.y * 0.045, cz = p.z + upN.z * 0.045;
+      positions.push(
+        cx - right.x * h - fwd.x * h, cy - right.y * h - fwd.y * h, cz - right.z * h - fwd.z * h,
+        cx + right.x * h - fwd.x * h, cy + right.y * h - fwd.y * h, cz + right.z * h - fwd.z * h,
+        cx + right.x * h + fwd.x * h, cy + right.y * h + fwd.y * h, cz + right.z * h + fwd.z * h,
+        cx - right.x * h + fwd.x * h, cy - right.y * h + fwd.y * h, cz - right.z * h + fwd.z * h
+      );
+      for (let k = 0; k < 4; k++) normals.push(upN.x, upN.y, upN.z);
+
+      const col = i % GRID, row = Math.floor(i / GRID);
+      const u0 = col / GRID + inset, u1 = (col + 1) / GRID - inset;
+      const vTop = 1 - (row / GRID) - inset, vBot = 1 - ((row + 1) / GRID) + inset;
+      uvs.push(u0, vBot, u1, vBot, u1, vTop, u0, vTop);
+      const b = i * 4;
+      indices.push(b, b + 1, b + 2, b, b + 2, b + 3);
+    }
+
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+    geo.setAttribute('normal', new THREE.Float32BufferAttribute(normals, 3));
+    geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+    geo.setIndex(indices);
+
+    const mesh = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({
+      map: atlasTex, transparent: true, alphaTest: 0.15,
+      polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2
+    }));
+    mesh.receiveShadow = true; mesh.renderOrder = 3;
+    return mesh;
+  }
+
+  function buildFastThickRoadAndCurbs(curve, halfW, thickness, samples, topMat, underMat, curbMat) {
+    const topPos = [], topUv = [], topIdx = [], underPos = [], underIdx = [], curbPos = [], curbIdx = [];
+    const up = new THREE.Vector3(0, 1, 0), right = new THREE.Vector3();
+    const repeatLen = Math.max(24, Math.round(curve.getLength() / 2.6));
+
+    for (let i = 0; i <= samples; i++) {
+      const u = i / samples, pt = curve.getPointAt(u), tan = curve.getTangentAt(u); tan.y = 0;
+      if (tan.lengthSq() < 0.0001) tan.set(0, 0, 1); else tan.normalize();
+      right.crossVectors(tan, up).normalize();
+
+      const lx = pt.x - right.x * halfW, lz = pt.z - right.z * halfW;
+      const rx = pt.x + right.x * halfW, rz = pt.z + right.z * halfW;
+      const yTop = pt.y - 0.06, yBot = yTop - thickness;
+
+      topPos.push(lx, yTop, lz, rx, yTop, rz);
+      topUv.push(0, u * repeatLen, 1, u * repeatLen);
+
+      const inW = halfW * 0.85;
+      underPos.push(lx, yTop, lz, pt.x - right.x * inW, yBot, pt.z - right.z * inW, pt.x + right.x * inW, yBot, pt.z + right.z * inW, rx, yTop, rz);
+
+      const cOut = halfW + 0.13, yCurb = yTop + 0.09;
+      curbPos.push(lx, yTop, lz, pt.x - right.x * cOut, yCurb, pt.z - right.z * cOut, rx, yTop, rz, pt.x + right.x * cOut, yCurb, pt.z + right.z * cOut);
+
+      if (i < samples) {
+        const b = i * 2; topIdx.push(b, b + 1, b + 2, b + 1, b + 3, b + 2);
+        const u0 = i * 4, u1 = (i + 1) * 4;
+        for (let s = 0; s < 3; s++) underIdx.push(u0 + s, u1 + s, u0 + s + 1, u0 + s + 1, u1 + s, u1 + s + 1);
+        curbIdx.push(u0, u0 + 1, u1, u0 + 1, u1 + 1, u1, u0 + 2, u1 + 2, u0 + 3, u0 + 3, u1 + 2, u1 + 3);
+      }
+    }
+
+    const gTop = new THREE.BufferGeometry();
+    gTop.setAttribute('position', new THREE.Float32BufferAttribute(topPos, 3));
+    gTop.setAttribute('uv', new THREE.Float32BufferAttribute(topUv, 2));
+    gTop.setIndex(topIdx); gTop.computeVertexNormals();
+    const mTop = new THREE.Mesh(gTop, topMat); mTop.receiveShadow = true;
+
+    const gUnder = new THREE.BufferGeometry();
+    gUnder.setAttribute('position', new THREE.Float32BufferAttribute(underPos, 3));
+    gUnder.setIndex(underIdx); gUnder.computeVertexNormals();
+
+    const gCurb = new THREE.BufferGeometry();
+    gCurb.setAttribute('position', new THREE.Float32BufferAttribute(curbPos, 3));
+    gCurb.setIndex(curbIdx); gCurb.computeVertexNormals();
+
+    return [mTop, new THREE.Mesh(gUnder, underMat), new THREE.Mesh(gCurb, curbMat)];
+  }
+
+  function buildUltraFastBoard3D(th) {
+    if (typeof boardGroup === 'undefined' || !boardGroup || !Array.isArray(tilePositions) || !tilePositions.length) return;
+    safeDisposeGroup(boardGroup);
+
+    const maxT = tilePositions.length;
+    const spec = getTrackSpec(th && th.id);
+    const tileSz = maxT <= 100 ? 1.04 : (maxT <= 125 ? 0.96 : 0.90);
+
+    if (currentBoardMode === 'klasik') {
+      let minX = 999, maxX = -999, minZ = 999, maxZ = -999;
+      tilePositions.forEach(p => { if (p.x < minX) minX = p.x; if (p.x > maxX) maxX = p.x; if (p.z < minZ) minZ = p.z; if (p.z > maxZ) maxZ = p.z; });
+      const base = new THREE.Mesh(new THREE.BoxGeometry((maxX - minX) + 2.8, 0.46, (maxZ - minZ) + 2.8), new THREE.MeshLambertMaterial({ color: spec.pad }));
+      base.position.set((minX + maxX) * 0.5, 0.10, (minZ + maxZ) * 0.5); base.receiveShadow = true;
+      boardGroup.add(base);
+    } else if (typeof currentPathCurve !== 'undefined' && currentPathCurve) {
+      const topMat = new THREE.MeshLambertMaterial({ map: getThemedRoadTexture(spec.roadStyle), side: THREE.DoubleSide });
+      const underMat = new THREE.MeshLambertMaterial({ color: spec.under, side: THREE.DoubleSide });
+      const curbMat = new THREE.MeshBasicMaterial({ color: spec.accent, side: THREE.DoubleSide });
+      const segs = Math.min(260, Math.max(160, Math.round(maxT * 1.75)));
+      const [mTop, mUnder, mCurb] = buildFastThickRoadAndCurbs(currentPathCurve, tileSz * 0.88, 0.28, segs, topMat, underMat, curbMat);
+      boardGroup.add(mTop, mUnder, mCurb);
+    }
+
+    boardGroup.add(buildMergedTilesMesh(maxT, tileSz, buildTileAtlasTexture(maxT, spec)));
+  }
+
+  // -----------------------------------------------------------------------
+  // 4. OVERRIDE PATH, BOARD, POSISI KOTAK & KUNCI PIALA DI KOTAK FINISH
   // -----------------------------------------------------------------------
   if (typeof buildPathLayout === 'function') {
     const _origBuildPath = buildPathLayout;
@@ -309,33 +572,35 @@
       const maxT = getMaxTile();
       if (currentBoardMode === 'klasik') {
         if (maxT === 100) return _origBuildPath(themeId);
-        const cols = maxT === 125 ? 13 : (maxT === 150 ? 15 : (maxT === 175 ? 15 : 16));
-        const rows = Math.ceil(maxT / cols);
-        const step = maxT <= 150 ? 1.52 : 1.40;
-        const pts = [];
+        const cols = maxT === 125 ? 13 : 15, rows = Math.ceil(maxT / cols), step = 1.48, pts = [];
         for (let i = 0; i < maxT; i++) {
-          const r = Math.floor(i / cols);
-          const cRaw = i % cols;
-          const c = (r % 2 === 0) ? cRaw : (cols - 1 - cRaw);
-          pts.push(new THREE.Vector3((c - (cols - 1) * 0.5) * step, 0.36, ((rows - 1) * 0.5 - r) * step));
+          const r = Math.floor(i / cols), cRaw = i % cols, c = (r % 2 === 0) ? cRaw : (cols - 1 - cRaw);
+          pts.push(new THREE.Vector3((c - (cols - 1) * 0.5) * step, 0.42, ((rows - 1) * 0.5 - r) * step));
         }
         tilePositions = pts;
         currentPathCurve = new THREE.CatmullRomCurve3(pts, false, 'centripetal', 0.2);
         return;
       }
-
       const spec = getTrackSpec(themeId);
-      const ctrlPts = buildScaledControlPoints(spec.shape);
-      currentPathCurve = new THREE.CatmullRomCurve3(ctrlPts, false, 'centripetal', 0.45);
+      currentPathCurve = new THREE.CatmullRomCurve3(buildScaledControlPoints(spec.shape), false, 'centripetal', 0.45);
       tilePositions = currentPathCurve.getSpacedPoints(maxT - 1);
+    };
+  }
+
+  if (typeof buildBoard === 'function') {
+    const _origBuildBoard = buildBoard;
+    buildBoard = function (th) {
+      if (currentBoardMode === 'klasik' && getMaxTile() === 100) return _origBuildBoard(th);
+      _origBuildBoard(th);
+      buildUltraFastBoard3D(th);
+      relocateFinishGatesToEnd();
     };
   }
 
   if (typeof getTilePosition === 'function') {
     getTilePosition = function (tileNum) {
-      if (!Array.isArray(tilePositions) || !tilePositions.length) return new THREE.Vector3(0, 0.4, 0);
-      const idx = Math.max(0, Math.min(tilePositions.length - 1, (Number(tileNum) || 1) - 1));
-      return tilePositions[idx].clone();
+      if (!Array.isArray(tilePositions) || !tilePositions.length) return new THREE.Vector3(0, 0.72, 0);
+      return tilePositions[Math.max(0, Math.min(tilePositions.length - 1, (Number(tileNum) || 1) - 1))].clone();
     };
   }
 
@@ -346,14 +611,11 @@
       const base = getTilePosition(tileNum);
       const sameTile = Array.isArray(players) ? players.filter(p => p && p.tile === tileNum) : [];
       if (sameTile.length <= 1) return base;
-      const order = Math.max(0, sameTile.findIndex(p => p.id === playerIdx));
-      const ang = (order / sameTile.length) * Math.PI * 2 + 0.4;
-      const rad = boardLength > 150 ? 0.28 : 0.35;
-      return new THREE.Vector3(base.x + Math.cos(ang) * rad, base.y, base.z + Math.sin(ang) * rad);
+      const ang = (Math.max(0, sameTile.findIndex(p => p.id === playerIdx)) / sameTile.length) * Math.PI * 2 + 0.4;
+      return new THREE.Vector3(base.x + Math.cos(ang) * 0.34, base.y, base.z + Math.sin(ang) * 0.34);
     };
   }
 
-  // Kunci posisi Piala Emas tepat di kotak terakhir SEBELUM setiap frame dirender!
   function installTrophyRenderLock() {
     if (typeof renderer === 'undefined' || !renderer || renderer.__ut3dTrophyLocked) return;
     renderer.__ut3dTrophyLocked = true;
@@ -373,26 +635,21 @@
   function relocateFinishGatesToEnd() {
     const maxT = getMaxTile();
     if (maxT <= 100 || !Array.isArray(tilePositions) || tilePositions.length < maxT) return;
-    const oldFin = tilePositions[99];
-    const newFin = tilePositions[maxT - 1];
-    const endTan = (typeof currentPathCurve !== 'undefined' && currentPathCurve)
-      ? currentPathCurve.getTangentAt(1) : new THREE.Vector3(0, 0, 1);
+    const oldFin = tilePositions[99], newFin = tilePositions[maxT - 1];
+    const endTan = currentPathCurve ? currentPathCurve.getTangentAt(1) : new THREE.Vector3(0, 0, 1);
     const endYaw = Math.atan2(endTan.x, endTan.z);
-
     [typeof gatesGroup !== 'undefined' ? gatesGroup : null, typeof scene !== 'undefined' && scene ? scene.getObjectByName('ut3d_race_structures') : null]
-      .filter(Boolean)
-      .forEach(grp => {
+      .filter(Boolean).forEach(grp => {
         grp.children.forEach(ch => {
           if (Math.hypot(ch.position.x - oldFin.x, ch.position.z - oldFin.z) < 2.8 && Math.hypot(ch.position.x - tilePositions[0].x, ch.position.z - tilePositions[0].z) > 2.5) {
-            ch.position.copy(newFin);
-            ch.rotation.y = endYaw;
+            ch.position.copy(newFin); ch.rotation.y = endYaw;
           }
         });
       });
   }
 
   // -----------------------------------------------------------------------
-  // 4. GENERATOR ULAR, TANGGA, TURBO & MYSTERY BOX (100 - 200 KOTAK)
+  // 5. GENERATOR ULAR, TANGGA, TURBO & MYSTERY BOX (100 - 150 KOTAK)
   // -----------------------------------------------------------------------
   if (typeof generateExcitingBoardLayout === 'function') {
     const _origGenLayout = generateExcitingBoardLayout;
@@ -418,7 +675,7 @@
       }
 
       const bossStart = maxT - 5 + Math.floor(rng() * 4);
-      const bossDrop = levelId === 'ekstrem' ? Math.round(maxT * 0.55) : (levelId === 'susah' ? Math.round(maxT * 0.42) : Math.round(maxT * 0.28));
+      const bossDrop = levelId === 'ekstrem' ? Math.round(maxT * 0.52) : (levelId === 'susah' ? Math.round(maxT * 0.40) : Math.round(maxT * 0.26));
       const bossEnd = Math.max(4, bossStart - bossDrop);
       if (!usedTiles.has(bossStart) && !usedTiles.has(bossEnd)) {
         regSeg(bossEnd, bossStart, true);
@@ -428,8 +685,8 @@
       const megaCount = (levelId === 'mudah' || levelId === 'sedang') ? 3 : 2;
       for (let m = 0; m < megaCount; m++) {
         let st = Math.round(maxT * (0.08 + m * 0.27)) + Math.floor(rng() * 8);
-        while (usedTiles.has(st) && st < maxT - 40) st++;
-        const en = Math.min(oneDieStart - 2, st + Math.round((24 + rng() * 14) * ratio));
+        while (usedTiles.has(st) && st < maxT - 35) st++;
+        const en = Math.min(oneDieStart - 2, st + Math.round((22 + rng() * 14) * ratio));
         if (en > st + 12 && !usedTiles.has(st) && !usedTiles.has(en)) {
           regSeg(st, en, true);
           chosenLadders.push({ start: st, end: en, isMega: true, arcHeight: 3.3 });
@@ -438,17 +695,12 @@
 
       function evalPlace(a, b, minGap, allowCross) {
         if (a < 4 || b > oneDieStart - 1 || a >= b) return null;
-        for (const ut of usedTiles) {
-          if (Math.abs(ut - a) < minGap || Math.abs(ut - b) < minGap) return null;
-        }
+        for (const ut of usedTiles) { if (Math.abs(ut - a) < minGap || Math.abs(ut - b) < minGap) return null; }
         const pA = tilePositions[a - 1], pB = tilePositions[b - 1];
         let crossCount = 0;
         for (const seg of usedSegments) {
           if (distXZ(pA, seg.a) < 1.35 || distXZ(pB, seg.b) < 1.35) return null;
-          if (segmentsIntersect2D(pA, pB, seg.a, seg.b)) {
-            crossCount++;
-            if (!allowCross || crossCount > 1) return null;
-          }
+          if (segmentsIntersect2D(pA, pB, seg.a, seg.b)) { crossCount++; if (!allowCross || crossCount > 1) return null; }
         }
         return { crossCount };
       }
@@ -456,12 +708,11 @@
       const cands = [];
       for (let a = 4; a <= oneDieStart - 12; a += 2) {
         const pA = tilePositions[a - 1];
-        [10 + Math.floor(rng() * 10), 20 + Math.floor(rng() * 16), 34 + Math.floor(rng() * 18)].forEach(j => {
+        [10 + Math.floor(rng() * 10), 20 + Math.floor(rng() * 14), 32 + Math.floor(rng() * 16)].forEach(j => {
           const b = a + j;
           if (b >= oneDieStart) return;
-          const pB = tilePositions[b - 1];
-          const d = distXZ(pA, pB);
-          if (d >= 2.2 && d <= 11.5 * sc) cands.push({ low: a, high: b, dist: d });
+          const d = distXZ(pA, tilePositions[b - 1]);
+          if (d >= 2.2 && d <= 11.2 * sc) cands.push({ low: a, high: b, dist: d });
         });
       }
       for (let i = cands.length - 1; i > 0; i--) { const j = Math.floor(rng() * (i + 1)); [cands[i], cands[j]] = [cands[j], cands[i]]; }
@@ -476,7 +727,6 @@
           let asLadder = needL && (!needS || toggle % 2 === 0);
           if (!asLadder && c.high < 24 && needL) asLadder = true;
           if (!asLadder && c.high < 24) continue;
-
           const over = check.crossCount > 0 || c.dist > 6.4 * sc;
           regSeg(c.low, c.high, over);
           if (asLadder) chosenLadders.push({ start: c.low, end: c.high, isMega: false, oneTime: false, arcHeight: over ? 1.85 : 0.65 });
@@ -488,8 +738,7 @@
       const normL = chosenLadders.filter(l => !l.isMega).sort((a, b) => (b.end - b.start) - (a.end - a.start));
       for (let i = 0; i < Math.min(2, normL.length); i++) normL[i].oneTime = true;
 
-      LADDERS = chosenLadders;
-      SNAKES = chosenSnakes;
+      LADDERS = chosenLadders; SNAKES = chosenSnakes;
       LADDER_MAP = Object.fromEntries(LADDERS.map(l => [l.start, l]));
       SNAKE_MAP = Object.fromEntries(SNAKES.map(s => [s.start, s]));
 
@@ -516,10 +765,8 @@
       if (actionTiles) Object.keys(actionTiles).forEach(k => blocked.add(Number(k)));
 
       const rng = seededRand(`${boardSeed}_mbox_${maxT}`);
-      const count = Math.round(7 * (maxT / 100));
-      const picked = [];
+      const count = Math.round(7 * (maxT / 100)), picked = [], free = [];
       const minGap = Math.max(5, Math.floor((maxT - 12) / (count + 1)) - 2);
-      const free = [];
       for (let t = 7; t <= maxT - 6; t++) if (!blocked.has(t)) free.push(t);
       for (let i = free.length - 1; i > 0; i--) { const j = Math.floor(rng() * (i + 1)); [free[i], free[j]] = [free[j], free[i]]; }
       for (let i = 0; i < free.length && picked.length < count; i++) {
@@ -530,7 +777,10 @@
   }
 
   // -----------------------------------------------------------------------
-  // 5. ZONA STERIL 100% ANTI-NABRAK GUNUNG, GEDUNG, TRIBUN, POHON & PULAU
+  // 6. PENATA ORNAMEN ALAMI (100% UTUH: ANTI-PECAH HOKAGE / GARUDA / GEDUNG)
+  //    • TIDAK pernah memecah sub-bagian bangunan!
+  //    • TIDAK pernah membalik/mencerminkan bangunan depan ke belakang!
+  //    • Di 125–150 kotak, melebar proporsional & hanya geser tipis jika kena jalan!
   // -----------------------------------------------------------------------
   const archGroup = new THREE.Group();
   archGroup.name = 'ut3d_track_architecture';
@@ -553,7 +803,7 @@
 
   function buildGameProtectedSet() {
     const set = new Set([archGroup, tunnelGroup]);
-    ['ut3d_track_architecture', 'ut3d_banana_traps', 'ut3d_dynamic_weather', 'ut3d_tunnels'].forEach(n => {
+    ['ut3d_track_architecture', 'ut3d_banana_traps', 'ut3d_dynamic_weather', 'ut3d_tunnels', 'ut3d_race_structures'].forEach(n => {
       const o = scene.getObjectByName(n);
       if (o) set.add(o);
     });
@@ -574,58 +824,62 @@
     if (typeof floatingObjects !== 'undefined' && Array.isArray(floatingObjects)) floatingObjects.forEach(o => set.add(o));
     if (typeof dragonsList !== 'undefined' && Array.isArray(dragonsList)) dragonsList.forEach(o => set.add(o));
     if (typeof ambientParticles !== 'undefined' && Array.isArray(ambientParticles)) ambientParticles.forEach(o => set.add(o));
-
-    // Deteksi otomatis wadah papan jalan/kotak (meski nama variabel di world.js berbeda!)
-    scene.children.forEach(ch => {
-      if (ch.isGroup && !set.has(ch) && ch.children.length >= 45) {
-        let smallPadCount = 0;
-        for (let i = 0; i < Math.min(ch.children.length, 60); i++) {
-          const m = ch.children[i];
-          if (m.isMesh && m.geometry && (m.geometry.type === 'BoxGeometry' || m.geometry.type === 'PlaneGeometry')) smallPadCount++;
-        }
-        if (smallPadCount >= 35) set.add(ch);
-      }
-    });
-
-    // Di dalam ut3d_race_structures, lindungi HANYA Gerbang Start/Finish & checkpoint di atas jalan (bukan tribun/ban!)
-    const raceGrp = scene.getObjectByName('ut3d_race_structures');
-    if (raceGrp && Array.isArray(tilePositions) && tilePositions.length) {
-      const pStart = tilePositions[0], pEnd = tilePositions[tilePositions.length - 1];
-      raceGrp.children.forEach(ch => {
-        const dStart = Math.hypot(ch.position.x - pStart.x, ch.position.z - pStart.z);
-        const dEnd = Math.hypot(ch.position.x - pEnd.x, ch.position.z - pEnd.z);
-        if (dStart < 3.0 || dEnd < 3.0) set.add(ch);
-      });
-    }
-
     return set;
   }
 
-  function isProtected(obj, protSet) {
-    let cur = obj;
-    while (cur) {
-      if (protSet.has(cur)) return true;
-      cur = cur.parent;
+  // Kumpulkan HANYA ornamen tingkat-atas yang utuh (tidak pernah membongkar isi grup bangunan!)
+  function collectIntactSceneryUnits(protSet) {
+    const units = [];
+    const tmpB = new THREE.Box3();
+
+    function inspectTopNode(node, depth) {
+      if (!node || !node.visible || protSet.has(node) || node.isLight || node.isCamera) return;
+      if (node.isMesh) { units.push(node); return; }
+      if (!node.children || !node.children.length) return;
+
+      tmpB.setFromObject(node);
+      if (tmpB.isEmpty()) return;
+
+      // Hanya masuk ke dalam grup jika grup itu adalah wadah SE-DUNIA (envGroup) yang membentang di 4 sisi (-10..+10)!
+      // Landmark utuh seperti Tebing Hokage, Istana Garuda, Gedung, Pohon TIDAK membentang di keempat sisi -> STOP & jaga utuh!
+      const isWorldContainer = depth < 2 && node.children.length >= 3 &&
+        tmpB.min.x < -10 && tmpB.max.x > 10 && tmpB.min.z < -10 && tmpB.max.z > 10;
+
+      if (isWorldContainer) {
+        node.children.forEach(ch => inspectTopNode(ch, depth + 1));
+      } else {
+        units.push(node);
+      }
     }
-    return false;
+
+    scene.children.forEach(ch => inspectTopNode(ch, 0));
+    return units;
   }
 
-  function findMovableSceneryUnit(mesh, protSet) {
-    let cur = mesh;
-    const tmpB = new THREE.Box3(), tmpS = new THREE.Vector3();
-    while (cur.parent && cur.parent !== scene && !protSet.has(cur.parent)) {
-      const par = cur.parent;
-      // Jangan pernah memindahkan wadah besar seluruh lingkungan sekaligus!
-      if (par.children && par.children.length >= 12) break;
-      tmpB.setFromObject(par);
-      tmpB.getSize(tmpS);
-      if (Math.max(tmpS.x, tmpS.z) > 26) break;
-      cur = par;
+  function minDistBoxXZToTiles(box) {
+    let bestD = 999, nearTile = null;
+    for (let i = 0; i < tilePositions.length; i += 2) {
+      const tp = tilePositions[i];
+      const dx = tp.x < box.min.x ? (box.min.x - tp.x) : (tp.x > box.max.x ? (tp.x - box.max.x) : 0);
+      const dz = tp.z < box.min.z ? (box.min.z - tp.z) : (tp.z > box.max.z ? (tp.z - box.max.z) : 0);
+      const d = Math.hypot(dx, dz);
+      if (d < bestD) { bestD = d; nearTile = tp; }
     }
-    return cur;
+    return { dist: bestD, nearTile };
   }
 
-  function sanitizeArenaScenery() {
+  function shiftUnitWorldXZ(unit, dWorldX, dWorldZ, parScale) {
+    if (unit.parent) {
+      unit.parent.getWorldScale(parScale);
+      unit.position.x += dWorldX / (Math.abs(parScale.x) > 0.01 ? parScale.x : 1);
+      unit.position.z += dWorldZ / (Math.abs(parScale.z) > 0.01 ? parScale.z : 1);
+    } else {
+      unit.position.x += dWorldX;
+      unit.position.z += dWorldZ;
+    }
+  }
+
+  function preserveAndClearArenaScenery() {
     if (typeof scene === 'undefined' || !scene || !Array.isArray(tilePositions) || tilePositions.length < 20) return;
 
     let trackMaxR = 13.5;
@@ -634,28 +888,23 @@
       if (r > trackMaxR) trackMaxR = r;
     }
 
-    if (typeof camera !== 'undefined' && camera && camera.far < 320) {
-      camera.far = 320;
+    if (typeof camera !== 'undefined' && camera && camera.far < 280) {
+      camera.far = 280;
       camera.updateProjectionMatrix();
     }
     if (scene.fog && scene.fog.far !== undefined) {
       scene.fog.near = Math.max(scene.fog.near || 32, trackMaxR * 2.2);
-      scene.fog.far = Math.max(scene.fog.far || 100, trackMaxR * 6.0);
+      scene.fog.far = Math.max(scene.fog.far || 100, trackMaxR * 5.8);
     }
 
     const protSet = buildGameProtectedSet();
-    const seen = new Set();
+    const units = collectIntactSceneryUnits(protSet);
+    const lenScale = getLengthScale();
+    const radialExpand = boardLength > 100 ? (lenScale * 1.03) : 1.0;
+
     const tmpBox = new THREE.Box3(), tmpSz = new THREE.Vector3(), tmpCtr = new THREE.Vector3(), parScale = new THREE.Vector3();
-    let seq = 0;
 
-    scene.traverse(obj => {
-      if (!obj.isMesh || !obj.visible || isProtected(obj, protSet)) return;
-
-      const unit = findMovableSceneryUnit(obj, protSet);
-      if (!unit || seen.has(unit) || isProtected(unit, protSet)) return;
-      seen.add(unit);
-
-      // Simpan posisi & skala asli sekali saja
+    units.forEach(unit => {
       if (!unit.userData._utOrigPos) {
         unit.userData._utOrigPos = unit.position.clone();
         unit.userData._utOrigScale = unit.scale.clone();
@@ -671,78 +920,63 @@
 
       const maxXZ = Math.max(tmpSz.x, tmpSz.z);
 
-      // 1. Alas Tanah / Pulau Pasir / Rumput / Laut Datar -> PERLUAS melampaui 200 kotak!
-      if (maxXZ >= 20 && tmpSz.y <= 5.5 && tmpBox.max.y <= 1.8) {
-        const curHalf = Math.max(10, maxXZ * 0.5);
-        const needHalf = trackMaxR + 18.0;
-        const exp = Math.max(1.0, needHalf / curHalf);
-        unit.scale.x = unit.userData._utOrigScale.x * exp;
-        unit.scale.z = unit.userData._utOrigScale.z * exp;
+      // 1. Alas Tanah / Pulau / Laut / Cincin Tepi Datar -> perluas seragam bila 125–150 kotak & cegah menutupi jalan
+      if (unit.isMesh && maxXZ >= 20 && tmpSz.y <= 6.5 && tmpBox.max.y <= 2.4) {
+        if (boardLength > 100) {
+          const exp = Math.max(radialExpand, (trackMaxR + 14.0) / Math.max(12, maxXZ * 0.5));
+          unit.scale.x = unit.userData._utOrigScale.x * exp;
+          unit.scale.z = unit.userData._utOrigScale.z * exp;
+        }
+        if (tmpBox.max.y > 0.22) {
+          unit.position.y -= (tmpBox.max.y - 0.22);
+        }
         return;
       }
 
-      // Abaikan kubah langit raksasa atau awan tinggi
+      // Abaikan langit / awan tinggi
       if (maxXZ > 38 || tmpBox.min.y > 9.5) return;
 
-      seq++;
-      const halfR = maxXZ * 0.5;
+      // 2. Di 125 & 150 kotak: lebarkan jarak ornamen secara proporsional menjaga sudut & posisi 360° asli!
       const curR = Math.hypot(tmpCtr.x, tmpCtr.z);
-
-      // Hitung jarak terdekat objek ke SEMUA titik lintasan jalan
-      let minTileD = 999;
-      for (let i = 0; i < tilePositions.length; i += 2) {
-        const tp = tilePositions[i];
-        const d = Math.hypot(tmpCtr.x - tp.x, tmpCtr.z - tp.z);
-        if (d < minTileD) minTileD = d;
+      if (radialExpand > 1.001 && curR > 5.5) {
+        const dX = tmpCtr.x * (radialExpand - 1);
+        const dZ = tmpCtr.z * (radialExpand - 1);
+        shiftUnitWorldXZ(unit, dX, dZ, parScale);
+        unit.updateMatrixWorld(true);
+        tmpBox.setFromObject(unit);
+        tmpBox.getCenter(tmpCtr);
       }
 
-      const isBigLandmark = tmpSz.y >= 2.2 || maxXZ >= 2.6;
-      const touchesTrack = minTileD < (halfR + 2.75);
-      const insideInnerTrack = curR < (trackMaxR + halfR + 2.2);
+      // 3. Cek tabrakan presisi AABB terhadap jalan: HANYA geser tipis keluar kalau benar-benar menyentuh jalan!
+      for (let step = 0; step < 5; step++) {
+        const { dist, nearTile } = minDistBoxXZToTiles(tmpBox);
+        if (dist >= 1.55) break;
 
-      // Pindahkan keluar jika: objek besar (gunung/gedung/tribun/Tebing Hokage) ATAU menyentuh jalan!
-      if (isBigLandmark || touchesTrack || insideInnerTrack) {
-        // Izinkan hanya hiasan mini pendek (< 1.5 tinggi) di lapangan kosong yang JAUH (>= 3.6) dari semua jalan
-        if (!isBigLandmark && tmpSz.y < 1.5 && minTileD >= halfR + 3.6) return;
-
-        let ang = curR > 0.35
-          ? Math.atan2(tmpCtr.z, tmpCtr.x)
-          : ((seq * 2.39996) % (Math.PI * 2)) - Math.PI;
-
-        // AMFITETATER: Semua gunung/gedung tinggi di sektor DEPAN kamera (+Z) dipindah ke belakang & samping (-Z)!
-        if (tmpSz.y > 2.2 && Math.sin(ang) > 0.20) {
-          ang = -Math.abs(ang) + ((seq % 5) - 2) * 0.09;
+        let dirX = tmpCtr.x, dirZ = tmpCtr.z;
+        let dLen = Math.hypot(dirX, dirZ);
+        if (dLen < 1.5 && nearTile) {
+          dirX = tmpCtr.x - nearTile.x; dirZ = tmpCtr.z - nearTile.z;
+          dLen = Math.hypot(dirX, dirZ);
         }
+        if (dLen < 0.01) { dirX = 1; dirZ = 0; dLen = 1; }
 
-        const ringOffset = (seq % 4) * 2.2;
-        const targetR = Math.max(curR * Math.max(1.0, trackMaxR / 14.0), trackMaxR + halfR + 4.2 + ringOffset);
-        const tgtX = Math.cos(ang) * targetR;
-        const tgtZ = Math.sin(ang) * targetR;
-
-        const dWorldX = tgtX - tmpCtr.x;
-        const dWorldZ = tgtZ - tmpCtr.z;
-
-        if (unit.parent) {
-          unit.parent.getWorldScale(parScale);
-          unit.position.x += dWorldX / (Math.abs(parScale.x) > 0.01 ? parScale.x : 1);
-          unit.position.z += dWorldZ / (Math.abs(parScale.z) > 0.01 ? parScale.z : 1);
-        } else {
-          unit.position.x += dWorldX;
-          unit.position.z += dWorldZ;
-        }
+        const push = Math.max(1.4, (1.75 - dist) + 0.6);
+        shiftUnitWorldXZ(unit, (dirX / dLen) * push, (dirZ / dLen) * push, parScale);
+        unit.updateMatrixWorld(true);
+        tmpBox.setFromObject(unit);
+        tmpBox.getCenter(tmpCtr);
       }
     });
 
-    // Pastikan gelas pengocok dadu aman di luar jalur 200 kotak
     if (typeof shakerGroup !== 'undefined' && shakerGroup && typeof CUP_HOME !== 'undefined' && CUP_HOME) {
-      const targetCupX = Math.max(13.6, trackMaxR + 3.6);
+      const targetCupX = Math.max(13.6, trackMaxR + 3.5);
       CUP_HOME.x = targetCupX;
       shakerGroup.position.x = targetCupX;
     }
   }
 
   // -----------------------------------------------------------------------
-  // 6. ARSITEKTUR JEMBATAN, LAMPU JALAN & TEROWONGAN KACA BALAP (+ POV BALAP)
+  // 7. ARSITEKTUR INSTANCEDMESH RINGAN + TEROWONGAN KACA BALAP POV
   // -----------------------------------------------------------------------
   function hasLowerRoadUnder(idx, x, z, y) {
     for (let j = 0; j < tilePositions.length; j += 2) {
@@ -759,11 +993,10 @@
     const tan = currentPathCurve.getTangentAt(uPos); tan.y = 0;
     if (tan.lengthSq() < 0.0001) tan.set(0, 0, 1); else tan.normalize();
     const g = new THREE.Group();
-    g.position.copy(pt);
-    g.rotation.y = Math.atan2(tan.x, tan.z);
-    const arch = new THREE.Mesh(new THREE.TorusGeometry(radius, 0.14, 8, 26, Math.PI), mat);
+    g.position.copy(pt); g.rotation.y = Math.atan2(tan.x, tan.z);
+    const arch = new THREE.Mesh(new THREE.TorusGeometry(radius, 0.14, 6, 18, Math.PI), mat);
     arch.position.y = 0.08;
-    const glow = new THREE.Mesh(new THREE.TorusGeometry(radius - 0.12, 0.055, 6, 22, Math.PI), glowMat);
+    const glow = new THREE.Mesh(new THREE.TorusGeometry(radius - 0.12, 0.055, 5, 16, Math.PI), glowMat);
     glow.position.y = 0.08;
     g.add(arch, glow);
     archGroup.add(g);
@@ -777,89 +1010,100 @@
 
     const spec = getTrackSpec(themeId);
     const sc = getLengthScale();
-    const ySc = 1 + (boardLength - 100) * 0.0016;
-    const pillarMat = new THREE.MeshStandardMaterial({ color: spec.pillar, roughness: 0.45, metalness: 0.30 });
-    const accentMat = new THREE.MeshStandardMaterial({ color: spec.accent, emissive: spec.accent, emissiveIntensity: 0.42, roughness: 0.20, metalness: 0.50 });
-    const glowMat = new THREE.MeshBasicMaterial({ color: spec.accent });
-    const padMat = new THREE.MeshStandardMaterial({ color: spec.pad, roughness: 0.72, flatShading: true });
+    const ySc = 1 + (boardLength - 100) * 0.0014;
+    const pillarMat = new THREE.MeshLambertMaterial({ color: spec.pillar });
+    const accentMat = new THREE.MeshBasicMaterial({ color: spec.accent });
+    const padMat = new THREE.MeshLambertMaterial({ color: spec.pad, flatShading: true });
+    const dummy = new THREE.Object3D();
 
-    // A. Tiang Jembatan + Gelang Bercahaya (100% aman dari jalur bawah)
-    const stepPillar = Math.max(5, Math.floor(tilePositions.length / 22));
+    // A. Tiang Jembatan + Gelang (InstancedMesh: cuma 2 Draw Calls!)
+    const pillarList = [];
+    const stepPillar = Math.max(6, Math.floor(tilePositions.length / 18));
     for (let i = 4; i < tilePositions.length - 3; i += stepPillar) {
       const p = tilePositions[i];
-      if (p.y < 1.35 || hasLowerRoadUnder(i, p.x, p.z, p.y)) continue;
-      const colH = p.y + 0.35;
-      const col = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.30, colH, 8), pillarMat);
-      col.position.set(p.x, (p.y - 0.25) - colH * 0.5, p.z);
-      const collar = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.24, 0.16, 8), accentMat);
-      collar.position.set(p.x, p.y - 0.30, p.z);
-      archGroup.add(col, collar);
+      if (p.y < 1.25 || hasLowerRoadUnder(i, p.x, p.z, p.y)) continue;
+      pillarList.push(p);
+    }
+    if (pillarList.length) {
+      const colInst = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.18, 0.28, 1.0, 7), pillarMat, pillarList.length);
+      const ringInst = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.34, 0.24, 0.15, 7), accentMat, pillarList.length);
+      pillarList.forEach((p, idx) => {
+        const colH = p.y + 0.10;
+        dummy.position.set(p.x, (p.y - 0.34) - colH * 0.5, p.z);
+        dummy.scale.set(1, colH, 1); dummy.rotation.set(0, 0, 0); dummy.updateMatrix();
+        colInst.setMatrixAt(idx, dummy.matrix);
+        dummy.position.set(p.x, p.y - 0.38, p.z);
+        dummy.scale.set(1, 1, 1); dummy.updateMatrix();
+        ringInst.setMatrixAt(idx, dummy.matrix);
+      });
+      colInst.instanceMatrix.needsUpdate = true; colInst.frustumCulled = false;
+      ringInst.instanceMatrix.needsUpdate = true; ringInst.frustumCulled = false;
+      archGroup.add(colInst, ringInst);
     }
 
-    // B. Lampu Tepi Jalan Estetik di Sepanjang Jalur
+    // B. Lampu Tepi Jalan Estetik (InstancedMesh: cuma 2 Draw Calls!)
     if (currentPathCurve) {
-      const lampCount = Math.min(20, Math.max(10, Math.round(tilePositions.length / 10)));
+      const lampPts = [], lampCount = 12;
       const upVec = new THREE.Vector3(0, 1, 0), rVec = new THREE.Vector3();
-      const postGeo = new THREE.CylinderGeometry(0.045, 0.055, 0.72, 6);
-      const bulbGeo = new THREE.SphereGeometry(0.11, 8, 8);
       for (let k = 1; k < lampCount; k++) {
         const u = k / lampCount;
         if (u > 0.32 && u < 0.44) continue;
-        const pt = currentPathCurve.getPointAt(u);
-        const tan = currentPathCurve.getTangentAt(u); tan.y = 0;
+        const pt = currentPathCurve.getPointAt(u), tan = currentPathCurve.getTangentAt(u); tan.y = 0;
         if (tan.lengthSq() < 0.0001) tan.set(0, 0, 1); else tan.normalize();
         rVec.crossVectors(tan, upVec).normalize();
         const side = (k % 2 === 0) ? 1 : -1;
-        const lx = pt.x + rVec.x * side * 1.15, lz = pt.z + rVec.z * side * 1.15;
-        const post = new THREE.Mesh(postGeo, pillarMat); post.position.set(lx, pt.y + 0.32, lz);
-        const bulb = new THREE.Mesh(bulbGeo, glowMat); bulb.position.set(lx, pt.y + 0.72, lz);
-        archGroup.add(post, bulb);
+        lampPts.push({ x: pt.x + rVec.x * side * 1.15, y: pt.y, z: pt.z + rVec.z * side * 1.15 });
+      }
+      if (lampPts.length) {
+        const postInst = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.045, 0.055, 0.70, 5), pillarMat, lampPts.length);
+        const bulbInst = new THREE.InstancedMesh(new THREE.SphereGeometry(0.105, 6, 6), accentMat, lampPts.length);
+        lampPts.forEach((lp, idx) => {
+          dummy.scale.set(1, 1, 1); dummy.rotation.set(0, 0, 0);
+          dummy.position.set(lp.x, lp.y + 0.30, lp.z); dummy.updateMatrix(); postInst.setMatrixAt(idx, dummy.matrix);
+          dummy.position.set(lp.x, lp.y + 0.68, lp.z); dummy.updateMatrix(); bulbInst.setMatrixAt(idx, dummy.matrix);
+        });
+        postInst.instanceMatrix.needsUpdate = true; postInst.frustumCulled = false;
+        bulbInst.instanceMatrix.needsUpdate = true; bulbInst.frustumCulled = false;
+        archGroup.add(postInst, bulbInst);
       }
     }
 
-    // C. Landmark Khas Sesuai Arena
+    // C. Landmark Inti Lintasan (Bersih & Tidak Menghalangi Pemandangan)
     const top = tilePositions[tilePositions.length - 1];
     if (spec.shape === 'figure8_flyover' || spec.shape === 'double_deck' || spec.shape === 'city_overpass') {
-      [0.20, 0.56, 0.80].forEach(u => addScenicGateArch(u, 1.95, pillarMat, glowMat));
+      [0.20, 0.60, 0.82].forEach(u => addScenicGateArch(u, 1.92, pillarMat, accentMat));
     } else if (spec.shape === 'four_islands') {
       [
-        { x: -7.2, z:  7.2, r: 4.8, h: 1.0 }, { x:  7.4, z:  7.0, r: 4.8, h: 1.1 },
-        { x:  7.2, z: -6.8, r: 4.8, h: 1.6 }, { x: -7.0, z: -7.0, r: 5.0, h: 2.3 }
+        { x: -7.2, z:  7.2, r: 4.4, h: 0.65 }, { x:  7.4, z:  7.0, r: 4.4, h: 0.75 },
+        { x:  7.2, z: -6.8, r: 4.4, h: 1.10 }, { x: -7.0, z: -7.0, r: 4.5, h: 1.65 }
       ].forEach(isl => {
-        const mound = new THREE.Mesh(new THREE.CylinderGeometry(isl.r * sc * 0.86, isl.r * sc, isl.h, 14), padMat);
-        mound.position.set(isl.x * sc, isl.h * 0.5 - 0.65, isl.z * sc);
+        const mound = new THREE.Mesh(new THREE.CylinderGeometry(isl.r * sc * 0.86, isl.r * sc, isl.h, 12), padMat);
+        mound.position.set(isl.x * sc, isl.h * 0.5 - 0.35, isl.z * sc);
         archGroup.add(mound);
       });
-      [0.24, 0.52, 0.76].forEach(u => addScenicGateArch(u, 1.80, pillarMat, glowMat));
-    } else if (spec.shape === 'terraced_steps') {
-      [{ z: 4.8, y: 1.18, w: 20.6 }, { z: 0.0, y: 2.20, w: 20.0 }, { z: -4.8, y: 3.28, w: 19.2 }, { z: -9.6, y: 4.42, w: 18.4 }].forEach(tr => {
-        const wall = new THREE.Mesh(new THREE.BoxGeometry(tr.w * sc, tr.y * ySc, 1.3), padMat);
-        wall.position.set(0, tr.y * ySc * 0.5 - 0.35, tr.z * sc);
-        archGroup.add(wall);
-      });
     } else if (spec.shape === 'saturn_orbit') {
-      const planet = new THREE.Mesh(new THREE.SphereGeometry(1.85, 22, 16), padMat);
+      const planet = new THREE.Mesh(new THREE.SphereGeometry(1.75, 16, 12), padMat);
       planet.position.set(0, 2.0, 0);
-      const sRing = new THREE.Mesh(new THREE.TorusGeometry(3.0, 0.15, 10, 32), accentMat);
+      const sRing = new THREE.Mesh(new THREE.TorusGeometry(2.85, 0.14, 8, 24), accentMat);
       sRing.rotation.set(Math.PI / 2 - 0.35, 0.3, 0); sRing.position.set(0, 2.0, 0);
       archGroup.add(planet, sRing);
     } else if (spec.shape === 'volcano_crater') {
-      const caldera = new THREE.Mesh(new THREE.CylinderGeometry(2.6 * sc, 4.4 * sc, 3.6 * ySc, 14), padMat);
-      caldera.position.set(0, 1.4 * ySc, 0);
-      const lavaPool = new THREE.Mesh(new THREE.CircleGeometry(2.2 * sc, 18), new THREE.MeshBasicMaterial({ color: 0xf97316 }));
-      lavaPool.rotation.x = -Math.PI / 2; lavaPool.position.set(0, 3.22 * ySc, 0);
+      const caldera = new THREE.Mesh(new THREE.CylinderGeometry(2.4 * sc, 4.0 * sc, 3.2 * ySc, 12), padMat);
+      caldera.position.set(0, 1.3 * ySc, 0);
+      const lavaPool = new THREE.Mesh(new THREE.CircleGeometry(2.0 * sc, 14), new THREE.MeshBasicMaterial({ color: 0xf97316 }));
+      lavaPool.rotation.x = -Math.PI / 2; lavaPool.position.set(0, 2.92 * ySc, 0);
       archGroup.add(caldera, lavaPool);
-    } else {
-      const towerH = Math.max(2.0, top.y + 0.3);
-      const tower = new THREE.Mesh(new THREE.CylinderGeometry(1.42, 2.15, towerH, 14), padMat);
-      tower.position.set(top.x, (top.y - 0.25) - towerH * 0.5, top.z);
-      const halo = new THREE.Mesh(new THREE.TorusGeometry(1.62, 0.13, 8, 28), accentMat);
-      halo.rotation.x = Math.PI / 2; halo.position.set(top.x, top.y - 0.20, top.z);
+    } else if (spec.shape !== 'terraced_steps') {
+      const towerH = Math.max(2.0, top.y + 0.2);
+      const tower = new THREE.Mesh(new THREE.CylinderGeometry(1.38, 2.02, towerH, 12), padMat);
+      tower.position.set(top.x, (top.y - 0.36) - towerH * 0.5, top.z);
+      const halo = new THREE.Mesh(new THREE.TorusGeometry(1.58, 0.12, 6, 20), accentMat);
+      halo.rotation.x = Math.PI / 2; halo.position.set(top.x, top.y - 0.32, top.z);
       archGroup.add(tower, halo);
     }
   }
 
-  // Terowongan Kaca Balap Transparan + HUD & Auto POV Balap
+  // Terowongan Kaca Balap Sleek + Auto POV Balap
   if (!document.getElementById('ut3d-tunnel-style')) {
     const st = document.createElement('style');
     st.id = 'ut3d-tunnel-style';
@@ -906,23 +1150,19 @@
 
     const spec = getTrackSpec(themeId);
     const uStart = 0.34, uEnd = 0.42;
-    const halfW = 1.54, height = 2.60;
+    const halfW = 1.50, height = 2.50;
 
-    const glassMat = new THREE.MeshStandardMaterial({
-      color: spec.accent, emissive: spec.accent, emissiveIntensity: 0.16,
-      transparent: true, opacity: 0.18, roughness: 0.10, metalness: 0.45,
-      depthWrite: false, side: THREE.DoubleSide
+    const glassMat = new THREE.MeshBasicMaterial({
+      color: spec.accent, transparent: true, opacity: 0.22, depthWrite: false, side: THREE.DoubleSide
     });
-    const frameMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.35, metalness: 0.65 });
+    const frameMat = new THREE.MeshLambertMaterial({ color: 0xe2e8f0 });
     const glowMat = new THREE.MeshBasicMaterial({ color: spec.accent });
 
-    // Cangkang Kaca Transparan
     const positions = [], indices = [], up = new THREE.Vector3(0, 1, 0), right = new THREE.Vector3();
-    const segLen = 20, segArc = 12;
+    const segLen = 14, segArc = 8;
     for (let i = 0; i <= segLen; i++) {
       const u = THREE.MathUtils.lerp(uStart, uEnd, i / segLen);
-      const pt = currentPathCurve.getPointAt(u);
-      const tan = currentPathCurve.getTangentAt(u); tan.y = 0;
+      const pt = currentPathCurve.getPointAt(u), tan = currentPathCurve.getTangentAt(u); tan.y = 0;
       if (tan.lengthSq() < 0.0001) tan.set(0, 0, 1); else tan.normalize();
       right.crossVectors(tan, up).normalize();
       for (let j = 0; j <= segArc; j++) {
@@ -939,37 +1179,31 @@
     }
     const gShell = new THREE.BufferGeometry();
     gShell.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
-    gShell.setIndex(indices);
-    gShell.computeVertexNormals();
+    gShell.setIndex(indices); gShell.computeVertexNormals();
     tunnelGroup.add(new THREE.Mesh(gShell, glassMat));
 
-    // Rusuk Neon Gerbang & Interior
-    for (let r = 0; r <= 6; r++) {
-      const uPos = THREE.MathUtils.lerp(uStart, uEnd, r / 6);
-      const isPortal = r === 0 || r === 6;
-      const pt = currentPathCurve.getPointAt(uPos);
-      const tan = currentPathCurve.getTangentAt(uPos); tan.y = 0;
+    for (let r = 0; r <= 4; r++) {
+      const uPos = THREE.MathUtils.lerp(uStart, uEnd, r / 4), isPortal = r === 0 || r === 4;
+      const pt = currentPathCurve.getPointAt(uPos), tan = currentPathCurve.getTangentAt(uPos); tan.y = 0;
       if (tan.lengthSq() < 0.0001) tan.set(0, 0, 1); else tan.normalize();
       const rg = new THREE.Group(); rg.position.copy(pt); rg.rotation.y = Math.atan2(tan.x, tan.z);
       const aPts = [], gPts = [];
-      for (let k = 0; k <= 12; k++) {
-        const th = (k / 12) * Math.PI;
+      for (let k = 0; k <= 10; k++) {
+        const th = (k / 10) * Math.PI;
         aPts.push(new THREE.Vector3(Math.cos(th) * (halfW + (isPortal ? 0.06 : 0)), Math.sin(th) * (height + (isPortal ? 0.06 : 0)), 0));
-        if (k >= 1 && k <= 11) gPts.push(new THREE.Vector3(Math.cos(th) * (halfW - 0.10), Math.sin(th) * (height - 0.08), 0));
+        if (k >= 1 && k <= 9) gPts.push(new THREE.Vector3(Math.cos(th) * (halfW - 0.10), Math.sin(th) * (height - 0.08), 0));
       }
-      rg.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(aPts), 14, isPortal ? 0.15 : 0.08, 6, false), frameMat));
-      rg.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(gPts), 12, isPortal ? 0.06 : 0.04, 5, false), glowMat));
+      rg.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(aPts), 10, isPortal ? 0.14 : 0.075, 4, false), frameMat));
+      rg.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(gPts), 10, isPortal ? 0.06 : 0.04, 4, false), glowMat));
       tunnelGroup.add(rg);
     }
 
     const samples = [], bounds = new THREE.Box3();
-    for (let k = 0; k <= 24; k++) {
-      const u = THREE.MathUtils.lerp(uStart, uEnd, k / 24);
-      const pos = currentPathCurve.getPointAt(u);
-      const tan = currentPathCurve.getTangentAt(u); tan.y = 0;
+    for (let k = 0; k <= 20; k++) {
+      const u = THREE.MathUtils.lerp(uStart, uEnd, k / 20);
+      const pos = currentPathCurve.getPointAt(u), tan = currentPathCurve.getTangentAt(u); tan.y = 0;
       if (tan.lengthSq() < 0.0001) tan.set(0, 0, 1); else tan.normalize();
-      samples.push({ u, pos, tan });
-      bounds.expandByPoint(pos);
+      samples.push({ u, pos, tan }); bounds.expandByPoint(pos);
     }
     bounds.expandByVector(new THREE.Vector3(2.2, 3.0, 2.2));
     activeTunnels.push({ uStart, uEnd, bounds, samples, innerH: height });
@@ -1016,13 +1250,13 @@
   function runFullArenaPolish(themeId) {
     try { installTrophyRenderLock(); } catch (e) {}
     try { relocateFinishGatesToEnd(); } catch (e) {}
-    try { buildTrackArchitecture(themeId); } catch (e) { console.warn('Arch err:', e); }
-    try { buildScenicGlassTunnel(themeId); } catch (e) { console.warn('Tunnel err:', e); }
-    try { sanitizeArenaScenery(); } catch (e) { console.warn('Scenery err:', e); }
+    try { buildTrackArchitecture(themeId); } catch (e) {}
+    try { buildScenicGlassTunnel(themeId); } catch (e) {}
+    try { preserveAndClearArenaScenery(); } catch (e) {}
   }
 
   // -----------------------------------------------------------------------
-  // 7. LOGIKA GAME, KAMERA, ALUR GILIRAN & UI PILIHAN PANJANG (100 - 200)
+  // 8. LOGIKA GAME, KAMERA, ALUR GILIRAN & UI PILIHAN PANJANG (100 - 150)
   // -----------------------------------------------------------------------
   if (typeof isSingleDieTurn === 'function') {
     isSingleDieTurn = function (player) { return !!(player && Number(player.tile) >= getSingleDieStart()); };
@@ -1039,12 +1273,11 @@
 
   if (typeof resetCameraView === 'function') {
     resetCameraView = function () {
-      const isPortrait = window.innerHeight > window.innerWidth;
-      const sc = getLengthScale();
-      if (typeof controls !== 'undefined' && controls) controls.maxDistance = Math.max(48, Math.round(44 * sc));
+      const isPortrait = window.innerHeight > window.innerWidth, sc = getLengthScale();
+      if (typeof controls !== 'undefined' && controls) controls.maxDistance = Math.max(46, Math.round(44 * sc));
       isChaseCam = false; targetFov = 45;
       controlsTargetPos.set(0, 1.0, 0);
-      cameraTargetPos.set(0, (isPortrait ? 25.0 : 19.5) * sc, (isPortrait ? 27.0 : 21.5) * sc);
+      cameraTargetPos.set(0, (isPortrait ? 24.5 : 19.2) * sc, (isPortrait ? 26.5 : 21.0) * sc);
       isCameraLerping = true;
     };
   }
@@ -1055,7 +1288,7 @@
       _origPeek();
       const sc = getLengthScale(), isPort = window.innerHeight > window.innerWidth;
       controlsTargetPos.set(0, 1.4, 0);
-      cameraTargetPos.set((isPort ? 11.5 : 15.5) * sc, (isPort ? 23.0 : 17.0) * sc, (isPort ? 28.5 : 22.5) * sc);
+      cameraTargetPos.set((isPort ? 11.5 : 15.0) * sc, (isPort ? 22.5 : 16.5) * sc, (isPort ? 28.0 : 22.0) * sc);
       isCameraLerping = true;
     };
   }
@@ -1109,15 +1342,13 @@
         safety++;
         activePlayer.stats.duels++; rival.stats.duels++;
         const attackerWon = await runInteractiveBattleVS(activePlayer, rival);
-        const winner = attackerWon ? activePlayer : rival;
-        const loser = attackerWon ? rival : activePlayer;
+        const winner = attackerWon ? activePlayer : rival, loser = attackerWon ? rival : activePlayer;
         const contestedTile = winner.tile;
         showActionBanner(`⚔️ ${winner.name} MENANG BATTLE!`, `${winner.name} kuasai Kotak ${contestedTile} • ${loser.name} mundur -1!`, 'from-amber-400 via-orange-500 to-rose-500');
         let loseNewTile = Math.max(1, contestedTile - 1);
         while (loseNewTile > 1 && players.some(o => o.id !== loser.id && o.id !== winner.id && o.tile === loseNewTile)) loseNewTile = Math.max(1, loseNewTile - 1);
         winner.tile = contestedTile; loser.tile = loseNewTile;
-        const winIdx = players.findIndex(p => p.id === winner.id);
-        const loseIdx = players.findIndex(p => p.id === loser.id);
+        const winIdx = players.findIndex(p => p.id === winner.id), loseIdx = players.findIndex(p => p.id === loser.id);
         await animateHop(loser, getPlayerSlotPosition(loser.tile, loseIdx), 260, 0, 1);
         rearrangeTileOccupants(contestedTile); rearrangeTileOccupants(loser.tile);
         await animateHop(winner, getPlayerSlotPosition(winner.tile, winIdx), 220, 0, 1);
@@ -1133,8 +1364,7 @@
     animateSmoothPath = async function (player, stepTiles) {
       const maxT = getMaxTile();
       if (maxT === 100) return await _origSmoothExGuard(player, stepTiles);
-      const savedTile = player ? player.tile : 1;
-      const savedFinFlag = player ? player._finishSlowMoShown : false;
+      const savedTile = player ? player.tile : 1, savedFinFlag = player ? player._finishSlowMoShown : false;
       if (player && savedTile >= 90 && savedTile < maxT) { player.tile = 88; player._finishSlowMoShown = true; }
       await _origSmoothExGuard(player, stepTiles);
       if (player) {
@@ -1398,10 +1628,10 @@
       card.className = 'bg-white/95 border-2 border-emerald-200 rounded-2xl p-2.5 space-y-2 shadow-sm';
       card.innerHTML = `
         <div class="flex items-center justify-between gap-2">
-          <span class="text-xs sm:text-sm font-black text-indigo-900">📏 Panjang Arena (Jumlah Kotak):</span>
+          <span class="text-xs sm:text-sm font-black text-indigo-900">📏 Panjang Arena:</span>
           <span id="ut-length-badge" class="text-[11px] font-black bg-emerald-100 text-emerald-800 px-2.5 py-0.5 rounded-full">100 Kotak</span>
         </div>
-        <div id="ut-length-btns" class="grid grid-cols-5 gap-1.5"></div>
+        <div id="ut-length-btns" class="grid grid-cols-3 gap-2"></div>
       `;
       const hero = document.getElementById('arena-hero-card');
       if (hero && hero.parentElement === tabArena) tabArena.insertBefore(card, hero);
@@ -1419,10 +1649,10 @@
         const btn = document.createElement('button');
         btn.type = 'button';
         btn.className = `btn-juicy py-1.5 rounded-xl font-display font-bold text-xs sm:text-sm border-2 transition ${
-          active ? 'bg-gradient-to-b from-emerald-500 to-teal-600 text-white border-white ring-2 ring-amber-300 scale-[1.04]'
+          active ? 'bg-gradient-to-b from-emerald-500 to-teal-600 text-white border-white ring-2 ring-amber-300 scale-[1.03]'
                  : 'bg-slate-50 text-indigo-950 border-slate-200 hover:bg-white'
         }`;
-        btn.textContent = String(len);
+        btn.textContent = `${len} Kotak`;
         btn.onclick = () => { if (typeof sfx !== 'undefined') sfx.playClick(); setBoardLength(len, false); };
         box.appendChild(btn);
       });
@@ -1460,8 +1690,7 @@
     applyTheme = function (themeId) {
       _origApplyThemeTrack(themeId);
       runFullArenaPolish(themeId);
-      // Sapuan pengaman kedua 120ms setelahnya bila ada plugin lain yang menambah hiasan belakangan
-      setTimeout(() => { try { sanitizeArenaScenery(); relocateFinishGatesToEnd(); } catch (e) {} }, 120);
+      setTimeout(() => { try { preserveAndClearArenaScenery(); relocateFinishGatesToEnd(); } catch (e) {} }, 120);
     };
   }
 
