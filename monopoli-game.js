@@ -1,387 +1,421 @@
 // =========================================================================
-// MONOPOLI-GAME.JS — ATURAN LENGKAP MONOPOLI INDONESIA + BOT AI + 3D PICKER
+// MONOPOLI-GAME.JS V3.0 — TEMPO SANTAI + POV BALAP + INTIP 3D + MABAR ONLINE
 // =========================================================================
-window.players = [];
-window.currentPlayerIdx = 0;
-window.isCharPickerOpen = false;
-window.previewMesh = null;
-window.isBattleVSActive = false;
+(function runMonopoliGameEngineV3() {
+  const { GROUPS, TILES, DANA_CARDS, KES_CARDS, ARENAS, PLAYER_COLORS, PLAYER_COLOR_HEX, formatRp, formatRpShort } = window.MonoData;
+  const Chars = window.MonoChars;
+  const World = window.MonoWorld;
+  const Mabar = window.MonoMabar;
 
-(function () {
   const PLAY_SFX = (fn, ...args) => {
-    try { if (window.sfx && typeof window.sfx[fn] === 'function') window.sfx[fn](...args); } catch (e) {}
+    try { if (typeof sfx !== 'undefined' && sfx && typeof sfx[fn] === 'function') sfx[fn](...args); } catch (e) {}
   };
+  const sleep = (ms) => new Promise(r => setTimeout(r, ms));
 
-  let setupCount = 4;
-  let setupStartCash = 1500000;
-  let setupArena = 'nusantara';
-  let setupConfigs = [
-    { name: 'Pemain 1', charIndex: 0, isBot: false },
-    { name: 'Bot 2',    charIndex: 1, isBot: true },
-    { name: 'Bot 3',    charIndex: 2, isBot: true },
-    { name: 'Bot 4',    charIndex: 3, isBot: true }
-  ];
-
-  let tileOwnership = []; // { ownerId: number|null, houses: 0..5, mortgaged: false }
-  let parkingPot = 100000;
-  let danaDeck = [];
-  let kesDeck = [];
-  let isAnimating = false;
-  let isGameOver = false;
-  let hasRolledThisTurn = false;
-  let extraTurnPending = false;
-  let doublesStreak = 0;
-  let lastDiceSum = 7;
-  let botTimer = null;
-
-  // Picker 3D
-  let pickerSlot = 0;
-  let pickerCharIdx = 0;
-  let pScene = null, pCam = null, pRend = null;
-
-  function getCharsSafe() {
-    if (typeof CHARACTERS !== 'undefined' && Array.isArray(CHARACTERS) && CHARACTERS.length) return CHARACTERS;
-    return [
-      { id: 'p1', defaultName: 'Merah', label: 'Bidak Merah', emoji: '🔴', hex: 0xef4444, bg: 'bg-red-500' },
-      { id: 'p2', defaultName: 'Biru',  label: 'Bidak Biru',  emoji: '🔵', hex: 0x2563eb, bg: 'bg-blue-500' },
-      { id: 'p3', defaultName: 'Hijau', label: 'Bidak Hijau', emoji: '🟢', hex: 0x16a34a, bg: 'bg-green-500' },
-      { id: 'p4', defaultName: 'Kuning',label: 'Bidak Kuning',emoji: '🟡', hex: 0xeab308, bg: 'bg-amber-500' }
-    ];
+  function makeSeededRng(seed) {
+    let s = (Number(seed) || 12345) >>> 0;
+    return function () {
+      s = (s * 1664525 + 1013904223) >>> 0;
+      return s / 4294967296;
+    };
   }
-
-  function createPawnMesh(charData) {
-    if (typeof createCuteCharacterMesh === 'function') {
-      const m = createCuteCharacterMesh(charData, false, MonoWorld.getEnvMap());
-      m.scale.setScalar(0.86);
-      return m;
-    }
-    const g = new THREE.Group();
-    const mat = new THREE.MeshStandardMaterial({ color: charData.hex || 0xef4444, roughness: 0.3 });
-    const body = new THREE.Mesh(new THREE.ConeGeometry(0.32, 0.85, 16), mat); body.position.y = 0.42;
-    const head = new THREE.Mesh(new THREE.SphereGeometry(0.24, 16, 12), mat); head.position.y = 0.92;
-    g.add(body, head);
-    return g;
-  }
-
-  function shuffle(arr) {
-    const a = [...arr];
-    for (let i = a.length - 1; i > 0; i--) {
-      const j = Math.floor(Math.random() * (i + 1));
-      [a[i], a[j]] = [a[j], a[i]];
-    }
+  function shuffleSeeded(arr, seed) {
+    const a = [...arr], rng = makeSeededRng(seed);
+    for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rng() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; }
     return a;
   }
 
-  const sleep = (ms) => new Promise(r => setTimeout(r, ms));
+  // Konfigurasi Setup & Profil Mabar
+  let setupCount = 4;
+  let setupStartCash = 1500000;
+  let setupArena = 'nusantara';
+  let gamePace = 'santai'; // 'santai' | 'cepat'
+  let setupConfigs = [
+    { name: 'Pemain 1', charIndex: 0, isBot: false, evolved: false },
+    { name: 'Bot 2',    charIndex: 1, isBot: true,  evolved: false },
+    { name: 'Bot 3',    charIndex: 2, isBot: true,  evolved: false },
+    { name: 'Bot 4',    charIndex: 3, isBot: true,  evolved: false }
+  ];
+  let myOnlineProfile = { name: 'Pemain', charIndex: 0, evolved: false };
 
-  function showToast(msg) {
-    const el = document.getElementById('mono-toast');
-    if (!el) return;
-    el.textContent = msg;
-    el.classList.remove('hidden');
-    clearTimeout(el._t);
-    el._t = setTimeout(() => el.classList.add('hidden'), 2600);
-  }
+  let tileOwnership = [];
+  let parkingPot = 100000;
+  let danaDeck = [], kesDeck = [];
+  let hasRolledThisTurn = false, extraTurnPending = false, doublesStreak = 0, lastDiceSum = 7;
+  let pendingBuyTileId = null;
+  let botTimer = null;
+  const ARENA_KEYS = Object.keys(ARENAS);
+
+  const P = (santaiMs, cepatMs) => (gamePace === 'cepat' ? cepatMs : santaiMs);
 
   function logActivity(msg) {
     const el = document.getElementById('mono-log-pill');
     if (el) el.textContent = msg;
   }
 
-  // =========================================================================
-  // SETUP UI & PICKER KARAKTER 3D
-  // =========================================================================
-  function initDefaultSetupChars() {
-    const chars = getCharsSafe();
-    const picks = [chars.length - 5 >= 0 ? chars.length - 5 : 0, 30, 25, 40].map((v, i) => Math.min(chars.length - 1, Math.max(0, v < 0 ? i : v)));
-    setupConfigs.forEach((cfg, i) => {
-      cfg.charIndex = picks[i] % chars.length;
-      if (i > 0) cfg.name = chars[cfg.charIndex].defaultName || `Bot ${i + 1}`;
-      else cfg.name = chars[cfg.charIndex].defaultName || 'Pemain 1';
-    });
+  function showActionBanner(title, sub, gradClass = 'from-indigo-600 via-sky-500 to-cyan-500') {
+    const box = document.getElementById('mono-action-banner');
+    if (!box) return;
+    box.className = `fixed top-24 left-1/2 -translate-x-1/2 z-[45] pointer-events-none px-4 py-1.5 rounded-full border-2 border-white shadow-xl text-center max-w-[90vw] bg-gradient-to-r ${gradClass}`;
+    document.getElementById('mono-banner-title').textContent = title;
+    document.getElementById('mono-banner-sub').textContent = sub || '';
+    box.classList.remove('hidden');
+    clearTimeout(box._t);
+    box._t = setTimeout(() => box.classList.add('hidden'), P(2600, 1700));
   }
 
-  function renderSetupUI() {
-    const chars = getCharsSafe();
-    // Jumlah pemain
-    const cntBox = document.getElementById('mono-count-btns');
-    cntBox.innerHTML = '';
-    [2, 3, 4].forEach(n => {
-      const b = document.createElement('button');
-      b.type = 'button';
-      b.className = `btn-juicy py-2 rounded-xl font-display font-bold text-sm border-2 ${
-        setupCount === n ? 'bg-sky-500 text-white border-white ring-2 ring-sky-300' : 'bg-white text-slate-700 border-slate-200'
-      }`;
-      b.textContent = `${n} Pemain`;
-      b.onclick = () => { PLAY_SFX('playClick'); setupCount = n; renderSetupUI(); };
-      cntBox.appendChild(b);
-    });
+  function spawnFloatingMoneyPopup(delta, label = '') {
+    const host = document.getElementById('mono-money-fx');
+    if (!host || !delta) return;
+    const el = document.createElement('div');
+    const pos = delta > 0;
+    el.className = `money-float font-display font-bold text-base sm:text-xl px-4 py-1.5 rounded-full border-2 border-white shadow-xl ${
+      pos ? 'bg-gradient-to-r from-emerald-500 to-green-500 text-white' : 'bg-gradient-to-r from-rose-500 to-red-600 text-white'
+    }`;
+    el.textContent = `${pos ? '+' : ''}${formatRpShort(delta)}${label ? ' • ' + label : ''}`;
+    host.appendChild(el);
+    setTimeout(() => el.remove(), 1450);
+  }
 
-    // Modal awal
-    const cashBox = document.getElementById('mono-cash-btns');
-    cashBox.innerHTML = '';
-    [1500000, 2000000, 3000000].forEach(val => {
-      const b = document.createElement('button');
-      b.type = 'button';
-      b.className = `btn-juicy py-1.5 rounded-xl font-bold text-xs border-2 ${
-        setupStartCash === val ? 'bg-emerald-500 text-white border-white' : 'bg-white text-slate-700 border-slate-200'
-      }`;
-      b.textContent = window.formatRpShort(val);
-      b.onclick = () => { PLAY_SFX('playClick'); setupStartCash = val; renderSetupUI(); };
-      cashBox.appendChild(b);
+  function initDefaultChars() {
+    const chars = Chars.getAll();
+    const wanted = ['jl_superman', 'ironman', 'naruto', 'pikachu'];
+    setupConfigs.forEach((cfg, i) => {
+      let idx = chars.findIndex(c => c.id === wanted[i]);
+      if (idx < 0) idx = i % chars.length;
+      cfg.charIndex = idx;
+      cfg.name = chars[idx].defaultName || `Pemain ${i + 1}`;
     });
+    myOnlineProfile.charIndex = setupConfigs[0].charIndex;
+    myOnlineProfile.name = setupConfigs[0].name;
+  }
 
-    // Tema Arena 3D
-    const arenaBox = document.getElementById('mono-arena-btns');
-    arenaBox.innerHTML = '';
-    Object.values(window.MONO_ARENAS).forEach(ar => {
-      const b = document.createElement('button');
-      b.type = 'button';
-      b.className = `btn-juicy p-2 rounded-xl font-bold text-xs text-white border-2 bg-gradient-to-r ${ar.cardBg} ${
-        setupArena === ar.id ? 'border-amber-300 ring-2 ring-amber-400 scale-[1.02]' : 'border-white/60 opacity-85'
-      }`;
-      b.textContent = `${ar.icon} ${ar.name}`;
+  // -----------------------------------------------------------------------
+  // SETUP UI BERTAB + MODE INTIP ARENA 3D
+  // -----------------------------------------------------------------------
+  function switchSetupTab(tabName) {
+    PLAY_SFX('playClick');
+    ['arena', 'pemain', 'mabar'].forEach(t => {
+      document.getElementById('mtab-' + t)?.classList.toggle('hidden', t !== tabName);
+      const btn = document.querySelector(`.mono-tab-btn[data-tab="${t}"]`);
+      if (btn) {
+        btn.className = `mono-tab-btn py-2 rounded-xl font-display font-bold text-xs sm:text-sm border transition ${
+          t === tabName ? 'bg-white text-indigo-950 border-white shadow' : 'bg-transparent text-slate-600 border-transparent'
+        }`;
+      }
+    });
+    // Sembunyikan tombol Mulai Offline jika sedang di dalam Lobby Mabar Online
+    const footerStart = document.getElementById('btn-mono-start');
+    if (footerStart) footerStart.classList.toggle('hidden', tabName === 'mabar' && Mabar.isActive());
+  }
+
+  function updatePeekBarUI() {
+    const ar = ARENAS[setupArena] || ARENAS.nusantara;
+    const nEl = document.getElementById('mpeek-name');
+    const dEl = document.getElementById('mpeek-desc');
+    if (nEl) nEl.textContent = `${ar.icon} Diorama ${ar.name}`;
+    if (dEl) dEl.textContent = 'Geser untuk putar 3D • Cubit untuk zoom • Ketuk kota untuk lihat landmark!';
+  }
+
+  function enterPeekArena() {
+    PLAY_SFX('playClick');
+    document.getElementById('mono-setup-modal').classList.add('hidden');
+    document.getElementById('mono-peek-bar').classList.remove('hidden');
+    World.setPeekMode(true);
+    updatePeekBarUI();
+  }
+
+  function exitPeekArena() {
+    PLAY_SFX('playClick');
+    World.setPeekMode(false);
+    document.getElementById('mono-peek-bar').classList.add('hidden');
+    document.getElementById('mono-setup-modal').classList.remove('hidden');
+    renderMonoSetupUI();
+  }
+
+  function renderMabarProfileCard() {
+    const chars = Chars.getAll();
+    const ch = chars[myOnlineProfile.charIndex] || chars[0];
+    const av = document.getElementById('mm-my-avatar');
+    const nm = document.getElementById('mm-my-name');
+    const lb = document.getElementById('mm-my-char-label');
+    if (av) { av.textContent = ch.emoji; av.className = `btn-juicy ${ch.bg || 'bg-sky-500'} w-12 h-12 rounded-2xl flex items-center justify-center text-3xl border-2 border-white shrink-0 shadow`; }
+    if (nm && nm !== document.activeElement) nm.value = myOnlineProfile.name;
+    if (lb) lb.textContent = `${ch.label}${myOnlineProfile.evolved ? ' ⚡Evo' : ''}`;
+  }
+
+  function applyQuickPreset(catKey) {
+    PLAY_SFX('playClick');
+    const chars = Chars.getAll(), indices = Chars.getFilteredIndices(catKey);
+    for (let i = 0; i < setupConfigs.length; i++) {
+      const ci = indices[i % indices.length];
+      setupConfigs[i].charIndex = ci;
+      setupConfigs[i].name = chars[ci].defaultName || `Pemain ${i + 1}`;
+    }
+    renderMonoSetupUI();
+    const cat = Chars.CAT_DEFS.find(d => d.key === catKey);
+    if (cat && window.showToast) window.showToast(`🎭 Tim ${cat.label} dipasang!`);
+  }
+
+  function renderMonoSetupUI() {
+    const chars = Chars.getAll();
+    const ar = ARENAS[setupArena] || ARENAS.nusantara;
+    document.getElementById('mono-hero-icon').textContent = ar.icon;
+    document.getElementById('mono-hero-title').textContent = `Diorama ${ar.name}`;
+    document.getElementById('mono-hero-desc').textContent = '40 Landmark 3D Kota Nusantara + Pulau Indonesia 3D';
+    document.getElementById('mono-arena-hero').className = `relative overflow-hidden rounded-2xl border-2 border-white shadow-lg p-3 text-white bg-gradient-to-r ${ar.cardBg}`;
+
+    const totBadge = document.getElementById('mono-char-total-badge');
+    if (totBadge) totBadge.textContent = `${chars.length} Karakter 3D`;
+
+    // Arena buttons
+    const arenaBox = document.getElementById('mono-arena-btns'); arenaBox.innerHTML = '';
+    Object.values(ARENAS).forEach(a => {
+      const b = document.createElement('button'); b.type = 'button';
+      b.className = `btn-juicy p-2 rounded-xl font-bold text-xs text-white border-2 bg-gradient-to-r ${a.cardBg} ${setupArena === a.id ? 'border-amber-300 ring-2 ring-amber-400 scale-[1.02]' : 'border-white/60 opacity-85'}`;
+      b.textContent = `${a.icon} ${a.name}`;
       b.onclick = () => {
-        PLAY_SFX('playClick');
-        setupArena = ar.id;
-        MonoWorld.applyArena(ar.id);
-        renderSetupUI();
+        PLAY_SFX('playClick'); setupArena = a.id; World.applyArena(a.id);
+        Mabar.syncHostSettings(setupArena, setupStartCash);
+        renderMonoSetupUI();
       };
       arenaBox.appendChild(b);
     });
 
-    // Daftar Pemain
-    const pBox = document.getElementById('mono-players-setup');
-    pBox.innerHTML = '';
+    // Cash buttons
+    const cashBox = document.getElementById('mono-cash-btns'); cashBox.innerHTML = '';
+    [1500000, 2000000, 3000000].forEach(val => {
+      const b = document.createElement('button'); b.type = 'button';
+      b.className = `btn-juicy py-1.5 rounded-xl font-bold text-xs border-2 ${setupStartCash === val ? 'bg-emerald-500 text-white border-white ring-2 ring-emerald-200' : 'bg-white text-slate-700 border-slate-200'}`;
+      b.textContent = formatRpShort(val);
+      b.onclick = () => {
+        PLAY_SFX('playClick'); setupStartCash = val;
+        Mabar.syncHostSettings(setupArena, setupStartCash);
+        renderMonoSetupUI();
+      };
+      cashBox.appendChild(b);
+    });
+
+    // Pace buttons (Santai vs Cepat)
+    const paceBox = document.getElementById('mono-pace-btns'); paceBox.innerHTML = '';
+    [{ k: 'santai', lbl: '🐢 Santai (Nyaman)' }, { k: 'cepat', lbl: '🐇 Cepat' }].forEach(opt => {
+      const b = document.createElement('button'); b.type = 'button';
+      b.className = `btn-juicy py-1.5 rounded-xl font-bold text-xs border-2 ${gamePace === opt.k ? 'bg-indigo-600 text-white border-white ring-2 ring-indigo-200' : 'bg-white text-slate-700 border-slate-200'}`;
+      b.textContent = opt.lbl;
+      b.onclick = () => { PLAY_SFX('playClick'); gamePace = opt.k; renderMonoSetupUI(); };
+      paceBox.appendChild(b);
+    });
+
+    // Count buttons
+    const cntBox = document.getElementById('mono-count-btns'); cntBox.innerHTML = '';
+    [2, 3, 4].forEach(n => {
+      const b = document.createElement('button'); b.type = 'button';
+      b.className = `btn-juicy py-2 rounded-xl font-display font-bold text-xs sm:text-sm border-2 ${setupCount === n ? 'bg-sky-500 text-white border-white ring-2 ring-sky-300' : 'bg-white text-slate-700 border-slate-200'}`;
+      b.textContent = `${n} Pemain`;
+      b.onclick = () => { PLAY_SFX('playClick'); setupCount = n; renderMonoSetupUI(); };
+      cntBox.appendChild(b);
+    });
+
+    // Quick presets
+    const preBox = document.getElementById('mono-quick-presets'); preBox.innerHTML = '';
+    Chars.CAT_DEFS.filter(d => d.key !== 'all').forEach(d => {
+      if (!chars.some(c => Chars.getCategoryKey(c) === d.key)) return;
+      const b = document.createElement('button'); b.type = 'button';
+      b.className = `btn-juicy bg-gradient-to-r ${d.grad} text-white text-[10px] font-black px-2 py-1 rounded-full border border-white shadow-sm`;
+      b.textContent = d.label; b.onclick = () => applyQuickPreset(d.key);
+      preBox.appendChild(b);
+    });
+
+    // Players list (Offline VS Bot / Lokal)
+    const pBox = document.getElementById('mono-players-setup'); pBox.innerHTML = '';
     for (let i = 0; i < setupCount; i++) {
       const cfg = setupConfigs[i];
+      if (cfg.charIndex >= chars.length) cfg.charIndex = i % chars.length;
       const ch = chars[cfg.charIndex] || chars[0];
       const row = document.createElement('div');
       row.className = 'flex items-center gap-2 p-2 rounded-2xl bg-slate-50 border-2 border-slate-200';
       row.innerHTML = `
-        <button type="button" data-pick="${i}" class="btn-juicy ${ch.bg || 'bg-sky-500'} w-11 h-11 rounded-xl flex items-center justify-center text-2xl border-2 border-white shrink-0">${ch.emoji}</button>
+        <button type="button" data-pick="${i}" class="btn-juicy ${ch.bg || 'bg-sky-500'} w-11 h-11 rounded-xl flex items-center justify-center text-2xl border-2 border-white shrink-0 shadow">${ch.emoji}</button>
         <div class="flex-1 min-w-0">
-          <input type="text" maxlength="14" value="${cfg.name}" data-name="${i}" class="w-full font-extrabold text-sm text-slate-900 bg-white border border-slate-300 rounded-lg px-2 py-1 outline-none" />
-          <div class="text-[10px] font-bold text-slate-500 truncate mt-0.5">${ch.label}</div>
+          <input type="text" maxlength="14" value="${cfg.name}" data-name="${i}" class="w-full font-extrabold text-sm text-slate-900 bg-white border border-slate-300 rounded-lg px-2 py-0.5 outline-none" />
+          <div class="text-[10px] font-bold text-slate-500 truncate mt-0.5">${ch.label}${cfg.evolved ? ' ⚡Evo' : ''}</div>
         </div>
-        <button type="button" data-bot="${i}" class="btn-juicy px-2.5 py-1.5 rounded-xl font-black text-[11px] border-2 ${
-          cfg.isBot ? 'bg-indigo-600 text-white border-indigo-300' : 'bg-emerald-100 text-emerald-900 border-emerald-300'
-        }">${cfg.isBot ? '🤖 Bot' : '👤 Orang'}</button>
+        <button type="button" data-pickbtn="${i}" class="btn-juicy px-2 py-1.5 rounded-xl font-black text-[10px] bg-sky-100 text-sky-900 border border-sky-300 shrink-0">🎭 Ganti</button>
+        <button type="button" data-bot="${i}" class="btn-juicy px-2 py-1.5 rounded-xl font-black text-[10px] border-2 shrink-0 ${cfg.isBot ? 'bg-indigo-600 text-white border-indigo-300' : 'bg-emerald-100 text-emerald-900 border-emerald-300'}">${cfg.isBot ? '🤖 Bot' : '👤 Orang'}</button>
       `;
-      row.querySelector(`[data-pick="${i}"]`).onclick = () => openCharPicker(i);
+      const openPick = () => Chars.openPicker(i, cfg.charIndex, cfg.evolved, (newIdx, newEvo) => {
+        cfg.charIndex = newIdx; cfg.evolved = newEvo;
+        const picked = Chars.getAll()[newIdx];
+        if (picked && picked.defaultName) cfg.name = picked.defaultName;
+        renderMonoSetupUI();
+      });
+      row.querySelector(`[data-pick="${i}"]`).onclick = openPick;
+      row.querySelector(`[data-pickbtn="${i}"]`).onclick = openPick;
       row.querySelector(`[data-name="${i}"]`).oninput = (e) => { cfg.name = e.target.value; };
-      row.querySelector(`[data-bot="${i}"]`).onclick = () => {
-        PLAY_SFX('playClick');
-        cfg.isBot = !cfg.isBot;
-        renderSetupUI();
-      };
+      row.querySelector(`[data-bot="${i}"]`).onclick = () => { PLAY_SFX('playClick'); cfg.isBot = !cfg.isBot; renderMonoSetupUI(); };
       pBox.appendChild(row);
     }
+
+    renderMabarProfileCard();
   }
 
-  function initPicker3D() {
-    if (pRend) return;
-    const canvas = document.getElementById('mono-picker-canvas');
-    pScene = new THREE.Scene();
-    pCam = new THREE.PerspectiveCamera(40, 1.8, 0.1, 30);
-    pCam.position.set(0, 1.35, 3.3);
-    pCam.lookAt(0, 0.7, 0);
-    pRend = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
-    pRend.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
-    pScene.add(new THREE.AmbientLight(0xffffff, 0.7));
-    const dl = new THREE.DirectionalLight(0xfffbeb, 0.9); dl.position.set(3, 6, 5); pScene.add(dl);
-
-    function pLoop() {
-      requestAnimationFrame(pLoop);
-      if (window.isCharPickerOpen && window.previewMesh) {
-        window.previewMesh.rotation.y += 0.02;
-        pRend.render(pScene, pCam);
-      }
-    }
-    pLoop();
+  // -----------------------------------------------------------------------
+  // HELPER ATURAN MONOPOLI
+  // -----------------------------------------------------------------------
+  function getOwnerInfo(ownerId) {
+    const p = ownerId !== null && ownerId !== undefined ? window.players[ownerId] : null;
+    if (!p) return null;
+    return { colorHex: p.colorHex, color: p.color, emoji: p.char.emoji, name: p.name };
   }
-
-  function updatePickerDisplay() {
-    const chars = getCharsSafe();
-    const ch = chars[pickerCharIdx] || chars[0];
-    initPicker3D();
-    const rect = document.getElementById('mono-picker-canvas').parentElement.getBoundingClientRect();
-    if (rect.width > 0) {
-      pRend.setSize(rect.width, rect.height, false);
-      pCam.aspect = rect.width / rect.height;
-      pCam.updateProjectionMatrix();
-    }
-    if (window.previewMesh) pScene.remove(window.previewMesh);
-    window.previewMesh = createPawnMesh(ch);
-    window.previewMesh.scale.setScalar(1.05);
-    pScene.add(window.previewMesh);
-
-    document.getElementById('mono-picker-name').textContent = `${ch.emoji} ${ch.label}`;
-    document.getElementById('mono-picker-count').textContent = `${pickerCharIdx + 1} / ${chars.length}`;
-  }
-
-  function openCharPicker(slotIdx) {
-    PLAY_SFX('playClick');
-    pickerSlot = slotIdx;
-    pickerCharIdx = setupConfigs[slotIdx].charIndex;
-    window.isCharPickerOpen = true;
-    document.getElementById('mono-picker-modal').classList.remove('hidden');
-    requestAnimationFrame(updatePickerDisplay);
-  }
-
-  // =========================================================================
-  // LOGIKA MONOPOLI INDONESIA
-  // =========================================================================
   function countOwnedByType(playerId, type) {
-    return window.MONO_TILES.filter(t => t.type === type && tileOwnership[t.id].ownerId === playerId && !tileOwnership[t.id].mortgaged).length;
+    return TILES.filter(t => t.type === type && tileOwnership[t.id].ownerId === playerId && !tileOwnership[t.id].mortgaged).length;
   }
-
   function ownsFullGroup(playerId, groupKey) {
-    const g = window.MONO_GROUPS[groupKey];
-    if (!g) return false;
-    return g.tiles.every(tid => tileOwnership[tid].ownerId === playerId && !tileOwnership[tid].mortgaged);
+    const g = GROUPS[groupKey];
+    return !!(g && g.tiles.every(tid => tileOwnership[tid].ownerId === playerId && !tileOwnership[tid].mortgaged));
   }
-
   function calculateRent(tileIdx, diceSum) {
-    const tile = window.MONO_TILES[tileIdx];
-    const st = tileOwnership[tileIdx];
+    const tile = TILES[tileIdx], st = tileOwnership[tileIdx];
     if (!st || st.ownerId === null || st.mortgaged) return 0;
-
-    if (tile.type === 'city') {
-      if (st.houses > 0) return tile.rent[Math.min(5, st.houses)];
-      const mult = ownsFullGroup(st.ownerId, tile.group) ? 2 : 1;
-      return tile.rent[0] * mult;
-    }
-    if (tile.type === 'transport') {
-      const cnt = countOwnedByType(st.ownerId, 'transport');
-      return [0, 25000, 50000, 100000, 200000][Math.min(4, cnt)];
-    }
-    if (tile.type === 'utility') {
-      const cnt = countOwnedByType(st.ownerId, 'utility');
-      return diceSum * (cnt >= 2 ? 10000 : 4000);
-    }
+    if (tile.type === 'city') return st.houses > 0 ? tile.rent[Math.min(5, st.houses)] : tile.rent[0] * (ownsFullGroup(st.ownerId, tile.group) ? 2 : 1);
+    if (tile.type === 'transport') return [0, 25000, 50000, 100000, 200000][Math.min(4, countOwnedByType(st.ownerId, 'transport'))];
+    if (tile.type === 'utility') return diceSum * (countOwnedByType(st.ownerId, 'utility') >= 2 ? 10000 : 4000);
     return 0;
   }
-
   function countPlayerBuildings(playerId) {
     let houses = 0, hotels = 0;
-    tileOwnership.forEach(st => {
-      if (st.ownerId === playerId) {
-        if (st.houses >= 5) hotels++;
-        else houses += st.houses;
-      }
-    });
+    tileOwnership.forEach(st => { if (st.ownerId === playerId) { if (st.houses >= 5) hotels++; else houses += st.houses; } });
     return { houses, hotels };
   }
-
   function getTotalLiquidationValue(playerId) {
     let val = 0;
-    window.MONO_TILES.forEach(t => {
+    TILES.forEach(t => {
       const st = tileOwnership[t.id];
       if (st.ownerId !== playerId) return;
-      if (st.houses > 0 && t.group) {
-        val += st.houses * Math.round(window.MONO_GROUPS[t.group].houseCost * 0.5);
-      }
-      if (!st.mortgaged && t.price) {
-        val += Math.round(t.price * 0.5);
-      }
+      if (st.houses > 0 && t.group) val += st.houses * Math.round(GROUPS[t.group].houseCost * 0.5);
+      if (!st.mortgaged && t.price) val += Math.round(t.price * 0.5);
     });
     return val;
   }
 
-  function adjustMoney(player, delta, reason = '') {
-    player.money += delta;
-    if (delta > 0 && player.mesh) MonoWorld.spawnCoinBurst(player.mesh.position, 0x22c55e, 14);
-    if (delta < 0 && player.mesh) MonoWorld.spawnCoinBurst(player.mesh.position, 0xef4444, 10);
-    if (reason) logActivity(`${player.name}: ${delta >= 0 ? '+' : ''}${window.formatRpShort(delta)} (${reason})`);
-    updateHUD();
+  function showTileInspectModal(tileIdx) {
+    const tile = TILES[tileIdx];
+    if (!tile) return;
+    PLAY_SFX('playClick');
+    const st = tileOwnership[tileIdx] || { ownerId: null, houses: 0, mortgaged: false };
+    const owner = st.ownerId !== null ? window.players[st.ownerId] : null;
+    const grp = tile.group ? GROUPS[tile.group] : null;
+    const m = document.getElementById('mono-action-modal'), card = document.getElementById('mono-action-card');
+    card.innerHTML = `
+      <div class="rounded-2xl p-3 text-white text-center shadow" style="background:${grp ? grp.color : '#334155'}">
+        <div class="text-[10px] font-black uppercase tracking-wider opacity-90">🗿 Landmark: ${tile.landmark || tile.name}</div>
+        <div class="font-display font-bold text-xl mt-0.5">${tile.icon ? tile.icon + ' ' : ''}${tile.name}</div>
+        ${tile.price ? `<div class="text-xs font-black mt-0.5 bg-black/25 inline-block px-3 py-0.5 rounded-full">Harga: ${formatRp(tile.price)}</div>` : ''}
+      </div>
+      <div class="mt-2.5 text-xs font-extrabold text-slate-700 bg-slate-50 p-2.5 rounded-xl border space-y-1">
+        <div>Status: ${owner ? `<span style="color:${owner.color}">🚩 Milik ${owner.char.emoji} ${owner.name}</span> ${st.mortgaged ? '(🔒 Digadai)' : (st.houses >= 5 ? '(🏨 Hotel)' : (st.houses > 0 ? '(' + '🏠'.repeat(st.houses) + ')' : ''))}` : 'Belum ada pemilik'}</div>
+        ${tile.type === 'city' ? `<div>Sewa Saat Ini: <span class="text-sky-700">${formatRp(owner ? calculateRent(tileIdx, 7) : tile.rent[0])}</span> • Hotel: <span class="text-rose-600">${formatRpShort(tile.rent[5])}</span></div>` : ''}
+        ${tile.type === 'tax' ? `<div>Pajak Wajib: <span class="text-rose-600">${formatRp(tile.amount)}</span></div>` : ''}
+      </div>
+      <button id="insp-close" class="btn-juicy w-full mt-3 py-2 rounded-xl bg-slate-800 text-white font-display font-bold text-sm">Tutup ✓</button>
+    `;
+    m.classList.remove('hidden');
+    card.querySelector('#insp-close').onclick = () => { PLAY_SFX('playClick'); m.classList.add('hidden'); };
   }
 
-  function startGame() {
-    PLAY_SFX('playClick');
-    clearTimeout(botTimer);
+  function adjustMoney(player, delta, reason = '') {
+    player.money += delta;
+    if (delta > 0 && player.mesh) World.spawnBurst(player.mesh.position, 0x22c55e, 14);
+    if (delta < 0 && player.mesh) World.spawnBurst(player.mesh.position, 0xef4444, 10);
+    spawnFloatingMoneyPopup(delta, player.name);
+    if (reason) logActivity(`${player.name}: ${delta >= 0 ? '+' : ''}${formatRpShort(delta)} (${reason})`);
+    updateMonoHUD();
+  }
+
+  // -----------------------------------------------------------------------
+  // START GAME (OFFLINE VS BOT & MABAR ONLINE!)
+  // -----------------------------------------------------------------------
+  function startGame(onlineSession = null) {
+    PLAY_SFX('playClick'); clearTimeout(botTimer);
+    World.setPeekMode(false);
     document.body.classList.remove('in-setup');
     document.getElementById('mono-setup-modal').classList.add('hidden');
+    document.getElementById('mono-peek-bar').classList.add('hidden');
     document.getElementById('mono-win-modal').classList.add('hidden');
     document.getElementById('mono-hud').classList.remove('hidden');
 
-    window.players.forEach(p => { if (p.mesh) MonoWorld.removeMesh(p.mesh); });
+    (window.players || []).forEach(p => { if (p.mesh && window.scene) window.scene.remove(p.mesh); });
     window.players = [];
-    MonoWorld.applyArena(setupArena);
 
-    tileOwnership = window.MONO_TILES.map(() => ({ ownerId: null, houses: 0, mortgaged: false }));
+    const arenaToUse = onlineSession ? onlineSession.arena : setupArena;
+    const cashToUse = onlineSession ? onlineSession.startCash : setupStartCash;
+    const seedToUse = onlineSession ? onlineSession.seed : (Date.now() % 999999);
+    World.applyArena(arenaToUse);
+
+    tileOwnership = TILES.map(() => ({ ownerId: null, houses: 0, mortgaged: false }));
     parkingPot = 100000;
-    danaDeck = shuffle(window.DANA_UMUM_CARDS);
-    kesDeck = shuffle(window.KESEMPATAN_CARDS);
-    isAnimating = false;
-    isGameOver = false;
-    hasRolledThisTurn = false;
-    extraTurnPending = false;
-    doublesStreak = 0;
+    danaDeck = shuffleSeeded(DANA_CARDS, seedToUse + 11);
+    kesDeck = shuffleSeeded(KES_CARDS, seedToUse + 37);
+    window.isAnimating = false; window.isGameOver = false;
+    hasRolledThisTurn = false; extraTurnPending = false; doublesStreak = 0; pendingBuyTileId = null;
     window.currentPlayerIdx = 0;
 
-    const chars = getCharsSafe();
-    for (let i = 0; i < setupCount; i++) {
-      const cfg = setupConfigs[i];
+    const chars = Chars.getAll();
+    const envMap = World.getBoardEnvMap();
+    const sourceList = onlineSession
+      ? onlineSession.players
+      : setupConfigs.slice(0, setupCount).map((c, i) => ({ ...c, uid: 'local_' + i }));
+
+    sourceList.forEach((cfg, i) => {
       const ch = chars[cfg.charIndex] || chars[0];
-      const mesh = createPawnMesh(ch);
-      const pos = MonoWorld.getPlayerTilePos(0, i);
-      mesh.position.copy(pos);
-      MonoWorld.addMesh(mesh);
-
+      const mesh = Chars.buildNormalizedMesh(ch, !!cfg.evolved, 1.40, PLAYER_COLOR_HEX[i % 4], envMap);
+      mesh.position.copy(World.getPlayerTilePos(0, i));
+      window.scene.add(mesh);
       window.players.push({
-        id: i,
-        name: (cfg.name || '').trim() || `Pemain ${i + 1}`,
-        char: ch,
-        color: window.PLAYER_COLORS[i],
-        colorHex: window.PLAYER_COLOR_HEX[i],
-        isBot: !!cfg.isBot,
-        tile: 0,
-        money: setupStartCash,
-        inJail: false,
-        jailTurns: 0,
-        jailFreeCards: 0,
-        bankrupt: false,
-        mesh,
-        _moving: false
+        id: i, uid: cfg.uid || ('local_' + i),
+        name: (cfg.name || '').trim() || `Pemain ${i + 1}`, char: ch,
+        color: PLAYER_COLORS[i % 4], colorHex: PLAYER_COLOR_HEX[i % 4], isBot: !!cfg.isBot,
+        tile: 0, money: cashToUse, inJail: false, jailTurns: 0, jailFreeCards: 0,
+        bankrupt: false, mesh, _moving: false, evoLevel: cfg.evolved ? 1 : 0
       });
-    }
+    });
 
-    logActivity('🏁 Permainan Monopoli Indonesia Dimulai!');
-    updateHUD();
-    MonoWorld.focusOnPos(window.players[0].mesh.position, false);
+    logActivity(onlineSession ? `🌐 Mabar Room ${onlineSession.roomCode} Dimulai!` : '🏁 Ketuk kota mana saja di papan 3D untuk melihat landmark & statusnya!');
+    updateMonoHUD();
+    World.focusOnPos(window.players[0].mesh.position, false);
     scheduleBotIfNeeded();
   }
 
-  function updateHUD() {
+  function updateMonoHUD() {
     const cur = window.players[window.currentPlayerIdx];
     if (!cur) return;
 
-    document.getElementById('hud-parking-pot').textContent = `🅿️ Dana Parkir: ${window.formatRpShort(parkingPot)}`;
+    document.getElementById('hud-parking-pot').textContent = `🅿️ ${formatRpShort(parkingPot)}`;
     document.getElementById('hud-cur-avatar').textContent = cur.char.emoji;
     document.getElementById('hud-cur-name').textContent = `${cur.isBot ? '🤖 ' : ''}${cur.name}${cur.inJail ? ' 🚔' : ''}`;
-    document.getElementById('hud-cur-money').textContent = window.formatRp(cur.money);
-    document.getElementById('hud-cur-tile').textContent = `📍 ${window.MONO_TILES[cur.tile].name}`;
+    document.getElementById('hud-cur-money').textContent = formatRp(cur.money);
+    document.getElementById('hud-cur-tile').textContent = `📍 ${TILES[cur.tile].name}`;
 
     const listEl = document.getElementById('hud-players-bar');
+    listEl.className = `pointer-events-auto grid gap-1.5 w-full max-w-xl mx-auto ${window.players.length <= 2 ? 'grid-cols-2' : (window.players.length === 3 ? 'grid-cols-3' : 'grid-cols-4')}`;
     listEl.innerHTML = '';
     window.players.forEach((p, idx) => {
       const active = idx === window.currentPlayerIdx;
       const ownedCount = tileOwnership.filter(s => s.ownerId === p.id).length;
       const div = document.createElement('div');
-      div.className = `px-2.5 py-1.5 rounded-xl border-2 text-xs font-extrabold flex items-center justify-between gap-2 transition ${
+      div.className = `px-2 py-1 rounded-xl border-2 transition text-center leading-tight ${
         p.bankrupt ? 'bg-slate-200/75 border-slate-300 opacity-50 line-through' :
-        active ? 'bg-white border-amber-400 ring-2 ring-amber-300 shadow-md scale-[1.02]' : 'bg-white/85 border-white/70'
+        active ? 'bg-white border-amber-400 ring-2 ring-amber-300/80 shadow-md -translate-y-0.5' : 'bg-white/88 border-white/80 shadow-sm'
       }`;
       div.innerHTML = `
-        <div class="flex items-center gap-1.5 min-w-0">
-          <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background:${p.color}"></span>
-          <span class="text-base leading-none">${p.char.emoji}</span>
-          <span class="truncate text-slate-900">${p.name}${p.inJail ? ' 🚔' : ''}</span>
+        <div class="flex items-center justify-center gap-1">
+          <span class="w-2 h-2 rounded-full shrink-0" style="background:${p.color}"></span>
+          <span class="text-xs leading-none">${p.char.emoji}</span>
+          <span class="text-[10px] font-black text-slate-900 truncate">${p.name}</span>
         </div>
-        <div class="text-right shrink-0">
-          <div class="${p.money < 0 ? 'text-rose-600' : 'text-emerald-700'} font-black">${window.formatRpShort(p.money)}</div>
-          <div class="text-[9px] text-slate-500">🏠 ${ownedCount} aset</div>
+        <div class="flex items-center justify-center gap-1 mt-0.5">
+          <span class="${p.money < 0 ? 'text-rose-600' : 'text-emerald-700'} text-[10px] font-black">${formatRpShort(p.money)}</span>
+          <span class="text-[9px] font-extrabold text-slate-400">• 🚩${ownedCount}</span>
         </div>
       `;
       listEl.appendChild(div);
@@ -390,115 +424,123 @@ window.isBattleVSActive = false;
     const btnRoll = document.getElementById('btn-mono-roll');
     const btnEnd = document.getElementById('btn-mono-end');
     const btnProp = document.getElementById('btn-mono-props');
-    const isHuman = !cur.isBot && !cur.bankrupt && !isGameOver;
+    const canControl = Mabar.canControlPlayer(cur) && !cur.bankrupt && !window.isGameOver;
 
-    btnProp.disabled = isAnimating || !isHuman;
-    if (!isHuman || isAnimating) {
-      btnRoll.disabled = true;
-      btnRoll.classList.remove('hidden');
-      btnEnd.classList.add('hidden');
-      btnRoll.textContent = cur.isBot ? `🤖 Giliran ${cur.name}...` : '⏳ Berjalan...';
+    btnProp.disabled = window.isAnimating || !canControl || pendingBuyTileId !== null;
+    if (!canControl || window.isAnimating || pendingBuyTileId !== null) {
+      btnRoll.disabled = true; btnRoll.classList.remove('hidden', 'ring-4', 'ring-amber-300/70'); btnEnd.classList.add('hidden');
+      if (pendingBuyTileId !== null) btnRoll.textContent = `🏡 Menunggu ${cur.name}...`;
+      else if (window.isAnimating) btnRoll.textContent = '⏳ Berjalan...';
+      else btnRoll.textContent = cur.isBot ? `🤖 Giliran ${cur.name}...` : `⏳ Giliran ${cur.name}...`;
     } else if (!hasRolledThisTurn || extraTurnPending) {
-      btnRoll.disabled = false;
-      btnRoll.classList.remove('hidden');
-      btnEnd.classList.add('hidden');
-      btnRoll.textContent = cur.inJail
-        ? '🚔 Aksi Penjara!'
-        : (extraTurnPending ? '🌟 LEMPAR LAGI (KEMBAR)!' : '🎲 LEMPAR 2 DADU!');
+      btnRoll.disabled = false; btnRoll.classList.remove('hidden'); btnEnd.classList.add('hidden');
+      btnRoll.classList.add('ring-4', 'ring-amber-300/70');
+      btnRoll.textContent = cur.inJail ? '🚔 Aksi Penjara!' : (extraTurnPending ? '🌟 LEMPAR LAGI!' : '🎲 LEMPAR DADU!');
     } else {
-      btnRoll.classList.add('hidden');
-      btnEnd.classList.remove('hidden');
+      btnRoll.classList.add('hidden'); btnEnd.classList.remove('hidden');
       btnEnd.disabled = cur.money < 0;
-      btnEnd.textContent = cur.money < 0 ? '⚠️ Lunasi Utang di Properti!' : '✅ SELESAI GILIRAN';
+      btnEnd.textContent = cur.money < 0 ? '⚠️ Lunasi Utang!' : '✅ SELESAI GILIRAN';
     }
   }
 
-  // Animasi Bidak Berjalan Petak demi Petak
+  // GERAK PETAK DEMI PETAK (TEMPO NYAMAN + POV BALAP + EFEK KARAKTER!)
   async function movePlayerSteps(player, steps) {
-    const dir = steps >= 0 ? 1 : -1;
-    const count = Math.abs(steps);
+    const dir = steps >= 0 ? 1 : -1, count = Math.abs(steps);
+    const style = World.getCharacterMoveStyle(player.char);
     player._moving = true;
 
     for (let s = 0; s < count; s++) {
       const nextTile = (player.tile + dir + 40) % 40;
       const startPos = player.mesh.position.clone();
-      const endPos = MonoWorld.getPlayerTilePos(nextTile, player.id);
-      const dx = endPos.x - startPos.x, dz = endPos.z - startPos.z;
-      const yaw = Math.atan2(dx, dz);
+      const endPos = World.getPlayerTilePos(nextTile, player.id);
+      const fwd = new THREE.Vector3().subVectors(endPos, startPos);
+      const yaw = Math.atan2(fwd.x, fwd.z);
 
-      PLAY_SFX('playHop');
+      if (style.kind === 'turbo') PLAY_SFX('playCarNos');
+      else if (style.kind === 'lightning') PLAY_SFX('playBonusSix');
+      else PLAY_SFX('playHop');
+
+      let lastTrail = 0;
       await new Promise(resolve => {
-        const dur = 230;
+        const dur = style.kind === 'lightning' ? P(280, 190) : (style.kind === 'turbo' ? P(330, 220) : P(400, 260));
         let t0 = null;
         function frame(now) {
           if (t0 === null) t0 = now;
           const t = Math.min(1, (now - t0) / dur);
           player.mesh.position.lerpVectors(startPos, endPos, t);
-          player.mesh.position.y = endPos.y + Math.sin(t * Math.PI) * 0.65;
+
+          let lift = 0;
+          if (style.kind === 'fly') lift = 0.40 + Math.sin(t * Math.PI) * 0.36;
+          else if (style.kind === 'turbo') lift = 0.05;
+          else if (style.kind === 'lightning' || style.kind === 'chakra') lift = Math.sin(t * Math.PI) * 0.30;
+          else lift = Math.sin(t * Math.PI) * 0.72;
+
+          player.mesh.position.y = endPos.y + lift;
           player.mesh.rotation.y = yaw;
+          World.applyMovePose(player.mesh, style, t, now * 0.001);
+
+          // Update kamera POV Balap secara real-time saat karakter melaju!
+          if (World.getCamMode() === 'pov') {
+            World.updateRacingPOV(player.mesh.position, fwd, true);
+          }
+
+          if (now - lastTrail > (style.kind === 'hop' ? 115 : 55)) {
+            lastTrail = now;
+            World.spawnCharacterTrail(player.mesh.position, style);
+          }
+
           if (t < 1) requestAnimationFrame(frame);
-          else { player.mesh.position.copy(endPos); resolve(); }
+          else {
+            player.mesh.position.copy(endPos);
+            World.resetMovePose(player.mesh);
+            resolve();
+          }
         }
         requestAnimationFrame(frame);
       });
 
       player.tile = nextTile;
-      MonoWorld.focusOnPos(endPos, true);
+      if (World.getCamMode() !== 'pov') World.focusOnPos(endPos, true);
 
       if (dir > 0 && nextTile === 0) {
-        PLAY_SFX('playBonusSix');
-        adjustMoney(player, 200000, 'Lewat START');
-        showToast(`🏁 ${player.name} lewat START! Dapat gaji Rp 200.000!`);
+        PLAY_SFX('playBonusSix'); adjustMoney(player, 200000, 'Lewat START');
+        showActionBanner(`🏁 ${player.name} LEWAT START!`, 'Gaji cair +Rp 200.000! 💰', 'from-emerald-500 to-green-600');
       }
+      await sleep(P(70, 20));
     }
+
+    World.spawnBurst(player.mesh.position, style.color, 12);
+    World.setPovVignette(false);
     player._moving = false;
+    await sleep(P(380, 180));
   }
 
   async function movePlayerDirectTo(player, targetTile, collectStart = true) {
     const dist = (targetTile - player.tile + 40) % 40;
-    if (collectStart && dist > 0) {
-      await movePlayerSteps(player, dist);
-    } else {
-      player.tile = targetTile;
-      const endPos = MonoWorld.getPlayerTilePos(targetTile, player.id);
-      player.mesh.position.copy(endPos);
-      MonoWorld.focusOnPos(endPos, true);
-    }
+    if (collectStart && dist > 0) await movePlayerSteps(player, dist);
+    else { player.tile = targetTile; const p = World.getPlayerTilePos(targetTile, player.id); player.mesh.position.copy(p); World.focusOnPos(p, true); }
   }
 
   async function sendToJail(player) {
     PLAY_SFX('playStartled');
-    player.inJail = true;
-    player.jailTurns = 0;
-    extraTurnPending = false;
-    doublesStreak = 0;
-    player.tile = 10;
-    player.mesh.position.copy(MonoWorld.getPlayerTilePos(10, player.id));
-    MonoWorld.focusOnPos(player.mesh.position, true);
-    showToast(`🚔 ${player.name} MASUK PENJARA!`);
+    player.inJail = true; player.jailTurns = 0; extraTurnPending = false; doublesStreak = 0;
+    player.tile = 10; player.mesh.position.copy(World.getPlayerTilePos(10, player.id));
+    World.focusOnPos(player.mesh.position, true);
+    showActionBanner(`🚔 ${player.name} MASUK PENJARA!`, 'Langsung ke Sel Jeruji tanpa gaji!', 'from-rose-600 to-red-700');
     logActivity(`🚔 ${player.name} masuk Penjara!`);
-    updateHUD();
-    await sleep(900);
+    updateMonoHUD(); await sleep(P(1200, 700));
   }
 
-  // =========================================================================
-  // MODAL AKSI (PENJARA, BELI PROPERTI, KARTU DANA UMUM / KESEMPATAN)
-  // =========================================================================
-  function askJailChoice(player) {
+  function askJailChoiceLocal(player) {
     return new Promise(resolve => {
       if (player.isBot) {
         if (player.jailFreeCards > 0) return resolve('card');
         if (player.money >= 250000) return resolve('pay');
         return resolve('roll');
       }
-      const m = document.getElementById('mono-action-modal');
-      const card = document.getElementById('mono-action-card');
+      const m = document.getElementById('mono-action-modal'), card = document.getElementById('mono-action-card');
       card.innerHTML = `
-        <div class="text-center">
-          <div class="text-5xl mb-1">🚔</div>
-          <h3 class="font-display font-bold text-xl text-slate-900">Di Dalam Penjara</h3>
-          <p class="text-xs font-bold text-slate-600 mt-1">Percobaan ke-${player.jailTurns + 1} dari 3. Pilih cara keluar:</p>
-        </div>
+        <div class="text-center"><div class="text-5xl mb-1">🚔</div><h3 class="font-display font-bold text-xl text-slate-900">Di Dalam Penjara</h3><p class="text-xs font-bold text-slate-600 mt-1">Percobaan ke-${player.jailTurns + 1} dari 3:</p></div>
         <div class="flex flex-col gap-2 mt-4">
           <button id="j-roll" class="btn-juicy py-2.5 rounded-xl bg-sky-500 text-white font-display font-bold text-sm border-2 border-white">🎲 Coba Lempar Dadu Kembar</button>
           <button id="j-pay" ${player.money < 50000 ? 'disabled' : ''} class="btn-juicy py-2.5 rounded-xl bg-amber-500 disabled:opacity-40 text-white font-display font-bold text-sm border-2 border-white">💵 Bayar Denda (Rp 50.000)</button>
@@ -509,61 +551,52 @@ window.isBattleVSActive = false;
       const done = (v) => { PLAY_SFX('playClick'); m.classList.add('hidden'); resolve(v); };
       card.querySelector('#j-roll').onclick = () => done('roll');
       card.querySelector('#j-pay').onclick = () => done('pay');
-      const cBtn = card.querySelector('#j-card');
-      if (cBtn) cBtn.onclick = () => done('card');
+      const cBtn = card.querySelector('#j-card'); if (cBtn) cBtn.onclick = () => done('card');
     });
   }
 
-  function askBuyProperty(player, tile) {
-    return new Promise(resolve => {
-      if (player.isBot) {
-        const shouldBuy = player.money >= tile.price + 120000 || (player.money >= tile.price && tile.price <= 200000);
-        return setTimeout(() => resolve(shouldBuy), 550);
-      }
-      const grp = tile.group ? window.MONO_GROUPS[tile.group] : null;
-      const headBg = grp ? grp.color : '#334155';
-      const rentInfo = tile.type === 'city'
-        ? `<div class="grid grid-cols-2 gap-1 text-[11px] bg-slate-50 p-2 rounded-xl border mt-2 text-left font-bold text-slate-700">
-            <div>Sewa Tanah:</div><div class="text-right">${window.formatRpShort(tile.rent[0])}</div>
-            <div>1 Komplek Penuh:</div><div class="text-right">${window.formatRpShort(tile.rent[0] * 2)}</div>
-            <div>1 Rumah 🏠:</div><div class="text-right">${window.formatRpShort(tile.rent[1])}</div>
-            <div>4 Rumah 🏠:</div><div class="text-right">${window.formatRpShort(tile.rent[4])}</div>
-            <div>Hotel 🏨:</div><div class="text-right text-rose-600">${window.formatRpShort(tile.rent[5])}</div>
-            <div>Harga 1 Rumah:</div><div class="text-right text-emerald-700">${window.formatRpShort(grp.houseCost)}</div>
-          </div>`
-        : (tile.type === 'transport'
-          ? `<div class="text-xs font-bold text-slate-600 mt-2 bg-slate-50 p-2 rounded-xl border">Sewa: 25rb (1), 50rb (2), 100rb (3), 200rb (4 Stasiun/Bandara).</div>`
-          : `<div class="text-xs font-bold text-slate-600 mt-2 bg-slate-50 p-2 rounded-xl border">Sewa: 4× angka dadu (1 Perusahaan) atau 10× angka dadu (PLN + PDAM).</div>`);
+  function showBuyPropertyModal(player, tile) {
+    const grp = tile.group ? GROUPS[tile.group] : null;
+    const rentInfo = tile.type === 'city'
+      ? `<div class="grid grid-cols-2 gap-1 text-[11px] bg-slate-50 p-2 rounded-xl border mt-2 text-left font-bold text-slate-700">
+          <div>Sewa Tanah:</div><div class="text-right">${formatRpShort(tile.rent[0])}</div>
+          <div>1 Komplek Penuh:</div><div class="text-right">${formatRpShort(tile.rent[0] * 2)}</div>
+          <div>1 Rumah 🏠:</div><div class="text-right">${formatRpShort(tile.rent[1])}</div>
+          <div>4 Rumah 🏠:</div><div class="text-right">${formatRpShort(tile.rent[4])}</div>
+          <div>Hotel 🏨:</div><div class="text-right text-rose-600">${formatRpShort(tile.rent[5])}</div>
+          <div>Harga 1 Rumah:</div><div class="text-right text-emerald-700">${formatRpShort(grp.houseCost)}</div>
+        </div>`
+      : (tile.type === 'transport'
+        ? `<div class="text-xs font-bold text-slate-600 mt-2 bg-slate-50 p-2 rounded-xl border">Sewa: 25rb (1), 50rb (2), 100rb (3), 200rb (4 Transportasi).</div>`
+        : `<div class="text-xs font-bold text-slate-600 mt-2 bg-slate-50 p-2 rounded-xl border">Sewa: 4× dadu (1 Perusahaan) atau 10× dadu (PLN + PDAM).</div>`);
 
-      const canAfford = player.money >= tile.price;
-      const m = document.getElementById('mono-action-modal');
-      const card = document.getElementById('mono-action-card');
-      card.innerHTML = `
-        <div class="rounded-2xl p-3 text-white text-center shadow" style="background:${headBg}">
-          <div class="text-[10px] font-black uppercase tracking-wider opacity-90">${grp ? grp.name : 'SERTIFIKAT ASET'}</div>
-          <div class="font-display font-bold text-xl mt-0.5">${tile.icon ? tile.icon + ' ' : ''}${tile.name}</div>
-          <div class="font-black text-base mt-0.5 bg-black/25 inline-block px-3 py-0.5 rounded-full">Harga: ${window.formatRp(tile.price)}</div>
-        </div>
-        ${rentInfo}
-        <div class="text-[11px] font-extrabold text-center text-slate-500 mt-2">Uangmu sekarang: ${window.formatRp(player.money)}</div>
-        <div class="grid grid-cols-2 gap-2 mt-3">
-          <button id="b-skip" class="btn-juicy py-2.5 rounded-xl bg-slate-200 text-slate-800 font-display font-bold text-sm border-2 border-white">Lewati</button>
-          <button id="b-buy" ${!canAfford ? 'disabled' : ''} class="btn-juicy py-2.5 rounded-xl bg-emerald-500 disabled:opacity-40 text-white font-display font-bold text-sm border-2 border-white">💰 BELI!</button>
-        </div>
-      `;
-      m.classList.remove('hidden');
-      const done = (v) => { PLAY_SFX('playClick'); m.classList.add('hidden'); resolve(v); };
-      card.querySelector('#b-skip').onclick = () => done(false);
-      card.querySelector('#b-buy').onclick = () => done(true);
-    });
+    const m = document.getElementById('mono-action-modal'), card = document.getElementById('mono-action-card');
+    card.innerHTML = `
+      <div class="rounded-2xl p-3 text-white text-center shadow" style="background:${grp ? grp.color : '#334155'}">
+        <div class="text-[10px] font-black uppercase tracking-wider opacity-90">🗿 ${tile.landmark || (grp ? grp.name : 'SERTIFIKAT ASET')}</div>
+        <div class="font-display font-bold text-xl mt-0.5">${tile.icon ? tile.icon + ' ' : ''}${tile.name}</div>
+        <div class="font-black text-base mt-0.5 bg-black/25 inline-block px-3 py-0.5 rounded-full">Harga: ${formatRp(tile.price)}</div>
+      </div>
+      ${rentInfo}
+      <div class="text-[11px] font-extrabold text-center text-slate-500 mt-2">Uangmu sekarang: ${formatRp(player.money)}</div>
+      <div class="grid grid-cols-2 gap-2 mt-3">
+        <button id="b-skip" class="btn-juicy py-2.5 rounded-xl bg-slate-200 text-slate-800 font-display font-bold text-sm border-2 border-white">Lewati</button>
+        <button id="b-buy" ${player.money < tile.price ? 'disabled' : ''} class="btn-juicy py-2.5 rounded-xl bg-emerald-500 disabled:opacity-40 text-white font-display font-bold text-sm border-2 border-white">🚩 BELI!</button>
+      </div>
+    `;
+    m.classList.remove('hidden');
+    const decide = (buy) => {
+      PLAY_SFX('playClick'); m.classList.add('hidden');
+      dispatchOrRun({ type: 'buy', tileId: tile.id, buy });
+    };
+    card.querySelector('#b-skip').onclick = () => decide(false);
+    card.querySelector('#b-buy').onclick = () => decide(true);
   }
 
   function showCardModal(deckType, cardObj, player) {
     return new Promise(resolve => {
-      const isDana = deckType === 'dana';
-      PLAY_SFX('playBonusSix');
-      const m = document.getElementById('mono-action-modal');
-      const card = document.getElementById('mono-action-card');
+      const isDana = deckType === 'dana'; PLAY_SFX('playBonusSix');
+      const m = document.getElementById('mono-action-modal'), card = document.getElementById('mono-action-card');
       card.innerHTML = `
         <div class="rounded-2xl p-4 text-white text-center shadow-lg ${isDana ? 'bg-gradient-to-br from-sky-500 to-blue-700' : 'bg-gradient-to-br from-amber-500 to-orange-600'}">
           <div class="text-xs font-black uppercase tracking-widest opacity-90">${isDana ? '🏛️ KARTU DANA UMUM' : '❓ KARTU KESEMPATAN'}</div>
@@ -573,164 +606,232 @@ window.isBattleVSActive = false;
         <button id="c-ok" class="btn-juicy w-full mt-3 py-2.5 rounded-xl bg-indigo-600 text-white font-display font-bold text-base border-2 border-white">LANJUTKAN ✓</button>
       `;
       m.classList.remove('hidden');
-      const done = () => { m.classList.add('hidden'); resolve(); };
+      let doneCalled = false;
+      const done = () => { if (doneCalled) return; doneCalled = true; m.classList.add('hidden'); resolve(); };
       card.querySelector('#c-ok').onclick = () => { PLAY_SFX('playClick'); done(); };
-      if (player.isBot) setTimeout(done, 1600);
+      // Di Mabar atau giliran Bot, kartu otomatis lanjut setelah dibaca agar tidak nyangkut!
+      if (player.isBot || Mabar.isActive()) setTimeout(done, P(2400, 1500));
     });
   }
 
   async function executeCardEffect(player, deckType) {
-    const deck = deckType === 'dana' ? danaDeck : kesDeck;
-    if (!deck.length) {
-      if (deckType === 'dana') danaDeck = shuffle(window.DANA_UMUM_CARDS);
-      else kesDeck = shuffle(window.KESEMPATAN_CARDS);
-    }
+    if (deckType === 'dana' && !danaDeck.length) danaDeck = shuffleSeeded(DANA_CARDS, 777);
+    if (deckType === 'kesempatan' && !kesDeck.length) kesDeck = shuffleSeeded(KES_CARDS, 888);
     const cardObj = (deckType === 'dana' ? danaDeck : kesDeck).shift();
     await showCardModal(deckType, cardObj, player);
 
-    if (cardObj.action === 'gain') {
-      adjustMoney(player, cardObj.amount, cardObj.title);
-    } else if (cardObj.action === 'pay') {
-      adjustMoney(player, -cardObj.amount, cardObj.title);
-      parkingPot += cardObj.amount;
-      await checkBankruptcy(player, null);
-    } else if (cardObj.action === 'jail_free') {
-      player.jailFreeCards++;
-      showToast(`🎟️ ${player.name} mendapat Kartu Bebas Penjara!`);
-    } else if (cardObj.action === 'go_jail') {
-      await sendToJail(player);
-    } else if (cardObj.action === 'move_to') {
-      await movePlayerDirectTo(player, cardObj.tile, !!cardObj.collectStart);
-      if (cardObj.tile !== 0) await handleTileLanding(player);
-    } else if (cardObj.action === 'move_rel') {
-      await movePlayerSteps(player, cardObj.delta);
-      await handleTileLanding(player);
-    } else if (cardObj.action === 'collect_all') {
+    if (cardObj.action === 'gain') adjustMoney(player, cardObj.amount, cardObj.title);
+    else if (cardObj.action === 'pay') { adjustMoney(player, -cardObj.amount, cardObj.title); parkingPot += cardObj.amount; await checkBankruptcy(player, null); }
+    else if (cardObj.action === 'jail_free') { player.jailFreeCards++; window.showToast(`🎟️ ${player.name} mendapat Kartu Bebas Penjara!`); }
+    else if (cardObj.action === 'go_jail') await sendToJail(player);
+    else if (cardObj.action === 'move_to') { await movePlayerDirectTo(player, cardObj.tile, !!cardObj.collectStart); if (cardObj.tile !== 0) await handleTileLanding(player); }
+    else if (cardObj.action === 'move_rel') { await movePlayerSteps(player, cardObj.delta); await handleTileLanding(player); }
+    else if (cardObj.action === 'collect_all') {
       let total = 0;
-      for (const other of window.players) {
-        if (other.id !== player.id && !other.bankrupt) {
-          const pay = Math.min(other.money, cardObj.amount);
-          other.money -= pay;
-          total += pay;
-        }
-      }
+      for (const o of window.players) if (o.id !== player.id && !o.bankrupt) { const pay = Math.min(Math.max(0, o.money), cardObj.amount); o.money -= pay; total += pay; }
       adjustMoney(player, total, cardObj.title);
     } else if (cardObj.action === 'pay_all') {
       let total = 0;
-      for (const other of window.players) {
-        if (other.id !== player.id && !other.bankrupt) {
-          other.money += cardObj.amount;
-          total += cardObj.amount;
-        }
-      }
-      adjustMoney(player, -total, cardObj.title);
-      await checkBankruptcy(player, null);
+      for (const o of window.players) if (o.id !== player.id && !o.bankrupt) { o.money += cardObj.amount; total += cardObj.amount; }
+      adjustMoney(player, -total, cardObj.title); await checkBankruptcy(player, null);
     } else if (cardObj.action === 'repairs') {
-      const b = countPlayerBuildings(player.id);
-      const cost = b.houses * cardObj.house + b.hotels * cardObj.hotel;
-      if (cost > 0) {
-        adjustMoney(player, -cost, `Perbaikan ${b.houses}🏠 ${b.hotels}🏨`);
-        parkingPot += cost;
-        await checkBankruptcy(player, null);
-      } else {
-        showToast(`✨ ${player.name} belum punya bangunan, bebas biaya perbaikan!`);
-      }
+      const b = countPlayerBuildings(player.id), cost = b.houses * cardObj.house + b.hotels * cardObj.hotel;
+      if (cost > 0) { adjustMoney(player, -cost, `Perbaikan ${b.houses}🏠 ${b.hotels}🏨`); parkingPot += cost; await checkBankruptcy(player, null); }
+      else window.showToast(`✨ ${player.name} belum punya bangunan, bebas biaya!`);
     }
-    updateHUD();
+    updateMonoHUD();
   }
 
   async function handleTileLanding(player) {
     if (player.bankrupt) return;
-    const tile = window.MONO_TILES[player.tile];
+    const tile = TILES[player.tile];
 
-    if (tile.type === 'start') {
-      showToast(`🏁 ${player.name} tepat di petak START!`);
-    } else if (tile.type === 'jail') {
-      showToast(`👀 ${player.name} hanya berkunjung lewat Penjara.`);
-    } else if (tile.type === 'parking') {
+    if (tile.type === 'start') window.showToast(`🏁 ${player.name} tepat di petak START!`);
+    else if (tile.type === 'jail') window.showToast(`👀 ${player.name} hanya berkunjung lewat Penjara.`);
+    else if (tile.type === 'parking') {
       if (parkingPot > 0) {
-        const prize = parkingPot;
-        parkingPot = 50000;
-        PLAY_SFX('playWin');
-        adjustMoney(player, prize, 'Bonus Parkir Bebas');
-        showToast(`🅿️ HOKI! ${player.name} dapat Dana Parkir Bebas ${window.formatRp(prize)}!`);
-      } else {
-        showToast(`🅿️ ${player.name} beristirahat santai di Parkir Bebas.`);
-      }
-    } else if (tile.type === 'gotojail') {
-      await sendToJail(player);
-    } else if (tile.type === 'tax') {
-      PLAY_SFX('playStartled');
-      adjustMoney(player, -tile.amount, tile.name);
-      parkingPot += tile.amount;
-      showToast(`💸 ${player.name} bayar ${tile.name} ${window.formatRp(tile.amount)}!`);
+        const prize = parkingPot; parkingPot = 50000; PLAY_SFX('playWin');
+        adjustMoney(player, prize, 'Jackpot Parkir Bebas');
+        showActionBanner(`🅿️ JACKPOT PARKIR BEBAS!`, `${player.name} borong ${formatRp(prize)}! 🎉`, 'from-emerald-500 to-teal-500');
+      } else window.showToast(`🅿️ ${player.name} istirahat santai di Parkir Bebas.`);
+    } else if (tile.type === 'gotojail') await sendToJail(player);
+    else if (tile.type === 'tax') {
+      PLAY_SFX('playStartled'); adjustMoney(player, -tile.amount, tile.name); parkingPot += tile.amount;
+      showActionBanner(`💸 ${tile.name.toUpperCase()}`, `${player.name} membayar ${formatRp(tile.amount)}!`, 'from-rose-500 to-red-600');
       await checkBankruptcy(player, null);
-    } else if (tile.type === 'dana' || tile.type === 'kesempatan') {
-      await executeCardEffect(player, tile.type);
-    } else if (tile.type === 'city' || tile.type === 'transport' || tile.type === 'utility') {
+    } else if (tile.type === 'dana' || tile.type === 'kesempatan') await executeCardEffect(player, tile.type);
+    else if (tile.type === 'city' || tile.type === 'transport' || tile.type === 'utility') {
       const st = tileOwnership[tile.id];
       if (st.ownerId === null) {
-        const buy = await askBuyProperty(player, tile);
-        if (buy && player.money >= tile.price) {
-          st.ownerId = player.id;
-          st.houses = 0;
-          st.mortgaged = false;
-          PLAY_SFX('playBonusSix');
-          adjustMoney(player, -tile.price, `Beli ${tile.name}`);
-          MonoWorld.updateTileBuilding(tile.id, player.colorHex, 0, false);
-          showToast(`🏡 ${player.name} membeli ${tile.name}!`);
+        pendingBuyTileId = tile.id;
+        updateMonoHUD();
+        if (Mabar.canControlPlayer(player)) {
+          showBuyPropertyModal(player, tile);
+        } else if (Mabar.canDriveBot(player)) {
+          const shouldBuy = player.money >= tile.price + 120000 || (player.money >= tile.price && tile.price <= 200000);
+          setTimeout(() => dispatchOrRun({ type: 'buy', tileId: tile.id, buy: shouldBuy }), P(1050, 550));
         }
       } else if (st.ownerId !== player.id && !st.mortgaged) {
         const owner = window.players[st.ownerId];
         if (owner && !owner.bankrupt) {
           const rent = calculateRent(tile.id, lastDiceSum);
-          PLAY_SFX('playGubrak');
-          adjustMoney(player, -rent, `Sewa ${tile.name}`);
-          adjustMoney(owner, rent, `Sewa dari ${player.name}`);
-          showToast(`💸 ${player.name} bayar sewa ${window.formatRp(rent)} ke ${owner.name}!`);
+          PLAY_SFX('playGubrak'); adjustMoney(player, -rent, `Sewa ${tile.name}`); adjustMoney(owner, rent, `Sewa dari ${player.name}`);
+          showActionBanner(`💸 BAYAR SEWA ${tile.short}!`, `${player.name} ➔ ${owner.name} (${formatRp(rent)})`, 'from-amber-500 to-rose-600');
           await checkBankruptcy(player, owner);
         }
-      } else if (st.ownerId === player.id) {
-        showToast(`🏠 ${player.name} mampir di properti sendiri (${tile.name}).`);
-      }
+      } else if (st.ownerId === player.id) window.showToast(`🏠 ${player.name} mampir di properti sendiri (${tile.name}).`);
     }
-    updateHUD();
+    updateMonoHUD();
   }
 
-  // =========================================================================
-  // KELOLA PROPERTI (BANGUN RUMAH/HOTEL 3D, JUAL, GADAI & TEBUS)
-  // =========================================================================
-  function openPropertyModal() {
-    const p = window.players[window.currentPlayerIdx];
-    if (!p || p.isBot) return;
-    PLAY_SFX('playClick');
-    renderPropertyModalContent(p);
-    document.getElementById('mono-props-modal').classList.remove('hidden');
+  // -----------------------------------------------------------------------
+  // EKSEKUSI AKSI TER-SINKRONISASI (OFFLINE & MABAR ONLINE 100% SAMA!)
+  // -----------------------------------------------------------------------
+  function dispatchOrRun(act) {
+    if (Mabar.isActive()) Mabar.pushAction(act);
+    else executeSyncedAction(act);
   }
 
-  function renderPropertyModalContent(p) {
-    document.getElementById('mono-props-cash').textContent = `Uangmu: ${window.formatRp(p.money)}`;
-    const list = document.getElementById('mono-props-list');
-    const owned = window.MONO_TILES.filter(t => tileOwnership[t.id].ownerId === p.id);
+  async function executeSyncedAction(act) {
+    if (window.isGameOver || !act) return;
+    const player = window.players[window.currentPlayerIdx];
+    if (!player || player.bankrupt) return;
 
-    if (!owned.length) {
-      list.innerHTML = `<div class="text-center text-sm font-bold text-slate-500 py-8">Belum punya properti. Beli kota saat mendarat di petak kosong! 🏡</div>`;
+    if (act.type === 'roll') {
+      window.isAnimating = true; extraTurnPending = false; updateMonoHUD();
+      try {
+        if (player.inJail && act.jailChoice) {
+          if (act.jailChoice === 'card' && player.jailFreeCards > 0) { player.jailFreeCards--; player.inJail = false; window.showToast(`🎟️ ${player.name} bebas dari Penjara dengan Kartu!`); }
+          else if (act.jailChoice === 'pay' && player.money >= 50000) { adjustMoney(player, -50000, 'Denda Keluar Penjara'); parkingPot += 50000; player.inJail = false; window.showToast(`🔓 ${player.name} bayar Rp 50rb & bebas!`); }
+        }
+
+        const d1 = act.d1, d2 = act.d2, isDouble = d1 === d2;
+        lastDiceSum = d1 + d2;
+        await World.animateDice3D(d1, d2, P(1300, 900));
+
+        const pill = document.getElementById('mono-dice-pill');
+        pill.textContent = `🎲 ${player.name}: ${d1} + ${d2} = ${lastDiceSum}${isDouble ? ' (KEMBAR!)' : ''}`;
+        pill.classList.remove('hidden');
+
+        // Jeda baca dadu biar tidak terlalu cepat!
+        await sleep(P(1150, 550));
+
+        if (player.inJail) {
+          if (isDouble) {
+            player.inJail = false; player.jailTurns = 0;
+            showActionBanner(`🎉 BEBAS PENJARA!`, `${player.name} dapat Dadu Kembar (${d1}+${d2})!`, 'from-emerald-500 to-cyan-500');
+            await sleep(P(750, 350));
+            await movePlayerSteps(player, lastDiceSum);
+            await handleTileLanding(player);
+          } else {
+            player.jailTurns++;
+            if (player.jailTurns >= 3) {
+              player.inJail = false; player.jailTurns = 0; adjustMoney(player, -50000, 'Denda Wajib 3x Penjara'); parkingPot += 50000;
+              window.showToast(`🔓 Giliran ke-3: ${player.name} bayar Rp 50rb & melangkah!`);
+              await checkBankruptcy(player, null);
+              if (!player.bankrupt) { await movePlayerSteps(player, lastDiceSum); await handleTileLanding(player); }
+            } else window.showToast(`🚔 Belum kembar (${d1}+${d2}). ${player.name} tetap di Penjara.`);
+          }
+          hasRolledThisTurn = true;
+        } else {
+          if (isDouble) {
+            doublesStreak++;
+            if (doublesStreak >= 3) {
+              showActionBanner(`🚨 DADU KEMBAR 3×!`, `${player.name} langsung masuk Penjara!`, 'from-rose-600 to-red-700');
+              await sendToJail(player); hasRolledThisTurn = true;
+            } else {
+              await movePlayerSteps(player, lastDiceSum);
+              await handleTileLanding(player);
+              if (!player.inJail && !player.bankrupt && !window.isGameOver) {
+                extraTurnPending = true;
+                window.showToast(`🌟 Dadu Kembar (${d1}+${d2})! ${player.name} boleh lempar lagi!`);
+              }
+              hasRolledThisTurn = true;
+            }
+          } else {
+            doublesStreak = 0;
+            await movePlayerSteps(player, lastDiceSum);
+            await handleTileLanding(player);
+            hasRolledThisTurn = true;
+          }
+        }
+      } finally {
+        window.isAnimating = false;
+        updateMonoHUD();
+        if (pendingBuyTileId === null) scheduleBotIfNeeded();
+      }
       return;
     }
 
+    if (act.type === 'buy') {
+      const tile = TILES[act.tileId];
+      pendingBuyTileId = null;
+      if (act.buy && tile && tileOwnership[tile.id].ownerId === null && player.money >= tile.price) {
+        tileOwnership[tile.id] = { ownerId: player.id, houses: 0, mortgaged: false };
+        PLAY_SFX('playBonusSix');
+        adjustMoney(player, -tile.price, `Beli ${tile.name}`);
+        World.updateTileBuilding(tile.id, getOwnerInfo(player.id), 0, false);
+        showActionBanner(`🚩 ${player.name} BELI ${tile.short}!`, `🗿 ${tile.landmark || tile.name}`, 'from-emerald-500 to-teal-600');
+      } else if (tile) {
+        logActivity(`${player.name} melewati ${tile.name}.`);
+      }
+      updateMonoHUD();
+      scheduleBotIfNeeded();
+      return;
+    }
+
+    if (act.type === 'prop') {
+      const tile = TILES[act.tileId], st = tileOwnership[act.tileId];
+      if (!tile || !st || st.ownerId !== player.id) return;
+      const grp = tile.group ? GROUPS[tile.group] : null;
+      const mortVal = Math.round(tile.price * 0.5), redeemVal = Math.round(tile.price * 0.55);
+
+      if (act.act === 'build' && grp && ownsFullGroup(player.id, tile.group) && !st.mortgaged && st.houses < 5 && player.money >= grp.houseCost) {
+        st.houses++; PLAY_SFX('playBonusSix');
+        adjustMoney(player, -grp.houseCost, `Bangun di ${tile.name}`);
+        World.updateTileBuilding(tile.id, getOwnerInfo(player.id), st.houses, false);
+        window.showToast(`🏗️ ${player.name} bangun ${st.houses >= 5 ? '🏨 Hotel' : '🏠 Rumah'} di ${tile.name}!`);
+      } else if (act.act === 'sell' && grp && st.houses > 0) {
+        st.houses--; PLAY_SFX('playClick');
+        adjustMoney(player, Math.round(grp.houseCost * 0.5), `Jual bangunan ${tile.name}`);
+        World.updateTileBuilding(tile.id, getOwnerInfo(player.id), st.houses, false);
+      } else if (act.act === 'mort' && !st.mortgaged && st.houses === 0) {
+        st.mortgaged = true; PLAY_SFX('playClick');
+        adjustMoney(player, mortVal, `Gadai ${tile.name}`);
+        World.updateTileBuilding(tile.id, getOwnerInfo(player.id), 0, true);
+      } else if (act.act === 'redeem' && st.mortgaged && player.money >= redeemVal) {
+        st.mortgaged = false; PLAY_SFX('playClick');
+        adjustMoney(player, -redeemVal, `Tebus ${tile.name}`);
+        World.updateTileBuilding(tile.id, getOwnerInfo(player.id), st.houses, false);
+      }
+      if (!document.getElementById('mono-props-modal').classList.contains('hidden')) renderPropertyModal(player);
+      updateMonoHUD();
+      return;
+    }
+
+    if (act.type === 'end') {
+      hasRolledThisTurn = false; extraTurnPending = false; doublesStreak = 0; pendingBuyTileId = null;
+      let guard = 0;
+      do { window.currentPlayerIdx = (window.currentPlayerIdx + 1) % window.players.length; guard++; } while (window.players[window.currentPlayerIdx].bankrupt && guard < 8);
+      const nextP = window.players[window.currentPlayerIdx];
+      if (nextP && nextP.mesh) World.focusOnPos(nextP.mesh.position, false);
+      updateMonoHUD();
+      scheduleBotIfNeeded();
+    }
+  }
+
+  function renderPropertyModal(p) {
+    document.getElementById('mono-props-cash').textContent = `Uangmu: ${formatRp(p.money)}`;
+    const list = document.getElementById('mono-props-list');
+    const owned = TILES.filter(t => tileOwnership[t.id].ownerId === p.id);
+    if (!owned.length) { list.innerHTML = `<div class="text-center text-sm font-bold text-slate-500 py-8">Belum punya properti. Beli kota saat mendarat di petak kosong! 🏡</div>`; return; }
+
     list.innerHTML = '';
     owned.forEach(tile => {
-      const st = tileOwnership[tile.id];
-      const grp = tile.group ? window.MONO_GROUPS[tile.group] : null;
+      const st = tileOwnership[tile.id], grp = tile.group ? GROUPS[tile.group] : null;
       const isMono = tile.type === 'city' && ownsFullGroup(p.id, tile.group);
-      const mortVal = Math.round(tile.price * 0.5);
-      const redeemVal = Math.round(tile.price * 0.55);
-
+      const mortVal = Math.round(tile.price * 0.5), redeemVal = Math.round(tile.price * 0.55);
       const canBuild = isMono && !st.mortgaged && st.houses < 5 && p.money >= grp.houseCost;
-      const canSellHouse = st.houses > 0;
-      const canMortgage = !st.mortgaged && st.houses === 0;
-      const canRedeem = st.mortgaged && p.money >= redeemVal;
-
       const houseTag = st.mortgaged ? '🔒 DIGADAI' : (st.houses >= 5 ? '🏨 HOTEL' : (st.houses > 0 ? '🏠'.repeat(st.houses) : 'Tanah Kosong'));
 
       const row = document.createElement('div');
@@ -739,89 +840,42 @@ window.isBattleVSActive = false;
         <div class="flex items-center justify-between gap-2">
           <div class="flex items-center gap-2 min-w-0">
             <span class="w-4 h-8 rounded-lg shrink-0" style="background:${grp ? grp.color : '#334155'}"></span>
-            <div class="min-w-0">
-              <div class="font-display font-bold text-sm text-slate-900 truncate">${tile.name}</div>
-              <div class="text-[11px] font-extrabold text-slate-600">${houseTag} ${isMono ? '• ⭐ Komplek Penuh!' : ''}</div>
-            </div>
+            <div class="min-w-0"><div class="font-display font-bold text-sm text-slate-900 truncate">${tile.name}</div><div class="text-[11px] font-extrabold text-slate-600">${houseTag} ${isMono ? '• ⭐ Komplek Penuh!' : ''}</div></div>
           </div>
-          <div class="text-right text-[11px] font-black text-sky-700 shrink-0">Sewa: ${window.formatRpShort(calculateRent(tile.id, 7))}</div>
+          <div class="text-right text-[11px] font-black text-sky-700 shrink-0">Sewa: ${formatRpShort(calculateRent(tile.id, 7))}</div>
         </div>
         <div class="flex flex-wrap gap-1.5">
-          ${tile.type === 'city' ? `<button data-act="build" ${!canBuild ? 'disabled' : ''} class="btn-juicy flex-1 py-1.5 px-2 rounded-xl bg-emerald-500 disabled:opacity-35 text-white text-[11px] font-black">+ ${st.houses === 4 ? '🏨 Hotel' : '🏠 Rumah'} (${window.formatRpShort(grp.houseCost)})</button>` : ''}
-          ${canSellHouse ? `<button data-act="sell" class="btn-juicy py-1.5 px-2.5 rounded-xl bg-amber-500 text-white text-[11px] font-black">- Jual (+${window.formatRpShort(grp.houseCost * 0.5)})</button>` : ''}
-          ${canMortgage ? `<button data-act="mort" class="btn-juicy py-1.5 px-2.5 rounded-xl bg-slate-700 text-white text-[11px] font-black">Gadai (+${window.formatRpShort(mortVal)})</button>` : ''}
-          ${st.mortgaged ? `<button data-act="redeem" ${!canRedeem ? 'disabled' : ''} class="btn-juicy py-1.5 px-2.5 rounded-xl bg-indigo-600 disabled:opacity-40 text-white text-[11px] font-black">Tebus (-${window.formatRpShort(redeemVal)})</button>` : ''}
+          ${tile.type === 'city' ? `<button data-act="build" ${!canBuild ? 'disabled' : ''} class="btn-juicy flex-1 py-1.5 px-2 rounded-xl bg-emerald-500 disabled:opacity-35 text-white text-[11px] font-black">+ ${st.houses === 4 ? '🏨 Hotel' : '🏠 Rumah'} (${formatRpShort(grp.houseCost)})</button>` : ''}
+          ${st.houses > 0 ? `<button data-act="sell" class="btn-juicy py-1.5 px-2.5 rounded-xl bg-amber-500 text-white text-[11px] font-black">- Jual (+${formatRpShort(grp.houseCost * 0.5)})</button>` : ''}
+          ${!st.mortgaged && st.houses === 0 ? `<button data-act="mort" class="btn-juicy py-1.5 px-2.5 rounded-xl bg-slate-700 text-white text-[11px] font-black">Gadai (+${formatRpShort(mortVal)})</button>` : ''}
+          ${st.mortgaged ? `<button data-act="redeem" ${p.money < redeemVal ? 'disabled' : ''} class="btn-juicy py-1.5 px-2.5 rounded-xl bg-indigo-600 disabled:opacity-40 text-white text-[11px] font-black">Tebus (-${formatRpShort(redeemVal)})</button>` : ''}
         </div>
       `;
-
-      const bBuild = row.querySelector('[data-act="build"]');
-      if (bBuild) bBuild.onclick = () => {
-        if (!canBuild) return;
-        st.houses++;
-        PLAY_SFX('playBonusSix');
-        adjustMoney(p, -grp.houseCost, `Bangun di ${tile.name}`);
-        MonoWorld.updateTileBuilding(tile.id, p.colorHex, st.houses, false);
-        renderPropertyModalContent(p);
-      };
-      const bSell = row.querySelector('[data-act="sell"]');
-      if (bSell) bSell.onclick = () => {
-        st.houses--;
-        PLAY_SFX('playClick');
-        adjustMoney(p, Math.round(grp.houseCost * 0.5), `Jual bangunan ${tile.name}`);
-        MonoWorld.updateTileBuilding(tile.id, p.colorHex, st.houses, false);
-        renderPropertyModalContent(p);
-      };
-      const bMort = row.querySelector('[data-act="mort"]');
-      if (bMort) bMort.onclick = () => {
-        st.mortgaged = true;
-        PLAY_SFX('playClick');
-        adjustMoney(p, mortVal, `Gadai ${tile.name}`);
-        MonoWorld.updateTileBuilding(tile.id, p.colorHex, 0, true);
-        renderPropertyModalContent(p);
-      };
-      const bRed = row.querySelector('[data-act="redeem"]');
-      if (bRed) bRed.onclick = () => {
-        st.mortgaged = false;
-        PLAY_SFX('playClick');
-        adjustMoney(p, -redeemVal, `Tebus ${tile.name}`);
-        MonoWorld.updateTileBuilding(tile.id, p.colorHex, st.houses, false);
-        renderPropertyModalContent(p);
-      };
+      ['build', 'sell', 'mort', 'redeem'].forEach(a => {
+        const b = row.querySelector(`[data-act="${a}"]`);
+        if (b) b.onclick = () => dispatchOrRun({ type: 'prop', act: a, tileId: tile.id });
+      });
       list.appendChild(row);
     });
   }
 
   function botManageProperties(bot) {
-    // 1. Jika uang minus, jual rumah / gadai properti agar selamat dari bangkrut!
     if (bot.money < 0) {
-      for (const t of window.MONO_TILES) {
-        const st = tileOwnership[t.id];
-        if (st.ownerId !== bot.id) continue;
-        while (st.houses > 0 && bot.money < 0) {
-          st.houses--;
-          bot.money += Math.round(window.MONO_GROUPS[t.group].houseCost * 0.5);
-          MonoWorld.updateTileBuilding(t.id, bot.colorHex, st.houses, false);
-        }
-        if (!st.mortgaged && st.houses === 0 && bot.money < 0) {
-          st.mortgaged = true;
-          bot.money += Math.round(t.price * 0.5);
-          MonoWorld.updateTileBuilding(t.id, bot.colorHex, 0, true);
-        }
+      for (const t of TILES) {
+        const st = tileOwnership[t.id]; if (st.ownerId !== bot.id) continue;
+        while (st.houses > 0 && bot.money < 0) { st.houses--; bot.money += Math.round(GROUPS[t.group].houseCost * 0.5); World.updateTileBuilding(t.id, getOwnerInfo(bot.id), st.houses, false); }
+        if (!st.mortgaged && st.houses === 0 && bot.money < 0) { st.mortgaged = true; bot.money += Math.round(t.price * 0.5); World.updateTileBuilding(t.id, getOwnerInfo(bot.id), 0, true); }
       }
       return;
     }
-
-    // 2. Jika uang berlebih & punya 1 komplek penuh, bangun rumah/hotel 3D!
-    Object.keys(window.MONO_GROUPS).forEach(gKey => {
+    Object.keys(GROUPS).forEach(gKey => {
       if (!ownsFullGroup(bot.id, gKey)) return;
-      const grp = window.MONO_GROUPS[gKey];
+      const grp = GROUPS[gKey];
       for (const tid of grp.tiles) {
         const st = tileOwnership[tid];
         if (st.houses < 5 && bot.money >= grp.houseCost + 250000) {
-          st.houses++;
-          adjustMoney(bot, -grp.houseCost, `Bot bangun di ${window.MONO_TILES[tid].name}`);
-          MonoWorld.updateTileBuilding(tid, bot.colorHex, st.houses, false);
-          showToast(`🏗️ Bot ${bot.name} bangun ${st.houses >= 5 ? '🏨 Hotel' : '🏠 Rumah'} di ${window.MONO_TILES[tid].name}!`);
+          dispatchOrRun({ type: 'prop', act: 'build', tileId: tid });
+          break;
         }
       }
     });
@@ -831,242 +885,214 @@ window.isBattleVSActive = false;
     if (player.money >= 0) return;
     if (player.isBot) botManageProperties(player);
     if (player.money >= 0) return;
-
-    const maxRescue = getTotalLiquidationValue(player.id);
-    if (!player.isBot && player.money + maxRescue >= 0) {
-      showToast(`⚠️ Uang minus! Buka 🏘️ Properti untuk jual rumah / gadai tanah!`);
-      updateHUD();
-      return;
+    if (!player.isBot && player.money + getTotalLiquidationValue(player.id) >= 0) {
+      window.showToast('⚠️ Uang minus! Buka 🏘️ Properti untuk jual rumah / gadai tanah!');
+      updateMonoHUD(); return;
     }
+    player.bankrupt = true; extraTurnPending = false; PLAY_SFX('playStartled');
+    if (player.mesh && window.scene) window.scene.remove(player.mesh);
 
-    // BANGKRUT!
-    player.bankrupt = true;
-    extraTurnPending = false;
-    PLAY_SFX('playStartled');
-    if (player.mesh) MonoWorld.removeMesh(player.mesh);
-
-    window.MONO_TILES.forEach(t => {
+    TILES.forEach(t => {
       const st = tileOwnership[t.id];
       if (st.ownerId === player.id) {
         st.ownerId = creditor && !creditor.bankrupt ? creditor.id : null;
-        st.houses = 0;
-        st.mortgaged = false;
-        MonoWorld.updateTileBuilding(t.id, st.ownerId !== null ? creditor.colorHex : null, 0, false);
+        st.houses = 0; st.mortgaged = false;
+        World.updateTileBuilding(t.id, st.ownerId !== null ? getOwnerInfo(creditor.id) : null, 0, false);
       }
     });
-
-    showToast(`💀 ${player.name} BANGKRUT!`);
+    showActionBanner(`💀 ${player.name} BANGKRUT!`, 'Semua aset diserahkan!', 'from-slate-800 to-rose-700');
     logActivity(`💀 ${player.name} dinyatakan BANGKRUT!`);
 
     const alive = window.players.filter(p => !p.bankrupt);
     if (alive.length <= 1) {
-      isGameOver = true;
-      const winner = alive[0] || window.players[0];
-      PLAY_SFX('playWin');
+      window.isGameOver = true;
+      const winner = alive[0] || window.players[0]; PLAY_SFX('playWin');
       document.getElementById('mono-winner-emoji').textContent = winner.char.emoji;
-      document.getElementById('mono-winner-name').textContent = `${winner.name} — SULTAN INDONESIA! 🏆`;
-      document.getElementById('mono-winner-money').textContent = `Total Uang Tunai: ${window.formatRp(winner.money)}`;
+      document.getElementById('mono-winner-name').textContent = `${winner.name} — SULTAN NUSANTARA! 🏆`;
+      document.getElementById('mono-winner-money').textContent = `Total Uang Tunai: ${formatRp(winner.money)}`;
       document.getElementById('mono-win-modal').classList.remove('hidden');
     }
-    updateHUD();
+    updateMonoHUD();
   }
 
-  // =========================================================================
-  // EKSEKUSI LEMPAR DADU & PERGANTIAN GILIRAN
-  // =========================================================================
-  async function handleRoll() {
-    if (isAnimating || isGameOver) return;
+  async function requestRollTurn() {
+    if (window.isAnimating || window.isGameOver || pendingBuyTileId !== null) return;
     const player = window.players[window.currentPlayerIdx];
     if (!player || player.bankrupt) return;
+    if (!Mabar.canControlPlayer(player) && !Mabar.canDriveBot(player)) return;
 
-    isAnimating = true;
-    extraTurnPending = false;
-    updateHUD();
-
-    try {
-      // Cek status Penjara
-      if (player.inJail) {
-        const choice = await askJailChoice(player);
-        if (choice === 'card' && player.jailFreeCards > 0) {
-          player.jailFreeCards--;
-          player.inJail = false;
-          showToast(`🎟️ ${player.name} bebas dari Penjara dengan Kartu!`);
-        } else if (choice === 'pay' && player.money >= 50000) {
-          adjustMoney(player, -50000, 'Denda Keluar Penjara');
-          parkingPot += 50000;
-          player.inJail = false;
-          showToast(`🔓 ${player.name} bayar Rp 50.000 & bebas dari Penjara!`);
-        }
-      }
-
-      const d1 = Math.floor(Math.random() * 6) + 1;
-      const d2 = Math.floor(Math.random() * 6) + 1;
-      const isDouble = d1 === d2;
-      lastDiceSum = d1 + d2;
-
-      await MonoWorld.animateDice3D(d1, d2);
-      const pill = document.getElementById('mono-dice-pill');
-      pill.textContent = `🎲 ${player.name}: ${d1} + ${d2} = ${lastDiceSum}${isDouble ? ' (KEMBAR!)' : ''}`;
-      pill.classList.remove('hidden');
-
-      if (player.inJail) {
-        if (isDouble) {
-          player.inJail = false;
-          player.jailTurns = 0;
-          showToast(`🎉 Dadu Kembar (${d1}+${d2})! ${player.name} bebas dari Penjara!`);
-          await sleep(600);
-          await movePlayerSteps(player, lastDiceSum);
-          await handleTileLanding(player);
-        } else {
-          player.jailTurns++;
-          if (player.jailTurns >= 3) {
-            player.inJail = false;
-            player.jailTurns = 0;
-            adjustMoney(player, -50000, 'Denda Wajib 3x Penjara');
-            parkingPot += 50000;
-            showToast(`🔓 Giliran ke-3: ${player.name} bayar Rp 50rb & melangkah!`);
-            await checkBankruptcy(player, null);
-            if (!player.bankrupt) {
-              await movePlayerSteps(player, lastDiceSum);
-              await handleTileLanding(player);
-            }
-          } else {
-            showToast(`🚔 Belum kembar (${d1}+${d2}). ${player.name} tetap di Penjara.`);
-          }
-        }
-        hasRolledThisTurn = true;
-      } else {
-        if (isDouble) {
-          doublesStreak++;
-          if (doublesStreak >= 3) {
-            showToast(`🚨 Dadu kembar 3x berturut-turut! ${player.name} masuk Penjara!`);
-            await sendToJail(player);
-            hasRolledThisTurn = true;
-          } else {
-            await movePlayerSteps(player, lastDiceSum);
-            await handleTileLanding(player);
-            if (!player.inJail && !player.bankrupt && !isGameOver) {
-              extraTurnPending = true;
-              showToast(`🌟 Dadu Kembar! ${player.name} boleh lempar dadu lagi!`);
-            }
-            hasRolledThisTurn = true;
-          }
-        } else {
-          doublesStreak = 0;
-          await movePlayerSteps(player, lastDiceSum);
-          await handleTileLanding(player);
-          hasRolledThisTurn = true;
-        }
-      }
-    } finally {
-      isAnimating = false;
-      updateHUD();
-      scheduleBotIfNeeded();
+    let jailChoice = null;
+    if (player.inJail) {
+      jailChoice = await askJailChoiceLocal(player);
     }
+    const d1 = Math.floor(Math.random() * 6) + 1;
+    const d2 = Math.floor(Math.random() * 6) + 1;
+    dispatchOrRun({ type: 'roll', d1, d2, jailChoice });
   }
 
-  function endTurn() {
-    if (isAnimating || isGameOver) return;
+  function requestEndTurn() {
+    if (window.isAnimating || window.isGameOver || pendingBuyTileId !== null) return;
     const cur = window.players[window.currentPlayerIdx];
-    if (cur && !cur.bankrupt && cur.money < 0) {
-      showToast('⚠️ Uang masih minus! Buka Properti untuk jual/gadai aset dulu!');
-      return;
-    }
-
-    hasRolledThisTurn = false;
-    extraTurnPending = false;
-    doublesStreak = 0;
-
-    let guard = 0;
-    do {
-      window.currentPlayerIdx = (window.currentPlayerIdx + 1) % window.players.length;
-      guard++;
-    } while (window.players[window.currentPlayerIdx].bankrupt && guard < 8);
-
-    const nextP = window.players[window.currentPlayerIdx];
-    if (nextP && nextP.mesh) MonoWorld.focusOnPos(nextP.mesh.position, false);
-    updateHUD();
-    scheduleBotIfNeeded();
+    if (!cur || (!Mabar.canControlPlayer(cur) && !Mabar.canDriveBot(cur))) return;
+    if (!cur.bankrupt && cur.money < 0) { window.showToast('⚠️ Uang masih minus! Buka Properti untuk jual/gadai aset dulu!'); return; }
+    dispatchOrRun({ type: 'end' });
   }
 
   function scheduleBotIfNeeded() {
     clearTimeout(botTimer);
-    if (isGameOver || isAnimating) return;
+    if (window.isGameOver || window.isAnimating || pendingBuyTileId !== null) return;
     const p = window.players[window.currentPlayerIdx];
-    if (!p || p.bankrupt || !p.isBot) return;
+    if (!p || p.bankrupt || !Mabar.canDriveBot(p)) return;
 
     if (!hasRolledThisTurn || extraTurnPending) {
-      botTimer = setTimeout(() => handleRoll(), 900);
+      botTimer = setTimeout(() => requestRollTurn(), P(1450, 750));
     } else {
       botTimer = setTimeout(() => {
         botManageProperties(p);
-        endTurn();
-      }, 950);
+        setTimeout(() => requestEndTurn(), P(700, 350));
+      }, P(1300, 650));
     }
   }
 
   function returnToSetup() {
-    PLAY_SFX('playClick');
-    clearTimeout(botTimer);
+    PLAY_SFX('playClick'); clearTimeout(botTimer);
+    if (Mabar.isActive()) Mabar.leaveRoom(true);
     document.body.classList.add('in-setup');
     document.getElementById('mono-hud').classList.add('hidden');
     document.getElementById('mono-win-modal').classList.add('hidden');
     document.getElementById('mono-props-modal').classList.add('hidden');
     document.getElementById('mono-setup-modal').classList.remove('hidden');
-    MonoWorld.resetCamera();
-    renderSetupUI();
+    World.setPovVignette(false);
+    World.resetCamera(); renderMonoSetupUI();
   }
 
   window.addEventListener('load', () => {
-    MonoWorld.init(document.getElementById('mono-canvas'));
-    initDefaultSetupChars();
-    renderSetupUI();
+    World.init(document.getElementById('mono-canvas'), showTileInspectModal);
+    Chars.bindPickerControls();
+    initDefaultChars();
+    renderMonoSetupUI();
+    setTimeout(() => { initDefaultChars(); renderMonoSetupUI(); }, 350);
 
-    document.getElementById('btn-mono-start').onclick = startGame;
-    document.getElementById('btn-mono-roll').onclick = handleRoll;
-    document.getElementById('btn-mono-end').onclick = () => { PLAY_SFX('playClick'); endTurn(); };
-    document.getElementById('btn-mono-props').onclick = openPropertyModal;
-    document.getElementById('btn-mono-props-close').onclick = () => {
+    Mabar.init({
+      onArenaSync: (arId, cash) => {
+        setupArena = arId; setupStartCash = cash || 1500000;
+        World.applyArena(setupArena); renderMonoSetupUI();
+      },
+      onGameStart: (session) => startGame(session),
+      onAction: (act) => executeSyncedAction(act)
+    });
+
+    // Setup Tabs
+    document.querySelectorAll('.mono-tab-btn').forEach(b => {
+      b.onclick = () => switchSetupTab(b.dataset.tab);
+    });
+
+    // Intip Arena 3D
+    document.getElementById('btn-mono-peek').onclick = enterPeekArena;
+    document.getElementById('btn-mpeek-close').onclick = exitPeekArena;
+    document.getElementById('btn-mpeek-prev').onclick = () => {
       PLAY_SFX('playClick');
-      document.getElementById('mono-props-modal').classList.add('hidden');
-      updateHUD();
+      const idx = (ARENA_KEYS.indexOf(setupArena) - 1 + ARENA_KEYS.length) % ARENA_KEYS.length;
+      setupArena = ARENA_KEYS[idx]; World.applyArena(setupArena); updatePeekBarUI();
     };
+    document.getElementById('btn-mpeek-next').onclick = () => {
+      PLAY_SFX('playClick');
+      const idx = (ARENA_KEYS.indexOf(setupArena) + 1) % ARENA_KEYS.length;
+      setupArena = ARENA_KEYS[idx]; World.applyArena(setupArena); updatePeekBarUI();
+    };
+
+    // Mabar Controls
+    const openOnlineCharPick = () => Chars.openPicker(0, myOnlineProfile.charIndex, myOnlineProfile.evolved, (idx, evo) => {
+      myOnlineProfile.charIndex = idx; myOnlineProfile.evolved = evo;
+      const ch = Chars.getAll()[idx];
+      if (ch && ch.defaultName) myOnlineProfile.name = ch.defaultName;
+      renderMabarProfileCard();
+      Mabar.syncMyProfile(myOnlineProfile);
+    });
+    document.getElementById('mm-my-avatar').onclick = openOnlineCharPick;
+    document.getElementById('btn-mm-pick').onclick = openOnlineCharPick;
+    document.getElementById('mm-my-name').oninput = (e) => {
+      myOnlineProfile.name = e.target.value;
+      Mabar.syncMyProfile(myOnlineProfile);
+    };
+    document.getElementById('btn-mm-host').onclick = () => { PLAY_SFX('playClick'); Mabar.hostRoom(myOnlineProfile, setupArena, setupStartCash); };
+    document.getElementById('btn-mm-join').onclick = () => { PLAY_SFX('playClick'); Mabar.joinRoom(document.getElementById('mm-join-code').value, myOnlineProfile); };
+    document.getElementById('btn-mm-leave').onclick = () => { PLAY_SFX('playClick'); Mabar.leaveRoom(false); };
+    document.getElementById('btn-mm-addbot').onclick = () => { PLAY_SFX('playClick'); Mabar.addBotToLobby(); };
+    document.getElementById('btn-mm-start').onclick = () => { PLAY_SFX('playClick'); Mabar.startOnlineMatch(); };
+    document.getElementById('btn-mm-wa').onclick = () => { PLAY_SFX('playClick'); Mabar.shareToWA(); };
+    document.getElementById('btn-mm-copy').onclick = () => {
+      PLAY_SFX('playClick');
+      navigator.clipboard?.writeText(Mabar.getRoomCode()).catch(() => {});
+      window.showToast(`📋 Kode ${Mabar.getRoomCode()} disalin!`);
+    };
+
+    // Chat Mabar In-Game
+    document.getElementById('btn-mono-chat').onclick = () => {
+      PLAY_SFX('playClick');
+      document.getElementById('mono-chat-panel').classList.toggle('hidden');
+      Mabar.clearUnread();
+    };
+    document.getElementById('btn-mono-chat-close').onclick = () => {
+      PLAY_SFX('playClick'); document.getElementById('mono-chat-panel').classList.add('hidden');
+    };
+    document.getElementById('mono-chat-form').onsubmit = (e) => {
+      e.preventDefault();
+      const inp = document.getElementById('mono-chat-input');
+      Mabar.sendChat(inp.value, myOnlineProfile.name);
+      inp.value = '';
+    };
+
+    // Auto-isi kode room dari link WA (?room=XXXXX)
+    const urlRoom = new URLSearchParams(window.location.search).get('room');
+    if (urlRoom) {
+      document.getElementById('mm-join-code').value = urlRoom.toUpperCase();
+      switchSetupTab('mabar');
+    }
+
+    // In-Game Buttons
+    document.getElementById('btn-mono-start').onclick = () => startGame(null);
+    document.getElementById('btn-mono-roll').onclick = requestRollTurn;
+    document.getElementById('btn-mono-end').onclick = () => { PLAY_SFX('playClick'); requestEndTurn(); };
+    document.getElementById('btn-mono-props').onclick = () => {
+      const p = window.players[window.currentPlayerIdx];
+      if (!p || !Mabar.canControlPlayer(p)) return;
+      PLAY_SFX('playClick'); renderPropertyModal(p);
+      document.getElementById('mono-props-modal').classList.remove('hidden');
+    };
+    document.getElementById('btn-mono-props-close').onclick = () => { PLAY_SFX('playClick'); document.getElementById('mono-props-modal').classList.add('hidden'); updateMonoHUD(); };
     document.getElementById('btn-mono-home').onclick = returnToSetup;
-    document.getElementById('btn-mono-replay').onclick = startGame;
+    document.getElementById('btn-mono-replay').onclick = () => Mabar.isActive() ? returnToSetup() : startGame(null);
+    document.getElementById('btn-mono-resetcam').onclick = () => { PLAY_SFX('playClick'); World.resetCamera(); };
+
+    document.getElementById('btn-mono-perf').onclick = () => {
+      PLAY_SFX('playClick');
+      const light = World.togglePerf();
+      window.showToast(light ? '⚡ Mode Ringan (Tajam & Adem di HP!)' : '✨ Mode HD Penuh (Bayangan Aktif!)');
+    };
+    document.getElementById('btn-mono-sound').onclick = (e) => {
+      if (typeof sfx !== 'undefined' && sfx) { sfx.muted = !sfx.muted; e.currentTarget.textContent = sfx.muted ? '🔇' : '🔊'; if (!sfx.muted) PLAY_SFX('playClick'); }
+    };
+
+    // 3 MODE KAMERA: Santai -> POV Balap -> Papan!
+    const CAM_MODES = ['santai', 'pov', 'papan'];
     document.getElementById('btn-mono-cam').onclick = (e) => {
       PLAY_SFX('playClick');
-      const isPapan = e.currentTarget.dataset.mode !== 'papan';
-      e.currentTarget.dataset.mode = isPapan ? 'papan' : 'santai';
-      e.currentTarget.textContent = isPapan ? '🗺️ Papan' : '🎥 Santai';
-      MonoWorld.setCameraMode(isPapan ? 'papan' : 'santai');
-    };
-
-    // Picker buttons
-    document.getElementById('btn-mp-prev').onclick = () => {
-      PLAY_SFX('playClick');
-      const len = getCharsSafe().length;
-      pickerCharIdx = (pickerCharIdx - 1 + len) % len;
-      updatePickerDisplay();
-    };
-    document.getElementById('btn-mp-next').onclick = () => {
-      PLAY_SFX('playClick');
-      const len = getCharsSafe().length;
-      pickerCharIdx = (pickerCharIdx + 1) % len;
-      updatePickerDisplay();
-    };
-    document.getElementById('btn-mp-close').onclick = () => {
-      PLAY_SFX('playClick');
-      window.isCharPickerOpen = false;
-      document.getElementById('mono-picker-modal').classList.add('hidden');
-    };
-    document.getElementById('btn-mp-ok').onclick = () => {
-      PLAY_SFX('playClick');
-      const chars = getCharsSafe();
-      setupConfigs[pickerSlot].charIndex = pickerCharIdx;
-      setupConfigs[pickerSlot].name = chars[pickerCharIdx].defaultName || setupConfigs[pickerSlot].name;
-      window.isCharPickerOpen = false;
-      document.getElementById('mono-picker-modal').classList.add('hidden');
-      renderSetupUI();
+      const curM = World.getCamMode();
+      const next = CAM_MODES[(CAM_MODES.indexOf(curM) + 1) % CAM_MODES.length];
+      World.setCamMode(next);
+      e.currentTarget.textContent = next === 'pov' ? '🏎️' : (next === 'papan' ? '🗺️' : '🎥');
+      e.currentTarget.className = next === 'pov'
+        ? 'btn-juicy bg-gradient-to-b from-orange-400 to-red-500 text-white text-sm font-black w-9 h-9 rounded-xl border-2 border-white shadow flex items-center justify-center'
+        : (next === 'papan'
+          ? 'btn-juicy bg-indigo-600 text-white text-sm font-black w-9 h-9 rounded-xl border-2 border-white shadow flex items-center justify-center'
+          : 'btn-juicy bg-sky-600 text-white text-sm font-black w-9 h-9 rounded-xl border-2 border-white shadow flex items-center justify-center');
+      const labels = {
+        santai: '🎥 Kamera Santai — Halus & Nyaman!',
+        pov:    '🏎️ Kamera POV Balap — Ikuti di Belakang Karakter!',
+        papan:  '🗺️ Kamera Papan Penuh — Lihat Semua Kota!'
+      };
+      window.showToast(labels[next]);
     };
   });
 })();
