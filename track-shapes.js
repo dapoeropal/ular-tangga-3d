@@ -1,9 +1,12 @@
 // =========================================================================
-// TRACK-SHAPES.JS V4.3 — 15 ARENA (100 / 125 / 150 KOTAK) + ATLAS 1–150
-// + ORNAMEN UTUH ALAMI (ANTI-PECAH HOKAGE/GARUDA/GEDUNG) + TEROWONGAN POV
+// TRACK-SHAPES.JS V7.0 — 4 POLA LINTASAN TERBAIK + DIORAMA REAL BERGRADASI
+// + 100% ANTI-KEDIP (Z-FIGHTING FIX) + 100/125/150 KOTAK + AUTO X-RAY & POV
 // =========================================================================
-(function applyAllInOneArenaMasterV43() {
-  if (window.__UT3D_TRACK_SHAPES_V43_LOADED) return;
+(function applyRealisticDioramaArenasV70() {
+  if (window.__UT3D_TRACK_SHAPES_V70_LOADED) return;
+  window.__UT3D_TRACK_SHAPES_V70_LOADED = true;
+  window.__UT3D_TRACK_SHAPES_V60_LOADED = true;
+  window.__UT3D_TRACK_SHAPES_V50_LOADED = true;
   window.__UT3D_TRACK_SHAPES_V43_LOADED = true;
   window.__UT3D_TRACK_SHAPES_V42_LOADED = true;
   window.__UT3D_TRACK_SHAPES_V4_LOADED = true;
@@ -26,9 +29,9 @@
   function getMaxTile() { return boardLength; }
   function getSingleDieStart() { return boardLength - 9; }
   function getLengthScale() {
-    if (boardLength <= 100) return 1.00;
-    if (boardLength <= 125) return 1.09;
-    return 1.18;
+    if (boardLength <= 100) return 0.94;
+    if (boardLength <= 125) return 1.02;
+    return 1.10;
   }
 
   window.getMaxTile = getMaxTile;
@@ -36,24 +39,25 @@
   window.getBoardLengthScale = getLengthScale;
 
   // -----------------------------------------------------------------------
-  // 1. 15 ARENA -> 15 BENTUK LINTASAN + PALET JALAN & KOTAK KHAS
+  // 1. PEMETAAN 15 ARENA KE 4 POLA TERBAIK + PALET DIORAMA REALISTIS
+  //    (slopeTop -> warna tepi atas bukit, slopeBot -> warna batu/tanah bawah)
   // -----------------------------------------------------------------------
   const ARENA_TRACK_MAP = {
-    hotwheels_track: { shape: 'figure8_flyover', label: '♾️ Angka 8 Flyover',       pillar: 0x1d4ed8, accent: 0xfacc15, pad: 0x9a3412, roadStyle: 'hotwheels', under: 0x1e3a8a, tileA: '#1e293b', tileB: '#334155' },
-    kota:            { shape: 'city_overpass',   label: '🌉 Jalan Layang Kota',     pillar: 0x334155, accent: 0x38bdf8, pad: 0x1e293b, roadStyle: 'asphalt',   under: 0x0f172a, tileA: '#1e293b', tileB: '#334155' },
-    balap:           { shape: 'double_deck',     label: '🏟️ Sirkuit 2 Lantai',      pillar: 0x475569, accent: 0xef4444, pad: 0x1e293b, roadStyle: 'racing',    under: 0x111827, tileA: '#1f2937', tileB: '#374151' },
-    naga:            { shape: 'spiral_peak',     label: '🌀 Spiral Puncak Naga',    pillar: 0x292524, accent: 0xf97316, pad: 0x1c1917, roadStyle: 'lava',      under: 0x1c1917, tileA: '#292524', tileB: '#44403c' },
-    salju:           { shape: 'snowflake_hex',   label: '❄️ Kristal 6 Sudut',       pillar: 0x64748b, accent: 0x7dd3fc, pad: 0xe0f2fe, roadStyle: 'ice',       under: 0x334155, tileA: '#0f172a', tileB: '#1e3a8a' },
-    konoha:          { shape: 'shuriken_vortex', label: '🍥 Pusaran Shuriken',      pillar: 0x78350f, accent: 0x4ade80, pad: 0x15803d, roadStyle: 'stone',     under: 0x3f2e21, tileA: '#292524', tileB: '#3f3f46' },
-    bajak_laut:      { shape: 'four_islands',    label: '🏝️ Jembatan 4 Pulau',      pillar: 0x78350f, accent: 0xfacc15, pad: 0xd97706, roadStyle: 'wood',      under: 0x451a03, tileA: '#451a03', tileB: '#713f12' },
-    pantai:          { shape: 'twin_bays',       label: '🌊 Teluk Ombak Kembar',    pillar: 0x92400e, accent: 0x38bdf8, pad: 0xfbbf24, roadStyle: 'sand',      under: 0x78350f, tileA: '#0369a1', tileB: '#0284c7' },
-    bikinibottom:    { shape: 'starfish_track',  label: '⭐ Bintang Laut 5 Ujung',  pillar: 0x0e7490, accent: 0xf472b6, pad: 0xf59e0b, roadStyle: 'coral',     under: 0x0c4a6e, tileA: '#0f766e', tileB: '#0369a1' },
-    laut:            { shape: 'nautilus_shell',  label: '🐚 Cangkang Nautilus',     pillar: 0x0369a1, accent: 0x22d3ee, pad: 0x0c4a6e, roadStyle: 'coral',     under: 0x082f49, tileA: '#0c4a6e', tileB: '#155e75' },
-    nusantara:       { shape: 'terraced_steps',  label: '⛰️ Terasering Nusantara',  pillar: 0x78350f, accent: 0xfacc15, pad: 0x15803d, roadStyle: 'batik',     under: 0x451a03, tileA: '#14532d', tileB: '#166534' },
-    purba:           { shape: 'volcano_crater',  label: '🌋 Kawah Gunung Purba',    pillar: 0x44403c, accent: 0xf97316, pad: 0x365314, roadStyle: 'lava',      under: 0x292524, tileA: '#3f3f46', tileB: '#52525b' },
-    permen:          { shape: 'candy_heart',     label: '🩷 Hati & Lolipop Manis',  pillar: 0xec4899, accent: 0xfde047, pad: 0xf9a8d4, roadStyle: 'candy',     under: 0x9d174d, tileA: '#be185d', tileB: '#db2777' },
-    taman:           { shape: 'petal_orbit',     label: '🍀 Kelopak 5 Bunga',       pillar: 0x16a34a, accent: 0xf472b6, pad: 0x4ade80, roadStyle: 'garden',    under: 0x14532d, tileA: '#166534', tileB: '#15803d' },
-    angkasa:         { shape: 'saturn_orbit',    label: '🪐 Orbit Cincin Saturnus', pillar: 0x312e81, accent: 0x22d3ee, pad: 0x1e1b4b, roadStyle: 'neon',      under: 0x0f172a, tileA: '#1e1b4b', tileB: '#312e81' }
+    hotwheels_track: { shape: 'stunt_figure8',     label: '♾️ Lintasan Angka 8',      support: 'bridge', tunnel: 'glass',   biome: 'canyon',    pillar: 0x1d4ed8, accent: 0xfacc15, slopeTop: 0xd97706, slopeBot: 0x78350f, pad: 0x9a3412, roadStyle: 'hotwheels', under: 0x1e3a8a, tileA: '#1e293b', tileB: '#334155', lamps: true },
+    kota:            { shape: 'grand_overpass',    label: '🌉 Jalan Layang 2 Lantai', support: 'bridge', tunnel: 'glass',   biome: 'city',      pillar: 0x475569, accent: 0x38bdf8, slopeTop: 0x475569, slopeBot: 0x1e293b, pad: 0x1e293b, roadStyle: 'asphalt',   under: 0x1e293b, tileA: '#1e293b', tileB: '#334155', lamps: true },
+    balap:           { shape: 'grand_overpass',    label: '🏟️ Sirkuit 2 Lantai',      support: 'bridge', tunnel: 'glass',   biome: 'race',      pillar: 0x64748b, accent: 0xef4444, slopeTop: 0x22c55e, slopeBot: 0x166534, pad: 0x1e293b, roadStyle: 'racing',    under: 0x111827, tileA: '#1f2937', tileB: '#374151', lamps: true },
+    naga:            { shape: 'grand_spiral',      label: '🌀 Puncak Gunung Naga',    support: 'cliff',  tunnel: 'rock',    biome: 'volcano',   pillar: 0x292524, accent: 0xf97316, slopeTop: 0x57534e, slopeBot: 0x1c1917, pad: 0x292524, roadStyle: 'lava',      under: 0x1c1917, tileA: '#292524', tileB: '#44403c', lamps: false },
+    salju:           { shape: 'grand_spiral',      label: '❄️ Puncak Gunung Salju',   support: 'cliff',  tunnel: 'ice',     biome: 'snow',      pillar: 0x64748b, accent: 0x38bdf8, slopeTop: 0xf1f5f9, slopeBot: 0x64748b, pad: 0xe0f2fe, roadStyle: 'ice',       under: 0x475569, tileA: '#0f172a', tileB: '#1e3a8a', lamps: false },
+    konoha:          { shape: 'scenic_serpentine', label: '🍃 Lembah Desa Konoha',    support: 'cliff',  tunnel: 'rock',    biome: 'konoha',    pillar: 0x78350f, accent: 0x92400e, slopeTop: 0x65a30d, slopeBot: 0x78350f, pad: 0x15803d, roadStyle: 'stone',     under: 0x57534e, tileA: '#292524', tileB: '#3f3f46', lamps: false },
+    bajak_laut:      { shape: 'stunt_figure8',     label: '🏴‍☠️ Jembatan Pulau Harta', support: 'bridge', tunnel: 'pergola', biome: 'beach',     pillar: 0x78350f, accent: 0xd97706, slopeTop: 0xeab308, slopeBot: 0x92400e, pad: 0xb45309, roadStyle: 'wood',      under: 0x451a03, tileA: '#451a03', tileB: '#713f12', lamps: false },
+    pantai:          { shape: 'scenic_serpentine', label: '🏖️ Dermaga Bukit Pantai',  support: 'cliff',  tunnel: 'pergola', biome: 'beach',     pillar: 0x92400e, accent: 0xb45309, slopeTop: 0xf5d08a, slopeBot: 0xa16207, pad: 0xd97706, roadStyle: 'wood',      under: 0x78350f, tileA: '#0369a1', tileB: '#0284c7', lamps: false },
+    bikinibottom:    { shape: 'scenic_serpentine', label: '🌊 Lembah Bikini Bottom',  support: 'cliff',  tunnel: 'aqua',    biome: 'coral',     pillar: 0x0e7490, accent: 0x38bdf8, slopeTop: 0xfde08a, slopeBot: 0xb48a3e, pad: 0xd97706, roadStyle: 'coral',     under: 0x0e7490, tileA: '#0f766e', tileB: '#0369a1', lamps: false },
+    laut:            { shape: 'grand_spiral',      label: '🐚 Spiral Terumbu Laut',   support: 'cliff',  tunnel: 'aqua',    biome: 'coral',     pillar: 0x0369a1, accent: 0x22d3ee, slopeTop: 0x0ea5e9, slopeBot: 0x0c4a6e, pad: 0x0c4a6e, roadStyle: 'coral',     under: 0x082f49, tileA: '#0c4a6e', tileB: '#155e75', lamps: false },
+    nusantara:       { shape: 'scenic_serpentine', label: '⛰️ Terasering Nusantara',  support: 'cliff',  tunnel: 'pergola', biome: 'nusantara', pillar: 0x78350f, accent: 0xd97706, slopeTop: 0x65a30d, slopeBot: 0x5c4033, pad: 0x15803d, roadStyle: 'batik',     under: 0x713f12, tileA: '#14532d', tileB: '#166534', lamps: false },
+    purba:           { shape: 'grand_spiral',      label: '🌋 Puncak Gunung Purba',   support: 'cliff',  tunnel: 'rock',    biome: 'volcano',   pillar: 0x44403c, accent: 0xd97706, slopeTop: 0x4d7c0f, slopeBot: 0x44403c, pad: 0x365314, roadStyle: 'stone',     under: 0x292524, tileA: '#3f3f46', tileB: '#52525b', lamps: false },
+    permen:          { shape: 'scenic_serpentine', label: '🍭 Bukit Dunia Permen',    support: 'cliff',  tunnel: 'candy',   biome: 'candy',     pillar: 0xec4899, accent: 0xf472b6, slopeTop: 0xfbcfe8, slopeBot: 0xdb2777, pad: 0xf472b6, roadStyle: 'candy',     under: 0xbe185d, tileA: '#be185d', tileB: '#db2777', lamps: false },
+    taman:           { shape: 'scenic_serpentine', label: '🌳 Bukit Taman Ceria',     support: 'cliff',  tunnel: 'pergola', biome: 'garden',    pillar: 0x16a34a, accent: 0x4ade80, slopeTop: 0x4ade80, slopeBot: 0x6b4f35, pad: 0x22c55e, roadStyle: 'garden',    under: 0x15803d, tileA: '#166534', tileB: '#15803d', lamps: false },
+    angkasa:         { shape: 'grand_spiral',      label: '🪐 Orbit Luar Angkasa',    support: 'bridge', tunnel: 'glass',   biome: 'space',     pillar: 0x312e81, accent: 0x22d3ee, slopeTop: 0x312e81, slopeBot: 0x0f172a, pad: 0x1e1b4b, roadStyle: 'neon',      under: 0x0f172a, tileA: '#1e1b4b', tileB: '#312e81', lamps: true }
   };
 
   function getTrackSpec(themeId) {
@@ -62,52 +66,41 @@
   }
 
   // -----------------------------------------------------------------------
-  // 2. 15 KURVA LINTASAN 3D (SEMUA Y >= 0.72, KEMIRINGAN HALUS & ANTI-TUMPUK)
+  // 2. 4 POLA LINTASAN 3D KURASI TERBAIK (NYAMAN, LEGA & PROPORSIONAL)
   // -----------------------------------------------------------------------
   function buildRawControlPoints(shape) {
     const pts = [];
 
-    if (shape === 'figure8_flyover') {
-      return [
-        [-10.4, 0.72,  9.4], [ -3.6, 0.72, 10.4], [  3.8, 0.74, 10.2], [ 10.0, 0.85,  8.4],
-        [ 11.8, 0.96,  3.2], [ 10.8, 0.98, -2.0], [  5.4, 0.80, -2.2], [  0.2, 0.72, -0.2],
-        [ -4.8, 0.82,  2.4], [-10.0, 1.05,  4.4], [-11.8, 1.38,  0.4], [-11.0, 1.78, -5.4],
-        [ -7.2, 2.20, -9.6], [ -0.8, 2.55,-10.6], [  5.8, 2.95,-10.0], [ 10.8, 3.55, -7.4],
-        [  7.4, 4.15, -5.2], [  0.2, 4.45, -0.2], [ -5.2, 4.10,  5.0], [ -0.6, 3.90,  7.0],
-        [  5.4, 4.00,  6.2], [  8.0, 4.35,  2.2], [  4.0, 4.85,  2.0]
-      ].map(p => new THREE.Vector3(p[0], p[1], p[2]));
+    if (shape === 'grand_spiral') {
+      for (let i = 0; i <= 45; i++) {
+        const u = i / 45;
+        const ang = 0.65 * Math.PI - u * 2.75 * Math.PI * 2;
+        const r = 12.6 - u * 10.6;
+        const y = 0.82 + 4.45 * Math.pow(u, 1.08) + Math.sin(u * Math.PI * 4) * 0.08;
+        pts.push(new THREE.Vector3(Math.cos(ang) * r, y, Math.sin(ang) * r * 0.92));
+      }
+      return pts;
     }
 
-    if (shape === 'city_overpass') {
-      return [
-        [-10.4, 0.72,  9.8], [ -3.4, 0.72,  9.8], [  3.6, 0.72,  9.8], [ 10.4, 0.72,  9.8],
-        [ 10.4, 0.80,  4.4], [ 10.4, 0.88, -0.6], [ 10.4, 0.98, -5.6], [ 10.4, 1.08, -9.8],
-        [  4.0, 1.22, -9.8], [ -2.2, 1.38, -9.8], [ -8.6, 1.55, -9.8], [-10.4, 1.78, -6.2],
-        [-10.4, 2.02, -1.2], [-10.4, 2.30,  3.8], [ -5.8, 2.68,  5.2], [ -0.4, 3.20,  5.2],
-        [  5.6, 3.78,  5.2], [  6.2, 4.25,  0.0], [  6.2, 4.60, -5.2], [  0.4, 4.85, -5.2],
-        [ -5.8, 5.05, -5.2], [ -5.8, 5.25, -0.2], [  0.0, 5.60, -0.2]
-      ].map(p => new THREE.Vector3(p[0], p[1], p[2]));
-    }
-
-    if (shape === 'double_deck') {
+    if (shape === 'grand_overpass') {
       for (let i = 0; i <= 25; i++) {
-        const u = i / 25, ang = 0.68 * Math.PI - u * 1.62 * Math.PI;
+        const u = i / 25, ang = 0.68 * Math.PI - u * 1.60 * Math.PI;
         const c = Math.cos(ang), s = Math.sin(ang);
         pts.push(new THREE.Vector3(
           Math.sign(c) * Math.pow(Math.abs(c), 0.84) * 12.2,
-          0.74 + 0.25 * Math.pow(Math.sin(u * Math.PI * 2), 2) + u * 0.45,
+          0.80 + 0.22 * Math.pow(Math.sin(u * Math.PI * 2), 2) + u * 0.42,
           Math.sign(s) * Math.pow(Math.abs(s), 0.84) * 10.8
         ));
       }
       for (let i = 1; i <= 33; i++) {
-        const u = i / 33, ang = (0.68 - 1.62) * Math.PI - u * 2.80 * Math.PI;
+        const u = i / 33, ang = (0.68 - 1.60) * Math.PI - u * 2.75 * Math.PI;
         let rx, rz, y;
-        if (u < 0.18) {
-          const tt = u / 0.18; rx = 12.2 * (1 - tt) + 7.4 * tt; rz = 10.8 * (1 - tt) + 6.4 * tt; y = 1.19 + 2.75 * tt;
+        if (u < 0.20) {
+          const tt = u / 0.20; rx = 12.2 * (1 - tt) + 7.4 * tt; rz = 10.8 * (1 - tt) + 6.4 * tt; y = 1.22 + 2.55 * tt;
         } else if (u < 0.68) {
-          const tt = (u - 0.18) / 0.50; rx = 7.4 - 0.5 * tt; rz = 6.4 - 0.5 * tt; y = 3.94 + 0.85 * tt + Math.sin(tt * Math.PI * 2) * 0.16;
+          const tt = (u - 0.20) / 0.48; rx = 7.4 - 0.5 * tt; rz = 6.4 - 0.5 * tt; y = 3.77 + 0.82 * tt + Math.sin(tt * Math.PI * 2) * 0.12;
         } else {
-          const tt = (u - 0.68) / 0.32; rx = 6.9 * (1 - tt) + 2.4 * tt; rz = 5.9 * (1 - tt) + 2.0 * tt; y = 4.79 + 0.90 * tt;
+          const tt = (u - 0.68) / 0.32; rx = 6.9 * (1 - tt) + 2.4 * tt; rz = 5.9 * (1 - tt) + 2.0 * tt; y = 4.59 + 0.85 * tt;
         }
         const c = Math.cos(ang), s = Math.sin(ang);
         pts.push(new THREE.Vector3(Math.sign(c) * Math.pow(Math.abs(c), 0.84) * rx, y, Math.sign(s) * Math.pow(Math.abs(s), 0.84) * rz));
@@ -115,178 +108,33 @@
       return pts;
     }
 
-    if (shape === 'spiral_peak') {
-      for (let i = 0; i <= 45; i++) {
-        const u = i / 45, ang = 0.65 * Math.PI - u * 3.10 * Math.PI * 2, r = 12.2 - u * 10.6;
-        pts.push(new THREE.Vector3(Math.cos(ang) * r, 0.72 + 5.2 * Math.pow(u, 1.10) + Math.sin(u * Math.PI * 6) * 0.12, Math.sin(ang) * r * 0.92));
-      }
-      return pts;
-    }
-
-    if (shape === 'snowflake_hex') {
-      for (let i = 0; i <= 48; i++) {
-        const u = i / 48, ang = 0.5 * Math.PI - u * 2.95 * Math.PI * 2;
-        const r = (12.0 - u * 10.4) * (1 + 0.10 * Math.cos(6 * ang));
-        const y = 0.90 + 4.9 * u + 0.12 * Math.cos(6 * ang) * (1 - u * 0.5);
-        pts.push(new THREE.Vector3(Math.cos(ang) * r, y, Math.sin(ang) * r * 0.94));
-      }
-      return pts;
-    }
-
-    if (shape === 'shuriken_vortex') {
-      for (let i = 0; i <= 64; i++) {
-        const u = i / 64;
-        let ang, r, y;
-        if (u <= 0.64) {
-          const uu = u / 0.64, blade = Math.sin(uu * 4.0 * Math.PI * 2);
-          ang = 0.72 * Math.PI - uu * 0.88 * Math.PI * 2; r = 11.6 + 2.2 * blade; y = 0.88 + 1.35 * uu + 0.20 * blade;
-        } else if (u <= 0.74) {
-          const tt = (u - 0.64) / 0.10;
-          ang = (0.72 - 1.76) * Math.PI - tt * 0.14 * Math.PI * 2; r = 11.6 * (1 - tt) + 6.5 * tt; y = 2.23 + 1.65 * tt;
-        } else {
-          const tt = (u - 0.74) / 0.26;
-          ang = (0.72 - 2.04) * Math.PI - tt * 1.50 * Math.PI * 2; r = 6.5 * (1 - tt) + 1.6 * tt; y = 3.88 + 1.65 * tt;
-        }
-        pts.push(new THREE.Vector3(Math.cos(ang) * r, y, Math.sin(ang) * r * 0.94));
-      }
-      return pts;
-    }
-
-    if (shape === 'four_islands') {
+    if (shape === 'stunt_figure8') {
       return [
-        [-11.6, 0.76,  9.8], [ -6.2, 0.78, 10.8], [ -2.6, 0.84,  7.4], [ -6.4, 0.94,  3.8], [-11.0, 1.04,  4.8], [-10.4, 1.24,  1.2],
-        [ -2.4, 2.25,  1.4], [  3.0, 1.28,  3.2], [  3.6, 0.96,  8.8], [  8.6, 0.92, 10.8], [ 11.8, 1.04,  7.0], [ 10.6, 1.28,  2.4],
-        [ 11.2, 2.35, -1.8], [ 11.6, 1.56, -6.8], [  8.8, 1.50,-11.0], [  3.2, 1.60,-10.6], [  2.8, 1.84, -6.2], [  6.6, 2.12, -2.0],
-        [ -0.4, 3.15, -2.0], [ -6.6, 2.30, -2.0], [-11.4, 2.46, -3.6], [-11.8, 2.95, -8.6], [ -7.6, 3.55,-11.0], [ -2.2, 4.15, -9.8], [ -3.0, 4.75, -6.0]
+        [-9.8, 0.80,  9.0], [ -3.4, 0.80, 10.0], [  3.6, 0.82,  9.8], [  9.6, 0.92,  8.0],
+        [11.4, 1.02,  3.2], [ 10.4, 1.04, -2.0], [  5.2, 0.88, -2.2], [  0.2, 0.80, -0.2],
+        [-4.8, 0.90,  2.4], [ -9.8, 1.12,  4.4], [-11.6, 1.44,  0.4], [-10.8, 1.84, -5.4],
+        [-7.0, 2.26, -9.4], [ -0.8, 2.60,-10.4], [  5.8, 3.00, -9.8], [ 10.8, 3.65, -7.2],
+        [ 7.4, 4.30, -5.0], [  0.2, 4.65, -0.2], [ -5.2, 4.30,  5.0], [ -0.6, 4.10,  7.0],
+        [ 5.4, 4.20,  6.2], [  8.0, 4.50,  2.2], [  4.0, 4.95,  2.0]
       ].map(p => new THREE.Vector3(p[0], p[1], p[2]));
     }
 
-    if (shape === 'twin_bays') {
-      const bayRows = [
-        { z:  9.8, y: 0.72, x0: -10.6, x1:  10.6, amp:  1.15 },
-        { z:  4.9, y: 1.50, x0:  10.6, x1: -10.6, amp: -1.15 },
-        { z:  0.0, y: 2.40, x0: -10.4, x1:  10.4, amp:  1.15 },
-        { z: -4.9, y: 3.40, x0:  10.2, x1: -10.2, amp: -1.15 },
-        { z: -9.8, y: 4.50, x0:  -9.8, x1:   9.8, amp:  1.00 }
-      ];
-      bayRows.forEach((row, idx) => {
-        for (let k = 0; k <= 7; k++) {
-          const u = k / 7, x = row.x0 + (row.x1 - row.x0) * u;
-          pts.push(new THREE.Vector3(x, row.y + u * 0.35 + Math.sin(u * Math.PI) * 0.22, row.z + Math.sin(u * Math.PI * 2) * row.amp));
-        }
-        if (idx < bayRows.length - 1) {
-          const nr = bayRows[idx + 1];
-          pts.push(new THREE.Vector3(row.x1 + (row.x1 > 0 ? 1.1 : -1.1), (row.y + 0.35 + nr.y) * 0.5 + 0.18, (row.z + nr.z) * 0.5));
-        }
-      });
-      return pts;
-    }
-
-    if (shape === 'starfish_track') {
-      for (let i = 0; i <= 65; i++) {
-        const u = i / 65;
-        let ang, r, y;
-        if (u <= 0.66) {
-          const uu = u / 0.66, star = Math.pow(Math.abs(Math.cos(uu * 2.5 * Math.PI * 2)), 1.35);
-          ang = 0.5 * Math.PI - uu * 0.88 * Math.PI * 2; r = 10.0 + 3.8 * star; y = 0.76 + 1.25 * uu + 0.30 * star;
-        } else if (u <= 0.75) {
-          const tt = (u - 0.66) / 0.09;
-          ang = (0.5 - 1.76) * Math.PI - tt * 0.16 * Math.PI * 2; r = 10.4 * (1 - tt) + 6.2 * tt; y = 2.01 + 1.90 * tt;
-        } else {
-          const tt = (u - 0.75) / 0.25;
-          ang = (0.5 - 2.08) * Math.PI - tt * 1.42 * Math.PI * 2; r = 6.2 * (1 - tt) + 1.6 * tt; y = 3.91 + 1.60 * tt;
-        }
-        pts.push(new THREE.Vector3(Math.cos(ang) * r, y, Math.sin(ang) * r * 0.95));
-      }
-      return pts;
-    }
-
-    if (shape === 'nautilus_shell') {
-      for (let i = 0; i <= 45; i++) {
-        const u = i / 45, ang = -0.35 * Math.PI + u * 3.10 * Math.PI * 2;
-        const r = 12.2 * Math.pow(1 - u * 0.87, 0.92);
-        pts.push(new THREE.Vector3(Math.cos(ang) * r + (1 - u) * 0.5, 0.75 + 5.0 * u + Math.sin(u * Math.PI * 5) * 0.20, Math.sin(ang) * r * 0.90));
-      }
-      return pts;
-    }
-
-    if (shape === 'volcano_crater') {
-      for (let i = 0; i <= 47; i++) {
-        const u = i / 47, ang = 0.85 * Math.PI + u * 3.00 * Math.PI * 2, r = 12.4 - u * 8.8;
-        pts.push(new THREE.Vector3(Math.cos(ang) * r, 0.74 + 5.4 * Math.pow(u, 1.24) + Math.sin(u * Math.PI * 8) * 0.12, Math.sin(ang) * r * 0.92));
-      }
-      return pts;
-    }
-
-    if (shape === 'candy_heart') {
-      return [
-        [  0.0, 0.74,  11.6], [ -5.8, 0.80,   9.4], [-10.9, 0.92,   4.7], [-12.8, 1.06,  -1.7],
-        [-11.1, 1.24,  -7.9], [ -5.8, 1.40, -11.1], [  0.0, 1.56,  -7.5], [  5.8, 1.74, -11.1],
-        [ 11.1, 1.96,  -7.9], [ 12.8, 2.22,  -1.7], [ 10.9, 2.55,   4.7], [  6.6, 2.95,   7.9],
-        [  2.2, 3.38,   6.2], [ -3.8, 3.70,   4.1], [ -7.7, 3.98,  -0.4], [ -6.4, 4.22,  -5.1],
-        [ -1.1, 4.42,  -4.1], [  3.8, 4.65,  -5.6], [  7.0, 4.90,  -1.3], [  4.3, 5.15,   2.4],
-        [  0.0, 5.50,   0.4]
-      ].map(p => new THREE.Vector3(p[0], p[1], p[2]));
-    }
-
-    if (shape === 'petal_orbit') {
-      for (let i = 0; i <= 71; i++) {
-        const u = i / 71;
-        let ang, r, y;
-        if (u <= 0.62) {
-          const uu = u / 0.62, petal = Math.sin(uu * 5.0 * Math.PI * 2);
-          ang = 0.62 * Math.PI - uu * 0.88 * Math.PI * 2; r = 11.4 + 2.2 * petal; y = 0.86 + 1.15 * uu + 0.18 * petal;
-        } else if (u <= 0.72) {
-          const tt = (u - 0.62) / 0.10;
-          ang = (0.62 - 1.76) * Math.PI - tt * 0.14 * Math.PI * 2; r = 11.4 * (1 - tt) + 6.5 * tt; y = 2.01 + 1.85 * tt;
-        } else {
-          const tt = (u - 0.72) / 0.28;
-          ang = (0.62 - 2.04) * Math.PI - tt * 1.52 * Math.PI * 2;
-          r = 6.5 * (1 - tt) + 1.6 * tt + 0.25 * Math.sin(tt * 4.0 * Math.PI * 2) * (1 - tt);
-          y = 3.86 + 1.65 * tt;
-        }
-        pts.push(new THREE.Vector3(Math.cos(ang) * r, y, Math.sin(ang) * r * 0.92));
-      }
-      return pts;
-    }
-
-    if (shape === 'saturn_orbit') {
-      const ca = Math.cos(0.45), sa = Math.sin(0.45);
-      for (let i = 0; i <= 27; i++) {
-        const u = i / 27, ang = 0.72 * Math.PI - u * 1.60 * Math.PI;
-        const x0 = Math.cos(ang) * 13.6, z0 = Math.sin(ang) * 10.4;
-        pts.push(new THREE.Vector3(x0 * ca - z0 * sa, 0.76 + 0.22 * Math.sin(u * Math.PI * 2) + u * 0.45, x0 * sa + z0 * ca));
-      }
-      for (let i = 1; i <= 37; i++) {
-        const u = i / 37, ang = (0.72 - 1.60) * Math.PI - u * 3.25 * Math.PI;
-        let rx, rz, y;
-        if (u < 0.16) {
-          const tt = u / 0.16; rx = 13.6 * (1 - tt) + 8.8 * tt; rz = 10.4 * (1 - tt) + 7.2 * tt; y = 1.21 + 2.75 * tt;
-        } else {
-          const tt = (u - 0.16) / 0.84; rx = 8.8 * (1 - tt * 0.80); rz = 7.2 * (1 - tt * 0.78); y = 3.96 + 1.65 * tt;
-        }
-        const x0 = Math.cos(ang) * rx, z0 = Math.sin(ang) * rz;
-        pts.push(new THREE.Vector3(x0 * ca - z0 * sa, y, x0 * sa + z0 * ca));
-      }
-      return pts;
-    }
-
-    // Default: terraced_steps (Arena Nusantara)
+    // Default: scenic_serpentine — Lembah Terasering 5 Tingkat Melengkung Alami di Dalam Pulau!
     const rows = [
-      { z:  9.8, y: 0.72, x0: -10.8, x1:  10.8 },
-      { z:  4.9, y: 1.60, x0:  10.8, x1: -10.8 },
-      { z:  0.0, y: 2.58, x0: -10.6, x1:  10.6 },
-      { z: -4.9, y: 3.60, x0:  10.2, x1: -10.2 },
-      { z: -9.8, y: 4.72, x0:  -9.8, x1:   9.8 }
+      { z:  9.2, y: 0.80, x0:  -8.2, x1:   8.2, amp:  0.75 },
+      { z:  4.6, y: 1.55, x0:  10.4, x1: -10.4, amp: -0.75 },
+      { z:  0.0, y: 2.40, x0: -11.0, x1:  11.0, amp:  0.75 },
+      { z: -4.6, y: 3.35, x0:  10.2, x1: -10.2, amp: -0.75 },
+      { z: -9.2, y: 4.40, x0:  -8.0, x1:   8.0, amp:  0.65 }
     ];
     rows.forEach((row, idx) => {
       for (let k = 0; k <= 6; k++) {
         const u = k / 6, x = row.x0 + (row.x1 - row.x0) * u;
-        pts.push(new THREE.Vector3(x, row.y + u * 0.36 + Math.sin(u * Math.PI) * 0.15, row.z + Math.sin(u * Math.PI) * (idx % 2 === 0 ? 0.85 : -0.85)));
+        pts.push(new THREE.Vector3(x, row.y + u * 0.34 + Math.sin(u * Math.PI) * 0.12, row.z + Math.sin(u * Math.PI) * row.amp));
       }
       if (idx < rows.length - 1) {
         const nr = rows[idx + 1];
-        pts.push(new THREE.Vector3(row.x1 + (row.x1 > 0 ? 1.3 : -1.3), (row.y + 0.36 + nr.y) * 0.5, (row.z + nr.z) * 0.5));
+        pts.push(new THREE.Vector3(row.x1 + (row.x1 > 0 ? 1.25 : -1.25), (row.y + 0.34 + nr.y) * 0.5, (row.z + nr.z) * 0.5));
       }
     });
     return pts;
@@ -295,12 +143,12 @@
   function buildScaledControlPoints(shape) {
     const raw = buildRawControlPoints(shape);
     const sc = getLengthScale();
-    const ySc = 1 + (boardLength - 100) * 0.0014;
+    const ySc = 1 + (boardLength - 100) * 0.0010;
     return raw.map(v => new THREE.Vector3(v.x * sc, v.y * ySc, v.z * sc));
   }
 
   // -----------------------------------------------------------------------
-  // 3. PEMBANGUN PAPAN ULTRA-RINGAN (1 TEXTURE ATLAS + 1 MESH KOTAK 1–150)
+  // 3. PAPAN ULTRA-RINGAN (1 TEXTURE ATLAS KOTAK 1–150 + JALAN NATURAL)
   // -----------------------------------------------------------------------
   const roadTexCache = new Map();
   let lastAtlasTex = null;
@@ -325,38 +173,64 @@
       ctx.fillStyle = 'rgba(255,255,255,0.55)';
       for (let y = 14; y < 256; y += 64) ctx.fillRect(123, y, 10, 34);
     } else if (styleKey === 'wood') {
-      ctx.fillStyle = '#78350f'; ctx.fillRect(0, 0, 256, 256);
-      for (let y = 0; y < 256; y += 32) { ctx.fillStyle = (y / 32) % 2 === 0 ? '#92400e' : '#b45309'; ctx.fillRect(14, y + 2, 228, 28); }
-      ctx.fillStyle = '#facc15'; ctx.fillRect(0, 0, 14, 256); ctx.fillRect(242, 0, 14, 256);
+      ctx.fillStyle = '#713f12'; ctx.fillRect(0, 0, 256, 256);
+      for (let y = 0; y < 256; y += 32) {
+        ctx.fillStyle = (y / 32) % 2 === 0 ? '#a16207' : '#b45309';
+        ctx.fillRect(14, y + 2, 228, 27);
+        ctx.fillStyle = 'rgba(69,26,3,0.35)';
+        ctx.fillRect(14, y + 28, 228, 3);
+      }
+      ctx.fillStyle = '#78350f'; ctx.fillRect(0, 0, 14, 256); ctx.fillRect(242, 0, 14, 256);
     } else if (styleKey === 'candy') {
       const grad = ctx.createLinearGradient(0, 0, 256, 0);
-      grad.addColorStop(0, '#f472b6'); grad.addColorStop(0.5, '#fbcfe8'); grad.addColorStop(1, '#f472b6');
+      grad.addColorStop(0, '#f472b6'); grad.addColorStop(0.5, '#fce7f3'); grad.addColorStop(1, '#f472b6');
       ctx.fillStyle = grad; ctx.fillRect(0, 0, 256, 256);
       for (let y = 0; y < 256; y += 32) { ctx.fillStyle = (y / 32) % 2 === 0 ? '#ffffff' : '#ec4899'; ctx.fillRect(0, y, 20, 32); ctx.fillRect(236, y, 20, 32); }
     } else if (styleKey === 'ice') {
       const grad = ctx.createLinearGradient(0, 0, 256, 0);
-      grad.addColorStop(0, '#0284c7'); grad.addColorStop(0.5, '#bae6fd'); grad.addColorStop(1, '#0284c7');
+      grad.addColorStop(0, '#7dd3fc'); grad.addColorStop(0.5, '#f0f9ff'); grad.addColorStop(1, '#7dd3fc');
       ctx.fillStyle = grad; ctx.fillRect(0, 0, 256, 256);
-      ctx.strokeStyle = 'rgba(255,255,255,0.65)'; ctx.lineWidth = 6;
-      for (let y = 0; y < 256; y += 64) { ctx.beginPath(); ctx.moveTo(20, y); ctx.lineTo(236, y + 32); ctx.stroke(); }
+      ctx.strokeStyle = 'rgba(56,189,248,0.35)'; ctx.lineWidth = 4;
+      for (let y = 0; y < 256; y += 48) { ctx.beginPath(); ctx.moveTo(20, y); ctx.lineTo(236, y + 24); ctx.stroke(); }
     } else if (styleKey === 'lava') {
       ctx.fillStyle = '#292524'; ctx.fillRect(0, 0, 256, 256);
-      ctx.fillStyle = '#f97316'; ctx.fillRect(0, 0, 16, 256); ctx.fillRect(240, 0, 16, 256);
+      for (let y = 0; y < 256; y += 32) {
+        ctx.fillStyle = (y / 32) % 2 === 0 ? '#44403c' : '#3b3734';
+        ctx.fillRect(14, y + 2, 228, 28);
+      }
+      ctx.fillStyle = '#ea580c'; ctx.fillRect(0, 0, 12, 256); ctx.fillRect(244, 0, 12, 256);
     } else if (styleKey === 'neon') {
       ctx.fillStyle = '#0f172a'; ctx.fillRect(0, 0, 256, 256);
-      ctx.fillStyle = '#22d3ee'; ctx.fillRect(0, 0, 16, 256); ctx.fillRect(240, 0, 16, 256);
-      ctx.fillStyle = '#a855f7'; ctx.fillRect(124, 0, 8, 256);
-    } else if (styleKey === 'batik' || styleKey === 'garden') {
-      ctx.fillStyle = styleKey === 'batik' ? '#78350f' : '#15803d'; ctx.fillRect(0, 0, 256, 256);
-      ctx.fillStyle = styleKey === 'batik' ? '#facc15' : '#86efac';
-      ctx.fillRect(0, 0, 18, 256); ctx.fillRect(238, 0, 18, 256);
-    } else if (styleKey === 'sand' || styleKey === 'coral') {
-      ctx.fillStyle = styleKey === 'sand' ? '#fde68a' : '#0ea5e9'; ctx.fillRect(0, 0, 256, 256);
-      ctx.fillStyle = styleKey === 'sand' ? '#38bdf8' : '#f472b6';
-      ctx.fillRect(0, 0, 16, 256); ctx.fillRect(240, 0, 16, 256);
+      ctx.fillStyle = '#22d3ee'; ctx.fillRect(0, 0, 14, 256); ctx.fillRect(242, 0, 14, 256);
+      ctx.fillStyle = '#6366f1'; ctx.fillRect(124, 0, 8, 256);
+    } else if (styleKey === 'batik') {
+      ctx.fillStyle = '#92400e'; ctx.fillRect(0, 0, 256, 256);
+      for (let y = 0; y < 256; y += 32) {
+        ctx.fillStyle = (y / 32) % 2 === 0 ? '#b45309' : '#a16207';
+        ctx.fillRect(16, y + 2, 224, 28);
+      }
+      ctx.fillStyle = '#fbbf24'; ctx.fillRect(0, 0, 12, 256); ctx.fillRect(244, 0, 12, 256);
+    } else if (styleKey === 'garden') {
+      ctx.fillStyle = '#d6d3d1'; ctx.fillRect(0, 0, 256, 256);
+      for (let y = 0; y < 256; y += 42) {
+        ctx.fillStyle = (y / 42) % 2 === 0 ? '#e7e5e4' : '#d6d3d1';
+        ctx.fillRect(16, y + 3, 224, 34);
+      }
+      ctx.fillStyle = '#16a34a'; ctx.fillRect(0, 0, 14, 256); ctx.fillRect(242, 0, 14, 256);
+    } else if (styleKey === 'stone') {
+      ctx.fillStyle = '#78716c'; ctx.fillRect(0, 0, 256, 256);
+      for (let y = 0; y < 256; y += 32) {
+        ctx.fillStyle = (y / 32) % 2 === 0 ? '#a8a29e' : '#9c9690';
+        ctx.fillRect(14, y + 2, 228, 28);
+      }
+      ctx.fillStyle = '#57534e'; ctx.fillRect(0, 0, 12, 256); ctx.fillRect(244, 0, 12, 256);
+    } else if (styleKey === 'coral') {
+      ctx.fillStyle = '#0369a1'; ctx.fillRect(0, 0, 256, 256);
+      ctx.fillStyle = '#0284c7'; ctx.fillRect(14, 0, 228, 256);
+      ctx.fillStyle = '#7dd3fc'; ctx.fillRect(0, 0, 12, 256); ctx.fillRect(244, 0, 12, 256);
     } else {
       ctx.fillStyle = '#334155'; ctx.fillRect(0, 0, 256, 256);
-      ctx.fillStyle = '#38bdf8'; ctx.fillRect(0, 0, 14, 256); ctx.fillRect(242, 0, 14, 256);
+      ctx.fillStyle = '#38bdf8'; ctx.fillRect(0, 0, 12, 256); ctx.fillRect(244, 0, 12, 256);
       ctx.fillStyle = '#facc15';
       for (let y = 16; y < 256; y += 64) ctx.fillRect(123, y, 10, 32);
     }
@@ -365,6 +239,25 @@
     tex.wrapS = THREE.RepeatWrapping; tex.wrapT = THREE.RepeatWrapping;
     tex.anisotropy = 4; tex.userData = { _keepAlive: true };
     roadTexCache.set(styleKey, tex);
+    return tex;
+  }
+
+  function getCityWindowTexture() {
+    const key = '__city_win_tex__';
+    if (roadTexCache.has(key)) return roadTexCache.get(key);
+    const c = document.createElement('canvas'); c.width = 128; c.height = 256;
+    const ctx = c.getContext('2d');
+    ctx.fillStyle = '#1e293b'; ctx.fillRect(0, 0, 128, 256);
+    for (let y = 12; y < 246; y += 22) {
+      for (let x = 12; x < 116; x += 26) {
+        const lit = ((x * 7 + y * 13) % 5) !== 0;
+        ctx.fillStyle = lit ? (((x + y) % 3 === 0) ? '#fef08a' : '#38bdf8') : '#0f172a';
+        ctx.fillRect(x, y, 16, 12);
+      }
+    }
+    const tex = new THREE.CanvasTexture(c);
+    tex.userData = { _keepAlive: true };
+    roadTexCache.set(key, tex);
     return tex;
   }
 
@@ -386,8 +279,7 @@
     const sdStart = getSingleDieStart();
 
     for (let i = 0; i < maxT; i++) {
-      const num = i + 1;
-      const col = i % GRID, row = Math.floor(i / GRID);
+      const num = i + 1, col = i % GRID, row = Math.floor(i / GRID);
       const ox = col * CELL, oy = row * CELL;
       const actType = (typeof actionTiles !== 'undefined' && actionTiles && actionTiles[num]) ? actionTiles[num].type : '';
       const badgeKind = (typeof LADDER_MAP !== 'undefined' && LADDER_MAP && LADDER_MAP[num])
@@ -458,7 +350,7 @@
         fwd.set(0, 0, 1); right.set(-1, 0, 0); upN.set(0, 1, 0);
       }
 
-      const cx = p.x + upN.x * 0.045, cy = p.y + upN.y * 0.045, cz = p.z + upN.z * 0.045;
+      const cx = p.x + upN.x * 0.05, cy = p.y + upN.y * 0.05, cz = p.z + upN.z * 0.05;
       positions.push(
         cx - right.x * h - fwd.x * h, cy - right.y * h - fwd.y * h, cz - right.z * h - fwd.z * h,
         cx + right.x * h - fwd.x * h, cy + right.y * h - fwd.y * h, cz + right.z * h - fwd.z * h,
@@ -506,10 +398,10 @@
       topPos.push(lx, yTop, lz, rx, yTop, rz);
       topUv.push(0, u * repeatLen, 1, u * repeatLen);
 
-      const inW = halfW * 0.85;
+      const inW = halfW * 0.86;
       underPos.push(lx, yTop, lz, pt.x - right.x * inW, yBot, pt.z - right.z * inW, pt.x + right.x * inW, yBot, pt.z + right.z * inW, rx, yTop, rz);
 
-      const cOut = halfW + 0.13, yCurb = yTop + 0.09;
+      const cOut = halfW + 0.11, yCurb = yTop + 0.08;
       curbPos.push(lx, yTop, lz, pt.x - right.x * cOut, yCurb, pt.z - right.z * cOut, rx, yTop, rz, pt.x + right.x * cOut, yCurb, pt.z + right.z * cOut);
 
       if (i < samples) {
@@ -543,19 +435,21 @@
 
     const maxT = tilePositions.length;
     const spec = getTrackSpec(th && th.id);
-    const tileSz = maxT <= 100 ? 1.04 : (maxT <= 125 ? 0.96 : 0.90);
+    const tileSz = maxT <= 100 ? 0.98 : (maxT <= 125 ? 0.89 : 0.82);
 
     if (currentBoardMode === 'klasik') {
       let minX = 999, maxX = -999, minZ = 999, maxZ = -999;
       tilePositions.forEach(p => { if (p.x < minX) minX = p.x; if (p.x > maxX) maxX = p.x; if (p.z < minZ) minZ = p.z; if (p.z > maxZ) maxZ = p.z; });
       const base = new THREE.Mesh(new THREE.BoxGeometry((maxX - minX) + 2.8, 0.46, (maxZ - minZ) + 2.8), new THREE.MeshLambertMaterial({ color: spec.pad }));
-      base.position.set((minX + maxX) * 0.5, 0.10, (minZ + maxZ) * 0.5); base.receiveShadow = true;
+      base.position.set((minX + maxX) * 0.5, 0.14, (minZ + maxZ) * 0.5); base.receiveShadow = true;
       boardGroup.add(base);
     } else if (typeof currentPathCurve !== 'undefined' && currentPathCurve) {
       const topMat = new THREE.MeshLambertMaterial({ map: getThemedRoadTexture(spec.roadStyle), side: THREE.DoubleSide });
       const underMat = new THREE.MeshLambertMaterial({ color: spec.under, side: THREE.DoubleSide });
-      const curbMat = new THREE.MeshBasicMaterial({ color: spec.accent, side: THREE.DoubleSide });
-      const segs = Math.min(260, Math.max(160, Math.round(maxT * 1.75)));
+      const curbMat = spec.lamps
+        ? new THREE.MeshBasicMaterial({ color: spec.accent, side: THREE.DoubleSide })
+        : new THREE.MeshLambertMaterial({ color: spec.accent, side: THREE.DoubleSide });
+      const segs = Math.min(250, Math.max(160, Math.round(maxT * 1.7)));
       const [mTop, mUnder, mCurb] = buildFastThickRoadAndCurbs(currentPathCurve, tileSz * 0.88, 0.28, segs, topMat, underMat, curbMat);
       boardGroup.add(mTop, mUnder, mCurb);
     }
@@ -572,10 +466,10 @@
       const maxT = getMaxTile();
       if (currentBoardMode === 'klasik') {
         if (maxT === 100) return _origBuildPath(themeId);
-        const cols = maxT === 125 ? 13 : 15, rows = Math.ceil(maxT / cols), step = 1.48, pts = [];
+        const cols = maxT === 125 ? 13 : 15, rows = Math.ceil(maxT / cols), step = 1.44, pts = [];
         for (let i = 0; i < maxT; i++) {
           const r = Math.floor(i / cols), cRaw = i % cols, c = (r % 2 === 0) ? cRaw : (cols - 1 - cRaw);
-          pts.push(new THREE.Vector3((c - (cols - 1) * 0.5) * step, 0.42, ((rows - 1) * 0.5 - r) * step));
+          pts.push(new THREE.Vector3((c - (cols - 1) * 0.5) * step, 0.44, ((rows - 1) * 0.5 - r) * step));
         }
         tilePositions = pts;
         currentPathCurve = new THREE.CatmullRomCurve3(pts, false, 'centripetal', 0.2);
@@ -599,7 +493,7 @@
 
   if (typeof getTilePosition === 'function') {
     getTilePosition = function (tileNum) {
-      if (!Array.isArray(tilePositions) || !tilePositions.length) return new THREE.Vector3(0, 0.72, 0);
+      if (!Array.isArray(tilePositions) || !tilePositions.length) return new THREE.Vector3(0, 0.80, 0);
       return tilePositions[Math.max(0, Math.min(tilePositions.length - 1, (Number(tileNum) || 1) - 1))].clone();
     };
   }
@@ -612,7 +506,7 @@
       const sameTile = Array.isArray(players) ? players.filter(p => p && p.tile === tileNum) : [];
       if (sameTile.length <= 1) return base;
       const ang = (Math.max(0, sameTile.findIndex(p => p.id === playerIdx)) / sameTile.length) * Math.PI * 2 + 0.4;
-      return new THREE.Vector3(base.x + Math.cos(ang) * 0.34, base.y, base.z + Math.sin(ang) * 0.34);
+      return new THREE.Vector3(base.x + Math.cos(ang) * 0.32, base.y, base.z + Math.sin(ang) * 0.32);
     };
   }
 
@@ -777,10 +671,7 @@
   }
 
   // -----------------------------------------------------------------------
-  // 6. PENATA ORNAMEN ALAMI (100% UTUH: ANTI-PECAH HOKAGE / GARUDA / GEDUNG)
-  //    • TIDAK pernah memecah sub-bagian bangunan!
-  //    • TIDAK pernah membalik/mencerminkan bangunan depan ke belakang!
-  //    • Di 125–150 kotak, melebar proporsional & hanya geser tipis jika kena jalan!
+  // 6. ANTI-KEDIP (Z-FIGHTING FIX) + PENATA ORNAMEN UTUH + AUTO X-RAY
   // -----------------------------------------------------------------------
   const archGroup = new THREE.Group();
   archGroup.name = 'ut3d_track_architecture';
@@ -788,6 +679,19 @@
   tunnelGroup.name = 'ut3d_tunnels';
   let groupsAttached = false;
   let activeTunnels = [];
+  let sceneryClusters = [];
+  const fadedSceneryMats = new Map();
+
+  function restoreFadedScenery() {
+    if (!fadedSceneryMats.size) return;
+    fadedSceneryMats.forEach((orig, mat) => {
+      if (!mat) return;
+      mat.opacity = orig.opacity;
+      mat.depthWrite = orig.depthWrite;
+      if (mat.transparent !== orig.transparent) { mat.transparent = orig.transparent; mat.needsUpdate = true; }
+    });
+    fadedSceneryMats.clear();
+  }
 
   function safeDisposeGroup(grp) {
     while (grp.children.length) {
@@ -827,32 +731,21 @@
     return set;
   }
 
-  // Kumpulkan HANYA ornamen tingkat-atas yang utuh (tidak pernah membongkar isi grup bangunan!)
-  function collectIntactSceneryUnits(protSet) {
+  function collectDirectSceneryUnits(protSet) {
     const units = [];
     const tmpB = new THREE.Box3();
-
-    function inspectTopNode(node, depth) {
+    function inspect(node, depth) {
       if (!node || !node.visible || protSet.has(node) || node.isLight || node.isCamera) return;
       if (node.isMesh) { units.push(node); return; }
       if (!node.children || !node.children.length) return;
-
       tmpB.setFromObject(node);
       if (tmpB.isEmpty()) return;
-
-      // Hanya masuk ke dalam grup jika grup itu adalah wadah SE-DUNIA (envGroup) yang membentang di 4 sisi (-10..+10)!
-      // Landmark utuh seperti Tebing Hokage, Istana Garuda, Gedung, Pohon TIDAK membentang di keempat sisi -> STOP & jaga utuh!
       const isWorldContainer = depth < 2 && node.children.length >= 3 &&
         tmpB.min.x < -10 && tmpB.max.x > 10 && tmpB.min.z < -10 && tmpB.max.z > 10;
-
-      if (isWorldContainer) {
-        node.children.forEach(ch => inspectTopNode(ch, depth + 1));
-      } else {
-        units.push(node);
-      }
+      if (isWorldContainer) node.children.forEach(ch => inspect(ch, depth + 1));
+      else units.push(node);
     }
-
-    scene.children.forEach(ch => inspectTopNode(ch, 0));
+    scene.children.forEach(ch => inspect(ch, 0));
     return units;
   }
 
@@ -868,43 +761,56 @@
     return { dist: bestD, nearTile };
   }
 
-  function shiftUnitWorldXZ(unit, dWorldX, dWorldZ, parScale) {
+  function shiftUnitWorldXYZ(unit, dx, dy, dz, parScale) {
     if (unit.parent) {
       unit.parent.getWorldScale(parScale);
-      unit.position.x += dWorldX / (Math.abs(parScale.x) > 0.01 ? parScale.x : 1);
-      unit.position.z += dWorldZ / (Math.abs(parScale.z) > 0.01 ? parScale.z : 1);
+      unit.position.x += dx / (Math.abs(parScale.x) > 0.01 ? parScale.x : 1);
+      unit.position.y += dy / (Math.abs(parScale.y) > 0.01 ? parScale.y : 1);
+      unit.position.z += dz / (Math.abs(parScale.z) > 0.01 ? parScale.z : 1);
     } else {
-      unit.position.x += dWorldX;
-      unit.position.z += dWorldZ;
+      unit.position.x += dx; unit.position.y += dy; unit.position.z += dz;
     }
   }
 
-  function preserveAndClearArenaScenery() {
+  function refreshClusterBox(cl) {
+    cl.box.makeEmpty();
+    cl.units.forEach(u => { u.updateMatrixWorld(true); cl.box.expandByObject(u); });
+    cl.box.getCenter(cl.center);
+    cl.box.getSize(cl.size);
+  }
+
+  function arrangeNaturalScenery() {
+    restoreFadedScenery();
+    sceneryClusters = [];
     if (typeof scene === 'undefined' || !scene || !Array.isArray(tilePositions) || tilePositions.length < 20) return;
 
-    let trackMaxR = 13.5;
+    let trackMaxR = 12.2;
     for (let i = 0; i < tilePositions.length; i++) {
       const r = Math.hypot(tilePositions[i].x, tilePositions[i].z);
       if (r > trackMaxR) trackMaxR = r;
     }
 
-    if (typeof camera !== 'undefined' && camera && camera.far < 280) {
-      camera.far = 280;
-      camera.updateProjectionMatrix();
+    // FIX 1 ANTI-KEDIP: Tingkatkan presisi depth buffer GPU HP 6x lipat (near=0.65, far=210)!
+    if (typeof camera !== 'undefined' && camera) {
+      if (camera.near < 0.65 || camera.far < 190 || camera.far > 230) {
+        camera.near = 0.65;
+        camera.far = 210;
+        camera.updateProjectionMatrix();
+      }
     }
     if (scene.fog && scene.fog.far !== undefined) {
       scene.fog.near = Math.max(scene.fog.near || 32, trackMaxR * 2.2);
-      scene.fog.far = Math.max(scene.fog.far || 100, trackMaxR * 5.8);
+      scene.fog.far = Math.max(scene.fog.far || 100, trackMaxR * 5.6);
     }
 
     const protSet = buildGameProtectedSet();
-    const units = collectIntactSceneryUnits(protSet);
-    const lenScale = getLengthScale();
-    const radialExpand = boardLength > 100 ? (lenScale * 1.03) : 1.0;
+    const rawUnits = collectDirectSceneryUnits(protSet);
+    const items = [];
+    const flatLayers = [];
+    const tmpBox = new THREE.Box3(), tmpSz = new THREE.Vector3(), tmpCtr = new THREE.Vector3();
+    const parScale = new THREE.Vector3(), wPos = new THREE.Vector3();
 
-    const tmpBox = new THREE.Box3(), tmpSz = new THREE.Vector3(), tmpCtr = new THREE.Vector3(), parScale = new THREE.Vector3();
-
-    units.forEach(unit => {
+    rawUnits.forEach(unit => {
       if (!unit.userData._utOrigPos) {
         unit.userData._utOrigPos = unit.position.clone();
         unit.userData._utOrigScale = unit.scale.clone();
@@ -912,71 +818,187 @@
         unit.position.copy(unit.userData._utOrigPos);
         unit.scale.copy(unit.userData._utOrigScale);
       }
-
       unit.updateMatrixWorld(true);
       tmpBox.setFromObject(unit);
       tmpBox.getSize(tmpSz);
       tmpBox.getCenter(tmpCtr);
-
       const maxXZ = Math.max(tmpSz.x, tmpSz.z);
 
-      // 1. Alas Tanah / Pulau / Laut / Cincin Tepi Datar -> perluas seragam bila 125–150 kotak & cegah menutupi jalan
-      if (unit.isMesh && maxXZ >= 20 && tmpSz.y <= 6.5 && tmpBox.max.y <= 2.4) {
-        if (boardLength > 100) {
-          const exp = Math.max(radialExpand, (trackMaxR + 14.0) / Math.max(12, maxXZ * 0.5));
-          unit.scale.x = unit.userData._utOrigScale.x * exp;
-          unit.scale.z = unit.userData._utOrigScale.z * exp;
-        }
-        if (tmpBox.max.y > 0.22) {
-          unit.position.y -= (tmpBox.max.y - 0.22);
-        }
+      // Kumpulkan lapisan datar (laut, lava, pasir, rumput, pulau) agar jarak vertikalnya TERJAGA & ANTI-KEDIP!
+      if (unit.isMesh && maxXZ >= 16 && tmpSz.y <= 5.5 && tmpBox.max.y <= 2.2) {
+        flatLayers.push({ unit, maxY: tmpBox.max.y, maxXZ });
         return;
       }
 
-      // Abaikan langit / awan tinggi
       if (maxXZ > 38 || tmpBox.min.y > 9.5) return;
+      items.push({ unit, box: tmpBox.clone() });
+    });
 
-      // 2. Di 125 & 150 kotak: lebarkan jarak ornamen secara proporsional menjaga sudut & posisi 360° asli!
-      const curR = Math.hypot(tmpCtr.x, tmpCtr.z);
-      if (radialExpand > 1.001 && curR > 5.5) {
-        const dX = tmpCtr.x * (radialExpand - 1);
-        const dZ = tmpCtr.z * (radialExpand - 1);
-        shiftUnitWorldXZ(unit, dX, dZ, parScale);
-        unit.updateMatrixWorld(true);
-        tmpBox.setFromObject(unit);
-        tmpBox.getCenter(tmpCtr);
-      }
+    // FIX 2 ANTI-KEDIP: Skala seragam (pulau tidak menelan laut/lava) + pisahkan tinggi tiap lapisan minimal 0.18!
+    if (flatLayers.length) {
+      const uniformGroundScale = boardLength <= 100 ? 1.0 : (boardLength <= 125 ? 1.07 : 1.14);
+      flatLayers.sort((a, b) => b.maxY - a.maxY); // Dari paling atas ke paling bawah
 
-      // 3. Cek tabrakan presisi AABB terhadap jalan: HANYA geser tipis keluar kalau benar-benar menyentuh jalan!
-      for (let step = 0; step < 5; step++) {
-        const { dist, nearTile } = minDistBoxXZToTiles(tmpBox);
-        if (dist >= 1.55) break;
+      const topShift = flatLayers[0].maxY > 0.20 ? (0.20 - flatLayers[0].maxY) : 0;
+      let prevFinalMaxY = 999;
 
-        let dirX = tmpCtr.x, dirZ = tmpCtr.z;
-        let dLen = Math.hypot(dirX, dirZ);
-        if (dLen < 1.5 && nearTile) {
-          dirX = tmpCtr.x - nearTile.x; dirZ = tmpCtr.z - nearTile.z;
-          dLen = Math.hypot(dirX, dirZ);
+      flatLayers.forEach((layer, idx) => {
+        const u = layer.unit;
+        if (uniformGroundScale > 1.001) {
+          u.scale.x = u.userData._utOrigScale.x * uniformGroundScale;
+          u.scale.z = u.userData._utOrigScale.z * uniformGroundScale;
         }
-        if (dLen < 0.01) { dirX = 1; dirZ = 0; dLen = 1; }
+        let targetMaxY = layer.maxY + topShift;
+        if (idx > 0 && targetMaxY > prevFinalMaxY - 0.18) {
+          targetMaxY = prevFinalMaxY - 0.18;
+        }
+        const dy = targetMaxY - layer.maxY;
+        if (Math.abs(dy) > 0.001) shiftUnitWorldXYZ(u, 0, dy, 0, parScale);
+        prevFinalMaxY = targetMaxY;
+      });
+    }
 
-        const push = Math.max(1.4, (1.75 - dist) + 0.6);
-        shiftUnitWorldXZ(unit, (dirX / dLen) * push, (dirZ / dLen) * push, parScale);
-        unit.updateMatrixWorld(true);
-        tmpBox.setFromObject(unit);
-        tmpBox.getCenter(tmpCtr);
+    // Union-Find Spatial Clustering: Ikat bangunan/tebing/pohon yang saling menempel jadi 1 kesatuan utuh!
+    const N = items.length;
+    const parent = Array.from({ length: N }, (_, i) => i);
+    function find(i) { while (parent[i] !== i) { parent[i] = parent[parent[i]]; i = parent[i]; } return i; }
+    function unite(a, b) { const ra = find(a), rb = find(b); if (ra !== rb) parent[ra] = rb; }
+
+    const padXZ = 0.90, padY = 2.4;
+    for (let i = 0; i < N; i++) {
+      const a = items[i].box;
+      for (let j = i + 1; j < N; j++) {
+        const b = items[j].box;
+        if (a.min.x - padXZ <= b.max.x && a.max.x + padXZ >= b.min.x &&
+            a.min.z - padXZ <= b.max.z && a.max.z + padXZ >= b.min.z &&
+            a.min.y - padY  <= b.max.y && a.max.y + padY  >= b.min.y) {
+          unite(i, j);
+        }
       }
+    }
+
+    const clusterMap = new Map();
+    for (let i = 0; i < N; i++) {
+      const r = find(i);
+      if (!clusterMap.has(r)) clusterMap.set(r, []);
+      clusterMap.get(r).push(items[i].unit);
+    }
+
+    const radialExpand = boardLength <= 100 ? 1.0 : (boardLength <= 125 ? 1.06 : 1.13);
+
+    clusterMap.forEach(units => {
+      const cl = { units, box: new THREE.Box3(), center: new THREE.Vector3(), size: new THREE.Vector3() };
+      refreshClusterBox(cl);
+
+      const curR = Math.hypot(cl.center.x, cl.center.z);
+      if (radialExpand > 1.001 && curR > 7.5) {
+        const dx = cl.center.x * (radialExpand - 1);
+        const dz = cl.center.z * (radialExpand - 1);
+        cl.units.forEach(u => shiftUnitWorldXYZ(u, dx, 0, dz, parScale));
+        refreshClusterBox(cl);
+      }
+
+      // Geser utuh halus ke arah alami HANYA bila benar-benar menyentuh jalan
+      for (let step = 0; step < 6; step++) {
+        const { dist, nearTile } = minDistBoxXZToTiles(cl.box);
+        if (dist >= 1.65) break;
+        let dirX = cl.center.x - (nearTile ? nearTile.x : 0);
+        let dirZ = cl.center.z - (nearTile ? nearTile.z : 0);
+        if (curR > 10.5) { dirX = dirX * 0.4 + cl.center.x * 0.6; dirZ = dirZ * 0.4 + cl.center.z * 0.6; }
+        let dLen = Math.hypot(dirX, dirZ);
+        if (dLen < 0.05) { dirX = cl.center.x || 1; dirZ = cl.center.z || 0; dLen = Math.hypot(dirX, dirZ) || 1; }
+        const push = Math.max(1.25, (1.85 - dist) + 0.4);
+        const sx = (dirX / dLen) * push, sz = (dirZ / dLen) * push;
+        cl.units.forEach(u => shiftUnitWorldXYZ(u, sx, 0, sz, parScale));
+        refreshClusterBox(cl);
+      }
+
+      // Koridor depan kamera (+Z): jaga ketinggian tetap proporsional supaya Kamera Santai lega
+      const isFrontCorridor = cl.center.z > trackMaxR * 0.45 && Math.abs(cl.center.x) < trackMaxR * 0.94;
+      if (isFrontCorridor && cl.box.max.y > 3.8) {
+        const fY = Math.max(0.48, 3.4 / cl.box.max.y);
+        const fXZ = 1.0 - (1.0 - fY) * 0.45;
+        const cx = cl.center.x, cz = cl.center.z;
+        cl.units.forEach(u => {
+          u.updateMatrixWorld(true);
+          u.getWorldPosition(wPos);
+          u.scale.x *= fXZ; u.scale.y *= fY; u.scale.z *= fXZ;
+          shiftUnitWorldXYZ(u, (wPos.x - cx) * (fXZ - 1), wPos.y * (fY - 1), (wPos.z - cz) * (fXZ - 1), parScale);
+        });
+        refreshClusterBox(cl);
+      }
+
+      sceneryClusters.push(cl);
     });
 
     if (typeof shakerGroup !== 'undefined' && shakerGroup && typeof CUP_HOME !== 'undefined' && CUP_HOME) {
-      const targetCupX = Math.max(13.6, trackMaxR + 3.5);
+      const targetCupX = Math.max(13.6, trackMaxR + 3.4);
       CUP_HOME.x = targetCupX;
       shakerGroup.position.x = targetCupX;
     }
   }
 
+  // Auto X-Ray 200ms (ringan): transparan otomatis jika gedung/tebing/pohon menghalangi garis pandang kamera!
+  const _scRay = new THREE.Ray(), _scDir = new THREE.Vector3(), _scTarget = new THREE.Vector3(), _scHitPt = new THREE.Vector3();
+  let _lastScXrayAt = 0;
+
+  function scenerySightlineXrayLoop(now) {
+    requestAnimationFrame(scenerySightlineXrayLoop);
+    if (now - _lastScXrayAt < 200) return;
+    _lastScXrayAt = now;
+
+    const hud = document.getElementById('game-hud');
+    const inGame = !!(hud && !hud.classList.contains('hidden'));
+    const activeP = (inGame && typeof players !== 'undefined' && Array.isArray(players)) ? players[currentPlayerIdx] : null;
+    const skip = !activeP || !activeP.mesh || !sceneryClusters.length || typeof camera === 'undefined' || !camera ||
+      (typeof isBattleVSActive !== 'undefined' && isBattleVSActive) ||
+      (typeof isShakingDice !== 'undefined' && isShakingDice);
+
+    if (skip) { restoreFadedScenery(); return; }
+
+    const pPos = activeP.mesh.position;
+    _scTarget.set(pPos.x, pPos.y + 0.75, pPos.z);
+    _scDir.subVectors(_scTarget, camera.position);
+    const distToPlayer = _scDir.length();
+    if (distToPlayer < 1.5) { restoreFadedScenery(); return; }
+    _scDir.divideScalar(distToPlayer);
+    _scRay.set(camera.position, _scDir);
+
+    const nextFade = new Set();
+    for (let i = 0; i < sceneryClusters.length; i++) {
+      const cl = sceneryClusters[i];
+      if (_scRay.intersectBox(cl.box, _scHitPt)) {
+        if (camera.position.distanceTo(_scHitPt) < distToPlayer - 0.85) {
+          cl.units.forEach(u => {
+            u.traverse(ch => {
+              if (!ch.isMesh || !ch.material) return;
+              (Array.isArray(ch.material) ? ch.material : [ch.material]).forEach(m => { if (m && m.opacity !== undefined) nextFade.add(m); });
+            });
+          });
+        }
+      }
+    }
+
+    fadedSceneryMats.forEach((orig, mat) => {
+      if (!nextFade.has(mat)) {
+        mat.opacity = orig.opacity; mat.depthWrite = orig.depthWrite;
+        if (mat.transparent !== orig.transparent) { mat.transparent = orig.transparent; mat.needsUpdate = true; }
+        fadedSceneryMats.delete(mat);
+      }
+    });
+
+    nextFade.forEach(mat => {
+      if (!fadedSceneryMats.has(mat)) {
+        fadedSceneryMats.set(mat, { transparent: mat.transparent, opacity: mat.opacity, depthWrite: mat.depthWrite });
+        if (!mat.transparent) { mat.transparent = true; mat.needsUpdate = true; }
+      }
+      mat.depthWrite = false; mat.opacity = 0.20;
+    });
+  }
+  requestAnimationFrame(scenerySightlineXrayLoop);
+
   // -----------------------------------------------------------------------
-  // 7. ARSITEKTUR INSTANCEDMESH RINGAN + TEROWONGAN KACA BALAP POV
+  // 7. LERENG TEBING BERGRADASI (VERTEX COLORS) + ORNAMEN LEMBAH + TEROWONGAN
   // -----------------------------------------------------------------------
   function hasLowerRoadUnder(idx, x, z, y) {
     for (let j = 0; j < tilePositions.length; j += 2) {
@@ -987,19 +1009,279 @@
     return false;
   }
 
-  function addScenicGateArch(uPos, radius, mat, glowMat) {
-    if (!currentPathCurve) return;
-    const pt = currentPathCurve.getPointAt(uPos);
-    const tan = currentPathCurve.getTangentAt(uPos); tan.y = 0;
-    if (tan.lengthSq() < 0.0001) tan.set(0, 0, 1); else tan.normalize();
-    const g = new THREE.Group();
-    g.position.copy(pt); g.rotation.y = Math.atan2(tan.x, tan.z);
-    const arch = new THREE.Mesh(new THREE.TorusGeometry(radius, 0.14, 6, 18, Math.PI), mat);
-    arch.position.y = 0.08;
-    const glow = new THREE.Mesh(new THREE.TorusGeometry(radius - 0.12, 0.055, 5, 16, Math.PI), glowMat);
-    glow.position.y = 0.08;
-    g.add(arch, glow);
-    archGroup.add(g);
+  function hasLowerRoadAtPoint(u, pt) {
+    return hasLowerRoadUnder(Math.round(u * (tilePositions.length - 1)), pt.x, pt.z, pt.y);
+  }
+
+  function nearestOtherTrackDist(u, px, pz) {
+    const idx = Math.round(u * (tilePositions.length - 1));
+    let best = 99;
+    for (let j = 0; j < tilePositions.length; j += 3) {
+      if (Math.abs(j - idx) < 7) continue;
+      const d = Math.hypot(tilePositions[j].x - px, tilePositions[j].z - pz);
+      if (d < best) best = d;
+    }
+    return best;
+  }
+
+  // Lereng bukit/tebing bergradasi 2 warna alami (Vertex Colors — 1 Draw Call, anti-plastik!)
+  function buildStrataEmbankmentMesh(curve, halfW, spec) {
+    const samples = 110;
+    const positions = [], colors = [], indices = [];
+    const up = new THREE.Vector3(0, 1, 0), right = new THREE.Vector3();
+    const cTop = new THREE.Color(spec.slopeTop || 0x65a30d);
+    const cBot = new THREE.Color(spec.slopeBot || 0x57534e);
+    let vCount = 0;
+
+    function sampleEdge(i) {
+      const u = i / samples;
+      const pt = curve.getPointAt(u), tan = curve.getTangentAt(u); tan.y = 0;
+      if (tan.lengthSq() < 0.0001) tan.set(0, 0, 1); else tan.normalize();
+      right.crossVectors(tan, up).normalize();
+
+      const isBridge = hasLowerRoadAtPoint(u, pt);
+      const yTop = pt.y - 0.14;
+      const yBot = -0.58; // Menancap dalam di bawah dasar tanah -> anti-melayang & anti-kedip!
+      const baseFlare = Math.min(2.1, Math.max(0.60, pt.y * 0.48));
+      const ripL = Math.sin(i * 1.45) * 0.16;
+      const ripR = Math.cos(i * 1.35) * 0.16;
+
+      const testLx = pt.x - right.x * (halfW + baseFlare * 0.7), testLz = pt.z - right.z * (halfW + baseFlare * 0.7);
+      const testRx = pt.x + right.x * (halfW + baseFlare * 0.7), testRz = pt.z + right.z * (halfW + baseFlare * 0.7);
+      const nearL = nearestOtherTrackDist(u, testLx, testLz);
+      const nearR = nearestOtherTrackDist(u, testRx, testRz);
+      const flareL = Math.max(0.28, Math.min(baseFlare + ripL, Math.max(0.32, nearL - 1.35)));
+      const flareR = Math.max(0.28, Math.min(baseFlare + ripR, Math.max(0.32, nearR - 1.35)));
+
+      return {
+        isBridge,
+        TL: [pt.x - right.x * halfW, yTop, pt.z - right.z * halfW],
+        BL: [pt.x - right.x * (halfW + flareL), yBot, pt.z - right.z * (halfW + flareL)],
+        TR: [pt.x + right.x * halfW, yTop, pt.z + right.z * halfW],
+        BR: [pt.x + right.x * (halfW + flareR), yBot, pt.z + right.z * (halfW + flareR)]
+      };
+    }
+
+    let prev = sampleEdge(0);
+    for (let i = 1; i <= samples; i++) {
+      const cur = sampleEdge(i);
+      if (!prev.isBridge && !cur.isBridge) {
+        // Sisi Kiri (TL0, TL1, BL0, BL1)
+        positions.push(...prev.TL, ...cur.TL, ...prev.BL, ...cur.BL);
+        colors.push(cTop.r, cTop.g, cTop.b, cTop.r, cTop.g, cTop.b, cBot.r, cBot.g, cBot.b, cBot.r, cBot.g, cBot.b);
+        indices.push(vCount, vCount + 1, vCount + 2, vCount + 1, vCount + 3, vCount + 2);
+        vCount += 4;
+        // Sisi Kanan (TR0, BR0, TR1, BR1)
+        positions.push(...prev.TR, ...prev.BR, ...cur.TR, ...cur.BR);
+        colors.push(cTop.r, cTop.g, cTop.b, cBot.r, cBot.g, cBot.b, cTop.r, cTop.g, cTop.b, cBot.r, cBot.g, cBot.b);
+        indices.push(vCount, vCount + 1, vCount + 2, vCount + 1, vCount + 3, vCount + 2);
+        vCount += 4;
+      }
+      prev = cur;
+    }
+
+    if (!positions.length) return null;
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+    geo.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+    geo.setIndex(indices);
+    geo.computeVertexNormals();
+    const mat = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true, side: THREE.DoubleSide });
+    const mesh = new THREE.Mesh(geo, mat);
+    mesh.receiveShadow = true;
+    return mesh;
+  }
+
+  function findNaturalPropPockets(maxCount, seedStr) {
+    let maxR = 12.2;
+    for (let i = 0; i < tilePositions.length; i++) {
+      const r = Math.hypot(tilePositions[i].x, tilePositions[i].z);
+      if (r > maxR) maxR = r;
+    }
+    const endTile = tilePositions[tilePositions.length - 1], startTile = tilePositions[0];
+    const rng = typeof seededRand === 'function' ? seededRand(seedStr) : Math.random;
+    const cands = [], span = maxR + 2.2;
+
+    for (let x = -span; x <= span; x += 2.5) {
+      for (let z = -span; z <= span; z += 2.5) {
+        const px = x + (rng() - 0.5) * 0.9, pz = z + (rng() - 0.5) * 0.9;
+        const rCenter = Math.hypot(px, pz);
+        if (rCenter < 2.2 || rCenter > maxR + 2.4) continue;
+        if (pz > maxR * 0.52 && Math.abs(px) < 5.5) continue;
+        if (Math.hypot(px - endTile.x, pz - endTile.z) < 2.8) continue;
+        if (Math.hypot(px - startTile.x, pz - startTile.z) < 2.8) continue;
+
+        let minD = 99;
+        for (let i = 0; i < tilePositions.length; i += 2) {
+          const d = Math.hypot(tilePositions[i].x - px, tilePositions[i].z - pz);
+          if (d < minD) minD = d;
+        }
+        if (minD >= 2.55 && minD <= 7.0) cands.push({ x: px, z: pz, d: minD, r: rng() });
+      }
+    }
+
+    cands.sort((a, b) => (b.d - a.d) + (a.r - b.r) * 1.4);
+    const picked = [];
+    for (let i = 0; i < cands.length && picked.length < maxCount; i++) {
+      if (picked.every(p => Math.hypot(p.x - cands[i].x, p.z - cands[i].z) >= 3.1)) picked.push(cands[i]);
+    }
+    return picked;
+  }
+
+  function buildIntegratedBiomeProps(spec, themeId) {
+    const pockets = findNaturalPropPockets(12, `biome_${themeId}_${boardLength}`);
+    if (!pockets.length) return;
+
+    const dummy = new THREE.Object3D();
+    const biome = spec.biome;
+    const rng = typeof seededRand === 'function' ? seededRand(`bprop_${themeId}`) : Math.random;
+
+    if (biome === 'city') {
+      const bMat = new THREE.MeshLambertMaterial({ map: getCityWindowTexture() });
+      const capMat = new THREE.MeshBasicMaterial({ color: 0x38bdf8 });
+      const bInst = new THREE.InstancedMesh(new THREE.BoxGeometry(1.55, 1.0, 1.55), bMat, pockets.length);
+      const cInst = new THREE.InstancedMesh(new THREE.BoxGeometry(1.62, 0.12, 1.62), capMat, pockets.length);
+      pockets.forEach((p, idx) => {
+        const h = (p.z > 4.0 ? 1.8 : 2.6) + rng() * 2.8;
+        const w = 0.85 + rng() * 0.35;
+        dummy.position.set(p.x, h * 0.5 - 0.30, p.z); dummy.scale.set(w, h, w); dummy.rotation.set(0, 0, 0); dummy.updateMatrix();
+        bInst.setMatrixAt(idx, dummy.matrix);
+        dummy.position.set(p.x, h - 0.28, p.z); dummy.scale.set(w, 1, w); dummy.updateMatrix();
+        cInst.setMatrixAt(idx, dummy.matrix);
+        sceneryClusters.push({
+          units: [bInst],
+          box: new THREE.Box3(new THREE.Vector3(p.x - w, -0.3, p.z - w), new THREE.Vector3(p.x + w, h, p.z + w)),
+          center: new THREE.Vector3(p.x, h * 0.5, p.z), size: new THREE.Vector3(w * 2, h, w * 2)
+        });
+      });
+      bInst.instanceMatrix.needsUpdate = true; bInst.frustumCulled = false;
+      cInst.instanceMatrix.needsUpdate = true; cInst.frustumCulled = false;
+      archGroup.add(bInst, cInst);
+      return;
+    }
+
+    if (biome === 'volcano' || biome === 'canyon') {
+      const rockMat = new THREE.MeshLambertMaterial({ color: biome === 'canyon' ? 0xb45309 : 0x44403c, flatShading: true });
+      const tipMat = new THREE.MeshLambertMaterial({ color: biome === 'canyon' ? 0xd97706 : 0x78716c, flatShading: true });
+      const rInst = new THREE.InstancedMesh(new THREE.DodecahedronGeometry(0.85, 0), rockMat, pockets.length);
+      const tInst = new THREE.InstancedMesh(new THREE.DodecahedronGeometry(0.45, 0), tipMat, pockets.length);
+      pockets.forEach((p, idx) => {
+        const sc = 0.75 + rng() * 0.55;
+        dummy.position.set(p.x, 0.25 * sc, p.z); dummy.scale.set(sc * 1.15, sc * 1.35, sc); dummy.rotation.set(0, rng() * 6, 0); dummy.updateMatrix();
+        rInst.setMatrixAt(idx, dummy.matrix);
+        dummy.position.set(p.x + 0.52, 0.14, p.z + 0.35); dummy.scale.setScalar(0.65 + rng() * 0.45); dummy.updateMatrix();
+        tInst.setMatrixAt(idx, dummy.matrix);
+      });
+      rInst.instanceMatrix.needsUpdate = true; rInst.frustumCulled = false;
+      tInst.instanceMatrix.needsUpdate = true; tInst.frustumCulled = false;
+      archGroup.add(rInst, tInst);
+      return;
+    }
+
+    if (biome === 'snow') {
+      const trunkMat = new THREE.MeshLambertMaterial({ color: 0x78350f });
+      const pineMat = new THREE.MeshLambertMaterial({ color: 0x0f766e, flatShading: true });
+      const snowCapMat = new THREE.MeshLambertMaterial({ color: 0xf0f9ff, flatShading: true });
+      const trInst = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.14, 0.22, 0.75, 6), trunkMat, pockets.length);
+      const pInst = new THREE.InstancedMesh(new THREE.ConeGeometry(0.82, 1.95, 6), pineMat, pockets.length);
+      const sInst = new THREE.InstancedMesh(new THREE.ConeGeometry(0.52, 0.85, 6), snowCapMat, pockets.length);
+      pockets.forEach((p, idx) => {
+        const sc = 0.75 + rng() * 0.45;
+        dummy.rotation.set(0, rng() * 6, 0);
+        dummy.position.set(p.x, 0.12 * sc, p.z); dummy.scale.setScalar(sc); dummy.updateMatrix(); trInst.setMatrixAt(idx, dummy.matrix);
+        dummy.position.set(p.x, 1.25 * sc, p.z); dummy.updateMatrix(); pInst.setMatrixAt(idx, dummy.matrix);
+        dummy.position.set(p.x, 1.88 * sc, p.z); dummy.updateMatrix(); sInst.setMatrixAt(idx, dummy.matrix);
+      });
+      [trInst, pInst, sInst].forEach(im => { im.instanceMatrix.needsUpdate = true; im.frustumCulled = false; });
+      archGroup.add(trInst, pInst, sInst);
+      return;
+    }
+
+    if (biome === 'candy') {
+      const stickMat = new THREE.MeshLambertMaterial({ color: 0xffffff });
+      const headMat = new THREE.MeshLambertMaterial({ color: 0xffffff });
+      const stInst = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.08, 0.08, 1.65, 6), stickMat, pockets.length);
+      const hdInst = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.62, 0.62, 0.22, 12), headMat, pockets.length);
+      const cols = [0xec4899, 0x38bdf8, 0xfacc15, 0xa855f7, 0x4ade80];
+      pockets.forEach((p, idx) => {
+        const sc = 0.78 + rng() * 0.40;
+        dummy.rotation.set(0, rng() * 3, 0);
+        dummy.position.set(p.x, 0.58 * sc, p.z); dummy.scale.setScalar(sc); dummy.updateMatrix(); stInst.setMatrixAt(idx, dummy.matrix);
+        dummy.rotation.set(Math.PI / 2, rng() * 3, 0);
+        dummy.position.set(p.x, 1.65 * sc, p.z); dummy.updateMatrix(); hdInst.setMatrixAt(idx, dummy.matrix);
+        hdInst.setColorAt(idx, new THREE.Color(cols[idx % cols.length]));
+      });
+      stInst.instanceMatrix.needsUpdate = true; stInst.frustumCulled = false;
+      hdInst.instanceMatrix.needsUpdate = true; hdInst.frustumCulled = false;
+      if (hdInst.instanceColor) hdInst.instanceColor.needsUpdate = true;
+      archGroup.add(stInst, hdInst);
+      return;
+    }
+
+    if (biome === 'coral') {
+      const rockMat = new THREE.MeshLambertMaterial({ color: 0x0e7490, flatShading: true });
+      const coralMat = new THREE.MeshLambertMaterial({ color: 0xffffff, flatShading: true });
+      const rInst = new THREE.InstancedMesh(new THREE.DodecahedronGeometry(0.72, 0), rockMat, pockets.length);
+      const cInst = new THREE.InstancedMesh(new THREE.ConeGeometry(0.30, 1.35, 5), coralMat, pockets.length);
+      const cols = [0xf472b6, 0xfb923c, 0x38bdf8, 0xa78bfa, 0x4ade80];
+      pockets.forEach((p, idx) => {
+        const sc = 0.75 + rng() * 0.5;
+        dummy.rotation.set(0, rng() * 6, 0);
+        dummy.position.set(p.x, 0.14 * sc, p.z); dummy.scale.set(sc * 1.2, sc * 0.7, sc); dummy.updateMatrix(); rInst.setMatrixAt(idx, dummy.matrix);
+        dummy.position.set(p.x, 0.80 * sc, p.z); dummy.scale.set(sc, sc * 1.05, sc); dummy.updateMatrix(); cInst.setMatrixAt(idx, dummy.matrix);
+        cInst.setColorAt(idx, new THREE.Color(cols[idx % cols.length]));
+      });
+      rInst.instanceMatrix.needsUpdate = true; rInst.frustumCulled = false;
+      cInst.instanceMatrix.needsUpdate = true; cInst.frustumCulled = false;
+      if (cInst.instanceColor) cInst.instanceColor.needsUpdate = true;
+      archGroup.add(rInst, cInst);
+      return;
+    }
+
+    if (biome === 'space') {
+      const astMat = new THREE.MeshLambertMaterial({ color: 0x475569, flatShading: true });
+      const cryMat = new THREE.MeshBasicMaterial({ color: 0x22d3ee });
+      const aInst = new THREE.InstancedMesh(new THREE.DodecahedronGeometry(0.65, 0), astMat, pockets.length);
+      const cInst = new THREE.InstancedMesh(new THREE.OctahedronGeometry(0.28, 0), cryMat, pockets.length);
+      pockets.forEach((p, idx) => {
+        const sc = 0.7 + rng() * 0.5, y = 0.55 + rng() * 1.6;
+        dummy.rotation.set(rng() * 3, rng() * 3, 0);
+        dummy.position.set(p.x, y, p.z); dummy.scale.setScalar(sc); dummy.updateMatrix(); aInst.setMatrixAt(idx, dummy.matrix);
+        dummy.position.set(p.x, y + 0.70 * sc, p.z); dummy.scale.setScalar(sc * 0.8); dummy.updateMatrix(); cInst.setMatrixAt(idx, dummy.matrix);
+      });
+      aInst.instanceMatrix.needsUpdate = true; aInst.frustumCulled = false;
+      cInst.instanceMatrix.needsUpdate = true; cInst.frustumCulled = false;
+      archGroup.add(aInst, cInst);
+      return;
+    }
+
+    // Alam Tropis / Pantai / Konoha / Nusantara / Taman: Pohon & Batu Natural!
+    const isSakura = biome === 'konoha' || biome === 'garden';
+    const isBeach = biome === 'beach';
+    const trunkMat = new THREE.MeshLambertMaterial({ color: 0x78350f });
+    const leafMat = new THREE.MeshLambertMaterial({ color: 0xffffff, flatShading: true });
+    const trInst = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.11, 0.19, isBeach ? 1.9 : 1.1, 6), trunkMat, pockets.length);
+    const lfInst = new THREE.InstancedMesh(
+      isBeach ? new THREE.ConeGeometry(1.05, 0.52, 6) : new THREE.DodecahedronGeometry(0.82, 0),
+      leafMat, pockets.length
+    );
+    const leafCols = isSakura ? [0xf9a8d4, 0x4ade80, 0xf472b6, 0x22c55e]
+      : (isBeach ? [0x16a34a, 0x22c55e, 0x15803d] : [0x15803d, 0x16a34a, 0x65a30d, 0x22c55e]);
+
+    pockets.forEach((p, idx) => {
+      const sc = 0.75 + rng() * 0.42;
+      dummy.rotation.set(isBeach ? 0.12 : 0, rng() * 6, 0);
+      dummy.position.set(p.x, (isBeach ? 0.65 : 0.30) * sc, p.z); dummy.scale.setScalar(sc); dummy.updateMatrix();
+      trInst.setMatrixAt(idx, dummy.matrix);
+      dummy.rotation.set(0, rng() * 6, 0);
+      dummy.position.set(p.x, (isBeach ? 1.65 : 1.22) * sc, p.z); dummy.scale.set(sc * 1.05, sc * 0.9, sc * 1.05); dummy.updateMatrix();
+      lfInst.setMatrixAt(idx, dummy.matrix);
+      lfInst.setColorAt(idx, new THREE.Color(leafCols[idx % leafCols.length]));
+    });
+    trInst.instanceMatrix.needsUpdate = true; trInst.frustumCulled = false;
+    lfInst.instanceMatrix.needsUpdate = true; lfInst.frustumCulled = false;
+    if (lfInst.instanceColor) lfInst.instanceColor.needsUpdate = true;
+    archGroup.add(trInst, lfInst);
   }
 
   function buildTrackArchitecture(themeId) {
@@ -1009,40 +1291,48 @@
     if (currentBoardMode === 'klasik' || !Array.isArray(tilePositions) || tilePositions.length < 100) return;
 
     const spec = getTrackSpec(themeId);
-    const sc = getLengthScale();
-    const ySc = 1 + (boardLength - 100) * 0.0014;
+    const tileSz = boardLength <= 100 ? 0.98 : (boardLength <= 125 ? 0.89 : 0.82);
+    const roadHalf = tileSz * 0.88;
+
     const pillarMat = new THREE.MeshLambertMaterial({ color: spec.pillar });
-    const accentMat = new THREE.MeshBasicMaterial({ color: spec.accent });
-    const padMat = new THREE.MeshLambertMaterial({ color: spec.pad, flatShading: true });
+    const accentMat = spec.lamps ? new THREE.MeshBasicMaterial({ color: spec.accent }) : new THREE.MeshLambertMaterial({ color: spec.accent });
     const dummy = new THREE.Object3D();
 
-    // A. Tiang Jembatan + Gelang (InstancedMesh: cuma 2 Draw Calls!)
+    // A. LERENG TEBING BERGRADASI ALAMI (untuk arena alam) ATAU PILAR JEMBATAN KOKOH (kota/balap/hotwheels/bajak laut/angkasa)
+    if (spec.support === 'cliff' && currentPathCurve) {
+      const emb = buildStrataEmbankmentMesh(currentPathCurve, roadHalf, spec);
+      if (emb) archGroup.add(emb);
+    }
+
     const pillarList = [];
     const stepPillar = Math.max(6, Math.floor(tilePositions.length / 18));
     for (let i = 4; i < tilePositions.length - 3; i += stepPillar) {
       const p = tilePositions[i];
       if (p.y < 1.25 || hasLowerRoadUnder(i, p.x, p.z, p.y)) continue;
-      pillarList.push(p);
+      if (spec.support === 'cliff') continue;
+      pillarList.push({ p, u: i / Math.max(1, tilePositions.length - 1) });
     }
     if (pillarList.length) {
-      const colInst = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.18, 0.28, 1.0, 7), pillarMat, pillarList.length);
-      const ringInst = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.34, 0.24, 0.15, 7), accentMat, pillarList.length);
-      pillarList.forEach((p, idx) => {
-        const colH = p.y + 0.10;
+      const colInst = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.22, 0.34, 1.0, 8), pillarMat, pillarList.length);
+      const capInst = new THREE.InstancedMesh(new THREE.BoxGeometry(roadHalf * 1.75, 0.22, 0.42), pillarMat, pillarList.length);
+      pillarList.forEach(({ p, u }, idx) => {
+        const colH = p.y + 0.35;
         dummy.position.set(p.x, (p.y - 0.34) - colH * 0.5, p.z);
         dummy.scale.set(1, colH, 1); dummy.rotation.set(0, 0, 0); dummy.updateMatrix();
         colInst.setMatrixAt(idx, dummy.matrix);
-        dummy.position.set(p.x, p.y - 0.38, p.z);
-        dummy.scale.set(1, 1, 1); dummy.updateMatrix();
-        ringInst.setMatrixAt(idx, dummy.matrix);
+
+        const tan = currentPathCurve ? currentPathCurve.getTangentAt(u) : new THREE.Vector3(0, 0, 1);
+        dummy.position.set(p.x, p.y - 0.36, p.z);
+        dummy.scale.set(1, 1, 1); dummy.rotation.set(0, Math.atan2(tan.x, tan.z), 0); dummy.updateMatrix();
+        capInst.setMatrixAt(idx, dummy.matrix);
       });
       colInst.instanceMatrix.needsUpdate = true; colInst.frustumCulled = false;
-      ringInst.instanceMatrix.needsUpdate = true; ringInst.frustumCulled = false;
-      archGroup.add(colInst, ringInst);
+      capInst.instanceMatrix.needsUpdate = true; capInst.frustumCulled = false;
+      archGroup.add(colInst, capInst);
     }
 
-    // B. Lampu Tepi Jalan Estetik (InstancedMesh: cuma 2 Draw Calls!)
-    if (currentPathCurve) {
+    // B. Lampu Jalan HANYA untuk arena modern (Kota, Sirkuit Balap, Hot Wheels, Angkasa)
+    if (spec.lamps && currentPathCurve) {
       const lampPts = [], lampCount = 12;
       const upVec = new THREE.Vector3(0, 1, 0), rVec = new THREE.Vector3();
       for (let k = 1; k < lampCount; k++) {
@@ -1052,15 +1342,15 @@
         if (tan.lengthSq() < 0.0001) tan.set(0, 0, 1); else tan.normalize();
         rVec.crossVectors(tan, upVec).normalize();
         const side = (k % 2 === 0) ? 1 : -1;
-        lampPts.push({ x: pt.x + rVec.x * side * 1.15, y: pt.y, z: pt.z + rVec.z * side * 1.15 });
+        lampPts.push({ x: pt.x + rVec.x * side * 1.08, y: pt.y, z: pt.z + rVec.z * side * 1.08 });
       }
       if (lampPts.length) {
-        const postInst = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.045, 0.055, 0.70, 5), pillarMat, lampPts.length);
-        const bulbInst = new THREE.InstancedMesh(new THREE.SphereGeometry(0.105, 6, 6), accentMat, lampPts.length);
+        const postInst = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.04, 0.05, 0.66, 5), pillarMat, lampPts.length);
+        const bulbInst = new THREE.InstancedMesh(new THREE.SphereGeometry(0.10, 6, 6), accentMat, lampPts.length);
         lampPts.forEach((lp, idx) => {
           dummy.scale.set(1, 1, 1); dummy.rotation.set(0, 0, 0);
-          dummy.position.set(lp.x, lp.y + 0.30, lp.z); dummy.updateMatrix(); postInst.setMatrixAt(idx, dummy.matrix);
-          dummy.position.set(lp.x, lp.y + 0.68, lp.z); dummy.updateMatrix(); bulbInst.setMatrixAt(idx, dummy.matrix);
+          dummy.position.set(lp.x, lp.y + 0.28, lp.z); dummy.updateMatrix(); postInst.setMatrixAt(idx, dummy.matrix);
+          dummy.position.set(lp.x, lp.y + 0.64, lp.z); dummy.updateMatrix(); bulbInst.setMatrixAt(idx, dummy.matrix);
         });
         postInst.instanceMatrix.needsUpdate = true; postInst.frustumCulled = false;
         bulbInst.instanceMatrix.needsUpdate = true; bulbInst.frustumCulled = false;
@@ -1068,42 +1358,23 @@
       }
     }
 
-    // C. Landmark Inti Lintasan (Bersih & Tidak Menghalangi Pemandangan)
+    // C. Puncak Bukit FINISH Bergradasi untuk Arena Spiral/Bukit
     const top = tilePositions[tilePositions.length - 1];
-    if (spec.shape === 'figure8_flyover' || spec.shape === 'double_deck' || spec.shape === 'city_overpass') {
-      [0.20, 0.60, 0.82].forEach(u => addScenicGateArch(u, 1.92, pillarMat, accentMat));
-    } else if (spec.shape === 'four_islands') {
-      [
-        { x: -7.2, z:  7.2, r: 4.4, h: 0.65 }, { x:  7.4, z:  7.0, r: 4.4, h: 0.75 },
-        { x:  7.2, z: -6.8, r: 4.4, h: 1.10 }, { x: -7.0, z: -7.0, r: 4.5, h: 1.65 }
-      ].forEach(isl => {
-        const mound = new THREE.Mesh(new THREE.CylinderGeometry(isl.r * sc * 0.86, isl.r * sc, isl.h, 12), padMat);
-        mound.position.set(isl.x * sc, isl.h * 0.5 - 0.35, isl.z * sc);
-        archGroup.add(mound);
-      });
-    } else if (spec.shape === 'saturn_orbit') {
-      const planet = new THREE.Mesh(new THREE.SphereGeometry(1.75, 16, 12), padMat);
-      planet.position.set(0, 2.0, 0);
-      const sRing = new THREE.Mesh(new THREE.TorusGeometry(2.85, 0.14, 8, 24), accentMat);
-      sRing.rotation.set(Math.PI / 2 - 0.35, 0.3, 0); sRing.position.set(0, 2.0, 0);
-      archGroup.add(planet, sRing);
-    } else if (spec.shape === 'volcano_crater') {
-      const caldera = new THREE.Mesh(new THREE.CylinderGeometry(2.4 * sc, 4.0 * sc, 3.2 * ySc, 12), padMat);
-      caldera.position.set(0, 1.3 * ySc, 0);
-      const lavaPool = new THREE.Mesh(new THREE.CircleGeometry(2.0 * sc, 14), new THREE.MeshBasicMaterial({ color: 0xf97316 }));
-      lavaPool.rotation.x = -Math.PI / 2; lavaPool.position.set(0, 2.92 * ySc, 0);
-      archGroup.add(caldera, lavaPool);
-    } else if (spec.shape !== 'terraced_steps') {
-      const towerH = Math.max(2.0, top.y + 0.2);
-      const tower = new THREE.Mesh(new THREE.CylinderGeometry(1.38, 2.02, towerH, 12), padMat);
-      tower.position.set(top.x, (top.y - 0.36) - towerH * 0.5, top.z);
-      const halo = new THREE.Mesh(new THREE.TorusGeometry(1.58, 0.12, 6, 20), accentMat);
-      halo.rotation.x = Math.PI / 2; halo.position.set(top.x, top.y - 0.32, top.z);
-      archGroup.add(tower, halo);
+    if (spec.support === 'cliff') {
+      const hillH = Math.max(2.0, top.y + 0.35);
+      const hill = new THREE.Mesh(
+        new THREE.CylinderGeometry(1.42, 2.65, hillH, 10),
+        new THREE.MeshLambertMaterial({ color: spec.slopeBot || 0x57534e, flatShading: true })
+      );
+      hill.position.set(top.x, (top.y - 0.36) - hillH * 0.5, top.z);
+      archGroup.add(hill);
     }
+
+    // D. Ornamen Bioma Alami di Lembah Jalur
+    buildIntegratedBiomeProps(spec, themeId);
   }
 
-  // Terowongan Kaca Balap Sleek + Auto POV Balap
+  // Terowongan Tematik Realistis + Auto POV Balap (ditempatkan di ruas lurus/lengkung rapi!)
   if (!document.getElementById('ut3d-tunnel-style')) {
     const st = document.createElement('style');
     st.id = 'ut3d-tunnel-style';
@@ -1124,8 +1395,8 @@
     if (!document.getElementById('ut-tunnel-badge')) {
       const b = document.createElement('div');
       b.id = 'ut-tunnel-badge';
-      b.className = 'fixed top-14 left-1/2 -translate-x-1/2 z-[25] pointer-events-none opacity-0 -translate-y-2 bg-slate-950/85 text-cyan-300 border-2 border-cyan-400/90 px-3.5 py-1 rounded-full font-display font-black text-[11px] sm:text-xs shadow-xl';
-      b.textContent = '🏎️ POV BALAP • TEROWONGAN TURBO';
+      b.className = 'fixed top-14 left-1/2 -translate-x-1/2 z-[25] pointer-events-none opacity-0 -translate-y-2 bg-slate-950/85 text-amber-300 border-2 border-amber-400/90 px-3.5 py-1 rounded-full font-display font-black text-[11px] sm:text-xs shadow-xl';
+      b.textContent = '🏎️ POV BALAP • TEROWONGAN';
       document.body.appendChild(b);
     }
     if (racingHudOn === active) return;
@@ -1140,7 +1411,7 @@
     }
   }
 
-  function buildScenicGlassTunnel(themeId) {
+  function buildThemedNaturalTunnel(themeId) {
     if (!groupsAttached && typeof scene !== 'undefined' && scene) { groupsAttached = true; scene.add(archGroup, tunnelGroup); }
     safeDisposeGroup(tunnelGroup);
     activeTunnels = [];
@@ -1149,14 +1420,27 @@
     if (currentBoardMode === 'klasik' || !currentPathCurve || !Array.isArray(tilePositions) || tilePositions.length < 60) return;
 
     const spec = getTrackSpec(themeId);
-    const uStart = 0.34, uEnd = 0.42;
-    const halfW = 1.50, height = 2.50;
+    // Ruas lurus/halus agar terowongan selalu rapi (untuk serpentine di baris ke-3 tengah, untuk lainnya 34%-42%)
+    const uStart = spec.shape === 'scenic_serpentine' ? 0.44 : 0.34;
+    const uEnd   = spec.shape === 'scenic_serpentine' ? 0.54 : 0.42;
+    const halfW = 1.42, height = 2.40;
+    const tType = spec.tunnel || 'glass';
 
-    const glassMat = new THREE.MeshBasicMaterial({
-      color: spec.accent, transparent: true, opacity: 0.22, depthWrite: false, side: THREE.DoubleSide
+    const styleMap = {
+      rock:    { shellCol: spec.slopeBot || 0x44403c, op: 0.48, frameCol: 0x57534e, glowCol: 0xfbbf24, flat: true,  thick: 0.22 },
+      ice:     { shellCol: 0xbae6fd,                  op: 0.34, frameCol: 0xe0f2fe, glowCol: 0x38bdf8, flat: true,  thick: 0.18 },
+      pergola: { shellCol: 0x15803d,                  op: 0.20, frameCol: 0x78350f, glowCol: 0xfef08a, flat: false, thick: 0.14 },
+      aqua:    { shellCol: 0x22d3ee,                  op: 0.24, frameCol: 0x0e7490, glowCol: 0xf472b6, flat: false, thick: 0.15 },
+      candy:   { shellCol: 0xfbcfe8,                  op: 0.30, frameCol: 0xec4899, glowCol: 0xfde047, flat: false, thick: 0.15 },
+      glass:   { shellCol: spec.accent,               op: 0.20, frameCol: 0xe2e8f0, glowCol: spec.accent, flat: false, thick: 0.14 }
+    }[tType];
+
+    const shellMat = new THREE.MeshLambertMaterial({
+      color: styleMap.shellCol, transparent: true, opacity: styleMap.op,
+      flatShading: styleMap.flat, depthWrite: false, side: THREE.DoubleSide
     });
-    const frameMat = new THREE.MeshLambertMaterial({ color: 0xe2e8f0 });
-    const glowMat = new THREE.MeshBasicMaterial({ color: spec.accent });
+    const frameMat = new THREE.MeshLambertMaterial({ color: styleMap.frameCol, flatShading: styleMap.flat });
+    const glowMat = new THREE.MeshBasicMaterial({ color: styleMap.glowCol });
 
     const positions = [], indices = [], up = new THREE.Vector3(0, 1, 0), right = new THREE.Vector3();
     const segLen = 14, segArc = 8;
@@ -1180,8 +1464,9 @@
     const gShell = new THREE.BufferGeometry();
     gShell.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
     gShell.setIndex(indices); gShell.computeVertexNormals();
-    tunnelGroup.add(new THREE.Mesh(gShell, glassMat));
+    tunnelGroup.add(new THREE.Mesh(gShell, shellMat));
 
+    const postGeo = new THREE.BoxGeometry(0.28, 0.72, 0.28);
     for (let r = 0; r <= 4; r++) {
       const uPos = THREE.MathUtils.lerp(uStart, uEnd, r / 4), isPortal = r === 0 || r === 4;
       const pt = currentPathCurve.getPointAt(uPos), tan = currentPathCurve.getTangentAt(uPos); tan.y = 0;
@@ -1191,10 +1476,18 @@
       for (let k = 0; k <= 10; k++) {
         const th = (k / 10) * Math.PI;
         aPts.push(new THREE.Vector3(Math.cos(th) * (halfW + (isPortal ? 0.06 : 0)), Math.sin(th) * (height + (isPortal ? 0.06 : 0)), 0));
-        if (k >= 1 && k <= 9) gPts.push(new THREE.Vector3(Math.cos(th) * (halfW - 0.10), Math.sin(th) * (height - 0.08), 0));
+        if (k >= 1 && k <= 9) gPts.push(new THREE.Vector3(Math.cos(th) * (halfW - 0.12), Math.sin(th) * (height - 0.10), 0));
       }
-      rg.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(aPts), 10, isPortal ? 0.14 : 0.075, 4, false), frameMat));
-      rg.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(gPts), 10, isPortal ? 0.06 : 0.04, 4, false), glowMat));
+      rg.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(aPts), 10, isPortal ? styleMap.thick : styleMap.thick * 0.58, 5, false), frameMat));
+      rg.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(gPts), 10, isPortal ? 0.055 : 0.036, 4, false), glowMat));
+      // Dudukan kaki portal menempel kokoh ke tepi jalan (tidak melayang!)
+      if (isPortal) {
+        [-halfW - 0.04, halfW + 0.04].forEach(px => {
+          const ft = new THREE.Mesh(postGeo, frameMat);
+          ft.position.set(px, 0.26, 0);
+          rg.add(ft);
+        });
+      }
       tunnelGroup.add(rg);
     }
 
@@ -1250,9 +1543,9 @@
   function runFullArenaPolish(themeId) {
     try { installTrophyRenderLock(); } catch (e) {}
     try { relocateFinishGatesToEnd(); } catch (e) {}
+    try { arrangeNaturalScenery(); } catch (e) {}
     try { buildTrackArchitecture(themeId); } catch (e) {}
-    try { buildScenicGlassTunnel(themeId); } catch (e) {}
-    try { preserveAndClearArenaScenery(); } catch (e) {}
+    try { buildThemedNaturalTunnel(themeId); } catch (e) {}
   }
 
   // -----------------------------------------------------------------------
@@ -1277,7 +1570,7 @@
       if (typeof controls !== 'undefined' && controls) controls.maxDistance = Math.max(46, Math.round(44 * sc));
       isChaseCam = false; targetFov = 45;
       controlsTargetPos.set(0, 1.0, 0);
-      cameraTargetPos.set(0, (isPortrait ? 24.5 : 19.2) * sc, (isPortrait ? 26.5 : 21.0) * sc);
+      cameraTargetPos.set(0, (isPortrait ? 25.0 : 19.8) * sc, (isPortrait ? 26.8 : 21.4) * sc);
       isCameraLerping = true;
     };
   }
@@ -1288,7 +1581,7 @@
       _origPeek();
       const sc = getLengthScale(), isPort = window.innerHeight > window.innerWidth;
       controlsTargetPos.set(0, 1.4, 0);
-      cameraTargetPos.set((isPort ? 11.5 : 15.0) * sc, (isPort ? 22.5 : 16.5) * sc, (isPort ? 28.0 : 22.0) * sc);
+      cameraTargetPos.set((isPort ? 11.5 : 15.0) * sc, (isPort ? 23.0 : 17.0) * sc, (isPort ? 28.0 : 22.0) * sc);
       isCameraLerping = true;
     };
   }
@@ -1690,7 +1983,7 @@
     applyTheme = function (themeId) {
       _origApplyThemeTrack(themeId);
       runFullArenaPolish(themeId);
-      setTimeout(() => { try { preserveAndClearArenaScenery(); relocateFinishGatesToEnd(); } catch (e) {} }, 120);
+      setTimeout(() => { try { arrangeNaturalScenery(); relocateFinishGatesToEnd(); } catch (e) {} }, 120);
     };
   }
 
