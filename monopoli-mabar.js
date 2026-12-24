@@ -241,7 +241,7 @@ window.MonoMabar = (function () {
 
       roomState = val;
       if (val.arena && typeof callbacks.onArenaSync === 'function' && mode === 'guest' && !started) {
-        callbacks.onArenaSync(val.arena, val.startCash);
+        callbacks.onArenaSync(val.arena, val.startCash, val.boardShape || 'klasik');
       }
       renderLobbyUI();
 
@@ -254,6 +254,7 @@ window.MonoMabar = (function () {
             roomCode: code,
             seed: val.seed || 12345,
             arena: val.arena || 'nusantara',
+            boardShape: val.boardShape || 'klasik',
             startCash: val.startCash || 1500000,
             players: ordered
           });
@@ -280,7 +281,7 @@ window.MonoMabar = (function () {
     });
   }
 
-  async function hostRoom(profile, arenaId, startCash, reuseCode = null) {
+  async function hostRoom(profile, arenaId, startCash, reuseCode = null, boardShape = 'klasik') {
     if (!db) { window.showToast?.('Firebase belum siap, cek koneksi internet! 🌐'); return; }
     try {
       leaveRoom(true, false);
@@ -318,14 +319,14 @@ window.MonoMabar = (function () {
           await db.ref(`mono_rooms/${code}/players/${myUid}`).update({ connected: true, name: hostData.name, charIndex: hostData.charIndex, evolved: hostData.evolved });
         } else {
           await db.ref('mono_rooms/' + code).set({
-            createdAt: Date.now(), status: 'lobby', arena: arenaId, startCash,
+            createdAt: Date.now(), status: 'lobby', arena: arenaId, boardShape, startCash,
             seed: Math.floor(Math.random() * 900000) + 100000,
             players: { [myUid]: hostData }
           });
         }
       } else {
         await db.ref('mono_rooms/' + code).set({
-          createdAt: Date.now(), status: 'lobby', arena: arenaId, startCash,
+          createdAt: Date.now(), status: 'lobby', arena: arenaId, boardShape, startCash,
           seed: Math.floor(Math.random() * 900000) + 100000,
           players: { [myUid]: hostData }
         });
@@ -425,9 +426,9 @@ window.MonoMabar = (function () {
     });
   }
 
-  async function syncHostSettings(arenaId, startCash) {
+  async function syncHostSettings(arenaId, startCash, boardShape = 'klasik') {
     if (mode !== 'host' || !roomRef || !roomState || roomState.status !== 'lobby') return;
-    await roomRef.update({ arena: arenaId, startCash });
+    await roomRef.update({ arena: arenaId, startCash, boardShape });
   }
 
   async function syncMyProfile(profile) {

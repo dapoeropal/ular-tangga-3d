@@ -122,14 +122,22 @@ window.MonoChars = (function () {
     inner.scale.multiplyScalar(sc);
     inner.position.set(-ctr.x * sc, -box.min.y * sc + (ownerColorHex !== null ? 0.08 : 0), -ctr.z * sc);
 
+    let baseDisk = null;
     if (ownerColorHex !== null) {
-      const disk = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.42, 0.48, 0.09, 18),
-        new THREE.MeshLambertMaterial({ color: ownerColorHex })
+      // Cincin warna tipis di lantai (tetap menempel di papan saat karakter lompat/terbang!)
+      baseDisk = new THREE.Mesh(
+        new THREE.RingGeometry(0.32, 0.48, 22),
+        new THREE.MeshBasicMaterial({ color: ownerColorHex, side: THREE.DoubleSide, transparent: true, opacity: 0.90 })
       );
-      disk.position.y = 0.045;
-      wrapper.add(disk);
+      baseDisk.rotation.x = -Math.PI / 2;
+      baseDisk.position.y = 0.025;
+      wrapper.add(baseDisk);
     }
+    inner.userData._baseY = inner.position.y;
+    inner.userData._baseScale = inner.scale.clone();
+    wrapper.userData.charInner = inner;
+    wrapper.userData.baseDisk = baseDisk;
+    wrapper.userData.charData = charData;
     wrapper.add(inner);
     return wrapper;
   }

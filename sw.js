@@ -1,16 +1,11 @@
 // =========================================================================
 // SW.JS — SERVICE WORKER ULAR TANGGA 3D (NETWORK-FIRST + AUTO CLEAN CACHE)
 // =========================================================================
-const CACHE_NAME = 'ular-tangga-3d-v137';
+const CACHE_NAME = 'ular-tangga-3d-v151';
+
 const ASSETS = [
   './',
   './index.html',
-  './monopoli.html',
-  './monopoli-data.js',
-  './monopoli-chars.js',
-  './monopoli-world.js',
-  './monopoli-game.js',
-  './monopoli-mabar.js',
   './style.css',
   './data.js',
   './world.js',
@@ -33,8 +28,7 @@ const ASSETS = [
   './tekken-battle-perf.js',
   './track-shapes.js',
   './acrobatic-moves.js',
-  './justice-league.js',
-  './perf-booster.js',
+  './characters-smooth-ultra.js',
   './manifest.json',
   './icon.png'
 ];

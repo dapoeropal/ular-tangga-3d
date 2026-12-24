@@ -29,6 +29,7 @@
   let setupCount = 4;
   let setupStartCash = 1500000;
   let setupArena = 'nusantara';
+  let setupBoardShape = 'klasik'; // 'klasik' | 'bundaran' | 'muria'
   let gamePace = 'santai'; // 'santai' | 'cepat'
   let setupConfigs = [
     { name: 'Pemain 1', charIndex: 0, isBot: false, evolved: false },
@@ -41,9 +42,17 @@
   let tileOwnership = [];
   let parkingPot = 100000;
   let danaDeck = [], kesDeck = [];
+  let globalRound = 1, activeCityEvent = null, eventDeck = [];
   let hasRolledThisTurn = false, extraTurnPending = false, doublesStreak = 0, lastDiceSum = 7;
   let pendingBuyTileId = null;
   let botTimer = null;
+
+  const CITY_EVENTS = [
+    { id: 'dandangan', name: '🏮 Festival Dandangan!', desc: 'Sewa zona Pasar, Kuliner & Ikon Kudus naik 1,5×!' },
+    { id: 'cfd',       name: '🚲 Car Free Day Simpang 7', desc: 'Pajak Kota GRATIS & gaji START +Rp 50rb!' },
+    { id: 'muria',     name: '🌧️ Hujan Lereng Muria', desc: 'Sewa wisata Muria diskon 40%, Transport & Utilitas 1,5×!' },
+    { id: 'cerah',     name: '☀️ Hari Cerah Kota Kudus', desc: 'Semua tarif sewa & pajak kembali normal.' }
+  ];
   const ARENA_KEYS = Object.keys(ARENAS);
 
   const P = (santaiMs, cepatMs) => (gamePace === 'cepat' ? cepatMs : santaiMs);
@@ -276,6 +285,30 @@
     const totBadge = document.getElementById('mono-char-total-badge');
     if (totBadge) totBadge.textContent = `${chars.length} Karakter 3D`;
 
+    // Board Shape buttons (Klasik Kotak / Bundaran / Wisata Muria 3D)
+    const shapeBox = document.getElementById('mono-shape-btns');
+    if (shapeBox) {
+      shapeBox.innerHTML = '';
+      [
+        { k: 'klasik',   lbl: '🟩 Klasik' },
+        { k: 'bundaran', lbl: '⭕ Bundaran' },
+        { k: 'muria',    lbl: '⛰️ Muria 3D' }
+      ].forEach(s => {
+        const b = document.createElement('button'); b.type = 'button';
+        b.className = `btn-juicy py-2 rounded-xl font-display font-bold text-xs border-2 ${
+          setupBoardShape === s.k ? 'bg-gradient-to-r from-indigo-600 to-sky-500 text-white border-white ring-2 ring-amber-300' : 'bg-white text-slate-700 border-slate-200'
+        }`;
+        b.textContent = s.lbl;
+        b.onclick = () => {
+          PLAY_SFX('playClick'); setupBoardShape = s.k;
+          World.setBoardShape(s.k); World.applyArena(setupArena);
+          Mabar.syncHostSettings(setupArena, setupStartCash, setupBoardShape);
+          renderMonoSetupUI();
+        };
+        shapeBox.appendChild(b);
+      });
+    }
+
     // Arena buttons
     const arenaBox = document.getElementById('mono-arena-btns'); arenaBox.innerHTML = '';
     Object.values(ARENAS).forEach(a => {
@@ -284,7 +317,7 @@
       b.textContent = `${a.icon} ${a.name}`;
       b.onclick = () => {
         PLAY_SFX('playClick'); setupArena = a.id; World.applyArena(a.id);
-        Mabar.syncHostSettings(setupArena, setupStartCash);
+        Mabar.syncHostSettings(setupArena, setupStartCash, setupBoardShape);
         renderMonoSetupUI();
       };
       arenaBox.appendChild(b);
@@ -298,7 +331,7 @@
       b.textContent = formatRpShort(val);
       b.onclick = () => {
         PLAY_SFX('playClick'); setupStartCash = val;
-        Mabar.syncHostSettings(setupArena, setupStartCash);
+        Mabar.syncHostSettings(setupArena, setupStartCash, setupBoardShape);
         renderMonoSetupUI();
       };
       cashBox.appendChild(b);
@@ -378,17 +411,102 @@
   function countOwnedByType(playerId, type) {
     return TILES.filter(t => t.type === type && tileOwnership[t.id].ownerId === playerId && !tileOwnership[t.id].mortgaged).length;
   }
+  const MAX_BANK_HOUSES = 32;
+  const MAX_BANK_HOTELS = 12;
+
   function ownsFullGroup(playerId, groupKey) {
     const g = GROUPS[groupKey];
     return !!(g && g.tiles.every(tid => tileOwnership[tid].ownerId === playerId && !tileOwnership[tid].mortgaged));
   }
+
+  function getBankStock() {
+    let usedHouses = 0, usedHotels = 0;
+    tileOwnership.forEach(st => {
+      if (!st || st.ownerId === null) return;
+      if (st.houses >= 5) usedHotels++;
+      else usedHouses += st.houses;
+    });
+    return {
+      housesLeft: Math.max(0, MAX_BANK_HOUSES - usedHouses),
+      hotelsLeft: Math.max(0, MAX_BANK_HOTELS - usedHotels)
+    };
+  }
+
+  function groupHasAnyBuildings(groupKey) {
+    const g = GROUPS[groupKey];
+    return !!(g && g.tiles.some(tid => (tileOwnership[tid]?.houses || 0) > 0));
+  }
+
+  function canBuildOnTile(player, tileId) {
+    const tile = TILES[tileId], st = tileOwnership[tileId];
+    if (!tile || tile.type !== 'city' || !st || st.ownerId !== player.id) return { ok: false, reason: '' };
+    const grp = GROUPS[tile.group];
+    if (!ownsFullGroup(player.id, tile.group)) {
+      return { ok: false, reason: '🔒 Lengkapi 1 komplek warna (tanpa gadai) dulu' };
+    }
+    if (st.houses >= 5) return { ok: false, reason: '🏨 Sudah maksimal (1 Hotel)' };
+
+    // Aturan Bangun Merata (Even Building): harus mulai dari kota berumah paling sedikit!
+    const minH = Math.min(...grp.tiles.map(tid => tileOwnership[tid].houses));
+    if (st.houses > minH) {
+      const otherTid = grp.tiles.find(tid => tileOwnership[tid].houses === minH);
+      const otherName = TILES[otherTid]?.short || 'kota lain';
+      return {
+        ok: false,
+        reason: st.houses === 4
+          ? `🏨 Syarat Hotel: bangun 4 rumah di ${otherName} dulu!`
+          : `⚖️ Bangun merata: bangun di ${otherName} (${minH}🏠) dulu`
+      };
+    }
+
+    const isHotel = st.houses === 4;
+    const bank = getBankStock();
+    if (isHotel && bank.hotelsLeft <= 0) return { ok: false, reason: '🏦 Stok Hotel Bank habis (maks 12)' };
+    if (!isHotel && bank.housesLeft <= 0) return { ok: false, reason: '🏦 Stok Rumah Bank habis (maks 32)' };
+    if (player.money < grp.houseCost) return { ok: false, reason: `💰 Uang kurang (butuh ${formatRpShort(grp.houseCost)})` };
+
+    return {
+      ok: true,
+      isHotel,
+      cost: grp.houseCost,
+      label: isHotel ? '🏨 Upgrade Hotel' : `🏠 Rumah ke-${st.houses + 1}`
+    };
+  }
+
+  function canSellOnTile(player, tileId) {
+    const tile = TILES[tileId], st = tileOwnership[tileId];
+    if (!tile || tile.type !== 'city' || !st || st.ownerId !== player.id || st.houses <= 0) return { ok: false, reason: '' };
+    const grp = GROUPS[tile.group];
+    const maxH = Math.max(...grp.tiles.map(tid => tileOwnership[tid].houses));
+    if (st.houses < maxH) {
+      const otherTid = grp.tiles.find(tid => tileOwnership[tid].houses === maxH);
+      return { ok: false, reason: `⚖️ Jual merata: jual dari ${TILES[otherTid]?.short || 'kota lain'} dulu` };
+    }
+    return { ok: true, refund: Math.round(grp.houseCost * 0.5) };
+  }
+
+  function canMortgageTile(player, tileId) {
+    const tile = TILES[tileId], st = tileOwnership[tileId];
+    if (!tile || !st || st.ownerId !== player.id || st.mortgaged) return { ok: false, reason: '' };
+    if (st.houses > 0 || (tile.type === 'city' && groupHasAnyBuildings(tile.group))) {
+      return { ok: false, reason: '⚠️ Jual semua rumah/hotel di komplek ini dulu sebelum gadai!' };
+    }
+    return { ok: true, value: Math.round(tile.price * 0.5) };
+  }
   function calculateRent(tileIdx, diceSum) {
     const tile = TILES[tileIdx], st = tileOwnership[tileIdx];
     if (!st || st.ownerId === null || st.mortgaged) return 0;
-    if (tile.type === 'city') return st.houses > 0 ? tile.rent[Math.min(5, st.houses)] : tile.rent[0] * (ownsFullGroup(st.ownerId, tile.group) ? 2 : 1);
-    if (tile.type === 'transport') return [0, 25000, 50000, 100000, 200000][Math.min(4, countOwnedByType(st.ownerId, 'transport'))];
-    if (tile.type === 'utility') return diceSum * (countOwnedByType(st.ownerId, 'utility') >= 2 ? 10000 : 4000);
-    return 0;
+    let base = 0;
+    if (tile.type === 'city') base = st.houses > 0 ? tile.rent[Math.min(5, st.houses)] : tile.rent[0] * (ownsFullGroup(st.ownerId, tile.group) ? 2 : 1);
+    else if (tile.type === 'transport') base = [0, 25000, 50000, 100000, 200000][Math.min(4, countOwnedByType(st.ownerId, 'transport'))];
+    else if (tile.type === 'utility') base = diceSum * (countOwnedByType(st.ownerId, 'utility') >= 2 ? 10000 : 4000);
+
+    if (activeCityEvent) {
+      if (activeCityEvent.id === 'dandangan' && (tile.group === 'oranye' || tile.group === 'birutua')) base = Math.round(base * 1.5);
+      else if (activeCityEvent.id === 'muria' && (tile.group === 'kuning' || tile.group === 'hijau')) base = Math.round(base * 0.6);
+      else if (activeCityEvent.id === 'muria' && (tile.type === 'transport' || tile.type === 'utility')) base = Math.round(base * 1.5);
+    }
+    return base;
   }
   function countPlayerBuildings(playerId) {
     let houses = 0, hotels = 0;
@@ -456,14 +574,19 @@
     window.players = [];
 
     const arenaToUse = onlineSession ? onlineSession.arena : setupArena;
+    const shapeToUse = onlineSession ? (onlineSession.boardShape || 'klasik') : setupBoardShape;
     const cashToUse = onlineSession ? onlineSession.startCash : setupStartCash;
     const seedToUse = onlineSession ? onlineSession.seed : (Date.now() % 999999);
+    World.setBoardShape(shapeToUse);
     World.applyArena(arenaToUse);
 
     tileOwnership = TILES.map(() => ({ ownerId: null, houses: 0, mortgaged: false }));
     parkingPot = 100000;
     danaDeck = shuffleSeeded(DANA_CARDS, seedToUse + 11);
     kesDeck = shuffleSeeded(KES_CARDS, seedToUse + 37);
+    eventDeck = shuffleSeeded(CITY_EVENTS, seedToUse + 99);
+    globalRound = 1; activeCityEvent = null;
+    document.getElementById('hud-event-pill')?.classList.add('hidden');
     window.isAnimating = false; window.isGameOver = false;
     hasRolledThisTurn = false; extraTurnPending = false; doublesStreak = 0; pendingBuyTileId = null;
     window.currentPlayerIdx = 0;
@@ -483,7 +606,7 @@
         id: i, uid: cfg.uid || ('local_' + i),
         name: (cfg.name || '').trim() || `Pemain ${i + 1}`, char: ch,
         color: PLAYER_COLORS[i % 4], colorHex: PLAYER_COLOR_HEX[i % 4], isBot: !!cfg.isBot,
-        tile: 0, money: cashToUse, inJail: false, jailTurns: 0, jailFreeCards: 0,
+        tile: 0, laps: 0, money: cashToUse, inJail: false, jailTurns: 0, jailFreeCards: 0,
         bankrupt: false, mesh, _moving: false, evoLevel: cfg.evolved ? 1 : 0
       });
     });
@@ -502,7 +625,18 @@
     document.getElementById('hud-cur-avatar').textContent = cur.char.emoji;
     document.getElementById('hud-cur-name').textContent = `${cur.isBot ? '🤖 ' : ''}${cur.name}${cur.inJail ? ' 🚔' : ''}`;
     document.getElementById('hud-cur-money').textContent = formatRp(cur.money);
-    document.getElementById('hud-cur-tile').textContent = `📍 ${TILES[cur.tile].name}`;
+    const lapTag = (cur.laps || 0) < 1 ? ' • 🔒 Putaran 1' : '';
+    document.getElementById('hud-cur-tile').textContent = `📍 ${TILES[cur.tile].name}${lapTag}`;
+
+    const evPill = document.getElementById('hud-event-pill');
+    if (evPill) {
+      if (activeCityEvent && activeCityEvent.id !== 'cerah') {
+        evPill.textContent = `${activeCityEvent.name} — ${activeCityEvent.desc}`;
+        evPill.classList.remove('hidden');
+      } else {
+        evPill.classList.add('hidden');
+      }
+    }
 
     const listEl = document.getElementById('hud-players-bar');
     listEl.className = `pointer-events-auto grid gap-1.5 w-full max-w-xl mx-auto ${window.players.length <= 2 ? 'grid-cols-2' : (window.players.length === 3 ? 'grid-cols-3' : 'grid-cols-4')}`;
@@ -512,8 +646,8 @@
       const ownedCount = tileOwnership.filter(s => s.ownerId === p.id).length;
       const div = document.createElement('div');
       div.className = `px-2 py-1 rounded-xl border-2 transition text-center leading-tight ${
-        p.bankrupt ? 'bg-slate-200/75 border-slate-300 opacity-50 line-through' :
-        active ? 'bg-white border-amber-400 ring-2 ring-amber-300/80 shadow-md -translate-y-0.5' : 'bg-white/88 border-white/80 shadow-sm'
+        p.bankrupt ? 'bg-slate-200/90 border-slate-300 opacity-60 line-through' :
+        active ? 'bg-white border-amber-400 ring-2 ring-amber-300 shadow-lg -translate-y-0.5' : 'bg-white/95 border-slate-200 shadow-md'
       }`;
       div.innerHTML = `
         <div class="flex items-center justify-center gap-1">
@@ -523,7 +657,7 @@
         </div>
         <div class="flex items-center justify-center gap-1 mt-0.5">
           <span class="${p.money < 0 ? 'text-rose-600' : 'text-emerald-700'} text-[10px] font-black">${formatRpShort(p.money)}</span>
-          <span class="text-[9px] font-extrabold text-slate-400">• 🚩${ownedCount}</span>
+          <span class="text-[9px] font-extrabold text-slate-500">• ${(p.laps || 0) < 1 ? '🔒P1' : '🚩' + ownedCount}</span>
         </div>
       `;
       listEl.appendChild(div);
@@ -551,75 +685,126 @@
     }
   }
 
-  // GERAK PETAK DEMI PETAK (TEMPO NYAMAN + POV BALAP + EFEK KARAKTER!)
+  // GERAK KONTINU MULUS ALA ULAR TANGGA (BELOK HALUS + RIG PENUH + TRANSFORMERS!)
   async function movePlayerSteps(player, steps) {
     const dir = steps >= 0 ? 1 : -1, count = Math.abs(steps);
+    if (count === 0) return;
     const style = World.getCharacterMoveStyle(player.char);
     player._moving = true;
 
-    for (let s = 0; s < count; s++) {
-      const nextTile = (player.tile + dir + 40) % 40;
-      const startPos = player.mesh.position.clone();
-      const endPos = World.getPlayerTilePos(nextTile, player.id);
-      const fwd = new THREE.Vector3().subVectors(endPos, startPos);
-      const yaw = Math.atan2(fwd.x, fwd.z);
+    // Susun rute kontinu dari posisi sekarang ke seluruh petak tujuan
+    const stepTiles = [];
+    const waypoints = [player.mesh.position.clone()];
+    for (let s = 1; s <= count; s++) {
+      const tid = (player.tile + dir * s + 40) % 40;
+      stepTiles.push(tid);
+      waypoints.push(World.getPlayerTilePos(tid, player.id));
+    }
+    const curve = waypoints.length >= 3
+      ? new THREE.CatmullRomCurve3(waypoints, false, 'centripetal', 0.35)
+      : null;
 
-      if (style.kind === 'turbo') PLAY_SFX('playCarNos');
-      else if (style.kind === 'lightning') PLAY_SFX('playBonusSix');
-      else PLAY_SFX('playHop');
+    if (style.kind === 'transformer' && World.setTransformerTravelMode) {
+      World.setTransformerTravelMode(player.mesh, true);
+      World.spawnShockwaveRing?.(player.mesh.position, style.color, 1.8);
+    }
+    PLAY_SFX(style.sfx || 'playHop');
 
-      let lastTrail = 0;
-      await new Promise(resolve => {
-        const dur = style.kind === 'lightning' ? P(280, 190) : (style.kind === 'turbo' ? P(330, 220) : P(400, 260));
-        let t0 = null;
-        function frame(now) {
-          if (t0 === null) t0 = now;
-          const t = Math.min(1, (now - t0) / dur);
-          player.mesh.position.lerpVectors(startPos, endPos, t);
+    const msPerStep = style.kind === 'lightning' ? P(260, 175)
+      : ((style.kind === 'turbo' || style.kind === 'transformer') ? P(310, 210)
+      : (style.kind === 'fly' || style.kind === 'dragon') ? P(340, 225) : P(390, 250));
+    const totalDur = count * msPerStep;
 
-          let lift = 0;
-          if (style.kind === 'fly') lift = 0.40 + Math.sin(t * Math.PI) * 0.36;
-          else if (style.kind === 'turbo') lift = 0.05;
-          else if (style.kind === 'lightning' || style.kind === 'chakra') lift = Math.sin(t * Math.PI) * 0.30;
-          else lift = Math.sin(t * Math.PI) * 0.72;
+    let passedCount = 0;
+    let lastTrail = 0;
+    const tmpPos = new THREE.Vector3(), lookPos = new THREE.Vector3(), fwd = new THREE.Vector3();
 
-          player.mesh.position.y = endPos.y + lift;
-          player.mesh.rotation.y = yaw;
-          World.applyMovePose(player.mesh, style, t, now * 0.001);
+    await new Promise(resolve => {
+      let t0 = null;
+      function frame(now) {
+        if (t0 === null) t0 = now;
+        const uRaw = Math.min(1, (now - t0) / totalDur);
+        const prog = uRaw * count;
+        const segIdx = Math.min(count - 1, Math.floor(prog));
+        const segT = prog - segIdx;
 
-          // Update kamera POV Balap secara real-time saat karakter melaju!
-          if (World.getCamMode() === 'pov') {
-            World.updateRacingPOV(player.mesh.position, fwd, true);
+        // Posisi mulus di sepanjang jalur (tikungan sudut melengkung alami!)
+        if (curve) {
+          curve.getPoint(uRaw, tmpPos);
+          curve.getPoint(Math.min(1, uRaw + 0.025), lookPos);
+        } else {
+          tmpPos.lerpVectors(waypoints[0], waypoints[1], uRaw);
+          lookPos.copy(waypoints[1]);
+        }
+        fwd.subVectors(lookPos, tmpPos);
+        fwd.y = 0;
+
+        // Putar arah badan mulus (lerp sudut terpendek + miring saat belok!)
+        let bankRoll = 0;
+        if (fwd.lengthSq() > 0.00001) {
+          const targetYaw = Math.atan2(fwd.x, fwd.z);
+          const diff = ((targetYaw - player.mesh.rotation.y + Math.PI * 3) % (Math.PI * 2)) - Math.PI;
+          player.mesh.rotation.y += diff * 0.22;
+          bankRoll = Math.max(-0.28, Math.min(0.28, -diff * 0.45));
+        }
+
+        player.mesh.position.copy(tmpPos);
+        World.applyMovePose(player.mesh, style, segT, now * 0.001, bankRoll, segIdx);
+
+        // Kamera mengikuti mulus (POV Balap atau Santai)
+        if (World.getCamMode() === 'pov') {
+          World.updateRacingPOV(player.mesh.position, fwd, true);
+        } else if (World.getCamMode() === 'santai') {
+          World.focusOnPos(player.mesh.position, true);
+        }
+
+        // Efek partikel jejak sesuai karakter
+        const trailGap = (style.kind === 'hop' || style.kind === 'heavy') ? 95 : 42;
+        if (now - lastTrail > trailGap) {
+          lastTrail = now;
+          World.spawnCharacterTrail(player.mesh.position, style);
+        }
+
+        // Trigger kejadian tepat saat melewati tiap petak (suara langkah, HUD, Gaji START!)
+        const reached = uRaw >= 1 ? count : Math.floor(prog + 0.12);
+        while (passedCount < reached) {
+          const tid = stepTiles[passedCount];
+          passedCount++;
+          player.tile = tid;
+          const tileLbl = document.getElementById('hud-cur-tile');
+          if (tileLbl && TILES[tid]) tileLbl.textContent = `📍 ${TILES[tid].name}`;
+
+          if (style.kind === 'heavy') {
+            PLAY_SFX('playGubrak');
+            World.spawnShockwaveRing?.(player.mesh.position, style.color, 1.5);
+          } else if (style.kind !== 'fly' && style.kind !== 'dragon' && style.kind !== 'turbo' && style.kind !== 'transformer') {
+            PLAY_SFX('playHop');
           }
 
-          if (now - lastTrail > (style.kind === 'hop' ? 115 : 55)) {
-            lastTrail = now;
-            World.spawnCharacterTrail(player.mesh.position, style);
-          }
-
-          if (t < 1) requestAnimationFrame(frame);
-          else {
-            player.mesh.position.copy(endPos);
-            World.resetMovePose(player.mesh);
-            resolve();
+          if (dir > 0 && tid === 0) {
+            player.laps = (player.laps || 0) + 1;
+            const gaji = activeCityEvent?.id === 'cfd' ? 250000 : 200000;
+            PLAY_SFX('playBonusSix'); adjustMoney(player, gaji, 'Lewat START');
+            if (player.laps === 1) {
+              showActionBanner(`🔓 ${player.name} PUTARAN 1 SELESAI!`, `Gaji +${formatRpShort(gaji)} • Sekarang boleh beli properti! 🏡`, 'from-emerald-500 to-teal-600');
+            } else {
+              showActionBanner(`🏁 ${player.name} LEWAT START!`, `Gaji cair +${formatRpShort(gaji)}! 💰`, 'from-emerald-500 to-green-600');
+            }
           }
         }
-        requestAnimationFrame(frame);
-      });
 
-      player.tile = nextTile;
-      const tileLbl = document.getElementById('hud-cur-tile');
-      if (tileLbl && TILES[nextTile]) tileLbl.textContent = `📍 ${TILES[nextTile].name}`;
-      if (World.getCamMode() !== 'pov') World.focusOnPos(endPos, true);
-
-      if (dir > 0 && nextTile === 0) {
-        PLAY_SFX('playBonusSix'); adjustMoney(player, 200000, 'Lewat START');
-        showActionBanner(`🏁 ${player.name} LEWAT START!`, 'Gaji cair +Rp 200.000! 💰', 'from-emerald-500 to-green-600');
+        if (uRaw < 1) requestAnimationFrame(frame);
+        else {
+          player.mesh.position.copy(waypoints[waypoints.length - 1]);
+          World.resetMovePose(player.mesh);
+          resolve();
+        }
       }
-      await sleep(P(70, 20));
-    }
+      requestAnimationFrame(frame);
+    });
 
-    World.spawnBurst(player.mesh.position, style.color, 12);
+    World.spawnShockwaveRing?.(player.mesh.position, style.color, style.kind === 'heavy' ? 2.6 : 1.8);
+    World.spawnBurst(player.mesh.position, style.color, 14);
     World.setPovVignette(false);
     player._moving = false;
     await sleep(P(380, 180));
@@ -762,34 +947,79 @@
       if (parkingPot > 0) {
         const prize = parkingPot; parkingPot = 50000; PLAY_SFX('playWin');
         adjustMoney(player, prize, 'Jackpot Parkir Bebas');
+        if (World.spawnFireworks) World.spawnFireworks(4);
         showActionBanner(`🅿️ JACKPOT PARKIR BEBAS!`, `${player.name} borong ${formatRp(prize)}! 🎉`, 'from-emerald-500 to-teal-500');
       } else window.showToast(`🅿️ ${player.name} istirahat santai di Parkir Bebas.`);
     } else if (tile.type === 'gotojail') await sendToJail(player);
     else if (tile.type === 'tax') {
-      PLAY_SFX('playStartled'); adjustMoney(player, -tile.amount, tile.name); parkingPot += tile.amount;
-      showActionBanner(`💸 ${tile.name.toUpperCase()}`, `${player.name} membayar ${formatRp(tile.amount)}!`, 'from-rose-500 to-red-600');
-      await checkBankruptcy(player, null);
+      if (activeCityEvent?.id === 'cfd') {
+        showActionBanner(`🚲 BEBAS PAJAK CFD!`, `${player.name} bebas ${tile.name} saat Car Free Day!`, 'from-emerald-500 to-teal-600');
+      } else {
+        PLAY_SFX('playStartled'); adjustMoney(player, -tile.amount, tile.name); parkingPot += tile.amount;
+        showActionBanner(`💸 ${tile.name.toUpperCase()}`, `${player.name} membayar ${formatRp(tile.amount)}!`, 'from-rose-500 to-red-600');
+        await checkBankruptcy(player, null);
+      }
     } else if (tile.type === 'dana' || tile.type === 'kesempatan') await executeCardEffect(player, tile.type);
     else if (tile.type === 'city' || tile.type === 'transport' || tile.type === 'utility') {
       const st = tileOwnership[tile.id];
       if (st.ownerId === null) {
-        pendingBuyTileId = tile.id;
-        updateMonoHUD();
-        if (Mabar.canControlPlayer(player)) {
-          showBuyPropertyModal(player, tile);
-        } else if (Mabar.canDriveBot(player)) {
-          const shouldBuy = player.money >= tile.price + 120000 || (player.money >= tile.price && tile.price <= 200000);
-          setTimeout(() => dispatchOrRun({ type: 'buy', tileId: tile.id, buy: shouldBuy }), P(1050, 550));
+        if ((player.laps || 0) < 1) {
+          logActivity(`🔒 ${player.name} masih Putaran 1 — lewati START dulu untuk beli ${tile.short}!`);
+          window.showToast?.(`🔒 Selesaikan 1 putaran dulu (lewat START) baru bisa transaksi!`);
+        } else {
+          pendingBuyTileId = tile.id;
+          updateMonoHUD();
+          if (Mabar.canControlPlayer(player)) {
+            showBuyPropertyModal(player, tile);
+          } else if (Mabar.canDriveBot(player)) {
+            const shouldBuy = player.money >= tile.price + 120000 || (player.money >= tile.price && tile.price <= 200000);
+            setTimeout(() => dispatchOrRun({ type: 'buy', tileId: tile.id, buy: shouldBuy }), P(1050, 550));
+          }
         }
       } else if (st.ownerId !== player.id && !st.mortgaged) {
         const owner = window.players[st.ownerId];
         if (owner && !owner.bankrupt) {
           const rent = calculateRent(tile.id, lastDiceSum);
           PLAY_SFX('playGubrak'); adjustMoney(player, -rent, `Sewa ${tile.name}`); adjustMoney(owner, rent, `Sewa dari ${player.name}`);
+          if (player.mesh && owner.mesh && World.spawnCoinStream) {
+            World.spawnCoinStream(player.mesh.position, owner.mesh.position, Math.min(12, Math.max(5, Math.round(rent / 40000))));
+          }
           showActionBanner(`💸 BAYAR SEWA ${tile.short}!`, `${player.name} ➔ ${owner.name} (${formatRp(rent)})`, 'from-amber-500 to-rose-600');
           await checkBankruptcy(player, owner);
         }
-      } else if (st.ownerId === player.id) window.showToast(`🏠 ${player.name} mampir di properti sendiri (${tile.name}).`);
+      } else if (st.ownerId === player.id) {
+        const bCheck = canBuildOnTile(player, tile.id);
+        if (bCheck.ok && Mabar.canControlPlayer(player)) {
+          const grp = GROUPS[tile.group];
+          const curH = tileOwnership[tile.id].houses;
+          const m = document.getElementById('mono-action-modal'), card = document.getElementById('mono-action-card');
+          card.innerHTML = `
+            <div class="rounded-2xl p-3 text-white text-center shadow" style="background:${grp.color}">
+              <div class="text-[10px] font-black uppercase tracking-wider opacity-90">🏠 MAMPIR DI KOTA SENDIRI</div>
+              <div class="font-display font-bold text-xl mt-0.5">${tile.name}</div>
+              <div class="text-xs font-black mt-0.5 bg-black/25 inline-block px-3 py-0.5 rounded-full">
+                ${curH === 4 ? '4 Rumah ➔ Siap Upgrade 🏨 HOTEL!' : `Saat ini: ${curH}/4 Rumah 🏠`}
+              </div>
+            </div>
+            <div class="mt-2.5 text-xs font-extrabold text-slate-700 bg-slate-50 p-2.5 rounded-xl border text-center space-y-1">
+              <div>Biaya ${bCheck.label}: <span class="text-emerald-700">${formatRp(bCheck.cost)}</span></div>
+              <div>Sewa naik menjadi: <span class="text-sky-700">${formatRp(tile.rent[Math.min(5, curH + 1)])}</span></div>
+            </div>
+            <div class="grid grid-cols-2 gap-2 mt-3">
+              <button id="qb-no" class="btn-juicy py-2.5 rounded-xl bg-slate-200 text-slate-800 font-display font-bold text-sm border-2 border-white">Nanti Saja</button>
+              <button id="qb-yes" class="btn-juicy py-2.5 rounded-xl bg-emerald-500 text-white font-display font-bold text-sm border-2 border-white">🏗️ ${bCheck.isHotel ? 'BANGUN HOTEL!' : 'BANGUN!'}</button>
+            </div>
+          `;
+          m.classList.remove('hidden');
+          card.querySelector('#qb-no').onclick = () => { PLAY_SFX('playClick'); m.classList.add('hidden'); };
+          card.querySelector('#qb-yes').onclick = () => {
+            PLAY_SFX('playClick'); m.classList.add('hidden');
+            dispatchOrRun({ type: 'prop', act: 'build', tileId: tile.id });
+          };
+        } else {
+          window.showToast(`🏠 ${player.name} mampir di properti sendiri (${tile.name}).`);
+        }
+      }
     }
     updateMonoHUD();
   }
@@ -893,21 +1123,30 @@
     if (act.type === 'prop') {
       const tile = TILES[act.tileId], st = tileOwnership[act.tileId];
       if (!tile || !st || st.ownerId !== player.id) return;
-      const grp = tile.group ? GROUPS[tile.group] : null;
-      const mortVal = Math.round(tile.price * 0.5), redeemVal = Math.round(tile.price * 0.55);
+      const redeemVal = Math.round(tile.price * 0.55);
 
-      if (act.act === 'build' && grp && ownsFullGroup(player.id, tile.group) && !st.mortgaged && st.houses < 5 && player.money >= grp.houseCost) {
+      if (act.act === 'build') {
+        const chk = canBuildOnTile(player, tile.id);
+        if (!chk.ok) { if (chk.reason) window.showToast(chk.reason); return; }
         st.houses++; PLAY_SFX('playBonusSix');
-        adjustMoney(player, -grp.houseCost, `Bangun di ${tile.name}`);
+        adjustMoney(player, -chk.cost, `Bangun ${st.houses >= 5 ? 'Hotel' : 'Rumah'} di ${tile.name}`);
         World.updateTileBuilding(tile.id, getOwnerInfo(player.id), st.houses, false);
-        window.showToast(`🏗️ ${player.name} bangun ${st.houses >= 5 ? '🏨 Hotel' : '🏠 Rumah'} di ${tile.name}!`);
-      } else if (act.act === 'sell' && grp && st.houses > 0) {
+        if (st.houses >= 5) {
+          showActionBanner(`🏨 HOTEL BERDIRI DI ${tile.short}!`, `4 Rumah ditukar 1 Hotel Mewah milik ${player.name}!`, 'from-rose-600 via-red-500 to-amber-500');
+        } else {
+          window.showToast(`🏗️ ${player.name} bangun Rumah ke-${st.houses} di ${tile.name}!`);
+        }
+      } else if (act.act === 'sell') {
+        const chk = canSellOnTile(player, tile.id);
+        if (!chk.ok) { if (chk.reason) window.showToast(chk.reason); return; }
         st.houses--; PLAY_SFX('playClick');
-        adjustMoney(player, Math.round(grp.houseCost * 0.5), `Jual bangunan ${tile.name}`);
+        adjustMoney(player, chk.refund, `Jual bangunan ${tile.name}`);
         World.updateTileBuilding(tile.id, getOwnerInfo(player.id), st.houses, false);
-      } else if (act.act === 'mort' && !st.mortgaged && st.houses === 0) {
+      } else if (act.act === 'mort') {
+        const chk = canMortgageTile(player, tile.id);
+        if (!chk.ok) { if (chk.reason) window.showToast(chk.reason); return; }
         st.mortgaged = true; PLAY_SFX('playClick');
-        adjustMoney(player, mortVal, `Gadai ${tile.name}`);
+        adjustMoney(player, chk.value, `Gadai ${tile.name}`);
         World.updateTileBuilding(tile.id, getOwnerInfo(player.id), 0, true);
       } else if (act.act === 'redeem' && st.mortgaged && player.money >= redeemVal) {
         st.mortgaged = false; PLAY_SFX('playClick');
@@ -921,8 +1160,21 @@
 
     if (act.type === 'end') {
       hasRolledThisTurn = false; extraTurnPending = false; doublesStreak = 0; pendingBuyTileId = null;
+      const prevIdx = window.currentPlayerIdx;
       let guard = 0;
       do { window.currentPlayerIdx = (window.currentPlayerIdx + 1) % window.players.length; guard++; } while (window.players[window.currentPlayerIdx].bankrupt && guard < 8);
+
+      // Setiap kembali ke pemain pertama -> ronde baru, ganti Event Kota Kudus tiap 3 ronde!
+      if (window.currentPlayerIdx <= prevIdx) {
+        globalRound++;
+        if (globalRound >= 3 && globalRound % 3 === 0) {
+          if (!eventDeck.length) eventDeck = [...CITY_EVENTS];
+          activeCityEvent = eventDeck.shift();
+          showActionBanner(activeCityEvent.name, activeCityEvent.desc, 'from-indigo-600 via-purple-600 to-fuchsia-600');
+          logActivity(`${activeCityEvent.name} — ${activeCityEvent.desc}`);
+        }
+      }
+
       const nextP = window.players[window.currentPlayerIdx];
       if (nextP && nextP.mesh) World.focusOnPos(nextP.mesh.position, false);
       updateMonoHUD();
@@ -931,33 +1183,58 @@
   }
 
   function renderPropertyModal(p) {
-    document.getElementById('mono-props-cash').textContent = `Uangmu: ${formatRp(p.money)}`;
+    const bank = getBankStock();
+    document.getElementById('mono-props-cash').textContent = `Uangmu: ${formatRp(p.money)} • 🏦 Bank: ${bank.housesLeft}🏠 ${bank.hotelsLeft}🏨`;
     const list = document.getElementById('mono-props-list');
     const owned = TILES.filter(t => tileOwnership[t.id].ownerId === p.id);
-    if (!owned.length) { list.innerHTML = `<div class="text-center text-sm font-bold text-slate-500 py-8">Belum punya properti. Beli kota saat mendarat di petak kosong! 🏡</div>`; return; }
 
-    list.innerHTML = '';
+    list.innerHTML = `
+      <details class="bg-amber-50 border border-amber-200 rounded-2xl px-3 py-2 text-[11px] font-bold text-amber-950">
+        <summary class="cursor-pointer font-black text-amber-900">📖 Aturan Bangun Rumah & Hotel (Monopoli Indonesia)</summary>
+        <ul class="mt-1.5 space-y-0.5 list-disc pl-4 text-slate-700 leading-snug">
+          <li>Wajib kuasai <b>1 komplek warna penuh</b> & tidak ada yang digadai (sewa tanah kosong otomatis <b>2×</b>).</li>
+          <li><b>Bangun Merata:</b> Rumah harus dibangun merata di semua kota dalam 1 komplek (selisih maks 1 rumah).</li>
+          <li><b>Upgrade Hotel 🏨:</b> Baru bisa bangun Hotel setelah <b>semua kota di komplek punya 4 Rumah</b> (4🏠 ditukar 1🏨).</li>
+          <li><b>Gadai 50% / Tebus 55%:</b> Jual semua rumah/hotel di komplek tersebut dulu sebelum menggadai tanah.</li>
+        </ul>
+      </details>
+    `;
+
+    if (!owned.length) {
+      const empty = document.createElement('div');
+      empty.className = 'text-center text-sm font-bold text-slate-500 py-8';
+      empty.textContent = 'Belum punya properti. Selesaikan Putaran 1 lalu beli kota di petak kosong! 🏡';
+      list.appendChild(empty);
+      return;
+    }
+
     owned.forEach(tile => {
       const st = tileOwnership[tile.id], grp = tile.group ? GROUPS[tile.group] : null;
       const isMono = tile.type === 'city' && ownsFullGroup(p.id, tile.group);
+      const bChk = canBuildOnTile(p, tile.id);
+      const sChk = canSellOnTile(p, tile.id);
+      const mChk = canMortgageTile(p, tile.id);
       const mortVal = Math.round(tile.price * 0.5), redeemVal = Math.round(tile.price * 0.55);
-      const canBuild = isMono && !st.mortgaged && st.houses < 5 && p.money >= grp.houseCost;
-      const houseTag = st.mortgaged ? '🔒 DIGADAI' : (st.houses >= 5 ? '🏨 HOTEL' : (st.houses > 0 ? '🏠'.repeat(st.houses) : 'Tanah Kosong'));
+      const houseTag = st.mortgaged ? '🔒 DIGADAI' : (st.houses >= 5 ? '🏨 HOTEL MEWAH' : (st.houses > 0 ? `${'🏠'.repeat(st.houses)} (${st.houses}/4)` : 'Tanah Kosong (0/4)'));
 
       const row = document.createElement('div');
-      row.className = 'p-2.5 rounded-2xl border-2 border-slate-200 bg-slate-50 flex flex-col gap-2';
+      row.className = 'p-2.5 rounded-2xl border-2 border-slate-200 bg-slate-50 flex flex-col gap-1.5';
       row.innerHTML = `
         <div class="flex items-center justify-between gap-2">
           <div class="flex items-center gap-2 min-w-0">
             <span class="w-4 h-8 rounded-lg shrink-0" style="background:${grp ? grp.color : '#334155'}"></span>
-            <div class="min-w-0"><div class="font-display font-bold text-sm text-slate-900 truncate">${tile.name}</div><div class="text-[11px] font-extrabold text-slate-600">${houseTag} ${isMono ? '• ⭐ Komplek Penuh!' : ''}</div></div>
+            <div class="min-w-0">
+              <div class="font-display font-bold text-sm text-slate-900 truncate">${tile.name}</div>
+              <div class="text-[11px] font-extrabold text-slate-600">${houseTag} ${isMono ? '• ⭐ Komplek' : ''}</div>
+            </div>
           </div>
           <div class="text-right text-[11px] font-black text-sky-700 shrink-0">Sewa: ${formatRpShort(calculateRent(tile.id, 7))}</div>
         </div>
+        ${tile.type === 'city' && !bChk.ok && bChk.reason ? `<div class="text-[10px] font-extrabold text-amber-800 bg-amber-50 px-2 py-0.5 rounded-lg border border-amber-200">${bChk.reason}</div>` : ''}
         <div class="flex flex-wrap gap-1.5">
-          ${tile.type === 'city' ? `<button data-act="build" ${!canBuild ? 'disabled' : ''} class="btn-juicy flex-1 py-1.5 px-2 rounded-xl bg-emerald-500 disabled:opacity-35 text-white text-[11px] font-black">+ ${st.houses === 4 ? '🏨 Hotel' : '🏠 Rumah'} (${formatRpShort(grp.houseCost)})</button>` : ''}
-          ${st.houses > 0 ? `<button data-act="sell" class="btn-juicy py-1.5 px-2.5 rounded-xl bg-amber-500 text-white text-[11px] font-black">- Jual (+${formatRpShort(grp.houseCost * 0.5)})</button>` : ''}
-          ${!st.mortgaged && st.houses === 0 ? `<button data-act="mort" class="btn-juicy py-1.5 px-2.5 rounded-xl bg-slate-700 text-white text-[11px] font-black">Gadai (+${formatRpShort(mortVal)})</button>` : ''}
+          ${tile.type === 'city' ? `<button data-act="build" ${!bChk.ok ? 'disabled' : ''} class="btn-juicy flex-1 py-1.5 px-2 rounded-xl bg-emerald-500 disabled:opacity-35 text-white text-[11px] font-black">+ ${st.houses === 4 ? '🏨 Hotel' : `🏠 Rumah ${st.houses + 1}`} (${formatRpShort(grp.houseCost)})</button>` : ''}
+          ${st.houses > 0 ? `<button data-act="sell" ${!sChk.ok ? 'disabled' : ''} class="btn-juicy py-1.5 px-2.5 rounded-xl bg-amber-500 disabled:opacity-35 text-white text-[11px] font-black">- Jual (+${formatRpShort(grp.houseCost * 0.5)})</button>` : ''}
+          ${!st.mortgaged && st.houses === 0 ? `<button data-act="mort" ${!mChk.ok ? 'disabled' : ''} class="btn-juicy py-1.5 px-2.5 rounded-xl bg-slate-700 disabled:opacity-35 text-white text-[11px] font-black">Gadai (+${formatRpShort(mortVal)})</button>` : ''}
           ${st.mortgaged ? `<button data-act="redeem" ${p.money < redeemVal ? 'disabled' : ''} class="btn-juicy py-1.5 px-2.5 rounded-xl bg-indigo-600 disabled:opacity-40 text-white text-[11px] font-black">Tebus (-${formatRpShort(redeemVal)})</button>` : ''}
         </div>
       `;
@@ -970,25 +1247,44 @@
   }
 
   function botManageProperties(bot) {
+    // Jika minus, jual rumah/hotel secara merata lalu gadai tanah sesuai aturan resmi
     if (bot.money < 0) {
-      for (const t of TILES) {
-        const st = tileOwnership[t.id]; if (st.ownerId !== bot.id) continue;
-        while (st.houses > 0 && bot.money < 0) { st.houses--; bot.money += Math.round(GROUPS[t.group].houseCost * 0.5); World.updateTileBuilding(t.id, getOwnerInfo(bot.id), st.houses, false); }
-        if (!st.mortgaged && st.houses === 0 && bot.money < 0) { st.mortgaged = true; bot.money += Math.round(t.price * 0.5); World.updateTileBuilding(t.id, getOwnerInfo(bot.id), 0, true); }
+      let guard = 0;
+      while (bot.money < 0 && guard < 30) {
+        guard++;
+        const sellable = TILES.find(t => canSellOnTile(bot, t.id).ok);
+        if (sellable) {
+          const st = tileOwnership[sellable.id];
+          st.houses--;
+          bot.money += Math.round(GROUPS[sellable.group].houseCost * 0.5);
+          World.updateTileBuilding(sellable.id, getOwnerInfo(bot.id), st.houses, false);
+          continue;
+        }
+        const mortg = TILES.find(t => canMortgageTile(bot, t.id).ok);
+        if (mortg) {
+          const st = tileOwnership[mortg.id];
+          st.mortgaged = true;
+          bot.money += Math.round(mortg.price * 0.5);
+          World.updateTileBuilding(mortg.id, getOwnerInfo(bot.id), 0, true);
+          continue;
+        }
+        break;
       }
       return;
     }
-    Object.keys(GROUPS).forEach(gKey => {
-      if (!ownsFullGroup(bot.id, gKey)) return;
+
+    // Bangun merata (dan upgrade ke Hotel setelah 4 rumah!) jika uang mencukupi
+    for (const gKey of Object.keys(GROUPS)) {
+      if (!ownsFullGroup(bot.id, gKey)) continue;
       const grp = GROUPS[gKey];
       for (const tid of grp.tiles) {
-        const st = tileOwnership[tid];
-        if (st.houses < 5 && bot.money >= grp.houseCost + 250000) {
+        const chk = canBuildOnTile(bot, tid);
+        if (chk.ok && bot.money >= chk.cost + 220000) {
           dispatchOrRun({ type: 'prop', act: 'build', tileId: tid });
-          break;
+          return;
         }
       }
-    });
+    }
   }
 
   async function checkBankruptcy(player, creditor) {
@@ -1017,6 +1313,7 @@
     if (alive.length <= 1) {
       window.isGameOver = true;
       const winner = alive[0] || window.players[0]; PLAY_SFX('playWin');
+      if (World.spawnFireworks) World.spawnFireworks(6);
       document.getElementById('mono-winner-emoji').textContent = winner.char.emoji;
       document.getElementById('mono-winner-name').textContent = `${winner.name} — SULTAN KOTA KUDUS! 🏆`;
       document.getElementById('mono-winner-money').textContent = `Total Uang Tunai: ${formatRp(winner.money)}`;
@@ -1086,10 +1383,12 @@
     setTimeout(() => { initDefaultChars(); renderMonoSetupUI(); }, 350);
 
     Mabar.init({
-      onArenaSync: (arId, cash) => {
-        setupArena = arId; setupStartCash = cash || 1500000;
-        World.applyArena(setupArena); renderMonoSetupUI();
-      },
+      onArenaSync: (arId, cash, bShape) => {
+     setupArena = arId; setupStartCash = cash || 1500000;
+     setupBoardShape = bShape || 'klasik';
+     World.setBoardShape(setupBoardShape);
+     World.applyArena(setupArena); renderMonoSetupUI();
+   },
       onGameStart: (session) => startGame(session),
       onAction: (act) => executeSyncedAction(act)
     });
@@ -1162,7 +1461,7 @@
       myOnlineProfile.name = e.target.value;
       Mabar.syncMyProfile(myOnlineProfile);
     };
-    document.getElementById('btn-mm-host').onclick = () => { PLAY_SFX('playClick'); Mabar.hostRoom(myOnlineProfile, setupArena, setupStartCash); };
+    document.getElementById('btn-mm-host').onclick = () => { PLAY_SFX('playClick'); Mabar.hostRoom(myOnlineProfile, setupArena, setupStartCash, null, setupBoardShape); };
     document.getElementById('btn-mm-join').onclick = () => { PLAY_SFX('playClick'); Mabar.joinRoom(document.getElementById('mm-join-code').value, myOnlineProfile); };
     document.getElementById('btn-mm-leave').onclick = () => { PLAY_SFX('playClick'); Mabar.leaveRoom(false); };
     document.getElementById('btn-mm-addbot').onclick = () => { PLAY_SFX('playClick'); Mabar.addBotToLobby(); };

@@ -107,11 +107,11 @@
   </div>
 
   <!-- TOAST & POP-UP UANG MELAYANG -->
-  <div id="mono-toast" class="hidden fixed top-28 left-1/2 -translate-x-1/2 z-[70] bg-slate-900/92 text-white text-xs sm:text-sm font-extrabold px-4 py-2 rounded-full border-2 border-amber-300 shadow-xl pointer-events-none text-center max-w-[92vw]"></div>
+  <div id="mono-toast" class="hidden fixed top-28 left-1/2 -translate-x-1/2 z-[70] bg-slate-900/95 text-white text-xs sm:text-sm font-extrabold px-4 py-2 rounded-full border-2 border-amber-300 shadow-xl pointer-events-none text-center max-w-[92vw]"></div>
   <div id="mono-money-fx" class="fixed top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 z-[65] pointer-events-none flex flex-col items-center gap-1"></div>
 
   <!-- BAR MELAYANG MODE "INTIP ARENA 3D" -->
-  <div id="mono-peek-bar" class="hidden fixed bottom-4 left-1/2 -translate-x-1/2 z-50 w-[94vw] max-w-md bg-slate-900/92 backdrop-blur-md text-white p-3 rounded-3xl border-2 border-amber-300 shadow-2xl space-y-2.5">
+  <div id="mono-peek-bar" class="hidden fixed bottom-4 left-1/2 -translate-x-1/2 z-50 w-[94vw] max-w-md bg-slate-900/95 backdrop-blur-md text-white p-3 rounded-3xl border-2 border-amber-300 shadow-2xl space-y-2.5">
     <div class="flex items-center justify-between gap-2">
       <button id="btn-mpeek-prev" type="button" class="btn-juicy w-10 h-10 rounded-2xl bg-white/15 hover:bg-white/25 border border-white/40 font-black text-base flex items-center justify-center shrink-0">◀</button>
       <div class="text-center min-w-0 flex-1">
@@ -126,7 +126,7 @@
   </div>
 
   <!-- SARAN MODE LANDSCAPE SAAT BERMAIN DI HP -->
-  <div id="mono-rotate-hint" class="fixed bottom-28 left-1/2 -translate-x-1/2 z-30 w-[92vw] max-w-sm bg-indigo-950/92 backdrop-blur-md text-white px-3.5 py-2 rounded-2xl border-2 border-amber-300 shadow-2xl items-center justify-between gap-2">
+  <div id="mono-rotate-hint" class="fixed bottom-28 left-1/2 -translate-x-1/2 z-30 w-[92vw] max-w-sm bg-indigo-950/95 backdrop-blur-md text-white px-3.5 py-2 rounded-2xl border-2 border-amber-300 shadow-2xl items-center justify-between gap-2">
     <div class="flex items-center gap-2 min-w-0">
       <span class="text-lg shrink-0">📱↻</span>
       <span class="text-xs font-extrabold leading-tight">Lebih seru & lega layar miring (Landscape)!</span>
@@ -181,6 +181,11 @@
                 <span>Intip 3D</span>
               </button>
             </div>
+          </div>
+
+          <div>
+            <div class="text-xs font-black text-slate-600 mb-1.5">🗺️ Pilih Bentuk Papan 3D:</div>
+            <div id="mono-shape-btns" class="grid grid-cols-3 gap-1.5"></div>
           </div>
 
           <div>
@@ -322,12 +327,12 @@
   <div id="mono-hud" class="hidden fixed inset-0 z-20 pointer-events-none flex flex-col justify-between p-2 sm:p-3">
     <div class="space-y-1.5 w-full max-w-xl mx-auto">
       <div class="flex items-center justify-between gap-2">
-        <div class="pointer-events-auto bg-white/92 backdrop-blur-md rounded-2xl border-2 border-amber-400 shadow-lg px-2.5 py-1.5 flex items-center gap-2 min-w-0 flex-1 max-w-[52vw]">
+        <div class="pointer-events-auto bg-white/95 rounded-2xl border-2 border-amber-400 shadow-xl px-2.5 py-1.5 flex items-center gap-2 min-w-0 flex-1 max-w-[54vw] sm:max-w-[270px]">
           <div id="hud-cur-avatar" class="w-9 h-9 rounded-xl bg-amber-100 flex items-center justify-center text-xl shrink-0"></div>
           <div class="min-w-0 leading-tight">
             <div id="hud-cur-name" class="font-display font-bold text-xs sm:text-sm text-slate-900 truncate"></div>
             <div id="hud-cur-money" class="text-[11px] font-black text-emerald-700"></div>
-            <div id="hud-cur-tile" class="text-[9px] font-extrabold text-slate-500 truncate"></div>
+            <div id="hud-cur-tile" class="text-[10px] font-extrabold text-slate-600 truncate"></div>
           </div>
         </div>
 
@@ -348,10 +353,11 @@
       </div>
 
       <div id="hud-players-bar"></div>
+      <div id="hud-event-pill" class="hidden mx-auto w-fit bg-gradient-to-r from-indigo-900 via-purple-900 to-indigo-900 text-amber-200 text-[10px] sm:text-xs font-black px-3 py-1 rounded-full border border-amber-300/80 shadow-lg text-center"></div>
     </div>
 
     <!-- PANEL CHAT MABAR -->
-    <div id="mono-chat-panel" class="hidden pointer-events-auto self-end my-auto w-72 sm:w-80 max-h-56 bg-slate-900/92 backdrop-blur-md text-white rounded-2xl border-2 border-sky-300 shadow-2xl flex flex-col overflow-hidden">
+    <div id="mono-chat-panel" class="hidden pointer-events-auto self-end my-auto w-72 sm:w-80 max-h-56 bg-slate-900/95 backdrop-blur-md text-white rounded-2xl border-2 border-sky-300 shadow-2xl flex flex-col overflow-hidden">
       <div class="px-3 py-2 bg-indigo-950/90 border-b border-white/15 flex items-center justify-between">
         <span class="text-xs font-black text-amber-300">💬 Chat Room Monopoli</span>
         <button id="btn-mono-chat-close" type="button" class="text-xs font-black text-white/80 px-1.5">✕</button>
@@ -442,10 +448,10 @@
   <script src="./justice-league.js?v=119"></script>
 
   <!-- 2. MESIN MODULAR MONOPOLI 3D NUSANTARA V3.0 -->
-  <script src="./monopoli-data.js?v=141"></script>
-  <script src="./monopoli-chars.js?v=141"></script>
-  <script src="./monopoli-mabar.js?v=141"></script>
-  <script src="./monopoli-world.js?v=141"></script>
-  <script src="./monopoli-game.js?v=141"></script>
+  <script src="./monopoli-data.js?v=146"></script>
+  <script src="./monopoli-chars.js?v=151"></script>
+  <script src="./monopoli-mabar.js?v=146"></script>
+  <script src="./monopoli-world.js?v=151"></script>
+  <script src="./monopoli-game.js?v=151"></script>
 </body>
 </html>
