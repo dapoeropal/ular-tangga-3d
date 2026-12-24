@@ -1,20 +1,47 @@
 // =========================================================================
-// MONOPOLI-MABAR.JS — MABAR ONLINE + VS BOT + CHAT (AUTO-LINK FIREBASE)
+// MONOPOLI-MABAR.JS V4.0 — DISAMAKAN DENGAN MABAR ULAR TANGGA (FIREBASE RTDB)
+// + ANTI-PUTUS .info/connected + WAKE LOCK + PRESENCE + AUTO-RECOVER WA
 // =========================================================================
 window.MonoMabar = (function () {
+  const firebaseConfig = {
+    apiKey: "AIzaSyBaNsGjk57KN-WWzCru0Sj8R_LGPET-8G0",
+    authDomain: "ular-tangga-3d-a454f.firebaseapp.com",
+    databaseURL: "https://ular-tangga-3d-a454f-default-rtdb.asia-southeast1.firebasedatabase.app",
+    projectId: "ular-tangga-3d-a454f",
+    storageBucket: "ular-tangga-3d-a454f.firebasestorage.app",
+    messagingSenderId: "920257666807",
+    appId: "1:920257666807:web:7bc1e838cd9e9916a63df2"
+  };
+
   let db = null;
+  try {
+    if (typeof firebase !== 'undefined') {
+      if (!firebase.apps.length) firebase.initializeApp(firebaseConfig);
+      db = firebase.database();
+    }
+  } catch (e) {
+    console.error('Firebase Monopoli init error:', e);
+  }
+
   let mode = 'offline'; // 'offline' | 'host' | 'guest'
   let roomCode = '';
   let myUid = (() => {
     try {
-      let id = localStorage.getItem('mono_uid');
-      if (!id) { id = 'mp_' + Math.random().toString(36).slice(2, 10); localStorage.setItem('mono_uid', id); }
+      let id = sessionStorage.getItem('mono_client_id');
+      if (!id) {
+        id = 'mp_' + Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
+        sessionStorage.setItem('mono_client_id', id);
+      }
       return id;
-    } catch (e) { return 'mp_' + Math.random().toString(36).slice(2, 10); }
+    } catch (e) {
+      return 'mp_' + Math.random().toString(36).slice(2, 10);
+    }
   })();
 
-  let roomRef = null, actionsRef = null, chatRef = null;
+  let roomRef = null, actionsRef = null, chatRef = null, connRef = null;
   let roomState = null;
+  let fbOnline = true;
+  let wakeLock = null;
   let unreadChat = 0;
   let actionQueue = [];
   let processingQueue = false;
@@ -28,29 +55,58 @@ window.MonoMabar = (function () {
     return s;
   }
 
-  // Otomatis baca konfigurasi Firebase dari mabar.js Ular Tangga!
-  async function ensureFirebase() {
-    if (db) return db;
-    if (typeof firebase === 'undefined') {
-      throw new Error('SDK Firebase belum termuat. Cek koneksi internet!');
+  function isActive() {
+    return mode === 'host' || mode === 'guest';
+  }
+
+  async function requestWakeLock() {
+    try {
+      if ('wakeLock' in navigator && !wakeLock && isActive()) {
+        wakeLock = await navigator.wakeLock.request('screen');
+        wakeLock.addEventListener('release', () => { wakeLock = null; });
+      }
+    } catch (e) {}
+  }
+
+  function releaseWakeLock() {
+    try {
+      if (wakeLock) { wakeLock.release().catch(() => {}); wakeLock = null; }
+    } catch (e) {}
+  }
+
+  function updateConnStatusPill() {
+    let pill = document.getElementById('mono-conn-pill');
+    if (!pill) {
+      pill = document.createElement('div');
+      pill.id = 'mono-conn-pill';
+      pill.style.cssText = 'position:fixed;top:52px;right:12px;z-index:60;pointer-events:none;';
+      document.body.appendChild(pill);
     }
-    if (firebase.apps && firebase.apps.length) {
-      db = firebase.database();
-      return db;
+    if (!isActive() || fbOnline) {
+      pill.classList.add('hidden');
+      return;
     }
-    const res = await fetch('./mabar.js');
-    if (!res.ok) throw new Error('File mabar.js tidak ditemukan untuk konfigurasi Firebase.');
-    const txt = await res.text();
-    const keys = ['apiKey', 'authDomain', 'databaseURL', 'projectId', 'storageBucket', 'messagingSenderId', 'appId'];
-    const cfg = {};
-    keys.forEach(k => {
-      const m = txt.match(new RegExp(k + '\\s*:\\s*["\']([^"\']+)["\']'));
-      if (m) cfg[k] = m[1];
+    pill.classList.remove('hidden');
+    pill.className = 'bg-amber-500/95 text-slate-950 text-[10px] font-black px-2.5 py-1 rounded-full border border-white shadow-lg animate-pulse';
+    pill.textContent = '🟡 Menyambung ulang jaringan...';
+  }
+
+  function registerMyPresence() {
+    if (!db || !roomCode || !isActive()) return;
+    const pRef = db.ref(`mono_rooms/${roomCode}/players/${myUid}/connected`);
+    try { pRef.onDisconnect().set(false); } catch (e) {}
+    pRef.set(true).catch(() => {});
+  }
+
+  function attachConnectionMonitor() {
+    if (!db) return;
+    if (connRef) { try { connRef.off(); } catch (e) {} }
+    connRef = db.ref('.info/connected');
+    connRef.on('value', (snap) => {
+      fbOnline = !!snap.val();
+      updateConnStatusPill();
+      if (fbOnline && isActive() && roomCode) registerMyPresence();
     });
-    if (!cfg.databaseURL) throw new Error('Konfigurasi databaseURL di mabar.js tidak terbaca.');
-    firebase.initializeApp(cfg);
-    db = firebase.database();
-    return db;
   }
 
   function getOrderedPlayers(playersObj) {
@@ -63,16 +119,17 @@ window.MonoMabar = (function () {
   function renderLobbyUI() {
     const menuBox = document.getElementById('mm-menu-box');
     const lobbyBox = document.getElementById('mm-lobby-box');
+    const footerStart = document.getElementById('btn-mono-start');
     if (!menuBox || !lobbyBox) return;
 
-    if (mode === 'offline' || !roomState) {
-      menuBox.classList.remove('hidden');
-      lobbyBox.classList.add('hidden');
-      return;
+    const active = isActive() && !!roomState;
+    menuBox.classList.toggle('hidden', active);
+    lobbyBox.classList.toggle('hidden', !active);
+    if (footerStart) {
+      const mabarTabOpen = !document.getElementById('mtab-mabar')?.classList.contains('hidden');
+      footerStart.classList.toggle('hidden', active && mabarTabOpen);
     }
-
-    menuBox.classList.add('hidden');
-    lobbyBox.classList.remove('hidden');
+    if (!active) return;
 
     const isHost = mode === 'host';
     document.getElementById('mm-role-badge').textContent = isHost ? '👑 HOST ROOM' : '🎮 TAMU ROOM';
@@ -86,20 +143,25 @@ window.MonoMabar = (function () {
     pEl.innerHTML = '';
     list.forEach((p, idx) => {
       const ch = chars[p.charIndex] || chars[0];
+      const online = p.isBot || p.connected !== false;
       const div = document.createElement('div');
-      div.className = 'flex items-center justify-between gap-2 bg-white px-2.5 py-1.5 rounded-xl border border-sky-200 text-xs font-extrabold';
+      div.className = `flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-xl border-2 text-xs font-extrabold ${
+        p.uid === myUid ? 'bg-sky-100 border-sky-400 text-indigo-950' : 'bg-white border-sky-200 text-slate-800'
+      }`;
       div.innerHTML = `
         <div class="flex items-center gap-2 min-w-0">
           <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background:${window.MonoData.PLAYER_COLORS[idx % 4]}"></span>
           <span class="text-lg leading-none">${ch.emoji}</span>
-          <span class="truncate text-slate-900">${p.name}${p.uid === myUid ? ' (Kamu)' : ''}</span>
+          <span class="truncate">${p.name} ${p.isHost ? '👑' : ''} ${p.uid === myUid ? '(Kamu)' : ''}</span>
         </div>
         <div class="flex items-center gap-1 shrink-0">
-          <span class="text-[10px] px-2 py-0.5 rounded-full ${p.isBot ? 'bg-indigo-100 text-indigo-800' : (p.isHost ? 'bg-amber-100 text-amber-900' : 'bg-emerald-100 text-emerald-800')}">${p.isBot ? '🤖 Bot' : (p.isHost ? '👑 Host' : '👤 Siap')}</span>
-          ${isHost && p.isBot ? `<button data-rmbot="${p.uid}" class="text-rose-600 font-black px-1">✕</button>` : ''}
+          <span class="text-[10px] px-2 py-0.5 rounded-full ${
+            p.isBot ? 'bg-indigo-100 text-indigo-800' : (online ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800')
+          }">${p.isBot ? '🤖 Bot' : (online ? 'Online' : 'Reconnecting')}</span>
+          ${isHost && p.uid !== myUid ? `<button data-rm="${p.uid}" type="button" class="bg-rose-500 text-white text-[10px] font-black px-1.5 py-0.5 rounded-lg">👢</button>` : ''}
         </div>
       `;
-      const rmBtn = div.querySelector(`[data-rmbot="${p.uid}"]`);
+      const rmBtn = div.querySelector(`[data-rm="${p.uid}"]`);
       if (rmBtn) rmBtn.onclick = () => roomRef && roomRef.child('players/' + p.uid).remove();
       pEl.appendChild(div);
     });
@@ -130,7 +192,7 @@ window.MonoMabar = (function () {
     if (panel && panel.classList.contains('hidden') && !isMe) {
       unreadChat++;
       const badge = document.getElementById('mono-chat-badge');
-      if (badge) { badge.textContent = String(unreadChat); badge.classList.remove('hidden'); }
+      if (badge) { badge.textContent = unreadChat > 9 ? '9+' : String(unreadChat); badge.classList.remove('hidden'); }
     }
   }
 
@@ -156,16 +218,27 @@ window.MonoMabar = (function () {
     processedActionIds.clear();
     actionQueue = [];
 
+    registerMyPresence();
+    attachConnectionMonitor();
+    requestWakeLock();
+
     let started = false;
     roomRef.on('value', snap => {
       const val = snap.val();
       if (!val) {
         if (mode !== 'offline') {
           leaveRoom(true);
-          if (window.showToast) window.showToast('Room Mabar telah ditutup oleh Host.');
+          if (window.showToast) window.showToast('🔌 Room Mabar telah ditutup oleh Host.');
         }
         return;
       }
+      // Jika Tamu di-kick oleh Host dari lobby
+      if (mode === 'guest' && val.players && !val.players[myUid]) {
+        leaveRoom(true);
+        if (window.showToast) window.showToast('👢 Kamu dikeluarkan dari room oleh Host.');
+        return;
+      }
+
       roomState = val;
       if (val.arena && typeof callbacks.onArenaSync === 'function' && mode === 'guest' && !started) {
         callbacks.onArenaSync(val.arena, val.startCash);
@@ -207,67 +280,130 @@ window.MonoMabar = (function () {
     });
   }
 
-  async function hostRoom(profile, arenaId, startCash) {
+  async function hostRoom(profile, arenaId, startCash, reuseCode = null) {
+    if (!db) { window.showToast?.('Firebase belum siap, cek koneksi internet! 🌐'); return; }
     try {
-      await ensureFirebase();
-      leaveRoom(true);
-      const code = genRoomCode();
+      leaveRoom(true, false);
+      const cleanReuse = (reuseCode || '').trim().toUpperCase();
+      let code = cleanReuse;
+      if (!code) {
+        for (let i = 0; i < 5; i++) {
+          const cand = genRoomCode();
+          const check = await db.ref('mono_rooms/' + cand).once('value');
+          if (!check.exists()) { code = cand; break; }
+        }
+        if (!code) code = genRoomCode();
+      }
+
       mode = 'host';
       roomCode = code;
-      const initData = {
-        createdAt: Date.now(),
-        status: 'lobby',
-        arena: arenaId,
-        startCash: startCash,
-        seed: Math.floor(Math.random() * 900000) + 100000,
-        players: {
-          [myUid]: {
-            name: profile.name || 'Host',
-            charIndex: profile.charIndex || 0,
-            evolved: !!profile.evolved,
-            isBot: false,
-            isHost: true,
-            joinedAt: Date.now()
-          }
-        }
+      try {
+        sessionStorage.setItem('mono_active_host_room', code);
+        sessionStorage.removeItem('mono_active_guest_room');
+      } catch (e) {}
+
+      const hostData = {
+        name: (profile.name || '').trim() || 'Host',
+        charIndex: profile.charIndex || 0,
+        evolved: !!profile.evolved,
+        isBot: false,
+        isHost: true,
+        connected: true,
+        joinedAt: Date.now()
       };
-      await db.ref('mono_rooms/' + code).set(initData);
+
+      if (cleanReuse) {
+        const snap = await db.ref('mono_rooms/' + code).once('value');
+        if (snap.exists() && snap.val().players && snap.val().players[myUid]) {
+          await db.ref(`mono_rooms/${code}/players/${myUid}`).update({ connected: true, name: hostData.name, charIndex: hostData.charIndex, evolved: hostData.evolved });
+        } else {
+          await db.ref('mono_rooms/' + code).set({
+            createdAt: Date.now(), status: 'lobby', arena: arenaId, startCash,
+            seed: Math.floor(Math.random() * 900000) + 100000,
+            players: { [myUid]: hostData }
+          });
+        }
+      } else {
+        await db.ref('mono_rooms/' + code).set({
+          createdAt: Date.now(), status: 'lobby', arena: arenaId, startCash,
+          seed: Math.floor(Math.random() * 900000) + 100000,
+          players: { [myUid]: hostData }
+        });
+      }
+
       attachRoomListeners(code);
-      if (window.showToast) window.showToast(`👑 Room ${code} siap! Bagikan kode ke teman!`);
+      window.showToast?.(`👑 Room ${code} siap! Kirim ke WA atau bagikan kode ke teman!`);
     } catch (e) {
       mode = 'offline';
-      if (window.showToast) window.showToast('⚠️ Gagal buat room: ' + e.message);
+      window.showToast?.('⚠️ Gagal buat room: ' + e.message);
     }
   }
 
   async function joinRoom(rawCode, profile) {
+    if (!db) { window.showToast?.('Firebase belum siap, cek koneksi internet! 🌐'); return; }
     const code = String(rawCode || '').trim().toUpperCase();
-    if (code.length < 4) { if (window.showToast) window.showToast('Masukkan Kode Room 5 huruf dulu!'); return; }
+    if (code.length < 4) { window.showToast?.('Masukkan Kode Room 5 huruf dulu! 🔑'); return; }
     try {
-      await ensureFirebase();
       const snap = await db.ref('mono_rooms/' + code).once('value');
       const val = snap.val();
-      if (!val) { if (window.showToast) window.showToast('❌ Room tidak ditemukan!'); return; }
-      if (val.status === 'playing') { if (window.showToast) window.showToast('⚠️ Room sudah mulai bermain!'); return; }
+      if (!val) { window.showToast?.('❌ Room tidak ditemukan!'); return; }
+      const alreadyIn = !!(val.players && val.players[myUid]);
+      if (val.status === 'playing' && !alreadyIn) {
+        window.showToast?.('⚠️ Room sudah mulai bermain!');
+        return;
+      }
       const list = getOrderedPlayers(val.players);
-      if (list.length >= 4 && !val.players[myUid]) { if (window.showToast) window.showToast('⚠️ Room sudah penuh (4 pemain)!'); return; }
+      if (list.length >= 4 && !alreadyIn) {
+        window.showToast?.('⚠️ Room sudah penuh (maksimal 4 pemain)!');
+        return;
+      }
 
-      leaveRoom(true);
+      leaveRoom(true, false);
       mode = 'guest';
       roomCode = code;
-      await db.ref(`mono_rooms/${code}/players/${myUid}`).set({
-        name: profile.name || 'Pemain',
-        charIndex: profile.charIndex || 0,
-        evolved: !!profile.evolved,
-        isBot: false,
-        isHost: false,
-        joinedAt: Date.now()
-      });
+      try {
+        sessionStorage.setItem('mono_active_guest_room', code);
+        sessionStorage.removeItem('mono_active_host_room');
+      } catch (e) {}
+
+      if (alreadyIn) {
+        await db.ref(`mono_rooms/${code}/players/${myUid}`).update({
+          connected: true,
+          name: (profile.name || '').trim() || val.players[myUid].name || 'Pemain',
+          charIndex: profile.charIndex || 0,
+          evolved: !!profile.evolved
+        });
+      } else {
+        await db.ref(`mono_rooms/${code}/players/${myUid}`).set({
+          name: (profile.name || '').trim() || 'Pemain',
+          charIndex: profile.charIndex || 0,
+          evolved: !!profile.evolved,
+          isBot: false,
+          isHost: false,
+          connected: true,
+          joinedAt: Date.now()
+        });
+      }
       attachRoomListeners(code);
-      if (window.showToast) window.showToast(`🔗 Berhasil gabung Room ${code}!`);
+      window.showToast?.(`✅ Berhasil masuk Room ${code}!`);
     } catch (e) {
       mode = 'offline';
-      if (window.showToast) window.showToast('⚠️ Gagal gabung: ' + e.message);
+      window.showToast?.('⚠️ Gagal gabung: ' + e.message);
+    }
+  }
+
+  function tryRestoreSession(profile, arenaId, startCash, onRestoring) {
+    let savedHost = '', savedGuest = '';
+    try {
+      savedHost = sessionStorage.getItem('mono_active_host_room') || '';
+      savedGuest = sessionStorage.getItem('mono_active_guest_room') || '';
+    } catch (e) {}
+    if (savedHost && savedHost.length >= 4) {
+      onRestoring?.();
+      hostRoom(profile, arenaId, startCash, savedHost);
+    } else if (savedGuest && savedGuest.length >= 4) {
+      onRestoring?.();
+      joinRoom(savedGuest, profile);
     }
   }
 
@@ -284,6 +420,7 @@ window.MonoMabar = (function () {
       evolved: false,
       isBot: true,
       isHost: false,
+      connected: true,
       joinedAt: Date.now()
     });
   }
@@ -296,7 +433,7 @@ window.MonoMabar = (function () {
   async function syncMyProfile(profile) {
     if (mode === 'offline' || !roomRef || !roomState || roomState.status !== 'lobby') return;
     await roomRef.child('players/' + myUid).update({
-      name: profile.name || 'Pemain',
+      name: (profile.name || '').trim() || 'Pemain',
       charIndex: profile.charIndex || 0,
       evolved: !!profile.evolved
     });
@@ -312,28 +449,39 @@ window.MonoMabar = (function () {
 
   function pushAction(actionObj) {
     if (!actionsRef) return;
-    actionsRef.push({ ...actionObj, by: myUid, ts: Date.now() });
+    actionsRef.push({ ...actionObj, by: myUid, ts: Date.now() }).catch(() => {});
   }
 
   function sendChat(text, myName) {
     const clean = String(text || '').trim().slice(0, 120);
     if (!clean || !chatRef) return;
-    chatRef.push({ uid: myUid, name: myName || 'Pemain', text: clean, ts: Date.now() });
+    chatRef.push({ uid: myUid, name: myName || 'Pemain', text: clean, ts: Date.now() }).catch(() => {});
   }
 
-  function leaveRoom(silent = false) {
+  function leaveRoom(silent = false, clearSaved = true) {
+    releaseWakeLock();
+    if (clearSaved) {
+      try {
+        sessionStorage.removeItem('mono_active_host_room');
+        sessionStorage.removeItem('mono_active_guest_room');
+      } catch (e) {}
+    }
     if (actionsRef) { actionsRef.off(); actionsRef = null; }
     if (chatRef) { chatRef.off(); chatRef = null; }
+    if (connRef) { connRef.off(); connRef = null; }
     if (roomRef) {
       roomRef.off();
-      if (mode === 'host') roomRef.remove().catch(() => {});
-      else if (mode === 'guest') roomRef.child('players/' + myUid).remove().catch(() => {});
+      if (clearSaved) {
+        if (mode === 'host') roomRef.remove().catch(() => {});
+        else if (mode === 'guest') roomRef.child('players/' + myUid).remove().catch(() => {});
+      }
       roomRef = null;
     }
     mode = 'offline'; roomCode = ''; roomState = null; unreadChat = 0;
     actionQueue = []; processingQueue = false; processedActionIds.clear();
     document.getElementById('btn-mono-chat')?.classList.add('hidden');
     document.getElementById('mono-chat-panel')?.classList.add('hidden');
+    updateConnStatusPill();
     renderLobbyUI();
     if (!silent && window.showToast) window.showToast('Keluar dari Room Mabar.');
   }
@@ -341,13 +489,45 @@ window.MonoMabar = (function () {
   function shareToWA() {
     if (!roomCode) return;
     const url = `${window.location.origin}${window.location.pathname}?room=${roomCode}`;
-    const msg = `Yuk mabar Monopoli 3D Nusantara bareng! 🏦🎲\nKode Room: *${roomCode}*\nLangsung klik: ${url}`;
-    window.open('https://wa.me/?text=' + encodeURIComponent(msg), '_blank');
+    const infoTxt = document.getElementById('mm-lobby-info')?.textContent || '';
+    const msg = [
+      `🕌 Yuk Mabar *Monopoli 3D Kota Kudus*!`,
+      infoTxt ? `🌍 ${infoTxt}` : null,
+      `🔑 Kode Room: *${roomCode}*`,
+      ``,
+      `📌 *Cara Masuk Room:*`,
+      `1. Klik link di bawah ini (otomatis masuk room!)`,
+      `2. Ganti nama & karakter 3D sesukamu`,
+      ``,
+      `👉 *Link Mabar:*`,
+      url
+    ].filter(line => line !== null).join('\n');
+    window.open('https://api.whatsapp.com/send?text=' + encodeURIComponent(msg), '_blank');
   }
+
+  // Anti-putus saat pindah tab / balik dari WhatsApp (sama seperti mabar.js Ular Tangga)
+  window.addEventListener('online', () => {
+    if (isActive() && db && roomCode) {
+      try { db.goOnline(); } catch (e) {}
+      registerMyPresence();
+      updateConnStatusPill();
+    }
+  });
+  window.addEventListener('offline', () => {
+    fbOnline = false;
+    updateConnStatusPill();
+  });
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible' && isActive() && db && roomCode) {
+      try { db.goOnline(); } catch (e) {}
+      registerMyPresence();
+      requestWakeLock();
+    }
+  });
 
   return {
     init: (cbs) => { callbacks = cbs || {}; },
-    isActive: () => mode !== 'offline',
+    isActive,
     isHost: () => mode === 'host',
     getMyUid: () => myUid,
     getRoomCode: () => roomCode,
@@ -357,11 +537,15 @@ window.MonoMabar = (function () {
       return player.uid === myUid;
     },
     canDriveBot: (player) => {
-      if (!player || !player.isBot) return false;
-      return mode === 'offline' || mode === 'host';
+      if (!player) return false;
+      if (player.isBot) return mode === 'offline' || mode === 'host';
+      // Jika pemain online terputus di tengah jalan, Host bisa lanjutkan agar game tidak macet
+      if (mode === 'host' && roomState?.players?.[player.uid]?.connected === false) return true;
+      return false;
     },
     hostRoom,
     joinRoom,
+    tryRestoreSession,
     addBotToLobby,
     syncHostSettings,
     syncMyProfile,

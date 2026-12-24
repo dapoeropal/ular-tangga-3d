@@ -162,7 +162,7 @@
     const ar = ARENAS[setupArena] || ARENAS.nusantara;
     document.getElementById('mono-hero-icon').textContent = ar.icon;
     document.getElementById('mono-hero-title').textContent = `Diorama ${ar.name}`;
-    document.getElementById('mono-hero-desc').textContent = '40 Landmark 3D Kota Nusantara + Pulau Indonesia 3D';
+    document.getElementById('mono-hero-desc').textContent = '40 Landmark Kota Kudus • Gunung Muria & Kali Gelis 3D';
     document.getElementById('mono-arena-hero').className = `relative overflow-hidden rounded-2xl border-2 border-white shadow-lg p-3 text-white bg-gradient-to-r ${ar.cardBg}`;
 
     const totBadge = document.getElementById('mono-char-total-badge');
@@ -428,13 +428,13 @@
 
     btnProp.disabled = window.isAnimating || !canControl || pendingBuyTileId !== null;
     if (!canControl || window.isAnimating || pendingBuyTileId !== null) {
-      btnRoll.disabled = true; btnRoll.classList.remove('hidden', 'ring-4', 'ring-amber-300/70'); btnEnd.classList.add('hidden');
+      btnRoll.disabled = true; btnRoll.classList.remove('hidden', 'ring-4', 'ring-amber-300/70', 'roll-ready'); btnEnd.classList.add('hidden');
       if (pendingBuyTileId !== null) btnRoll.textContent = `🏡 Menunggu ${cur.name}...`;
       else if (window.isAnimating) btnRoll.textContent = '⏳ Berjalan...';
       else btnRoll.textContent = cur.isBot ? `🤖 Giliran ${cur.name}...` : `⏳ Giliran ${cur.name}...`;
     } else if (!hasRolledThisTurn || extraTurnPending) {
       btnRoll.disabled = false; btnRoll.classList.remove('hidden'); btnEnd.classList.add('hidden');
-      btnRoll.classList.add('ring-4', 'ring-amber-300/70');
+      btnRoll.classList.add('ring-4', 'ring-amber-300/70', 'roll-ready');
       btnRoll.textContent = cur.inJail ? '🚔 Aksi Penjara!' : (extraTurnPending ? '🌟 LEMPAR LAGI!' : '🎲 LEMPAR DADU!');
     } else {
       btnRoll.classList.add('hidden'); btnEnd.classList.remove('hidden');
@@ -908,7 +908,7 @@
       window.isGameOver = true;
       const winner = alive[0] || window.players[0]; PLAY_SFX('playWin');
       document.getElementById('mono-winner-emoji').textContent = winner.char.emoji;
-      document.getElementById('mono-winner-name').textContent = `${winner.name} — SULTAN NUSANTARA! 🏆`;
+      document.getElementById('mono-winner-name').textContent = `${winner.name} — SULTAN KOTA KUDUS! 🏆`;
       document.getElementById('mono-winner-money').textContent = `Total Uang Tunai: ${formatRp(winner.money)}`;
       document.getElementById('mono-win-modal').classList.remove('hidden');
     }
@@ -1043,11 +1043,15 @@
       inp.value = '';
     };
 
-    // Auto-isi kode room dari link WA (?room=XXXXX)
+    // Auto-masuk room dari link WA (?room=XXXXX) atau pulihkan room jika tab HP sempat reload
     const urlRoom = new URLSearchParams(window.location.search).get('room');
-    if (urlRoom) {
-      document.getElementById('mm-join-code').value = urlRoom.toUpperCase();
+    if (urlRoom && urlRoom.trim().length >= 4) {
+      const cleanCode = urlRoom.trim().toUpperCase().slice(0, 5);
+      document.getElementById('mm-join-code').value = cleanCode;
       switchSetupTab('mabar');
+      Mabar.joinRoom(cleanCode, myOnlineProfile);
+    } else if (typeof Mabar.tryRestoreSession === 'function') {
+      Mabar.tryRestoreSession(myOnlineProfile, setupArena, setupStartCash, () => switchSetupTab('mabar'));
     }
 
     // In-Game Buttons

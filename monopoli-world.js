@@ -12,6 +12,10 @@ window.MonoWorld = (function () {
   let tileAnchors = [];
   let clickableTileMeshes = [];
   let animatedLandmarks = [];
+  let floatingClouds = [];
+  let orbitBalloons = [];
+  let ambientField = null;
+  let skyDomeMesh = null;
   let diceMeshes = [];
   let fxParticles = [];
   let activeTurnRing = null;
@@ -386,52 +390,218 @@ window.MonoWorld = (function () {
     }
   }
 
-  // DIORAMA TENGAH PAPAN: LEMBAH KUDUS + GUNUNG MURIA + ALIRAN KALI GELIS + MENARA KUDUS MINI!
+  function createSkyDomeTexture(arenaId) {
+    const c = document.createElement('canvas'); c.width = 32; c.height = 256;
+    const ctx = c.getContext('2d');
+    const pals = {
+      nusantara: ['#0284c7', '#7dd3fc', '#fef9c3'], // Kudus Cerah
+      muria:     ['#1d4ed8', '#93c5fd', '#dcfce7'], // Lereng Muria Sejuk
+      kota:      ['#020617', '#0f172a', '#1e3a8a'], // Simpang 7 Malam
+      pantai:    ['#4c1d95', '#ea580c', '#fde047']  // Senja Kretek
+    };
+    const [topC, midC, botC] = pals[arenaId] || pals.nusantara;
+    const g = ctx.createLinearGradient(0, 0, 0, 256);
+    g.addColorStop(0.0, topC);
+    g.addColorStop(0.50, midC);
+    g.addColorStop(0.82, botC);
+    g.addColorStop(1.0, botC);
+    ctx.fillStyle = g; ctx.fillRect(0, 0, 32, 256);
+    const tex = new THREE.CanvasTexture(c);
+    tex.needsUpdate = true;
+    return tex;
+  }
+
+  function updateSkyDome(arenaId) {
+    const tex = createSkyDomeTexture(arenaId);
+    if (!skyDomeMesh) {
+      skyDomeMesh = new THREE.Mesh(
+        new THREE.SphereGeometry(125, 24, 16),
+        new THREE.MeshBasicMaterial({ map: tex, side: THREE.BackSide, fog: false, depthWrite: false })
+      );
+      window.scene.add(skyDomeMesh);
+    } else {
+      if (skyDomeMesh.material.map) skyDomeMesh.material.map.dispose();
+      skyDomeMesh.material.map = tex;
+      skyDomeMesh.material.needsUpdate = true;
+    }
+  }
+
+  function addStreetLamp(parent, x, y, z, isNight) {
+    const lp = new THREE.Group(); lp.position.set(x, y, z);
+    lp.add(
+      cyl(0.08, 0.12, 0.30, 8, 0x1e293b, 0, 0.15, 0),
+      cyl(0.045, 0.06, 2.05, 8, 0x334155, 0, 1.25, 0),
+      cyl(0.22, 0.08, 0.16, 8, 0xfacc15, 0, 2.38, 0)
+    );
+    const bulbCol = isNight ? 0xfef08a : 0xfffbeb;
+    lp.add(sph(0.18, bulbCol, 0, 2.24, 0, { basic: true }));
+    if (isNight) {
+      const halo = new THREE.Mesh(
+        new THREE.SphereGeometry(0.36, 10, 8),
+        new THREE.MeshBasicMaterial({ color: 0xfde047, transparent: true, opacity: 0.28 })
+      );
+      halo.position.set(0, 2.24, 0);
+      lp.add(halo);
+    }
+    parent.add(lp);
+  }
+
+  function addFloatingClouds(arenaId) {
+    const isNight = arenaId === 'kota';
+    const cloudHex = arenaId === 'pantai' ? 0xfed7aa : (isNight ? 0x334155 : 0xffffff);
+    for (let i = 0; i < 6; i++) {
+      const cl = new THREE.Group();
+      cl.add(
+        sph(1.35, cloudHex, 0, 0, 0),
+        sph(1.05, cloudHex, 1.15, -0.18, 0.15),
+        sph(1.00, cloudHex, -1.10, -0.22, -0.10)
+      );
+      cl.position.set((i - 2.5) * 11.5, 16.5 + (i % 3) * 1.8, -22 - (i % 2) * 8);
+      cl.userData = { speed: 0.45 + (i % 3) * 0.18 };
+      envGroup.add(cl);
+      floatingClouds.push(cl);
+    }
+  }
+
+  function addHotAirBalloons() {
+    const colors = [0xef4444, 0x0ea5e9];
+    for (let i = 0; i < 2; i++) {
+      const b = new THREE.Group();
+      const env = sph(0.95, colors[i], 0, 1.15, 0);
+      env.scale.set(1, 1.18, 1);
+      b.add(
+        env,
+        cyl(0.96, 0.96, 0.22, 12, 0xfacc15, 0, 1.15, 0),
+        box(0.42, 0.34, 0.42, 0x92400e, 0, -0.15, 0)
+      );
+      b.userData = { radius: 22 + i * 4, height: 11.5 + i * 2.8, speed: 0.16 - i * 0.04, angle: i * 3.14 };
+      envGroup.add(b);
+      orbitBalloons.push(b);
+    }
+  }
+
+  function addAmbientAtmosphere(arenaId) {
+    const count = isLightPerf ? 90 : 180;
+    const geo = new THREE.BufferGeometry();
+    const pos = new Float32Array(count * 3);
+    for (let i = 0; i < count; i++) {
+      pos[i * 3]     = (Math.random() - 0.5) * 44;
+      pos[i * 3 + 1] = 1.5 + Math.random() * 18;
+      pos[i * 3 + 2] = (Math.random() - 0.5) * 44;
+    }
+    geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    const col = arenaId === 'kota' ? 0xfef08a : (arenaId === 'pantai' ? 0xfdba74 : 0xffffff);
+    const pts = new THREE.Points(geo, new THREE.PointsMaterial({ color: col, size: arenaId === 'kota' ? 0.32 : 0.24, transparent: true, opacity: 0.78 }));
+    pts.userData = { mode: arenaId };
+    envGroup.add(pts);
+    ambientField = pts;
+  }
+
+  // DIORAMA TENGAH PAPAN: GUNUNG MURIA BERLAPIS + CURUG MONTEL + KALI GELIS & JEMBATAN + SIMPANG 7 + MENARA KUDUS DETAIL!
   function buildCenterKudusDiorama3D(arena) {
     const cGrp = new THREE.Group();
+    const isNight = arena.id === 'kota';
 
-    // Hamparan Hijau Subur Kabupaten Kudus
+    // 1. Hamparan Hijau Subur + Bingkai Jalan Setapak Halus
     cGrp.add(box(17.10, 0.24, 17.10, arena.water, 0, 0.0, 0));
 
-    // Aliran Sungai Kali Gelis melintas dari Utara (Muria) ke Selatan
-    const river1 = box(1.25, 0.06, 7.6, 0x38bdf8, -1.2, 0.14, -4.4); river1.rotation.y = 0.28;
-    const river2 = box(1.25, 0.06, 7.2, 0x38bdf8,  0.8, 0.14,  4.4); river2.rotation.y = -0.22;
-    cGrp.add(river1, river2);
+    // 2. Sungai Kali Gelis Berkelok + Tepian Batu + Jembatan Lengkung Mini!
+    const riverSegs = [
+      { x: -1.8, z: -6.2, rot:  0.34, len: 4.2 },
+      { x: -0.7, z: -2.8, rot:  0.18, len: 4.0 },
+      { x:  0.3, z:  2.8, rot: -0.26, len: 4.4 },
+      { x:  1.4, z:  6.2, rot: -0.18, len: 4.0 }
+    ];
+    riverSegs.forEach(s => {
+      const bank = box(1.62, 0.05, s.len, 0xd6d3d1, s.x, 0.13, s.z); bank.rotation.y = s.rot;
+      const water = box(1.22, 0.07, s.len + 0.1, isNight ? 0x0284c7 : 0x38bdf8, s.x, 0.145, s.z); water.rotation.y = s.rot;
+      cGrp.add(bank, water);
+    });
+    // Jembatan Lengkung di Selatan Kali Gelis
+    const brg = new THREE.Group(); brg.position.set(1.05, 0.18, 5.2); brg.rotation.y = -0.20;
+    const brgArch = new THREE.Mesh(new THREE.TorusGeometry(0.95, 0.12, 6, 14, Math.PI), M(0xb45309));
+    brgArch.rotation.y = Math.PI / 2;
+    brg.add(brgArch, box(2.1, 0.08, 0.72, 0xfef3c7, 0, 0.36, 0));
+    cGrp.add(brg);
 
-    // Punggung Gunung Muria di Utara Papan (Belakang -Z, tidak menghalangi dadu!)
-    cGrp.add(cone(2.6, 2.5, 7, 0x15803d,  0.4, 1.35, -5.8, { flat: true }));
-    cGrp.add(cone(1.9, 1.8, 7, 0x16a34a, -2.0, 1.00, -5.9, { flat: true }));
-    cGrp.add(cone(1.8, 1.7, 7, 0x166534,  2.7, 0.95, -5.7, { flat: true }));
+    // 3. Punggung Gunung Muria Berlapis + Air Terjun Montel Mini di Utara!
+    cGrp.add(
+      cone(2.9, 2.9, 7, 0x15803d,  0.4, 1.52, -5.8, { flat: true }),
+      cone(2.1, 2.1, 7, 0x16a34a, -2.1, 1.12, -5.9, { flat: true }),
+      cone(2.0, 2.0, 7, 0x166534,  2.8, 1.08, -5.7, { flat: true }),
+      box(0.32, 1.9, 0.22, 0x7dd3fc, 0.1, 1.05, -4.45, { basic: true }), // Curug Montel
+      cyl(0.65, 0.72, 0.08, 12, 0x0ea5e9, 0.1, 0.16, -4.1)               // Kolam Curug
+    );
+    // Awan tipis melayang di puncak Muria
+    const mist = new THREE.Group(); mist.position.set(0.5, 2.75, -5.6);
+    mist.add(sph(0.52, 0xffffff, 0, 0, 0), sph(0.40, 0xffffff, 0.45, -0.08, 0.1), sph(0.38, 0xffffff, -0.45, -0.06, -0.05));
+    cGrp.add(mist);
+    animatedLandmarks.push({ mesh: mist, baseY: 2.75, spin: 0.25 });
 
-    // Miniatur Menara Kudus Ikonik di Sudut Barat Daya Tengah
-    const mk = new THREE.Group(); mk.position.set(-5.2, 0.12, 4.6);
-    mk.add(box(0.85, 0.45, 0.85, 0x9a3412, 0, 0.22, 0), box(0.62, 1.15, 0.62, 0xc2410c, 0, 0.98, 0), cone(0.58, 0.40, 4, 0x7c2d12, 0, 1.72, 0), cone(0.36, 0.34, 4, 0x9a3412, 0, 2.04, 0));
+    // 4. Miniatur Menara Kudus Detail + Masjid Al-Aqsha + Gapura Paduraksa!
+    const mk = new THREE.Group(); mk.position.set(-5.3, 0.12, 4.7);
+    mk.add(
+      box(1.95, 0.08, 1.55, 0xe7e5e4, 0.32, 0.04, 0), // Pelataran
+      box(0.88, 0.46, 0.88, 0x9a3412, -0.20, 0.26, 0),
+      box(0.64, 1.18, 0.64, 0xc2410c, -0.20, 1.04, 0),
+      box(0.76, 0.12, 0.76, 0x7c2d12, -0.20, 1.62, 0),
+      cone(0.60, 0.40, 4, 0x9a3412, -0.20, 1.88, 0),
+      cone(0.36, 0.34, 4, 0x7c2d12, -0.20, 2.20, 0),
+      // Masjid Al-Aqsha di sebelah Menara
+      box(0.82, 0.48, 0.72, 0xf8fafc, 0.72, 0.30, 0),
+      sph(0.30, 0x15803d, 0.72, 0.64, 0),
+      sph(0.08, 0xfacc15, 0.72, 0.96, 0, { basic: true })
+    );
     cGrp.add(mk);
 
-    // Miniatur Pohon Pinus Lereng Muria
-    [[-3.6, -4.4], [4.2, -4.2], [5.4, -2.6], [-5.5, 1.8], [5.2, 1.6]].forEach(([tx, tz]) => {
-      cGrp.add(cyl(0.08, 0.12, 0.45, 6, 0x78350f, tx, 0.34, tz), cone(0.45, 1.05, 6, 0x14532d, tx, 0.96, tz, { flat: true }));
+    // 5. Miniatur Taman Bundaran Air Mancur Simpang Tujuh (Sisi Timur Tengah)
+    const fnt = new THREE.Group(); fnt.position.set(5.4, 0.14, -1.6);
+    fnt.add(
+      cyl(1.15, 1.25, 0.14, 16, 0xe2e8f0, 0, 0.07, 0),
+      cyl(0.95, 0.95, 0.16, 16, 0x38bdf8, 0, 0.08, 0),
+      cyl(0.18, 0.24, 0.55, 10, 0xcbd5e1, 0, 0.36, 0)
+    );
+    const spray = new THREE.Mesh(new THREE.OctahedronGeometry(0.28, 0), M(0xbae6fd, { basic: true }));
+    spray.position.set(0, 0.82, 0);
+    fnt.add(spray);
+    animatedLandmarks.push({ mesh: spray, baseY: 0.82, spin: 3.2 });
+    cGrp.add(fnt);
+
+    // 6. Hutan Pinus Bertingkat & Rumpun Bunga
+    [[-3.8, -4.2, 1.0], [4.3, -4.4, 1.15], [5.8, -3.4, 0.95], [-5.8, 1.4, 1.0], [5.5, 1.6, 0.9], [-2.8, 5.8, 0.95]].forEach(([tx, tz, sc]) => {
+      const tr = new THREE.Group(); tr.position.set(tx, 0.12, tz); tr.scale.setScalar(sc);
+      tr.add(
+        cyl(0.08, 0.12, 0.45, 6, 0x78350f, 0, 0.22, 0),
+        cone(0.52, 0.75, 6, 0x14532d, 0, 0.72, 0, { flat: true }),
+        cone(0.38, 0.65, 6, 0x16a34a, 0, 1.18, 0, { flat: true })
+      );
+      cGrp.add(tr);
     });
 
-    // Arena Dadu Marmer Emas "EXPLORE KOTA KUDUS 3D"
+    // 7. Arena Dadu Marmer Emas "EXPLORE KOTA KUDUS 3D"
     const dicePad = new THREE.Mesh(
-      new THREE.CylinderGeometry(3.45, 3.72, 0.24, 32),
+      new THREE.CylinderGeometry(3.48, 3.76, 0.26, 36),
       [M(arena.gold), new THREE.MeshLambertMaterial({ map: createCenterLogoTexture() }), M(arena.gold)]
     );
-    dicePad.position.set(0, 0.24, 0); dicePad.receiveShadow = true; cGrp.add(dicePad);
+    dicePad.position.set(0, 0.25, 0); dicePad.receiveShadow = true; cGrp.add(dicePad);
 
-    // 2 Pedestal Kartu 3D (Dana Umum & Kesempatan)
-    const danaPed = new THREE.Group(); danaPed.position.set(-5.0, 0.16, -4.8); danaPed.rotation.y = Math.PI / 4;
-    danaPed.add(box(3.0, 0.18, 1.9, 0x1e3a8a, 0, 0.09, 0), box(2.6, 0.34, 1.55, 0x0284c7, 0, 0.34, 0));
-    const dIcon = new THREE.Mesh(new THREE.OctahedronGeometry(0.32, 0), M(0xfacc15, { em: 0xd97706 })); dIcon.position.set(0, 0.96, 0);
-    danaPed.add(dIcon); animatedLandmarks.push({ mesh: dIcon, baseY: 0.96, spin: 1.4 });
+    // 8. 2 Pedestal Tumpukan Kartu 3D Lebih Detail (Dana Umum & Kesempatan)
+    const buildDeckPed = (x, z, baseHex, cardHex, iconHex, spinDir) => {
+      const ped = new THREE.Group(); ped.position.set(x, 0.16, z); ped.rotation.y = Math.PI / 4;
+      ped.add(
+        box(3.15, 0.18, 2.05, baseHex, 0, 0.09, 0),
+        box(2.65, 0.12, 1.60, 0xffffff, 0, 0.24, 0),
+        box(2.60, 0.12, 1.56, cardHex,  0, 0.36, 0),
+        box(2.55, 0.08, 1.52, 0xfef08a, 0, 0.46, 0)
+      );
+      const ic = new THREE.Mesh(new THREE.OctahedronGeometry(0.32, 0), M(iconHex, { em: iconHex }));
+      ic.position.set(0, 1.02, 0);
+      ped.add(ic); animatedLandmarks.push({ mesh: ic, baseY: 1.02, spin: spinDir * 1.6 });
+      cGrp.add(ped);
+    };
+    buildDeckPed(-5.1, -4.8, 0x1e3a8a, 0x0284c7, 0xfacc15,  1);
+    buildDeckPed( 5.1,  4.8, 0x9a3412, 0xea580c, 0xfef08a, -1);
 
-    const kesPed = new THREE.Group(); kesPed.position.set(5.0, 0.16, 4.8); kesPed.rotation.y = Math.PI / 4;
-    kesPed.add(box(3.0, 0.18, 1.9, 0x9a3412, 0, 0.09, 0), box(2.6, 0.34, 1.55, 0xea580c, 0, 0.34, 0));
-    const kIcon = new THREE.Mesh(new THREE.OctahedronGeometry(0.32, 0), M(0xfef08a, { em: 0xf59e0b })); kIcon.position.set(0, 0.96, 0);
-    kesPed.add(kIcon); animatedLandmarks.push({ mesh: kIcon, baseY: 0.96, spin: -1.4 });
-
-    cGrp.add(danaPed, kesPed);
     return cGrp;
   }
 
@@ -439,6 +609,8 @@ window.MonoWorld = (function () {
     const arena = ARENAS[arenaId] || ARENAS.nusantara;
     disposeGroupChildren(boardGroup); disposeGroupChildren(envGroup);
     animatedLandmarks = []; clickableTileMeshes = [];
+    floatingClouds = []; orbitBalloons = []; ambientField = null;
+    updateSkyDome(arena.id);
     buildingGroups = new Array(40).fill(null); tileAnchors = new Array(40).fill(null);
 
     window.scene.background = new THREE.Color(arena.sky);
@@ -469,6 +641,14 @@ window.MonoWorld = (function () {
       boardGroup.add(box(w, h, d, arena.rim, x, y, z), box(w + 0.04, 0.09, d + 0.04, arena.gold, x, y + 0.26, z));
     });
     boardGroup.add(buildCenterKudusDiorama3D(arena));
+
+    const isNight = arena.id === 'kota' || arena.id === 'pantai';
+    [[-11.84, -11.84], [11.84, -11.84], [-11.84, 11.84], [11.84, 11.84]].forEach(([lx, lz]) => {
+      addStreetLamp(boardGroup, lx, 0.30, lz, isNight);
+    });
+    addFloatingClouds(arena.id);
+    addHotAirBalloons();
+    addAmbientAtmosphere(arena.id);
 
     const sideMat = M(0x334155);
     TILES.forEach((tile, idx) => {
@@ -686,7 +866,7 @@ window.MonoWorld = (function () {
 
     window.scene.add(envGroup, boardGroup);
 
-    const mats = [3, 4, 1, 6, 2, 5].map(v => new THREE.MeshStandardMaterial({ map: makeDieFaceTex(v), roughness: 0.25 }));
+    const mats = [3, 4, 1, 6, 2, 5].map(v => new THREE.MeshStandardMaterial({ map: makeDieFaceTex(v), roughness: 0.16, metalness: 0.08, envMap: boardEnvMap }));
     for (let i = 0; i < 2; i++) {
       const m = new THREE.Mesh(new THREE.BoxGeometry(1.18, 1.18, 1.18), mats);
       m.position.set(i === 0 ? -1.15 : 1.15, 0.96, 0); m.castShadow = true;
@@ -748,6 +928,25 @@ window.MonoWorld = (function () {
         if (!al.mesh) continue;
         al.mesh.rotation.y += al.spin * dt;
         al.mesh.position.y = al.baseY + Math.sin(elapsed * 2.6 + i) * 0.08;
+      }
+      for (let i = 0; i < floatingClouds.length; i++) {
+        const cl = floatingClouds[i];
+        cl.position.x += cl.userData.speed * dt;
+        if (cl.position.x > 36) cl.position.x = -36;
+      }
+      for (let i = 0; i < orbitBalloons.length; i++) {
+        const b = orbitBalloons[i], ud = b.userData;
+        ud.angle += ud.speed * dt;
+        b.position.set(Math.cos(ud.angle) * ud.radius, ud.height + Math.sin(elapsed * 1.4 + i) * 0.65, Math.sin(ud.angle) * ud.radius);
+        b.rotation.y = -ud.angle;
+      }
+      if (ambientField && ambientField.geometry) {
+        const arr = ambientField.geometry.attributes.position.array;
+        for (let i = 0; i < arr.length; i += 3) {
+          arr[i + 1] += Math.sin(elapsed * 1.2 + i) * 0.22 * dt;
+          arr[i]     += Math.cos(elapsed * 0.9 + i) * 0.18 * dt;
+        }
+        ambientField.geometry.attributes.position.needsUpdate = true;
       }
       if (Array.isArray(window.players)) {
         window.players.forEach((p, idx) => {
