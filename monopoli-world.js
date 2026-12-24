@@ -9,6 +9,7 @@ window.MonoWorld = (function () {
   const boardGroup = new THREE.Group();
   const envGroup = new THREE.Group();
   let buildingGroups = [];
+  let tileSignData = [];
   let tileAnchors = [];
   let clickableTileMeshes = [];
   let animatedLandmarks = [];
@@ -497,26 +498,73 @@ window.MonoWorld = (function () {
     return tex;
   }
 
-  // PLANG PAPAN NAMA 3D BERTIANG DI DEPAN TIAP LANDMARK!
-  function createSignBoardTexture(tile) {
-    const c = document.createElement('canvas'); c.width = 320; c.height = 96;
+  // BALIHO 3D PINGGIR JALAN (TEKS JUDUL JELAS + PADUAN WARNA KEPEMILIKAN!)
+  function createSignBoardTexture(tile, ownerInfo = null, houses = 0, isMortgaged = false) {
+    const c = document.createElement('canvas'); c.width = 512; c.height = 200;
     const ctx = c.getContext('2d');
     const grp = tile.group ? GROUPS[tile.group] : null;
-    const bgColor = grp ? grp.color
-      : (tile.type === 'dana' ? '#0284c7' : tile.type === 'kesempatan' ? '#ea580c' : tile.type === 'tax' ? '#be123c' : '#1e293b');
+    const groupColor = grp ? grp.color
+      : (tile.type === 'dana' ? '#0284c7' : tile.type === 'kesempatan' ? '#ea580c' : tile.type === 'tax' ? '#be123c' : '#334155');
+    const ownerColor = ownerInfo ? (isMortgaged ? '#475569' : (ownerInfo.color || '#ef4444')) : null;
 
-    ctx.fillStyle = bgColor;
-    ctx.fillRect(0, 0, 320, 96);
-    ctx.strokeStyle = '#fef08a';
-    ctx.lineWidth = 10;
-    ctx.strokeRect(5, 5, 310, 86);
+    // Latar Baliho: jika sudah dimiliki, padukan warna pemilik dengan gradasi gelap agar teks tetap tajam
+    const bg = ctx.createLinearGradient(0, 0, 0, 200);
+    if (ownerColor) {
+      bg.addColorStop(0, ownerColor);
+      bg.addColorStop(0.55, '#0f172a');
+      bg.addColorStop(1, ownerColor);
+    } else {
+      bg.addColorStop(0, '#0f172a');
+      bg.addColorStop(1, '#1e293b');
+    }
+    ctx.fillStyle = bg;
+    ctx.fillRect(0, 0, 512, 200);
 
-    ctx.fillStyle = '#ffffff';
+    // Pita warna zona di bagian atas
+    ctx.fillStyle = groupColor;
+    ctx.fillRect(10, 10, 492, 34);
+
+    // Bingkai luar baliho (pakai warna pemilik jika sudah dibeli, emas jika belum)
+    ctx.strokeStyle = ownerColor || '#facc15';
+    ctx.lineWidth = 14;
+    ctx.strokeRect(7, 7, 498, 186);
+
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    const label = String(tile.short || tile.name || '').toUpperCase();
-    ctx.font = label.length > 11 ? '900 32px Nunito, sans-serif' : '900 38px Nunito, sans-serif';
-    ctx.fillText(label, 160, 50);
+
+    // Label kecil di pita atas (Nama Zona / Jenis)
+    ctx.fillStyle = '#ffffff';
+    ctx.font = '900 20px Nunito, sans-serif';
+    const topLabel = grp ? grp.name.toUpperCase() : (tile.landmark || 'KOTA KUDUS').toUpperCase();
+    ctx.fillText(topLabel.slice(0, 26), 256, 28);
+
+    // Judul Nama Tempat Besar & Kontras
+    const rawTitle = (tile.name && tile.name.length <= 16) ? tile.name : (tile.short || tile.name || '');
+    const title = String(rawTitle).toUpperCase();
+    ctx.font = title.length > 13 ? '900 42px Nunito, sans-serif' : '900 50px Nunito, sans-serif';
+    ctx.lineWidth = 7;
+    ctx.strokeStyle = 'rgba(2, 6, 23, 0.85)';
+    ctx.strokeText(title, 256, 98);
+    ctx.fillStyle = '#ffffff';
+    ctx.fillText(title, 256, 98);
+
+    // Pita Bawah: Status Pemilik (warna pemilik) atau Harga
+    if (ownerInfo) {
+      ctx.fillStyle = ownerColor;
+      fillRoundRect(ctx, 26, 138, 460, 44, 14);
+      ctx.fillStyle = '#ffffff';
+      ctx.font = '900 26px Nunito, sans-serif';
+      const bld = isMortgaged ? ' • 🔒 DIGADAI' : (houses >= 5 ? ' • 🏨' : (houses > 0 ? ' • ' + '🏠'.repeat(houses) : ''));
+      const ownText = `${ownerInfo.emoji || '🚩'} ${String(ownerInfo.name || 'MILIK').toUpperCase()}${bld}`;
+      ctx.fillText(ownText.slice(0, 26), 256, 161);
+    } else {
+      const subText = tile.price ? formatRpShort(tile.price) : (tile.amount ? ('-' + formatRpShort(tile.amount)) : 'KARTU HOKI');
+      ctx.fillStyle = '#facc15';
+      fillRoundRect(ctx, 116, 138, 280, 42, 14);
+      ctx.fillStyle = '#0f172a';
+      ctx.font = '900 28px Nunito, sans-serif';
+      ctx.fillText(subText, 256, 160);
+    }
 
     const tex = new THREE.CanvasTexture(c);
     tex.anisotropy = maxAniso;
@@ -526,32 +574,40 @@ window.MonoWorld = (function () {
   function buildTileSignpost3D(tile) {
     const grp = new THREE.Group();
     const poleMat = M(0x334155);
-    const capMat = M(0xfacc15);
 
-    // 2 Tiang Penyangga Papan Nama
-    [-0.50, 0.50].forEach(px => {
-      const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.040, 0.44, 8), poleMat);
-      pole.position.set(px, 0.22, 0);
-      const base = new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.080, 0.05, 8), poleMat);
-      base.position.set(px, 0.025, 0);
-      const cap = new THREE.Mesh(new THREE.SphereGeometry(0.046, 8, 6), capMat);
-      cap.position.set(px, 0.46, 0);
-      grp.add(pole, base, cap);
+    // 2 Tiang Baja Tinggi agar Baliho terlihat jelas di atas landmark saat melintas
+    [-0.64, 0.64].forEach(px => {
+      const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.048, 1.48, 8), poleMat);
+      pole.position.set(px, 0.74, 0);
+      const base = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.10, 0.07, 8), poleMat);
+      base.position.set(px, 0.035, 0);
+      grp.add(pole, base);
     });
 
-    // Papan Nama 3D (terbaca dari depan & belakang, sedikit miring ke atas)
-    const signTex = createSignBoardTexture(tile);
-    const frameMat = M(0xfacc15);
+    // Material bingkai & lampu sorot unik per baliho (biar warnanya bisa berubah sesuai pemilik!)
+    const frameMat = new THREE.MeshLambertMaterial({ color: 0xfacc15 });
+    const ledMat = new THREE.MeshBasicMaterial({ color: 0xfef08a });
+    const signTex = createSignBoardTexture(tile, null, 0, false);
     const faceMat = new THREE.MeshBasicMaterial({ map: signTex });
+
+    // Papan Baliho Besar (1.68 x 0.66), terbaca dari depan & belakang
     const board = new THREE.Mesh(
-      new THREE.BoxGeometry(1.38, 0.36, 0.06),
+      new THREE.BoxGeometry(1.68, 0.66, 0.08),
       [frameMat, frameMat, frameMat, frameMat, faceMat, faceMat]
     );
-    board.position.set(0, 0.38, 0.02);
-    board.rotation.x = -0.18;
+    board.position.set(0, 1.50, 0.04);
+    board.rotation.x = -0.10;
     grp.add(board);
 
-    return grp;
+    // Lampu Sorot Kecil di Atas Baliho
+    const ledBar = new THREE.Mesh(new THREE.BoxGeometry(1.40, 0.07, 0.12), ledMat);
+    ledBar.position.set(0, 1.86, 0.08);
+    grp.add(ledBar);
+
+    // Miring sedikit menghadap arah datangnya karakter (+X -> -X) seperti baliho pinggir jalan
+    grp.rotation.y = 0.22;
+
+    return { group: grp, board, faceMat, frameMat, ledMat };
   }
 
   function createCenterLogoTexture() {
@@ -801,7 +857,7 @@ window.MonoWorld = (function () {
     animatedLandmarks = []; clickableTileMeshes = [];
     floatingClouds = []; orbitBalloons = []; ambientField = null;
     updateSkyDome(arena.id);
-    buildingGroups = new Array(40).fill(null); tileAnchors = new Array(40).fill(null);
+    buildingGroups = new Array(40).fill(null); tileSignData = new Array(40).fill(null); tileAnchors = new Array(40).fill(null);
 
     window.scene.background = new THREE.Color(arena.sky);
     window.scene.fog = new THREE.Fog(arena.fog, 44, 118);
@@ -851,9 +907,10 @@ window.MonoWorld = (function () {
       const landmark3D = buildCityLandmark3D(tile);
       if (!lay.isCorner) {
         landmark3D.position.set(0, 0.01, -0.96);
-        const sign3D = buildTileSignpost3D(tile);
-        sign3D.position.set(0, 0.01, -0.44);
-        tGroup.add(sign3D);
+        const signObj = buildTileSignpost3D(tile);
+        signObj.group.position.set(0, 0.01, -1.34);
+        tGroup.add(signObj.group);
+        tileSignData[idx] = signObj;
       }
       tGroup.add(landmark3D);
 
@@ -865,10 +922,22 @@ window.MonoWorld = (function () {
   }
 
   function updateTileBuilding(tileIdx, ownerInfo, houses, isMortgaged) {
-    const grp = buildingGroups[tileIdx];
-    if (!grp) return;
-    disposeGroupChildren(grp);
-    if (!ownerInfo) return;
+ const grp = buildingGroups[tileIdx];
+ if (!grp) return;
+ disposeGroupChildren(grp);
+
+ // Padukan warna kepemilikan langsung ke Baliho 3D!
+ const signObj = tileSignData[tileIdx];
+ if (signObj && TILES[tileIdx]) {
+   if (signObj.faceMat.map) { try { signObj.faceMat.map.dispose(); } catch (e) {} }
+   signObj.faceMat.map = createSignBoardTexture(TILES[tileIdx], ownerInfo, houses, isMortgaged);
+   signObj.faceMat.needsUpdate = true;
+   const accentHex = ownerInfo ? (isMortgaged ? 0x64748b : ownerInfo.colorHex) : 0xfacc15;
+   signObj.frameMat.color.setHex(accentHex);
+   signObj.ledMat.color.setHex(ownerInfo ? accentHex : 0xfef08a);
+ }
+
+ if (!ownerInfo) return;
 
     const hex = isMortgaged ? 0x64748b : ownerInfo.colorHex;
     const borderOpts = isMortgaged ? {} : { basic: true };
@@ -1097,6 +1166,7 @@ window.MonoWorld = (function () {
       window.camera.aspect = window.innerWidth / window.innerHeight;
       window.camera.updateProjectionMatrix();
       window.renderer.setSize(window.innerWidth, window.innerHeight);
+      if (camMode === 'papan') resetCamera();
     });
 
     function loop() {

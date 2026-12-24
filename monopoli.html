@@ -69,14 +69,27 @@
     }
     .money-float { animation: floatUpFade 1.4s ease-out forwards; }
 
+    /* Saran Landscape hanya muncul saat main dalam posisi Portrait di HP */
+    #mono-rotate-hint { display: none; }
+    @media (orientation: portrait) and (max-width: 900px) {
+      body:not(.in-setup) #mono-rotate-hint:not(.dismissed) { display: flex; }
+    }
+
     /* HUD Ramping Khusus HP Landscape / Layar Pendek */
     @media (max-height: 540px) {
-      #mono-hud { padding: 6px 10px !important; }
-      #hud-players-bar { max-width: 440px !important; }
-      #hud-players-bar > div { padding: 2px 5px !important; }
-      #btn-mono-roll, #btn-mono-end { padding-top: 8px !important; padding-bottom: 8px !important; font-size: 14px !important; }
-      #btn-mono-props { padding: 8px 10px !important; font-size: 11px !important; }
-      #btn-mono-resetcam { width: 38px !important; height: 38px !important; }
+      #mono-hud { padding: 5px 8px !important; }
+      #hud-cur-avatar { width: 30px !important; height: 30px !important; font-size: 16px !important; }
+      #hud-cur-name { font-size: 11px !important; }
+      #hud-cur-money { font-size: 10px !important; }
+      #btn-mono-chat, #btn-mono-landscape, #btn-mono-perf, #btn-mono-sound, #btn-mono-cam, #btn-mono-home {
+        width: 30px !important; height: 30px !important; font-size: 12px !important; border-radius: 10px !important;
+      }
+      #hud-parking-pot { font-size: 9px !important; padding: 1px 8px !important; }
+      #hud-players-bar { max-width: 420px !important; }
+      #hud-players-bar > div { padding: 2px 4px !important; }
+      #btn-mono-roll, #btn-mono-end { padding-top: 7px !important; padding-bottom: 7px !important; font-size: 13px !important; }
+      #btn-mono-props { padding: 7px 10px !important; font-size: 11px !important; }
+      #btn-mono-resetcam { width: 36px !important; height: 36px !important; }
       #mono-log-pill { font-size: 10px !important; padding: 2px 10px !important; }
     }
   </style>
@@ -110,6 +123,18 @@
     <button id="btn-mpeek-close" type="button" class="btn-juicy w-full bg-gradient-to-r from-emerald-400 to-green-500 text-white font-display font-bold text-sm py-2 rounded-2xl border-2 border-white">
       ✅ Pakai Arena Ini & Kembali ke Menu
     </button>
+  </div>
+
+  <!-- SARAN MODE LANDSCAPE SAAT BERMAIN DI HP -->
+  <div id="mono-rotate-hint" class="fixed bottom-28 left-1/2 -translate-x-1/2 z-30 w-[92vw] max-w-sm bg-indigo-950/92 backdrop-blur-md text-white px-3.5 py-2 rounded-2xl border-2 border-amber-300 shadow-2xl items-center justify-between gap-2">
+    <div class="flex items-center gap-2 min-w-0">
+      <span class="text-lg shrink-0">📱↻</span>
+      <span class="text-xs font-extrabold leading-tight">Lebih seru & lega layar miring (Landscape)!</span>
+    </div>
+    <div class="flex items-center gap-1.5 shrink-0">
+      <button id="btn-mono-rotate-now" type="button" class="btn-juicy bg-amber-400 text-indigo-950 font-black text-xs px-2.5 py-1 rounded-xl">Putar</button>
+      <button id="btn-mono-rotate-close" type="button" class="bg-white/20 text-white font-black text-xs w-7 h-7 rounded-xl flex items-center justify-center">✕</button>
+    </div>
   </div>
 
   <!-- MODAL SETUP AWAL (3 TAB MODERN SEPERTI ULAR TANGGA 3D) -->
@@ -312,6 +337,7 @@
               <span>💬</span>
               <span id="mono-chat-badge" class="hidden -top-1.5 -right-1.5 absolute bg-rose-500 text-white text-[9px] font-black px-1.5 py-0.5 rounded-full border border-white">0</span>
             </button>
+            <button id="btn-mono-landscape" type="button" title="Mode Layar Penuh / Landscape" class="btn-juicy bg-indigo-500 text-white text-xs font-black w-9 h-9 rounded-xl border-2 border-white shadow flex items-center justify-center">📱</button>
             <button id="btn-mono-perf" type="button" title="Ringan / HD" class="btn-juicy bg-emerald-500 text-white text-xs font-black w-9 h-9 rounded-xl border-2 border-white shadow flex items-center justify-center">⚡</button>
             <button id="btn-mono-sound" type="button" title="Suara" class="btn-juicy bg-amber-400 text-amber-950 text-xs font-black w-9 h-9 rounded-xl border-2 border-white shadow flex items-center justify-center">🔊</button>
             <button id="btn-mono-cam" type="button" title="Kamera Santai / POV Balap / Papan" class="btn-juicy bg-sky-600 text-white text-sm font-black w-9 h-9 rounded-xl border-2 border-white shadow flex items-center justify-center">🎥</button>
@@ -416,10 +442,10 @@
   <script src="./justice-league.js?v=119"></script>
 
   <!-- 2. MESIN MODULAR MONOPOLI 3D NUSANTARA V3.0 -->
-  <script src="./monopoli-data.js?v=140"></script>
-  <script src="./monopoli-chars.js?v=140"></script>
-  <script src="./monopoli-mabar.js?v=140"></script>
-  <script src="./monopoli-world.js?v=140"></script>
-  <script src="./monopoli-game.js?v=140"></script>
+  <script src="./monopoli-data.js?v=141"></script>
+  <script src="./monopoli-chars.js?v=141"></script>
+  <script src="./monopoli-mabar.js?v=141"></script>
+  <script src="./monopoli-world.js?v=141"></script>
+  <script src="./monopoli-game.js?v=141"></script>
 </body>
 </html>

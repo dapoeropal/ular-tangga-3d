@@ -608,6 +608,8 @@
       });
 
       player.tile = nextTile;
+      const tileLbl = document.getElementById('hud-cur-tile');
+      if (tileLbl && TILES[nextTile]) tileLbl.textContent = `📍 ${TILES[nextTile].name}`;
       if (World.getCamMode() !== 'pov') World.focusOnPos(endPos, true);
 
       if (dir > 0 && nextTile === 0) {
@@ -1067,8 +1069,10 @@
     if (Mabar.isActive()) Mabar.leaveRoom(true);
     document.body.classList.add('in-setup');
     document.getElementById('mono-hud').classList.add('hidden');
+    document.getElementById('mono-action-modal').classList.add('hidden');
     document.getElementById('mono-win-modal').classList.add('hidden');
     document.getElementById('mono-props-modal').classList.add('hidden');
+    document.getElementById('mono-dice-pill')?.classList.add('hidden');
     document.getElementById('mono-setup-modal').classList.remove('hidden');
     World.setPovVignette(false);
     World.resetCamera(); renderMonoSetupUI();
@@ -1211,6 +1215,37 @@
     document.getElementById('btn-mono-home').onclick = returnToSetup;
     document.getElementById('btn-mono-replay').onclick = () => Mabar.isActive() ? returnToSetup() : startGame(null);
     document.getElementById('btn-mono-resetcam').onclick = () => { PLAY_SFX('playClick'); World.resetCamera(); };
+    async function enterLandscapeMode() {
+      PLAY_SFX('playClick');
+      const docEl = document.documentElement;
+      try {
+        if (document.fullscreenElement || document.webkitFullscreenElement) {
+          if (document.exitFullscreen) await document.exitFullscreen();
+          else if (document.webkitExitFullscreen) await document.webkitExitFullscreen();
+          try { screen.orientation?.unlock?.(); } catch (e) {}
+          window.showToast?.('📱 Keluar dari Mode Layar Penuh.');
+          return;
+        }
+        if (docEl.requestFullscreen) await docEl.requestFullscreen();
+        else if (docEl.webkitRequestFullscreen) await docEl.webkitRequestFullscreen();
+        if (screen.orientation && screen.orientation.lock) {
+          await screen.orientation.lock('landscape');
+          window.showToast?.('📱 Mode Layar Penuh & Landscape aktif!');
+        } else {
+          window.showToast?.('📱 Putar HP ke posisi miring (Landscape) ya!');
+        }
+      } catch (e) {
+        window.showToast?.('📱 Aktifkan Rotasi Otomatis lalu miringkan HP ke Landscape!');
+      }
+      document.getElementById('mono-rotate-hint')?.classList.add('dismissed');
+    }
+
+    document.getElementById('btn-mono-landscape')?.addEventListener('click', enterLandscapeMode);
+    document.getElementById('btn-mono-rotate-now')?.addEventListener('click', enterLandscapeMode);
+    document.getElementById('btn-mono-rotate-close')?.addEventListener('click', () => {
+      PLAY_SFX('playClick');
+      document.getElementById('mono-rotate-hint')?.classList.add('dismissed');
+    });
 
     document.getElementById('btn-mono-perf').onclick = () => {
       PLAY_SFX('playClick');
