@@ -1,5 +1,8 @@
 // =========================================================================
-// MONOPOLI-GAME.JS V3.0 — TEMPO SANTAI + POV BALAP + INTIP 3D + MABAR ONLINE
+// MONOPOLI-GAME.JS V3.3 — EXPLORE KOTA KUDUS 3D (FULL FINAL)
+// + ATURAN MONOPOLI INDONESIA (BANGUN MERATA, 4 RUMAH -> HOTEL, STOK BANK)
+// + LARI KONTINU ALA ULAR TANGGA + REJOIN ROOM & SNAPSHOT STATE OTOMATIS
+// + AUTO-HIDE LOG/DADU + TOGGLE SKOR LANDSCAPE + UPLOAD FOTO CUSTOM
 // =========================================================================
 (function runMonopoliGameEngineV3() {
   const { GROUPS, TILES, DANA_CARDS, KES_CARDS, ARENAS, PLAYER_COLORS, PLAYER_COLOR_HEX, formatRp, formatRpShort } = window.MonoData;
@@ -118,7 +121,6 @@
       }
     });
     if (tabName === 'foto') renderFotoSetupUI();
-    // Sembunyikan tombol Mulai Offline jika sedang di dalam Lobby Mabar Online
     const footerStart = document.getElementById('btn-mono-start');
     if (footerStart) footerStart.classList.toggle('hidden', tabName === 'mabar' && Mabar.isActive());
   }
@@ -157,7 +159,6 @@
           canvas.height = outH;
           const ctx = canvas.getContext('2d');
 
-          // Center-crop (object-fit: cover) agar foto tidak gepeng
           const srcRatio = img.width / img.height;
           const dstRatio = outW / outH;
           let sx = 0, sy = 0, sw = img.width, sh = img.height;
@@ -289,7 +290,6 @@
     const totBadge = document.getElementById('mono-char-total-badge');
     if (totBadge) totBadge.textContent = `${chars.length} Karakter 3D`;
 
-    // Board Shape buttons (Klasik Kotak / Bundaran / Wisata Muria 3D)
     const shapeBox = document.getElementById('mono-shape-btns');
     if (shapeBox) {
       shapeBox.innerHTML = '';
@@ -313,7 +313,6 @@
       });
     }
 
-    // Arena buttons
     const arenaBox = document.getElementById('mono-arena-btns'); arenaBox.innerHTML = '';
     Object.values(ARENAS).forEach(a => {
       const b = document.createElement('button'); b.type = 'button';
@@ -327,7 +326,6 @@
       arenaBox.appendChild(b);
     });
 
-    // Cash buttons
     const cashBox = document.getElementById('mono-cash-btns'); cashBox.innerHTML = '';
     [1500000, 2000000, 3000000].forEach(val => {
       const b = document.createElement('button'); b.type = 'button';
@@ -341,7 +339,6 @@
       cashBox.appendChild(b);
     });
 
-    // Pace buttons (Santai vs Cepat)
     const paceBox = document.getElementById('mono-pace-btns'); paceBox.innerHTML = '';
     [{ k: 'santai', lbl: '🐢 Santai (Nyaman)' }, { k: 'cepat', lbl: '🐇 Cepat' }].forEach(opt => {
       const b = document.createElement('button'); b.type = 'button';
@@ -351,7 +348,6 @@
       paceBox.appendChild(b);
     });
 
-    // Count buttons
     const cntBox = document.getElementById('mono-count-btns'); cntBox.innerHTML = '';
     [2, 3, 4].forEach(n => {
       const b = document.createElement('button'); b.type = 'button';
@@ -361,7 +357,6 @@
       cntBox.appendChild(b);
     });
 
-    // Quick presets
     const preBox = document.getElementById('mono-quick-presets'); preBox.innerHTML = '';
     Chars.CAT_DEFS.filter(d => d.key !== 'all').forEach(d => {
       if (!chars.some(c => Chars.getCategoryKey(c) === d.key)) return;
@@ -371,7 +366,6 @@
       preBox.appendChild(b);
     });
 
-    // Players list (Offline VS Bot / Lokal)
     const pBox = document.getElementById('mono-players-setup'); pBox.innerHTML = '';
     for (let i = 0; i < setupCount; i++) {
       const cfg = setupConfigs[i];
@@ -405,7 +399,7 @@
   }
 
   // -----------------------------------------------------------------------
-  // HELPER ATURAN MONOPOLI
+  // HELPER ATURAN MONOPOLI INDONESIA
   // -----------------------------------------------------------------------
   function getOwnerInfo(ownerId) {
     const p = ownerId !== null && ownerId !== undefined ? window.players[ownerId] : null;
@@ -450,7 +444,6 @@
     }
     if (st.houses >= 5) return { ok: false, reason: '🏨 Sudah maksimal (1 Hotel)' };
 
-    // Aturan Bangun Merata (Even Building): harus mulai dari kota berumah paling sedikit!
     const minH = Math.min(...grp.tiles.map(tid => tileOwnership[tid].houses));
     if (st.houses > minH) {
       const otherTid = grp.tiles.find(tid => tileOwnership[tid].houses === minH);
@@ -497,6 +490,7 @@
     }
     return { ok: true, value: Math.round(tile.price * 0.5) };
   }
+
   function calculateRent(tileIdx, diceSum) {
     const tile = TILES[tileIdx], st = tileOwnership[tileIdx];
     if (!st || st.ownerId === null || st.mortgaged) return 0;
@@ -512,11 +506,13 @@
     }
     return base;
   }
+
   function countPlayerBuildings(playerId) {
     let houses = 0, hotels = 0;
     tileOwnership.forEach(st => { if (st.ownerId === playerId) { if (st.houses >= 5) hotels++; else houses += st.houses; } });
     return { houses, hotels };
   }
+
   function getTotalLiquidationValue(playerId) {
     let val = 0;
     TILES.forEach(t => {
@@ -563,7 +559,50 @@
   }
 
   // -----------------------------------------------------------------------
-  // START GAME (OFFLINE VS BOT & MABAR ONLINE!)
+  // SNAPSHOT STATE ONLINE (UNTUK REJOIN MULUS SAAT SALAH PENCET / RELOAD)
+  // -----------------------------------------------------------------------
+  function buildOnlineSnapshot(lastActionId = '') {
+    return {
+      lastActionId: lastActionId || '',
+      parkingPot,
+      globalRound,
+      activeCityEventId: activeCityEvent ? activeCityEvent.id : null,
+      currentPlayerIdx: window.currentPlayerIdx,
+      hasRolledThisTurn,
+      extraTurnPending,
+      doublesStreak,
+      lastDiceSum,
+      pendingBuyTileId,
+      isGameOver: !!window.isGameOver,
+      tileOwnership: tileOwnership.map(s => ({
+        ownerId: s.ownerId,
+        houses: s.houses || 0,
+        mortgaged: !!s.mortgaged
+      })),
+      players: window.players.map(p => ({
+        id: p.id,
+        uid: p.uid,
+        tile: p.tile,
+        laps: p.laps || 0,
+        money: p.money,
+        inJail: !!p.inJail,
+        jailTurns: p.jailTurns || 0,
+        jailFreeCards: p.jailFreeCards || 0,
+        bankrupt: !!p.bankrupt,
+        evoLevel: p.evoLevel || 0
+      }))
+    };
+  }
+
+  function saveOnlineSnapshot(lastActionId = '', initiatorUid = '') {
+    if (!Mabar.isActive() || typeof Mabar.saveGameState !== 'function') return;
+    if (Mabar.isHost() || (initiatorUid && initiatorUid === Mabar.getMyUid())) {
+      Mabar.saveGameState(buildOnlineSnapshot(lastActionId));
+    }
+  }
+
+  // -----------------------------------------------------------------------
+  // START GAME (OFFLINE VS BOT, MABAR ONLINE, & REJOIN MID-GAME!)
   // -----------------------------------------------------------------------
   function startGame(onlineSession = null) {
     PLAY_SFX('playClick'); clearTimeout(botTimer);
@@ -615,6 +654,65 @@
       });
     });
 
+    // Jika Rejoin di tengah permainan -> pulihkan uang, posisi bidak, rumah/hotel & giliran terakhir!
+    if (onlineSession && onlineSession.savedState) {
+      const st = onlineSession.savedState;
+      parkingPot = Number.isFinite(st.parkingPot) ? st.parkingPot : 100000;
+      globalRound = st.globalRound || 1;
+      activeCityEvent = st.activeCityEventId ? (CITY_EVENTS.find(e => e.id === st.activeCityEventId) || null) : null;
+      window.currentPlayerIdx = Number.isInteger(st.currentPlayerIdx) ? st.currentPlayerIdx : 0;
+      hasRolledThisTurn = !!st.hasRolledThisTurn;
+      extraTurnPending = !!st.extraTurnPending;
+      doublesStreak = st.doublesStreak || 0;
+      lastDiceSum = st.lastDiceSum || 7;
+      pendingBuyTileId = Number.isInteger(st.pendingBuyTileId) ? st.pendingBuyTileId : null;
+      window.isGameOver = !!st.isGameOver;
+
+      if (Array.isArray(st.players)) {
+        st.players.forEach((sp, idx) => {
+          const p = window.players[idx];
+          if (!p || !sp) return;
+          p.tile = sp.tile || 0;
+          p.laps = sp.laps || 0;
+          p.money = Number.isFinite(sp.money) ? sp.money : cashToUse;
+          p.inJail = !!sp.inJail;
+          p.jailTurns = sp.jailTurns || 0;
+          p.jailFreeCards = sp.jailFreeCards || 0;
+          p.bankrupt = !!sp.bankrupt;
+          if (p.bankrupt && p.mesh && window.scene) {
+            window.scene.remove(p.mesh);
+          } else if (p.mesh) {
+            p.mesh.position.copy(World.getPlayerTilePos(p.tile, p.id));
+          }
+        });
+      }
+
+      if (Array.isArray(st.tileOwnership)) {
+        st.tileOwnership.forEach((own, tid) => {
+          if (!tileOwnership[tid] || !own) return;
+          tileOwnership[tid] = {
+            ownerId: Number.isInteger(own.ownerId) ? own.ownerId : null,
+            houses: own.houses || 0,
+            mortgaged: !!own.mortgaged
+          };
+          if (tileOwnership[tid].ownerId !== null) {
+            World.updateTileBuilding(tid, getOwnerInfo(tileOwnership[tid].ownerId), tileOwnership[tid].houses, tileOwnership[tid].mortgaged);
+          }
+        });
+      }
+
+      logActivity(`🔄 Masuk kembali ke Room ${onlineSession.roomCode} (Ronde ${globalRound})!`);
+      const activeP = window.players[window.currentPlayerIdx] || window.players[0];
+      if (activeP && activeP.mesh) World.focusOnPos(activeP.mesh.position, false);
+      updateMonoHUD();
+      if (pendingBuyTileId !== null && activeP && Mabar.canControlPlayer(activeP)) {
+        showBuyPropertyModal(activeP, TILES[pendingBuyTileId]);
+      }
+      scheduleBotIfNeeded();
+      return;
+    }
+
+    if (onlineSession && Mabar.isHost()) saveOnlineSnapshot('', Mabar.getMyUid());
     logActivity(onlineSession ? `🌐 Mabar Room ${onlineSession.roomCode} Dimulai!` : '🏁 Ketuk kota mana saja di papan 3D untuk melihat landmark & statusnya!');
     updateMonoHUD();
     World.focusOnPos(window.players[0].mesh.position, false);
@@ -900,7 +998,6 @@
       let doneCalled = false;
       const done = () => { if (doneCalled) return; doneCalled = true; m.classList.add('hidden'); resolve(); };
       card.querySelector('#c-ok').onclick = () => { PLAY_SFX('playClick'); done(); };
-      // Di Mabar atau giliran Bot, kartu otomatis lanjut setelah dibaca agar tidak nyangkut!
       if (player.isBot || Mabar.isActive()) setTimeout(done, P(2400, 1500));
     });
   }
@@ -1021,14 +1118,14 @@
   }
 
   // -----------------------------------------------------------------------
-  // EKSEKUSI AKSI TER-SINKRONISASI (OFFLINE & MABAR ONLINE 100% SAMA!)
+  // EKSEKUSI AKSI TER-SINKRONISASI (OFFLINE & MABAR ONLINE + AUTO SNAPSHOT!)
   // -----------------------------------------------------------------------
   function dispatchOrRun(act) {
     if (Mabar.isActive()) Mabar.pushAction(act);
     else executeSyncedAction(act);
   }
 
-  async function executeSyncedAction(act) {
+  async function executeSyncedAction(act, actionId = '') {
     if (window.isGameOver || !act) return;
     const player = window.players[window.currentPlayerIdx];
     if (!player || player.bankrupt) return;
@@ -1051,7 +1148,6 @@
         clearTimeout(pill._t);
         pill._t = setTimeout(() => pill.classList.add('hidden'), 4000);
 
-        // Jeda baca dadu biar tidak terlalu cepat!
         await sleep(P(1150, 550));
 
         if (player.inJail) {
@@ -1096,6 +1192,7 @@
       } finally {
         window.isAnimating = false;
         updateMonoHUD();
+        saveOnlineSnapshot(actionId, act.by);
         if (pendingBuyTileId === null) scheduleBotIfNeeded();
       }
       return;
@@ -1114,6 +1211,7 @@
         logActivity(`${player.name} melewati ${tile.name}.`);
       }
       updateMonoHUD();
+      saveOnlineSnapshot(actionId, act.by);
       scheduleBotIfNeeded();
       return;
     }
@@ -1153,6 +1251,7 @@
       }
       if (!document.getElementById('mono-props-modal').classList.contains('hidden')) renderPropertyModal(player);
       updateMonoHUD();
+      saveOnlineSnapshot(actionId, act.by);
       return;
     }
 
@@ -1162,7 +1261,6 @@
       let guard = 0;
       do { window.currentPlayerIdx = (window.currentPlayerIdx + 1) % window.players.length; guard++; } while (window.players[window.currentPlayerIdx].bankrupt && guard < 8);
 
-      // Setiap kembali ke pemain pertama -> ronde baru, ganti Event Kota Kudus tiap 3 ronde!
       if (window.currentPlayerIdx <= prevIdx) {
         globalRound++;
         if (globalRound >= 3 && globalRound % 3 === 0) {
@@ -1176,6 +1274,7 @@
       const nextP = window.players[window.currentPlayerIdx];
       if (nextP && nextP.mesh) World.focusOnPos(nextP.mesh.position, false);
       updateMonoHUD();
+      saveOnlineSnapshot(actionId, act.by);
       scheduleBotIfNeeded();
     }
   }
@@ -1245,7 +1344,6 @@
   }
 
   function botManageProperties(bot) {
-    // Jika minus, jual rumah/hotel secara merata lalu gadai tanah sesuai aturan resmi
     if (bot.money < 0) {
       let guard = 0;
       while (bot.money < 0 && guard < 30) {
@@ -1271,7 +1369,6 @@
       return;
     }
 
-    // Bangun merata (dan upgrade ke Hotel setelah 4 rumah!) jika uang mencukupi
     for (const gKey of Object.keys(GROUPS)) {
       if (!ownsFullGroup(bot.id, gKey)) continue;
       const grp = GROUPS[gKey];
@@ -1361,7 +1458,12 @@
 
   function returnToSetup() {
     PLAY_SFX('playClick'); clearTimeout(botTimer);
-    if (Mabar.isActive()) Mabar.leaveRoom(true);
+    let rejoinedCode = '';
+    if (Mabar.isActive()) {
+      rejoinedCode = Mabar.getRoomCode();
+      // Jika game belum selesai, jaga slot & room agar bisa langsung masuk lagi!
+      Mabar.leaveRoom(true, true, !window.isGameOver);
+    }
     document.body.classList.add('in-setup');
     document.getElementById('mono-hud').classList.add('hidden');
     document.getElementById('mono-action-modal').classList.add('hidden');
@@ -1371,6 +1473,13 @@
     document.getElementById('mono-setup-modal').classList.remove('hidden');
     World.setPovVignette(false);
     World.resetCamera(); renderMonoSetupUI();
+
+    if (rejoinedCode && !window.isGameOver) {
+      const inp = document.getElementById('mm-join-code');
+      if (inp) inp.value = rejoinedCode;
+      switchSetupTab('mabar');
+      window.showToast?.(`Room ${rejoinedCode} masih aktif! Salah pencet? Langsung klik Masuk Room!`);
+    }
   }
 
   window.addEventListener('load', () => {
@@ -1382,13 +1491,14 @@
 
     Mabar.init({
       onArenaSync: (arId, cash, bShape) => {
-     setupArena = arId; setupStartCash = cash || 1500000;
-     setupBoardShape = bShape || 'klasik';
-     World.setBoardShape(setupBoardShape);
-     World.applyArena(setupArena); renderMonoSetupUI();
-   },
+        setupArena = arId; setupStartCash = cash || 1500000;
+        setupBoardShape = bShape || 'klasik';
+        World.setBoardShape(setupBoardShape);
+        World.applyArena(setupArena); renderMonoSetupUI();
+      },
       onGameStart: (session) => startGame(session),
-      onAction: (act) => executeSyncedAction(act)
+      onAction: (act, actId) => executeSyncedAction(act, actId),
+      onPlayersChange: () => { updateMonoHUD(); scheduleBotIfNeeded(); }
     });
 
     // Setup Tabs
@@ -1489,13 +1599,16 @@
 
     // Auto-masuk room dari link WA (?room=XXXXX) atau pulihkan room jika tab HP sempat reload
     const urlRoom = new URLSearchParams(window.location.search).get('room');
+    const joinInp = document.getElementById('mm-join-code');
     if (urlRoom && urlRoom.trim().length >= 4) {
       const cleanCode = urlRoom.trim().toUpperCase().slice(0, 5);
-      document.getElementById('mm-join-code').value = cleanCode;
+      if (joinInp) joinInp.value = cleanCode;
       switchSetupTab('mabar');
       Mabar.joinRoom(cleanCode, myOnlineProfile);
     } else if (typeof Mabar.tryRestoreSession === 'function') {
       Mabar.tryRestoreSession(myOnlineProfile, setupArena, setupStartCash, () => switchSetupTab('mabar'));
+      const lastCode = typeof Mabar.getLastRoomCode === 'function' ? Mabar.getLastRoomCode() : '';
+      if (joinInp && !joinInp.value && lastCode) joinInp.value = lastCode;
     }
 
     // In-Game Buttons
@@ -1512,6 +1625,7 @@
     document.getElementById('btn-mono-home').onclick = returnToSetup;
     document.getElementById('btn-mono-replay').onclick = () => Mabar.isActive() ? returnToSetup() : startGame(null);
     document.getElementById('btn-mono-resetcam').onclick = () => { PLAY_SFX('playClick'); World.resetCamera(); };
+
     const togglePlBtn = document.getElementById('btn-mono-toggle-players');
     if (togglePlBtn) {
       togglePlBtn.onclick = () => {
@@ -1522,6 +1636,7 @@
         togglePlBtn.textContent = hidden ? '👥 Skor' : '👥 Sembunyikan';
       };
     }
+
     async function enterLandscapeMode() {
       PLAY_SFX('playClick');
       const docEl = document.documentElement;
@@ -1563,7 +1678,6 @@
       if (typeof sfx !== 'undefined' && sfx) { sfx.muted = !sfx.muted; e.currentTarget.textContent = sfx.muted ? '🔇' : '🔊'; if (!sfx.muted) PLAY_SFX('playClick'); }
     };
 
-    // 3 MODE KAMERA: Santai -> POV Balap -> Papan!
     const CAM_MODES = ['santai', 'pov', 'papan'];
     document.getElementById('btn-mono-cam').onclick = (e) => {
       PLAY_SFX('playClick');
