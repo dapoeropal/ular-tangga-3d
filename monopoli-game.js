@@ -95,18 +95,126 @@
   // -----------------------------------------------------------------------
   function switchSetupTab(tabName) {
     PLAY_SFX('playClick');
-    ['arena', 'pemain', 'mabar'].forEach(t => {
+    ['arena', 'pemain', 'foto', 'mabar'].forEach(t => {
       document.getElementById('mtab-' + t)?.classList.toggle('hidden', t !== tabName);
       const btn = document.querySelector(`.mono-tab-btn[data-tab="${t}"]`);
       if (btn) {
-        btn.className = `mono-tab-btn py-2 rounded-xl font-display font-bold text-xs sm:text-sm border transition ${
+        btn.className = `mono-tab-btn py-2 rounded-xl font-display font-bold text-[11px] sm:text-sm border transition ${
           t === tabName ? 'bg-white text-indigo-950 border-white shadow' : 'bg-transparent text-slate-600 border-transparent'
         }`;
       }
     });
+    if (tabName === 'foto') renderFotoSetupUI();
     // Sembunyikan tombol Mulai Offline jika sedang di dalam Lobby Mabar Online
     const footerStart = document.getElementById('btn-mono-start');
     if (footerStart) footerStart.classList.toggle('hidden', tabName === 'mabar' && Mabar.isActive());
+  }
+
+  // -----------------------------------------------------------------------
+  // UPLOAD FOTO PETAK DARI HP + AUTO-CROP & KOMPRES RINGAN (320x200 JPEG)
+  // -----------------------------------------------------------------------
+  const FOTO_STORE_KEY = 'mono_custom_tile_imgs';
+  let uploadTargetTileId = null;
+
+  function loadCustomTileImgs() {
+    try { return JSON.parse(localStorage.getItem(FOTO_STORE_KEY) || '{}') || {}; }
+    catch (e) { return {}; }
+  }
+
+  function saveCustomTileImgs(mapObj) {
+    try {
+      localStorage.setItem(FOTO_STORE_KEY, JSON.stringify(mapObj));
+      return true;
+    } catch (e) {
+      window.showToast?.('⚠️ Memori browser penuh! Hapus beberapa foto dulu.');
+      return false;
+    }
+  }
+
+  function compressTilePhoto(file, outW = 320, outH = 200, quality = 0.72) {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onerror = () => reject(new Error('Gagal membaca file gambar'));
+      reader.onload = () => {
+        const img = new Image();
+        img.onerror = () => reject(new Error('Format gambar tidak didukung'));
+        img.onload = () => {
+          const canvas = document.createElement('canvas');
+          canvas.width = outW;
+          canvas.height = outH;
+          const ctx = canvas.getContext('2d');
+
+          // Center-crop (object-fit: cover) agar foto tidak gepeng
+          const srcRatio = img.width / img.height;
+          const dstRatio = outW / outH;
+          let sx = 0, sy = 0, sw = img.width, sh = img.height;
+          if (srcRatio > dstRatio) {
+            sw = img.height * dstRatio;
+            sx = (img.width - sw) * 0.5;
+          } else {
+            sh = img.width / dstRatio;
+            sy = (img.height - sh) * 0.5;
+          }
+          ctx.drawImage(img, sx, sy, sw, sh, 0, 0, outW, outH);
+          resolve(canvas.toDataURL('image/jpeg', quality));
+        };
+        img.src = reader.result;
+      };
+      reader.readAsDataURL(file);
+    });
+  }
+
+  function renderFotoSetupUI() {
+    const listEl = document.getElementById('mono-foto-list');
+    const cntEl = document.getElementById('mono-foto-count');
+    if (!listEl) return;
+
+    const saved = loadCustomTileImgs();
+    const editableTiles = TILES.filter(t => t.type === 'city' || t.type === 'transport' || t.type === 'utility');
+    const filledCount = editableTiles.filter(t => !!saved[t.id]).length;
+    if (cntEl) cntEl.textContent = `${filledCount} / ${editableTiles.length} foto custom • Auto-kompres ringan (320×200)`;
+
+    listEl.innerHTML = '';
+    editableTiles.forEach(tile => {
+      const grp = tile.group ? GROUPS[tile.group] : null;
+      const customSrc = saved[tile.id] || '';
+      const row = document.createElement('div');
+      row.className = 'flex items-center gap-2 p-2 rounded-2xl bg-slate-50 border-2 border-slate-200';
+      row.innerHTML = `
+        <div class="w-16 h-10 rounded-xl overflow-hidden shrink-0 border-2 border-white shadow-sm flex items-center justify-center text-lg font-bold text-white" style="background:${grp ? grp.color : '#334155'}">
+          ${customSrc ? `<img src="${customSrc}" class="w-full h-full object-cover" />` : (tile.icon || '📍')}
+        </div>
+        <div class="flex-1 min-w-0">
+          <div class="font-display font-bold text-xs text-slate-900 truncate">${tile.name}</div>
+          <div class="text-[10px] font-bold ${customSrc ? 'text-emerald-700' : 'text-slate-400'} truncate">${customSrc ? '✅ Foto HP terpasang' : 'Ilustrasi bawaan'}</div>
+        </div>
+        <div class="flex items-center gap-1 shrink-0">
+          <button type="button" data-up="${tile.id}" class="btn-juicy bg-sky-500 text-white text-[10px] font-black px-2 py-1.5 rounded-xl border border-white">📤</button>
+          ${customSrc ? `<button type="button" data-del="${tile.id}" class="btn-juicy bg-rose-500 text-white text-[10px] font-black px-2 py-1.5 rounded-xl border border-white">✕</button>` : ''}
+        </div>
+      `;
+
+      row.querySelector(`[data-up="${tile.id}"]`).onclick = () => {
+        PLAY_SFX('playClick');
+        uploadTargetTileId = tile.id;
+        const inp = document.getElementById('mono-foto-input');
+        if (inp) { inp.value = ''; inp.click(); }
+      };
+
+      const delBtn = row.querySelector(`[data-del="${tile.id}"]`);
+      if (delBtn) {
+        delBtn.onclick = () => {
+          PLAY_SFX('playClick');
+          const cur = loadCustomTileImgs();
+          delete cur[tile.id];
+          saveCustomTileImgs(cur);
+          World.applyArena(setupArena);
+          renderFotoSetupUI();
+          window.showToast?.(`🗑️ Foto ${tile.short} dikembalikan ke bawaan.`);
+        };
+      }
+      listEl.appendChild(row);
+    });
   }
 
   function updatePeekBarUI() {
@@ -986,6 +1094,41 @@
     document.querySelectorAll('.mono-tab-btn').forEach(b => {
       b.onclick = () => switchSetupTab(b.dataset.tab);
     });
+
+    // Upload & Reset Foto Custom Petak
+    const fotoInp = document.getElementById('mono-foto-input');
+    if (fotoInp) {
+      fotoInp.onchange = async (e) => {
+        const file = e.target.files && e.target.files[0];
+        if (!file || uploadTargetTileId === null) return;
+        try {
+          window.showToast?.('⏳ Mengompres foto agar ringan...');
+          const dataUrl = await compressTilePhoto(file, 320, 200, 0.72);
+          const map = loadCustomTileImgs();
+          map[uploadTargetTileId] = dataUrl;
+          if (saveCustomTileImgs(map)) {
+            World.applyArena(setupArena);
+            renderFotoSetupUI();
+            const kb = Math.round((dataUrl.length * 0.75) / 1024);
+            const tName = TILES[uploadTargetTileId]?.short || 'Lokasi';
+            window.showToast?.(`✅ Foto ${tName} terpasang (${kb} KB)!`);
+          }
+        } catch (err) {
+          window.showToast?.('⚠️ Gagal memproses foto: ' + err.message);
+        }
+      };
+    }
+
+    const fotoResetBtn = document.getElementById('btn-mono-foto-reset');
+    if (fotoResetBtn) {
+      fotoResetBtn.onclick = () => {
+        PLAY_SFX('playClick');
+        localStorage.removeItem(FOTO_STORE_KEY);
+        World.applyArena(setupArena);
+        renderFotoSetupUI();
+        window.showToast?.('🗑️ Semua foto custom direset ke bawaan.');
+      };
+    }
 
     // Intip Arena 3D
     document.getElementById('btn-mono-peek').onclick = enterPeekArena;

@@ -129,10 +129,11 @@
 
       <!-- TAB NAVIGASI -->
       <div class="px-3 pt-2.5 pb-2 bg-slate-50 border-b border-slate-200 shrink-0">
-        <div class="grid grid-cols-3 gap-1.5 p-1 bg-slate-200/75 rounded-2xl">
-          <button type="button" data-tab="arena" class="mono-tab-btn py-2 rounded-xl font-display font-bold text-xs sm:text-sm border bg-white text-indigo-950 border-white shadow transition">🌍 Arena</button>
-          <button type="button" data-tab="pemain" class="mono-tab-btn py-2 rounded-xl font-display font-bold text-xs sm:text-sm border bg-transparent text-slate-600 border-transparent transition">👥 Pemain</button>
-          <button type="button" data-tab="mabar" class="mono-tab-btn py-2 rounded-xl font-display font-bold text-xs sm:text-sm border bg-transparent text-slate-600 border-transparent transition">🌐 Mabar</button>
+        <div class="grid grid-cols-4 gap-1 p-1 bg-slate-200/75 rounded-2xl">
+          <button type="button" data-tab="arena" class="mono-tab-btn py-2 rounded-xl font-display font-bold text-[11px] sm:text-sm border bg-white text-indigo-950 border-white shadow transition">🌍 Arena</button>
+          <button type="button" data-tab="pemain" class="mono-tab-btn py-2 rounded-xl font-display font-bold text-[11px] sm:text-sm border bg-transparent text-slate-600 border-transparent transition">👥 Pemain</button>
+          <button type="button" data-tab="foto" class="mono-tab-btn py-2 rounded-xl font-display font-bold text-[11px] sm:text-sm border bg-transparent text-slate-600 border-transparent transition">🖼️ Foto</button>
+          <button type="button" data-tab="mabar" class="mono-tab-btn py-2 rounded-xl font-display font-bold text-[11px] sm:text-sm border bg-transparent text-slate-600 border-transparent transition">🌐 Mabar</button>
         </div>
       </div>
 
@@ -188,6 +189,19 @@
             <div id="mono-quick-presets" class="flex flex-wrap gap-1.5 mb-2"></div>
             <div id="mono-players-setup" class="space-y-1.5"></div>
           </div>
+        </div>
+
+        <!-- TAB FOTO PETAK CUSTOM (AUTO-KOMPRES RINGAN) -->
+        <div id="mtab-foto" class="hidden space-y-2.5">
+          <div class="bg-sky-50 border-2 border-sky-200 rounded-2xl p-2.5 flex items-center justify-between gap-2">
+            <div class="min-w-0">
+              <div class="text-xs font-black text-indigo-950">📸 Upload Foto Lokasi Kudus</div>
+              <div id="mono-foto-count" class="text-[10px] font-bold text-slate-600">Otomatis dikecilkan & dikompres ringan (320×200)</div>
+            </div>
+            <button id="btn-mono-foto-reset" type="button" class="btn-juicy bg-rose-100 text-rose-700 border border-rose-300 text-[10px] font-black px-2.5 py-1.5 rounded-xl shrink-0">🗑️ Reset Semua</button>
+          </div>
+          <input id="mono-foto-input" type="file" accept="image/*" class="hidden" />
+          <div id="mono-foto-list" class="grid grid-cols-1 sm:grid-cols-2 gap-2"></div>
         </div>
 
         <!-- TAB 3: MABAR ONLINE JARAK JAUH -->
@@ -402,10 +416,10 @@
   <script src="./justice-league.js?v=119"></script>
 
   <!-- 2. MESIN MODULAR MONOPOLI 3D NUSANTARA V3.0 -->
-  <script src="./monopoli-data.js?v=137"></script>
-  <script src="./monopoli-chars.js?v=137"></script>
-  <script src="./monopoli-mabar.js?v=137"></script>
-  <script src="./monopoli-world.js?v=137"></script>
-  <script src="./monopoli-game.js?v=137"></script>
+  <script src="./monopoli-data.js?v=140"></script>
+  <script src="./monopoli-chars.js?v=140"></script>
+  <script src="./monopoli-mabar.js?v=140"></script>
+  <script src="./monopoli-world.js?v=140"></script>
+  <script src="./monopoli-game.js?v=140"></script>
 </body>
 </html>
