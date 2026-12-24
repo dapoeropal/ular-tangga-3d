@@ -75,22 +75,114 @@
       body:not(.in-setup) #mono-rotate-hint:not(.dismissed) { display: flex; }
     }
 
-    /* HUD Ramping Khusus HP Landscape / Layar Pendek */
-    @media (max-height: 540px) {
-      #mono-hud { padding: 5px 8px !important; }
-      #hud-cur-avatar { width: 30px !important; height: 30px !important; font-size: 16px !important; }
+    /* HUD Anti-Tutup Khusus HP Landscape (Pindah ke Ruang Kosong Kiri & Kanan!) */
+    @media (orientation: landscape) and (max-height: 580px) {
+      #mono-hud { padding: 6px 10px !important; }
+      #mono-hud-top { max-width: 100% !important; margin: 0 !important; }
+
+      /* Kartu Giliran Ramping di Pojok Kiri Atas */
+      #hud-cur-card {
+        padding: 4px 8px !important;
+        max-width: 190px !important;
+        border-radius: 14px !important;
+        gap: 6px !important;
+      }
+      #hud-cur-avatar { width: 28px !important; height: 28px !important; font-size: 15px !important; border-radius: 10px !important; }
       #hud-cur-name { font-size: 11px !important; }
       #hud-cur-money { font-size: 10px !important; }
+      #hud-cur-tile { font-size: 9px !important; }
+
+      /* Tombol Kontrol Ramping di Pojok Kanan Atas */
       #btn-mono-mic, #btn-mono-chat, #btn-mono-landscape, #btn-mono-perf, #btn-mono-sound, #btn-mono-cam, #btn-mono-home {
         width: 30px !important; height: 30px !important; font-size: 12px !important; border-radius: 10px !important;
       }
       #hud-parking-pot { font-size: 9px !important; padding: 1px 8px !important; }
-      #hud-players-bar { max-width: 420px !important; }
-      #hud-players-bar > div { padding: 2px 4px !important; }
-      #btn-mono-roll, #btn-mono-end { padding-top: 7px !important; padding-bottom: 7px !important; font-size: 13px !important; }
-      #btn-mono-props { padding: 7px 10px !important; font-size: 11px !important; }
-      #btn-mono-resetcam { width: 36px !important; height: 36px !important; }
-      #mono-log-pill { font-size: 10px !important; padding: 2px 10px !important; }
+
+      /* Daftar 4 Pemain Pindah Vertikal ke Pinggir Kiri (Di Luar Papan!) */
+      #hud-players-dock {
+        position: fixed !important;
+        left: 10px !important;
+        top: 62px !important;
+        width: 132px !important;
+        display: flex !important;
+        flex-direction: column !important;
+        align-items: flex-start !important;
+        gap: 4px !important;
+        margin: 0 !important;
+      }
+      #hud-players-bar {
+        display: flex !important;
+        flex-direction: column !important;
+        gap: 4px !important;
+        width: 132px !important;
+        max-width: 132px !important;
+        margin: 0 !important;
+      }
+      #hud-players-bar > div {
+        padding: 3px 6px !important;
+        border-radius: 10px !important;
+        border-width: 1.5px !important;
+      }
+
+      /* Pil Event & Pil Dadu Ringkas di Tengah Atas */
+      #hud-event-pill {
+        position: fixed !important;
+        top: 34px !important;
+        left: 50% !important;
+        transform: translateX(-50%) !important;
+        font-size: 9px !important;
+        padding: 2px 10px !important;
+        max-width: 44vw !important;
+      }
+      #mono-dice-pill {
+        position: fixed !important;
+        top: 7px !important;
+        left: 50% !important;
+        transform: translateX(-50%) !important;
+        font-size: 11px !important;
+        padding: 2px 12px !important;
+      }
+
+      /* Pil Log Ramping di Tengah Bawah (Auto-Hide) */
+      #mono-log-pill {
+        position: fixed !important;
+        bottom: 8px !important;
+        left: 50% !important;
+        transform: translateX(-50%) !important;
+        max-width: 42vw !important;
+        font-size: 10px !important;
+        padding: 3px 10px !important;
+      }
+
+      /* Dock Aksi Ringkas di Pojok Kanan Bawah (Pas Jempol Kanan!) */
+      #mono-hud-bottom {
+        position: fixed !important;
+        right: 10px !important;
+        bottom: 8px !important;
+        width: auto !important;
+        max-width: none !important;
+        margin: 0 !important;
+        padding: 0 !important;
+      }
+      #mono-dock-row { width: auto !important; gap: 6px !important; }
+      #btn-mono-roll, #btn-mono-end {
+        flex: none !important;
+        padding: 7px 14px !important;
+        font-size: 13px !important;
+        border-width: 2px !important;
+      }
+      #btn-mono-props { padding: 7px 10px !important; font-size: 11px !important; border-radius: 12px !important; }
+      #btn-mono-resetcam { width: 34px !important; height: 34px !important; font-size: 14px !important; border-radius: 12px !important; }
+
+      /* Panel Chat Aman di Sisi Kanan */
+      #mono-chat-panel {
+        position: fixed !important;
+        right: 10px !important;
+        top: 64px !important;
+        width: 240px !important;
+        max-height: 175px !important;
+      }
+      #mono-voice-pill { bottom: 8px !important; left: 10px !important; font-size: 10px !important; }
     }
   </style>
 </head>
@@ -323,11 +415,11 @@
     </div>
   </div>
 
-  <!-- HUD MODERN RAMPING -->
+  <!-- HUD MODERN RAMPING (ANTI-TUTUP PAPAN DI LANDSCAPE & PORTRAIT!) -->
   <div id="mono-hud" class="hidden fixed inset-0 z-20 pointer-events-none flex flex-col justify-between p-2 sm:p-3">
-    <div class="space-y-1.5 w-full max-w-xl mx-auto">
-      <div class="flex items-center justify-between gap-2">
-        <div class="pointer-events-auto bg-white/95 rounded-2xl border-2 border-amber-400 shadow-xl px-2.5 py-1.5 flex items-center gap-2 min-w-0 flex-1 max-w-[54vw] sm:max-w-[270px]">
+    <div id="mono-hud-top" class="space-y-1.5 w-full max-w-xl mx-auto">
+      <div class="flex items-start justify-between gap-2">
+        <div id="hud-cur-card" class="pointer-events-auto bg-white/95 rounded-2xl border-2 border-amber-400 shadow-xl px-2.5 py-1.5 flex items-center gap-2 min-w-0 flex-1 max-w-[54vw] sm:max-w-[260px]">
           <div id="hud-cur-avatar" class="w-9 h-9 rounded-xl bg-amber-100 flex items-center justify-center text-xl shrink-0"></div>
           <div class="min-w-0 leading-tight">
             <div id="hud-cur-name" class="font-display font-bold text-xs sm:text-sm text-slate-900 truncate"></div>
@@ -352,7 +444,16 @@
         </div>
       </div>
 
-      <div id="hud-players-bar"></div>
+      <!-- Daftar Pemain + Tombol Buka/Tutup (Di Landscape otomatis pindah ke Pinggir Kiri!) -->
+      <div id="hud-players-dock" class="space-y-1">
+        <div id="hud-players-wrap">
+          <div id="hud-players-bar"></div>
+        </div>
+        <button id="btn-mono-toggle-players" type="button" class="pointer-events-auto btn-juicy bg-white/90 text-indigo-950 border border-sky-300 px-2.5 py-0.5 rounded-full font-black text-[10px] shadow">
+          👥 Sembunyikan
+        </button>
+      </div>
+
       <div id="hud-event-pill" class="hidden mx-auto w-fit bg-gradient-to-r from-indigo-900 via-purple-900 to-indigo-900 text-amber-200 text-[10px] sm:text-xs font-black px-3 py-1 rounded-full border border-amber-300/80 shadow-lg text-center"></div>
     </div>
 
@@ -370,11 +471,11 @@
     </div>
 
     <!-- DOCK BAWAH -->
-    <div class="flex flex-col items-center gap-1.5 w-full max-w-md mx-auto pb-0.5">
+    <div id="mono-hud-bottom" class="flex flex-col items-center gap-1.5 w-full max-w-md mx-auto pb-0.5">
       <div id="mono-dice-pill" class="hidden bg-slate-900/90 text-amber-300 text-xs font-black px-3.5 py-1 rounded-full border border-white/60 shadow-lg"></div>
-      <div id="mono-log-pill" class="bg-slate-900/75 backdrop-blur-sm text-white text-[11px] font-bold px-3.5 py-1 rounded-full shadow max-w-[92vw] truncate"></div>
+      <div id="mono-log-pill" class="hidden bg-slate-900/78 backdrop-blur-sm text-white text-[11px] font-bold px-3.5 py-1 rounded-full shadow max-w-[92vw] truncate"></div>
 
-      <div class="pointer-events-auto flex items-center justify-center gap-2 w-full">
+      <div id="mono-dock-row" class="pointer-events-auto flex items-center justify-center gap-2 w-full">
         <button id="btn-mono-props" type="button" class="btn-juicy bg-indigo-600 text-white font-display font-bold text-xs sm:text-sm px-3.5 py-3 rounded-2xl border-2 border-white shadow-lg shrink-0">🏘️ Properti</button>
         <button id="btn-mono-roll" type="button" class="btn-juicy flex-1 bg-gradient-to-b from-amber-400 to-orange-500 text-white font-display font-bold text-base sm:text-lg py-3 rounded-full border-4 border-white shadow-xl">🎲 LEMPAR DADU!</button>
         <button id="btn-mono-end" type="button" class="hidden btn-juicy flex-1 bg-gradient-to-b from-emerald-500 to-green-600 text-white font-display font-bold text-base sm:text-lg py-3 rounded-full border-4 border-white shadow-xl">✅ SELESAI GILIRAN</button>
@@ -451,7 +552,7 @@
   <script src="./monopoli-data.js?v=146"></script>
   <script src="./monopoli-chars.js?v=152"></script>
   <script src="./monopoli-mabar.js?v=152"></script>
-  <script src="./monopoli-world.js?v=152"></script>
-  <script src="./monopoli-game.js?v=152"></script>
+  <script src="./monopoli-world.js?v=153"></script>
+  <script src="./monopoli-game.js?v=153"></script>
 </body>
 </html>

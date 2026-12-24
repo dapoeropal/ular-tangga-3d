@@ -2645,7 +2645,7 @@ window.MonoWorld = (function () {
     targetFov = 44; setPovVignette(false);
     const isPort = window.innerHeight > window.innerWidth;
     ctrlTargetPos.set(0, 0.3, 0);
-    camTargetPos.set(0, isPort ? 30.5 : 23.5, isPort ? 27.5 : 21.5);
+    camTargetPos.set(0, isPort ? 30.5 : 27.0, isPort ? 27.5 : 24.5);
     isCamLerping = true;
   }
 

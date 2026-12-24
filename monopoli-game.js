@@ -59,7 +59,11 @@
 
   function logActivity(msg) {
     const el = document.getElementById('mono-log-pill');
-    if (el) el.textContent = msg;
+    if (!el || !msg) return;
+    el.textContent = msg;
+    el.classList.remove('hidden');
+    clearTimeout(el._t);
+    el._t = setTimeout(() => el.classList.add('hidden'), 3400);
   }
 
   function showActionBanner(title, sub, gradClass = 'from-indigo-600 via-sky-500 to-cyan-500') {
@@ -1044,6 +1048,8 @@
         const pill = document.getElementById('mono-dice-pill');
         pill.textContent = `🎲 ${player.name}: ${d1} + ${d2} = ${lastDiceSum}${isDouble ? ' (KEMBAR!)' : ''}`;
         pill.classList.remove('hidden');
+        clearTimeout(pill._t);
+        pill._t = setTimeout(() => pill.classList.add('hidden'), 4000);
 
         // Jeda baca dadu biar tidak terlalu cepat!
         await sleep(P(1150, 550));
@@ -1506,6 +1512,16 @@
     document.getElementById('btn-mono-home').onclick = returnToSetup;
     document.getElementById('btn-mono-replay').onclick = () => Mabar.isActive() ? returnToSetup() : startGame(null);
     document.getElementById('btn-mono-resetcam').onclick = () => { PLAY_SFX('playClick'); World.resetCamera(); };
+    const togglePlBtn = document.getElementById('btn-mono-toggle-players');
+    if (togglePlBtn) {
+      togglePlBtn.onclick = () => {
+        PLAY_SFX('playClick');
+        const wrap = document.getElementById('hud-players-wrap');
+        if (!wrap) return;
+        const hidden = wrap.classList.toggle('hidden');
+        togglePlBtn.textContent = hidden ? '👥 Skor' : '👥 Sembunyikan';
+      };
+    }
     async function enterLandscapeMode() {
       PLAY_SFX('playClick');
       const docEl = document.documentElement;
