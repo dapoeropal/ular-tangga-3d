@@ -685,14 +685,13 @@
     }
   }
 
-  // GERAK KONTINU MULUS ALA ULAR TANGGA (BELOK HALUS + RIG PENUH + TRANSFORMERS!)
+  // GERAK LARI KONTINU MULUS PERSIS ULAR TANGGA (CATMULL-ROM + RIG PENUH!)
   async function movePlayerSteps(player, steps) {
     const dir = steps >= 0 ? 1 : -1, count = Math.abs(steps);
     if (count === 0) return;
-    const style = World.getCharacterMoveStyle(player.char);
+    const style = World.getCharacterMoveStyle(player.char, player.evoLevel || 0);
     player._moving = true;
 
-    // Susun rute kontinu dari posisi sekarang ke seluruh petak tujuan
     const stepTiles = [];
     const waypoints = [player.mesh.position.clone()];
     for (let s = 1; s <= count; s++) {
@@ -704,16 +703,12 @@
       ? new THREE.CatmullRomCurve3(waypoints, false, 'centripetal', 0.35)
       : null;
 
-    if (style.kind === 'transformer' && World.setTransformerTravelMode) {
-      World.setTransformerTravelMode(player.mesh, true);
-      World.spawnShockwaveRing?.(player.mesh.position, style.color, 1.8);
-    }
     PLAY_SFX(style.sfx || 'playHop');
 
-    const msPerStep = style.kind === 'lightning' ? P(260, 175)
-      : ((style.kind === 'turbo' || style.kind === 'transformer') ? P(310, 210)
-      : (style.kind === 'fly' || style.kind === 'dragon') ? P(340, 225) : P(390, 250));
-    const totalDur = count * msPerStep;
+    const msPerStep = style.kind === 'speedster' ? P(280, 185)
+      : (style.kind === 'vehicle' ? P(340, 225)
+      : (style.kind === 'hulk' ? P(460, 300) : P(410, 265)));
+    const totalDur = Math.max(380, count * msPerStep);
 
     let passedCount = 0;
     let lastTrail = 0;
@@ -724,49 +719,46 @@
       function frame(now) {
         if (t0 === null) t0 = now;
         const uRaw = Math.min(1, (now - t0) / totalDur);
-        const prog = uRaw * count;
-        const segIdx = Math.min(count - 1, Math.floor(prog));
-        const segT = prog - segIdx;
+        const moveT = uRaw < 0.5 ? 2 * uRaw * uRaw : 1 - Math.pow(-2 * uRaw + 2, 2) / 2;
+        const env = Math.min(1, Math.min(uRaw * 4.5, (1 - uRaw) * 4.5));
+        const stepProgress = moveT * count;
+        const segIdx = Math.min(count - 1, Math.floor(stepProgress));
+        const segT = stepProgress - segIdx;
 
-        // Posisi mulus di sepanjang jalur (tikungan sudut melengkung alami!)
         if (curve) {
-          curve.getPoint(uRaw, tmpPos);
-          curve.getPoint(Math.min(1, uRaw + 0.025), lookPos);
+          curve.getPointAt(moveT, tmpPos);
+          curve.getPointAt(Math.min(1, moveT + 0.03), lookPos);
         } else {
-          tmpPos.lerpVectors(waypoints[0], waypoints[1], uRaw);
+          tmpPos.lerpVectors(waypoints[0], waypoints[1], moveT);
           lookPos.copy(waypoints[1]);
         }
         fwd.subVectors(lookPos, tmpPos);
         fwd.y = 0;
 
-        // Putar arah badan mulus (lerp sudut terpendek + miring saat belok!)
         let bankRoll = 0;
         if (fwd.lengthSq() > 0.00001) {
           const targetYaw = Math.atan2(fwd.x, fwd.z);
           const diff = ((targetYaw - player.mesh.rotation.y + Math.PI * 3) % (Math.PI * 2)) - Math.PI;
           player.mesh.rotation.y += diff * 0.22;
-          bankRoll = Math.max(-0.28, Math.min(0.28, -diff * 0.45));
+          bankRoll = THREE.MathUtils.clamp(-diff * 0.55, -0.30, 0.30);
         }
 
         player.mesh.position.copy(tmpPos);
-        World.applyMovePose(player.mesh, style, segT, now * 0.001, bankRoll, segIdx);
+        World.applyMovePose(player.mesh, style, segT, now * 0.001, bankRoll, stepProgress, env);
 
-        // Kamera mengikuti mulus (POV Balap atau Santai)
         if (World.getCamMode() === 'pov') {
           World.updateRacingPOV(player.mesh.position, fwd, true);
         } else if (World.getCamMode() === 'santai') {
           World.focusOnPos(player.mesh.position, true);
         }
 
-        // Efek partikel jejak sesuai karakter
-        const trailGap = (style.kind === 'hop' || style.kind === 'heavy') ? 95 : 42;
+        const trailGap = (style.kind === 'runner' || style.kind === 'hulk') ? 85 : 42;
         if (now - lastTrail > trailGap) {
           lastTrail = now;
           World.spawnCharacterTrail(player.mesh.position, style);
         }
 
-        // Trigger kejadian tepat saat melewati tiap petak (suara langkah, HUD, Gaji START!)
-        const reached = uRaw >= 1 ? count : Math.floor(prog + 0.12);
+        const reached = uRaw >= 1 ? count : Math.floor(stepProgress + 0.14);
         while (passedCount < reached) {
           const tid = stepTiles[passedCount];
           passedCount++;
@@ -774,11 +766,11 @@
           const tileLbl = document.getElementById('hud-cur-tile');
           if (tileLbl && TILES[tid]) tileLbl.textContent = `📍 ${TILES[tid].name}`;
 
-          if (style.kind === 'heavy') {
-            PLAY_SFX('playGubrak');
-            World.spawnShockwaveRing?.(player.mesh.position, style.color, 1.5);
-          } else if (style.kind !== 'fly' && style.kind !== 'dragon' && style.kind !== 'turbo' && style.kind !== 'transformer') {
-            PLAY_SFX('playHop');
+          if (style.kind === 'hulk') {
+            PLAY_SFX('playHulkSmash');
+            World.spawnShockwaveRing?.(player.mesh.position, 0x4ade80, 1.8);
+          } else if (passedCount % 2 === 0 || style.kind === 'spidey') {
+            PLAY_SFX(style.sfx || 'playHop');
           }
 
           if (dir > 0 && tid === 0) {
@@ -803,8 +795,8 @@
       requestAnimationFrame(frame);
     });
 
-    World.spawnShockwaveRing?.(player.mesh.position, style.color, style.kind === 'heavy' ? 2.6 : 1.8);
-    World.spawnBurst(player.mesh.position, style.color, 14);
+    World.spawnShockwaveRing?.(player.mesh.position, style.color, style.kind === 'hulk' ? 2.5 : 1.7);
+    World.spawnBurst(player.mesh.position, style.color, 12);
     World.setPovVignette(false);
     player._moving = false;
     await sleep(P(380, 180));

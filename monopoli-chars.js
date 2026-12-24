@@ -135,6 +135,11 @@ window.MonoChars = (function () {
     }
     inner.userData._baseY = inner.position.y;
     inner.userData._baseScale = inner.scale.clone();
+
+    // Teruskan seluruh rig Ular Tangga (armL, legL, wingL, _wingL, wheels, snowboard, dll.) ke wrapper!
+    Object.keys(inner.userData || {}).forEach(k => {
+      wrapper.userData[k] = inner.userData[k];
+    });
     wrapper.userData.charInner = inner;
     wrapper.userData.baseDisk = baseDisk;
     wrapper.userData.charData = charData;

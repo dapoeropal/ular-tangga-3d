@@ -98,114 +98,73 @@ window.MonoWorld = (function () {
     shockwaveRings.push(m);
   }
 
-  // Klasifikasi gaya gerak 100% sesuai karakter Ular Tangga 3D!
-  function getCharacterMoveStyle(charData) {
-    const id = String(charData?.id || '').toLowerCase();
-    const lb = String(charData?.label || '').toLowerCase();
+  // Klasifikasi gaya gerak 100% sesuai acrobatic-moves.js & characters-upgrade.js Ular Tangga!
+  function getCharacterMoveStyle(charData, evoLevel = 0) {
+    const ch = charData || {};
+    const id = String(ch.id || '').toLowerCase();
+    const lb = String(ch.label || '').toLowerCase();
 
-    if (charData?.isTransformer || id.includes('optimus') || id.includes('bumblebee') || id.includes('megatron') || lb.includes('transformer')) {
-      return { kind: 'transformer', color: id.includes('bumblebee') ? 0xfacc15 : 0x38bdf8, color2: 0xf97316, sfx: 'playCarNos' };
+    if (ch.isCar || ch.isHotWheels || (ch.isTransformer && evoLevel === 0) || id.startsWith('hw_') || lb.includes('mobil')) {
+      return { kind: 'vehicle', color: ch.isHotWheels ? 0xf97316 : 0x38bdf8, color2: 0xfacc15, sfx: 'playCarNos' };
     }
-    if (charData?.isDragon || id.includes('dragon') || id.includes('naga') || id.includes('charizard')) {
-      return { kind: 'dragon', color: 0xf97316, color2: 0xfacc15, sfx: 'playHop' };
+    if (
+      ch.isDragon || id === 'ironman' || id === 'thor' || id === 'jl_superman' || id === 'jl_greenlantern' ||
+      id.includes('superman') || id.includes('cyborg') || id.includes('wonder') ||
+      (id === 'charmander' && evoLevel > 0) || (id === 'sasuke' && evoLevel > 0)
+    ) {
+      return {
+        kind: 'fly',
+        color: (ch.isDragon || id === 'charmander') ? 0xf97316 : ((id === 'ironman' || id === 'thor' || id.includes('cyborg')) ? 0x38bdf8 : 0xef4444),
+        color2: 0xfacc15,
+        sfx: id === 'ironman' ? 'playRepulsor' : (id === 'thor' ? 'playThunder' : 'playDragonFly')
+      };
     }
-    if (id.includes('superman') || id.includes('ironman') || id.includes('thor') || id.includes('wonder') || id.includes('cyborg') || id.includes('greenlantern')) {
-      return { kind: 'fly', color: (id.includes('ironman') || id.includes('cyborg')) ? 0x38bdf8 : (id.includes('greenlantern') ? 0x22c55e : 0xef4444), color2: 0xfacc15, sfx: 'playSpeedRing' };
+    if (ch.isGugu || id.includes('gugu')) {
+      return { kind: 'snowboard', color: 0xe0f2fe, color2: 0x38bdf8, sfx: 'playSnowSlide' };
     }
-    if (id.includes('flash') || id.includes('pika') || id.includes('halilintar') || id.includes('petir')) {
-      return { kind: 'lightning', color: 0xfacc15, color2: 0x38bdf8, sfx: 'playBonusSix' };
+    if (id === 'bbb_taufan' && evoLevel > 0) {
+      return { kind: 'hover', color: 0x38bdf8, color2: 0xe0f2fe, sfx: 'playSnowSlide' };
     }
-    if (charData?.isHotWheels || charData?.isCar || id.startsWith('hw_') || lb.includes('mobil')) {
-      return { kind: 'turbo', color: 0xf97316, color2: 0x38bdf8, sfx: 'playCarNos' };
+    if (ch.isNaruto || id === 'naruto' || id === 'sasuke' || id === 'sakura' || id === 'kakashi' || id === 'hinata') {
+      return { kind: 'naruto', color: id === 'naruto' ? 0xf97316 : 0x38bdf8, color2: 0xfef08a, sfx: 'playSnowSlide' };
     }
-    if (id.includes('spider') || id.includes('batman') || id.includes('boboiboy') || id.startsWith('bbb_')) {
-      return { kind: 'acrobat', color: id.includes('spider') ? 0xef4444 : (id.includes('batman') ? 0xfacc15 : 0x38bdf8), color2: 0xffffff, sfx: 'playHop' };
+    if (id === 'spiderman' || id.includes('spider')) {
+      return { kind: 'spidey', color: 0xef4444, color2: 0xffffff, sfx: 'playWebZip' };
     }
-    if (charData?.isNaruto || id.includes('naruto') || id.includes('sasuke') || id.includes('kakashi') || id.includes('sakura')) {
-      return { kind: 'ninja', color: 0x38bdf8, color2: 0xfef08a, sfx: 'playHop' };
+    if (id === 'hulk') {
+      return { kind: 'hulk', color: 0x22c55e, color2: 0x86efac, sfx: 'playHulkSmash' };
     }
-    if (id.includes('hulk')) {
-      return { kind: 'heavy', color: 0x22c55e, color2: 0xa3e635, sfx: 'playGubrak' };
+    if (id === 'jl_flash' || id.includes('flash') || id === 'pikachu' || id === 'bbb_halilintar') {
+      return { kind: 'speedster', color: 0xfacc15, color2: 0x38bdf8, sfx: 'playBonusSix' };
     }
-    if (charData?.isSpongebob || id.includes('spongebob') || id.includes('patrick') || id.includes('aquaman') || id.includes('squirtle')) {
+    if (ch.isSpongebob || id === 'squirtle' || id.includes('aquaman')) {
       return { kind: 'bubble', color: 0x7dd3fc, color2: 0xffffff, sfx: 'playHop' };
     }
-    return { kind: 'hop', color: charData?.hex || 0xfacc15, color2: 0xffffff, sfx: 'playHop' };
+    return {
+      kind: 'runner',
+      color: ch.hex || ch.primaryColor || 0xfacc15,
+      color2: 0xffffff,
+      sfx: ch.isPokemon ? 'playPokemonStep' : 'playHop'
+    };
   }
 
-  // Deteksi & simpan referensi tangan, kaki, sayap, roda, jubah, api, & mode Transformers!
-  function getRigParts(inner) {
-    if (!inner) return null;
-    if (inner.userData._monoRig) return inner.userData._monoRig;
-
-    const ud = inner.userData || {};
-    const rig = {
-      leftArm: [], rightArm: [], leftLeg: [], rightLeg: [],
-      leftWing: [], rightWing: [], wheels: [], capes: [], tails: [], flames: [], rotors: [], auras: [],
-      robotGroup: ud.robotGroup || ud.robotMode || null,
-      vehicleGroup: ud.vehicleGroup || ud.vehicleMode || ud.carGroup || ud.truckGroup || null
-    };
-
-    const addPart = (arr, obj) => {
-      if (!obj) return;
-      if (Array.isArray(obj)) { obj.forEach(o => addPart(arr, o)); return; }
-      if (!obj.isObject3D || arr.includes(obj)) return;
-      if (!obj.userData._origRot) {
-        obj.userData._origRot = { x: obj.rotation.x, y: obj.rotation.y, z: obj.rotation.z };
-        obj.userData._origScale = obj.scale.clone();
-      }
-      arr.push(obj);
-    };
-
-    addPart(rig.leftArm,  ud.leftArm || ud.armL || ud.lArm);
-    addPart(rig.rightArm, ud.rightArm || ud.armR || ud.rArm);
-    addPart(rig.leftLeg,  ud.leftLeg || ud.legL || ud.lLeg);
-    addPart(rig.rightLeg, ud.rightLeg || ud.legR || ud.rLeg);
-    addPart(rig.leftWing, ud.leftWing || ud.wingL || ud.lWing);
-    addPart(rig.rightWing, ud.rightWing || ud.wingR || ud.rWing);
-    if (Array.isArray(ud.wings) && ud.wings.length >= 2) { addPart(rig.leftWing, ud.wings[0]); addPart(rig.rightWing, ud.wings[1]); }
-    addPart(rig.wheels,   ud.wheels);
-    addPart(rig.wheels,   ud.frontWheels);
-    addPart(rig.wheels,   ud.rearWheels);
-    addPart(rig.capes,    ud.cape || ud.cloak || ud.scarf);
-    addPart(rig.tails,    ud.tail);
-    addPart(rig.flames,   ud.flame || ud.flames || ud.jetFlame || ud.jetFlames || ud.thruster || ud.thrusters || ud.fire || ud.exhaust);
-    addPart(rig.rotors,   ud.rotor || ud.propeller);
-    addPart(rig.auras,    ud.aura || ud.auraRing || ud.rings);
-
-    // Scan otomatis anak objek berdasarkan nama (jika belum didaftarkan di userData)
-    inner.traverse(ch => {
-      if (ch === inner) return;
-      const n = String(ch.name || '').toLowerCase();
-      if (!n) return;
-      if (n.includes('wheel') || n.includes('ban') || n.includes('tire')) addPart(rig.wheels, ch);
-      else if (n.includes('wing') || n.includes('sayap')) {
-        if (n.includes('l') || ch.position.x < 0) addPart(rig.leftWing, ch); else addPart(rig.rightWing, ch);
-      } else if (n.includes('cape') || n.includes('jubah') || n.includes('scarf')) addPart(rig.capes, ch);
-      else if (n.includes('tail') || n.includes('ekor')) addPart(rig.tails, ch);
-      else if (n.includes('flame') || n.includes('jet') || n.includes('fire') || n.includes('thruster') || n.includes('nos')) addPart(rig.flames, ch);
-      else if (n.includes('arm') || n.includes('tangan')) {
-        if (n.includes('l') || ch.position.x < 0) addPart(rig.leftArm, ch); else addPart(rig.rightArm, ch);
-      } else if (n.includes('leg') || n.includes('kaki')) {
-        if (n.includes('l') || ch.position.x < 0) addPart(rig.leftLeg, ch); else addPart(rig.rightLeg, ch);
-      } else if (n.includes('rotor') || n.includes('prop')) addPart(rig.rotors, ch);
-      else if (n.includes('aura') || n.includes('ring')) addPart(rig.auras, ch);
-    });
-
-    inner.userData._monoRig = rig;
-    return rig;
+  function getCharInner(mesh) {
+    if (!mesh) return null;
+    return mesh.userData?.charInner || (mesh.children.length > 1 ? mesh.children[mesh.children.length - 1] : mesh);
   }
 
   function setTransformerTravelMode(mesh, asVehicle) {
-    const inner = mesh?.userData?.charInner || (mesh?.children?.length > 1 ? mesh.children[mesh.children.length - 1] : mesh);
+    const inner = getCharInner(mesh);
     if (!inner) return;
     if (typeof inner.userData?.setMode === 'function') {
       try { inner.userData.setMode(asVehicle ? 'vehicle' : 'robot'); return; } catch (e) {}
     }
-    const rig = getRigParts(inner);
-    if (rig && rig.robotGroup && rig.vehicleGroup) {
-      rig.robotGroup.visible = !asVehicle;
-      rig.vehicleGroup.visible = !!asVehicle;
+    const ud = inner.userData || {};
+    const rob = ud.robotGroup || ud.robotMode || null;
+    const veh = ud.vehicleGroup || ud.vehicleMode || ud.carGroup || ud.truckGroup || null;
+    if (rob && veh) {
+      rob.visible = !asVehicle;
+      veh.visible = !!asVehicle;
     }
   }
 
@@ -216,170 +175,214 @@ window.MonoWorld = (function () {
     const mat = new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: isBubble ? 0.72 : 0.92 });
     const m = new THREE.Mesh(isBubble ? sharedBubbleGeo : sharedPartGeo, mat);
     m.position.set(
-      pos.x + (Math.random() - 0.5) * 0.36,
-      pos.y + ((style.kind === 'fly' || style.kind === 'dragon') ? 0.62 : 0.24) + Math.random() * 0.22,
-      pos.z + (Math.random() - 0.5) * 0.36
+      pos.x + (Math.random() - 0.5) * 0.34,
+      pos.y + (style.kind === 'fly' ? 0.64 : 0.18) + Math.random() * 0.18,
+      pos.z + (Math.random() - 0.5) * 0.34
     );
-    if (style.kind === 'lightning') m.scale.set(0.55, 1.75, 0.55);
-    else if (style.kind === 'turbo' || style.kind === 'transformer') m.scale.set(1.15, 0.85, 1.15);
-    else m.scale.setScalar(0.75 + Math.random() * 0.45);
+    if (style.kind === 'speedster') m.scale.set(0.52, 1.65, 0.52);
+    else if (style.kind === 'vehicle') m.scale.set(1.12, 0.85, 1.12);
+    else m.scale.setScalar(0.72 + Math.random() * 0.42);
     m.userData = {
-      vel: new THREE.Vector3((Math.random() - 0.5) * 1.2, isBubble ? (1.5 + Math.random()) : (0.8 + Math.random() * 1.3), (Math.random() - 0.5) * 1.2),
-      life: 0.68,
+      vel: new THREE.Vector3((Math.random() - 0.5) * 1.1, isBubble ? (1.4 + Math.random()) : (0.65 + Math.random() * 1.1), (Math.random() - 0.5) * 1.1),
+      life: 0.62,
       gravity: isBubble ? -1.2 : 3.2
     };
     window.scene.add(m); fxParticles.push(m);
     while (fxParticles.length > 64) { const old = fxParticles.shift(); window.scene.remove(old); old.material.dispose(); }
   }
 
-  function applyMovePose(mesh, style, segT, elapsed, bankRoll = 0, stepIndex = 0) {
+  // GERAKAN LARI, NARUTO RUN, SNOWBOARD, DRIFT MOBIL & TERBANG PERSIS ULAR TANGGA!
+  function applyMovePose(mesh, style, segT, elapsed, bankRoll = 0, stepProgress = 0, env = 1) {
     if (!mesh) return;
-    const inner = mesh.userData?.charInner || (mesh.children.length > 1 ? mesh.children[mesh.children.length - 1] : mesh);
+    const inner = getCharInner(mesh);
     if (!inner) return;
     if (!inner.userData._baseScale) inner.userData._baseScale = inner.scale.clone();
     if (inner.userData._baseY === undefined) inner.userData._baseY = inner.position.y;
+
     const bs = inner.userData._baseScale;
     const baseY = inner.userData._baseY;
-    const rig = getRigParts(inner);
+    const ud = inner.userData || {};
+    mesh.userData._isMoving = true;
+    ud._isMoving = true;
 
-    // 1. Ketinggian gerak (terbang/lompat/salto) diterapkan ke inner.position.y -> cincin lantai tetap menapak!
-    let lift = 0;
-    let pitchX = 0;
-    let rollZ = bankRoll;
+    let lift = 0, pitchX = 0, rollZ = bankRoll, yawExtra = 0;
 
-    if (style.kind === 'fly' || style.kind === 'dragon') {
-      lift = 0.58 + Math.sin(elapsed * 7.5) * 0.14;
-      pitchX = style.kind === 'fly' ? 0.38 : 0.18;
-      rollZ += Math.sin(elapsed * 5.0) * 0.10;
+    if (style.kind === 'vehicle') {
+      // Mobil / Hot Wheels / Transformer kendaraan: drift di tikungan + roda berputar!
+      lift = 0.02 + Math.abs(Math.sin(elapsed * 20)) * 0.02;
+      pitchX = -0.04 * env;
+      yawExtra = THREE.MathUtils.clamp(-bankRoll * 1.45, -0.45, 0.45);
+      rollZ = THREE.MathUtils.clamp(bankRoll * 0.75, -0.22, 0.22);
+      inner.scale.set(bs.x * 0.99, bs.y * 0.99, bs.z * (1 + env * 0.04));
+      if (Array.isArray(ud.wheels)) ud.wheels.forEach(w => { w.rotation.x += 0.44; });
+    } else if (style.kind === 'fly') {
+      // Naga / Iron Man / Thor / Superman: melayang + badan condong terbang!
+      lift = (0.92 + Math.sin(stepProgress * Math.PI * 1.4) * 0.14) * env;
+      pitchX = (mesh.userData?.charData?.isDragon ? 0.16 : 0.42) * env;
       inner.scale.copy(bs);
-    } else if (style.kind === 'turbo' || style.kind === 'transformer') {
-      lift = 0.03 + Math.abs(Math.sin(elapsed * 22)) * 0.03;
-      pitchX = -0.06;
-      rollZ *= 1.35;
-      inner.scale.set(bs.x * 1.03, bs.y * 0.97, bs.z * 1.04);
-    } else if (style.kind === 'lightning') {
-      lift = Math.sin(segT * Math.PI) * 0.24;
-      pitchX = 0.42;
-      rollZ += Math.sin(elapsed * 32) * 0.12;
-      inner.scale.set(bs.x * 0.94, bs.y * 1.06, bs.z * 1.08);
-    } else if (style.kind === 'ninja') {
-      // Gaya Naruto Run: badan condong tajam ke depan + langkah cepat!
-      lift = Math.sin(segT * Math.PI) * 0.28;
-      pitchX = 0.48;
-      rollZ += Math.sin(elapsed * 18) * 0.09;
+    } else if (style.kind === 'hover') {
+      // BoBoiBoy Taufan Evolusi: meluncur di atas Hoverboard!
+      lift = (0.34 + Math.sin(stepProgress * Math.PI * 2.0) * 0.07) * env;
+      pitchX = 0.12 * env;
       inner.scale.copy(bs);
-    } else if (style.kind === 'acrobat') {
-      // Spider-Man / Batman / BoBoiBoy: salto depan 360° tiap 2 langkah!
-      const doFlip = (stepIndex % 2 === 1);
-      lift = Math.sin(segT * Math.PI) * (doFlip ? 0.92 : 0.62);
-      pitchX = doFlip ? (segT * Math.PI * 2) : (0.28 * Math.sin(segT * Math.PI));
+      if (ud.armL && ud.armR) {
+        ud.armL.rotation.set(0.25 * env, 0, -0.45 * env);
+        ud.armR.rotation.set(0.25 * env, 0,  0.45 * env);
+      }
+    } else if (style.kind === 'snowboard') {
+      // GuGu Gaga: keluarin papan snowboard & carving kiri-kanan!
+      if (ud.snowboard) ud.snowboard.visible = true;
+      const carve = Math.sin(stepProgress * Math.PI);
+      lift = 0.08 * env;
+      pitchX = 0.08 * env;
+      yawExtra = carve * 0.24 * env;
+      rollZ = -carve * 0.20 * env + bankRoll * 0.5;
       inner.scale.copy(bs);
-    } else if (style.kind === 'heavy') {
-      // Hulk: lompatan berat tinggi + squash kuat saat mendarat!
+      if (ud.armL && ud.armR) {
+        ud.armL.rotation.set(0.15 * env, 0, -0.48 * env);
+        ud.armR.rotation.set(0.15 * env, 0,  0.48 * env);
+      }
+    } else if (style.kind === 'naruto') {
+      // Naruto Run asli Ular Tangga: condong 0.48, kedua tangan lurus ke belakang, kaki lari cepat!
+      const stride = stepProgress * Math.PI * 2.8;
+      lift = Math.abs(Math.sin(stride)) * 0.13 * env;
+      pitchX = 0.48 * env;
+      inner.scale.copy(bs);
+      if (ud.armL && ud.armR) {
+        ud.armL.rotation.set(1.18 * env, 0, -0.18 * env);
+        ud.armR.rotation.set(1.18 * env, 0,  0.18 * env);
+      }
+      if (ud.legL && ud.legR) {
+        ud.legL.rotation.x = (-0.22 + Math.sin(stride) * 0.92) * env;
+        ud.legR.rotation.x = (-0.22 - Math.sin(stride) * 0.92) * env;
+      }
+      if (ud.bandTail) ud.bandTail.rotation.x = (0.48 + Math.sin(stride * 2) * 0.18) * env;
+    } else if (style.kind === 'spidey') {
+      // Spider-Man: salto akrobatik 360° per petak!
+      lift = Math.sin(segT * Math.PI) * 1.02;
+      pitchX = segT * Math.PI * 2;
+      inner.scale.copy(bs);
+    } else if (style.kind === 'hulk') {
+      // Hulk: lompatan berat tinggi!
       const arc = Math.sin(segT * Math.PI);
-      lift = arc * 0.96;
-      pitchX = 0.22 * arc;
-      inner.scale.set(bs.x * (1.10 - 0.14 * arc), bs.y * (0.90 + 0.18 * arc), bs.z * (1.10 - 0.14 * arc));
+      lift = arc * 0.95;
+      pitchX = arc * 0.18;
+      const sy = 1 + arc * 0.14;
+      const sxz = 1 / Math.sqrt(sy);
+      inner.scale.set(bs.x * sxz, bs.y * sy, bs.z * sxz);
+      if (ud.armL && ud.armR) {
+        ud.armL.rotation.x = -arc * 1.1;
+        ud.armR.rotation.x = -arc * 1.1;
+      }
     } else {
-      // Lompat membal ceria (squash & stretch seperti Ular Tangga!)
-      const arc = Math.sin(segT * Math.PI);
-      lift = arc * 0.68;
-      pitchX = 0.16 * arc;
-      rollZ += Math.sin(segT * Math.PI * 2) * 0.12;
-      inner.scale.set(bs.x * (1 - 0.10 * arc), bs.y * (1 + 0.15 * arc), bs.z * (1 - 0.10 * arc));
+      // LARI NYATA (Avengers, BoBoiBoy, SpongeBob, Pokémon, Hewan, Dino, Flash, Batman!)
+      const isFast = style.kind === 'speedster';
+      const stride = stepProgress * Math.PI * (isFast ? 3.8 : 2.6);
+      const swing = Math.sin(stride) * env;
+      const hasLegs = !!(ud.legL && ud.legR);
+
+      lift = hasLegs
+        ? Math.abs(Math.sin(stride)) * (isFast ? 0.18 : 0.14) * env
+        : Math.sin(segT * Math.PI) * 0.56;
+      pitchX = (isFast ? 0.36 : 0.18) * env;
+      rollZ += Math.sin(stride) * 0.06 * env;
+
+      if (hasLegs) {
+        inner.scale.copy(bs);
+        ud.legL.rotation.x =  swing * (isFast ? 1.05 : 0.88);
+        ud.legR.rotation.x = -swing * (isFast ? 1.05 : 0.88);
+      } else {
+        const sy = 1 + lift * 0.18;
+        const sxz = 1 / Math.sqrt(sy);
+        inner.scale.set(bs.x * sxz, bs.y * sy, bs.z * sxz);
+      }
+
+      if (ud.armL && ud.armR) {
+        ud.armL.rotation.x = -swing * (isFast ? 1.00 : 0.78);
+        ud.armR.rotation.x =  swing * (isFast ? 1.00 : 0.78);
+      }
     }
+
+    // Sayap (baik characters.js maupun characters-upgrade.js), jubah, ekor & aura ikut aktif!
+    const wL = ud.wingL || ud._wingL, wR = ud.wingR || ud._wingR;
+    if (wL && wR) {
+      const fa = Math.sin(elapsed * (ud._isFastWing ? 24 : 15)) * 0.55;
+      wL.rotation.z = fa + 0.12; wR.rotation.z = -fa - 0.12;
+    }
+    if (ud.cape) ud.cape.rotation.x = 0.42 + Math.sin(elapsed * 16) * 0.20;
+    if (ud._cape) ud._cape.rotation.x = 0.42 + Math.sin(elapsed * 16) * 0.20;
+    if (ud._tail) ud._tail.rotation.y = Math.sin(elapsed * 11) * 0.34;
+    if (ud.evoAura) ud.evoAura.rotation.y += 0.14;
 
     inner.position.y = baseY + lift;
-    inner.rotation.set(pitchX, 0, rollZ);
-
-    // 2. Animasi Bagian Rig (Tangan, Kaki, Sayap, Roda, Jubah, Api!)
-    if (!rig) return;
-    const freq = (style.kind === 'lightning' || style.kind === 'ninja') ? 24 : 15;
-    const swing = Math.sin(elapsed * freq);
-
-    if (style.kind === 'ninja') {
-      rig.leftArm.forEach(a => { a.rotation.x = a.userData._origRot.x + 1.15; });
-      rig.rightArm.forEach(a => { a.rotation.x = a.userData._origRot.x + 1.15; });
-      rig.leftLeg.forEach(l => { l.rotation.x = l.userData._origRot.x - swing * 0.95; });
-      rig.rightLeg.forEach(l => { l.rotation.x = l.userData._origRot.x + swing * 0.95; });
-    } else if (style.kind === 'fly') {
-      rig.leftArm.forEach(a => { a.rotation.x = a.userData._origRot.x + 0.35; });
-      rig.rightArm.forEach(a => { a.rotation.x = a.userData._origRot.x - 1.45; }); // Pose tinju terbang Superman!
-      rig.leftLeg.forEach(l => { l.rotation.x = l.userData._origRot.x + 0.28; });
-      rig.rightLeg.forEach(l => { l.rotation.x = l.userData._origRot.x + 0.18; });
-    } else {
-      rig.leftArm.forEach(a => { a.rotation.x = a.userData._origRot.x + swing * 0.78; });
-      rig.rightArm.forEach(a => { a.rotation.x = a.userData._origRot.x - swing * 0.78; });
-      rig.leftLeg.forEach(l => { l.rotation.x = l.userData._origRot.x - swing * 0.82; });
-      rig.rightLeg.forEach(l => { l.rotation.x = l.userData._origRot.x + swing * 0.82; });
-    }
-
-    const wingAmp = style.kind === 'dragon' ? 0.72 : 0.45;
-    const flap = Math.sin(elapsed * 16) * wingAmp;
-    rig.leftWing.forEach(w => { w.rotation.z = w.userData._origRot.z + flap; });
-    rig.rightWing.forEach(w => { w.rotation.z = w.userData._origRot.z - flap; });
-
-    rig.wheels.forEach(wh => { wh.rotation.x += 0.45; });
-    rig.capes.forEach(cp => { cp.rotation.x = cp.userData._origRot.x + 0.48 + Math.sin(elapsed * 18) * 0.22; });
-    rig.tails.forEach(tl => { tl.rotation.y = tl.userData._origRot.y + Math.sin(elapsed * 14) * 0.35; });
-    rig.flames.forEach(fl => {
-      fl.visible = true;
-      const os = fl.userData._origScale;
-      const p = 1.15 + Math.sin(elapsed * 36) * 0.35;
-      fl.scale.set(os.x * 1.1, os.y * p * 1.45, os.z * 1.1);
-    });
-    rig.rotors.forEach(rt => { rt.rotation.y += 0.55; });
-    rig.auras.forEach(au => { au.rotation.y += 0.12; });
+    inner.rotation.order = 'YXZ';
+    inner.rotation.set(pitchX, yawExtra, rollZ);
   }
 
-  function animateIdleCharacter(mesh, charData, elapsed, idx) {
+  function animateIdleCharacter(mesh, charData, evoLevel, elapsed, idx) {
     if (!mesh) return;
-    const inner = mesh.userData?.charInner || (mesh.children.length > 1 ? mesh.children[mesh.children.length - 1] : mesh);
+    const inner = getCharInner(mesh);
     if (!inner) return;
     if (inner.userData._baseY === undefined) inner.userData._baseY = inner.position.y;
-    const style = getCharacterMoveStyle(charData);
-    const baseY = inner.userData._baseY;
+    if (!inner.userData._baseScale) inner.userData._baseScale = inner.scale.clone();
 
-    if (style.kind === 'fly' || style.kind === 'dragon') {
-      inner.position.y = baseY + 0.16 + Math.sin(elapsed * 3.0 + idx) * 0.08;
+    const ud = inner.userData || {};
+    const bs = ud._baseScale;
+    const baseY = ud._baseY;
+    const style = getCharacterMoveStyle(charData, evoLevel);
+    const bobOff = idx * 1.3;
+
+    if (style.kind === 'fly') {
+      inner.position.y = baseY + 0.24 + Math.sin(elapsed * 2.8 + bobOff) * 0.10;
+      inner.scale.copy(bs);
     } else {
-      inner.position.y = baseY + Math.abs(Math.sin(elapsed * 2.2 + idx)) * 0.03;
+      const breath = Math.sin(elapsed * 2.8 + bobOff);
+      const isVeh = style.kind === 'vehicle';
+      inner.position.y = baseY + (isVeh ? Math.abs(breath) * 0.015 : 0);
+      const sy = 1 + breath * (isVeh ? 0.012 : 0.025);
+      const sxz = 1 / Math.sqrt(sy);
+      inner.scale.set(bs.x * sxz, bs.y * sy, bs.z * sxz);
     }
 
-    const rig = getRigParts(inner);
-    if (!rig) return;
-    const gentleFlap = Math.sin(elapsed * 4.5 + idx) * 0.18;
-    rig.leftWing.forEach(w => { w.rotation.z = w.userData._origRot.z + gentleFlap; });
-    rig.rightWing.forEach(w => { w.rotation.z = w.userData._origRot.z - gentleFlap; });
-    rig.capes.forEach(cp => { cp.rotation.x = cp.userData._origRot.x + 0.08 + Math.sin(elapsed * 3.5 + idx) * 0.06; });
-    rig.tails.forEach(tl => { tl.rotation.y = tl.userData._origRot.y + Math.sin(elapsed * 3.8 + idx) * 0.16; });
-    rig.flames.forEach(fl => {
-      const os = fl.userData._origScale;
-      const p = 0.65 + Math.sin(elapsed * 14 + idx) * 0.18;
-      fl.scale.set(os.x * 0.85, os.y * p, os.z * 0.85);
-    });
-    rig.auras.forEach(au => { au.rotation.y += 0.025; });
+    const wL = ud.wingL || ud._wingL, wR = ud.wingR || ud._wingR;
+    if (wL && wR) {
+      const fa = Math.sin(elapsed * (ud._isFastWing ? 20 : 6.5) + bobOff) * 0.38;
+      wL.rotation.z = fa + 0.10; wR.rotation.z = -fa - 0.10;
+    }
+    if (ud.armL && ud.armR) {
+      const wa = Math.sin(elapsed * 3.0 + bobOff) * 0.14;
+      ud.armL.rotation.x = wa; ud.armR.rotation.x = -wa;
+    }
+    if (ud.bandTail) ud.bandTail.rotation.x = Math.sin(elapsed * 4.5 + bobOff) * 0.12;
+    if (ud.cape) ud.cape.rotation.x = Math.sin(elapsed * 6.0 + bobOff) * 0.14;
+    if (ud._cape) ud._cape.rotation.x = 0.14 + Math.sin(elapsed * 4.5 + bobOff) * 0.10;
+    if (ud._tail) ud._tail.rotation.y = Math.sin(elapsed * 4.2 + bobOff) * 0.22;
+    if (ud._flame) {
+      const f = 0.90 + Math.sin(elapsed * 20 + bobOff) * 0.18;
+      ud._flame.scale.set(f, 0.95 + Math.sin(elapsed * 18) * 0.22, f);
+    }
+    if (ud._spinWeapon) ud._spinWeapon.rotation.z += 0.14;
+    if (ud.evoAura) ud.evoAura.rotation.y += 0.04;
   }
 
   function resetMovePose(mesh) {
     if (!mesh) return;
-    const inner = mesh.userData?.charInner || (mesh.children.length > 1 ? mesh.children[mesh.children.length - 1] : mesh);
+    const inner = getCharInner(mesh);
     if (!inner) return;
-    inner.rotation.set(0, 0, 0);
-    if (inner.userData._baseScale) inner.scale.copy(inner.userData._baseScale);
-    if (inner.userData._baseY !== undefined) inner.position.y = inner.userData._baseY;
-    setTransformerTravelMode(mesh, false);
+    const ud = inner.userData || {};
+    mesh.userData._isMoving = false;
+    ud._isMoving = false;
 
-    const rig = getRigParts(inner);
-    if (!rig) return;
-    [rig.leftArm, rig.rightArm, rig.leftLeg, rig.rightLeg, rig.leftWing, rig.rightWing, rig.capes, rig.tails].forEach(group => {
-      group.forEach(part => {
-        if (part.userData._origRot) {
-          part.rotation.set(part.userData._origRot.x, part.userData._origRot.y, part.userData._origRot.z);
-        }
-      });
-    });
-    rig.flames.forEach(fl => { if (fl.userData._origScale) fl.scale.copy(fl.userData._origScale); });
+    inner.rotation.set(0, 0, 0);
+    if (ud._baseScale) inner.scale.copy(ud._baseScale);
+    if (ud._baseY !== undefined) inner.position.y = ud._baseY;
+    if (ud.snowboard) ud.snowboard.visible = false;
+    if (ud.armL) ud.armL.rotation.set(0, 0, 0);
+    if (ud.armR) ud.armR.rotation.set(0, 0, 0);
+    if (ud.legL) ud.legL.rotation.set(0, 0, 0);
+    if (ud.legR) ud.legR.rotation.set(0, 0, 0);
+    if (ud.bandTail) ud.bandTail.rotation.set(0, 0, 0);
+    setTransformerTravelMode(mesh, false);
   }
 
   function updateRacingPOV(pos, forwardVec, snap = false) {
@@ -2873,7 +2876,7 @@ window.MonoWorld = (function () {
       if (Array.isArray(window.players)) {
         window.players.forEach((p, idx) => {
           if (!p || !p.mesh || p.bankrupt || p._moving) return;
-          animateIdleCharacter(p.mesh, p.char, elapsed, idx);
+          animateIdleCharacter(p.mesh, p.char, p.evoLevel || 0, elapsed, idx);
         });
       }
       for (let i = shockwaveRings.length - 1; i >= 0; i--) {
