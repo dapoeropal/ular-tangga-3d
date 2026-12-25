@@ -1,7 +1,8 @@
 // =========================================================================
-// MONOPOLI-WORLD.JS V3.8 — DIORAMA 3D MULTI-KOTA + LUXURY VILLA & GRAND HOTEL
+// MONOPOLI-WORLD.JS V4.0 — DIORAMA 3D MULTI-KOTA + LUXURY VILLA & HOTEL
 // + 40 LANDMARK KUDUS UTUH + PLUG-IN SEMARANG & JOGJA (MonoWorldCities)
-// + PLUG-IN REALISME & BANGUNAN MEWAH (MonoLuxury) + RIG LARI/IDLE
+// + PLUG-IN REALISME, VILLA HIJAU, HOTEL MERAH & VIDEOTRON (MonoLuxury)
+// + FIX ATAP GAPURA LIMASAN LURUS 100% (rotateY DULU BARU scale)
 // =========================================================================
 window.MonoWorld = (function () {
   const { GROUPS, TILES, ARENAS, formatRpShort } = window.MonoData;
@@ -1583,41 +1584,66 @@ window.MonoWorld = (function () {
       grp.rotation.y = 0.22;
 
     } else if (style === 'heritage') {
-      [-0.62, 0.62].forEach(px => {
+      // GAPURA LIMASAN KUDUS LURUS & RAPI (rotateY DULU baru scale agar atap TIDAK miring!)
+      [-0.82, 0.82].forEach(px => {
         grp.add(
-          box(0.11, 1.24, 0.11, 0x9a3412, px, 0.62, 0),
-          box(0.18, 0.14, 0.18, 0x7c2d12, px, 0.07, 0)
+          box(0.10, 1.64, 0.10, 0x9a3412, px, 0.82, -0.02),
+          box(0.18, 0.14, 0.18, 0x57534e, px, 0.07, -0.02),
+          box(0.15, 0.06, 0.15, 0x7c2d12, px, 1.62, -0.02)
         );
       });
+      grp.add(
+        box(1.76, 0.07, 0.12, 0x78350f, 0, 1.03, -0.01),
+        box(1.82, 0.08, 0.14, 0x78350f, 0, 1.68, -0.01)
+      );
       board = new THREE.Mesh(
         new THREE.BoxGeometry(1.56, 0.58, 0.08),
         [frameMat, frameMat, frameMat, frameMat, faceMat, faceMat]
       );
       board.position.set(0, 1.36, 0.02);
-      const roof = new THREE.Mesh(new THREE.ConeGeometry(1.12, 0.34, 4), M(0x9a3412));
-      roof.position.set(0, 1.82, 0.02);
-      roof.rotation.y = Math.PI / 4;
-      roof.scale.set(1.15, 1.0, 0.42);
-      const finial = new THREE.Mesh(new THREE.OctahedronGeometry(0.10, 0), ledMat);
-      finial.position.set(0, 2.02, 0.02);
-      grp.add(board, roof, finial);
-      grp.rotation.y = 0.18;
+
+      // Lisplank datar + Atap Limasan Trapesium 2 tingkat 100% lurus sejajar papan
+      const eaves = box(1.94, 0.045, 0.36, 0x451a03, 0, 1.74, -0.01);
+
+      const lowerGeo = new THREE.CylinderGeometry(0.66, 1.00, 0.18, 4);
+      lowerGeo.rotateY(Math.PI / 4);
+      lowerGeo.scale(1.36, 1.0, 0.31);
+      const lowerRoof = new THREE.Mesh(lowerGeo, M(0x9a3412));
+      lowerRoof.position.set(0, 1.85, -0.01);
+
+      const upperGeo = new THREE.CylinderGeometry(0.40, 0.72, 0.12, 4);
+      upperGeo.rotateY(Math.PI / 4);
+      upperGeo.scale(1.22, 1.0, 0.27);
+      const upperRoof = new THREE.Mesh(upperGeo, M(0x7c2d12));
+      upperRoof.position.set(0, 1.99, -0.01);
+
+      const ridge = box(0.76, 0.05, 0.09, 0x451a03, 0, 2.07, -0.01);
+      const finialL = new THREE.Mesh(new THREE.OctahedronGeometry(0.055, 0), ledMat);
+      finialL.position.set(-0.38, 2.12, -0.01);
+      const finialR = new THREE.Mesh(new THREE.OctahedronGeometry(0.055, 0), ledMat);
+      finialR.position.set(0.38, 2.12, -0.01);
+      const mustaka = new THREE.Mesh(new THREE.OctahedronGeometry(0.07, 0), ledMat);
+      mustaka.position.set(0, 2.14, -0.01);
+
+      grp.add(board, eaves, lowerRoof, upperRoof, ridge, finialL, finialR, mustaka);
+      grp.rotation.y = 0;
 
     } else if (style === 'nature') {
-      [-0.58, 0.58].forEach(px => {
-        grp.add(cyl(0.05, 0.065, 1.56, 7, 0x78350f, px, 0.78, 0));
+      // Tiang digeser ke luar (±0.79) & sedikit ke belakang agar tidak memotong tulisan tepi
+      [-0.79, 0.79].forEach(px => {
+        grp.add(cyl(0.048, 0.062, 1.56, 7, 0x78350f, px, 0.78, -0.02));
       });
-      grp.add(box(1.50, 0.08, 0.09, 0x78350f, 0, 1.54, 0));
+      grp.add(box(1.74, 0.08, 0.09, 0x78350f, 0, 1.54, -0.02));
       board = new THREE.Mesh(
         new THREE.BoxGeometry(1.48, 0.54, 0.07),
         [frameMat, frameMat, frameMat, frameMat, faceMat, faceMat]
       );
       board.position.set(0, 1.22, 0.03);
-      board.rotation.x = -0.10;
+      board.rotation.x = -0.08;
       const leafL = new THREE.Mesh(new THREE.DodecahedronGeometry(0.11, 0), ledMat);
-      leafL.position.set(-0.58, 1.62, 0);
+      leafL.position.set(-0.79, 1.62, -0.02);
       const leafR = new THREE.Mesh(new THREE.DodecahedronGeometry(0.11, 0), ledMat);
-      leafR.position.set(0.58, 1.62, 0);
+      leafR.position.set(0.79, 1.62, -0.02);
       grp.add(board, leafL, leafR);
       grp.rotation.y = 0.16;
 
@@ -2139,7 +2165,7 @@ window.MonoWorld = (function () {
 
     addAlunFountainsAndOrnaments(cGrp, isNight);
 
-    // UPGRADE REALISME DIORAMA (Tekstur rumput bergaris, paving, pendaran lampu, bunga & pejalan kaki!)
+    // UPGRADE REALISME DIORAMA + VIDEOTRON LIVE ALUN-ALUN
     if (window.MonoLuxury) {
       window.MonoLuxury.enhanceCenterDiorama(cGrp, arena, { box, cyl, cone, sph, M, boardEnvMap });
     }
@@ -2377,7 +2403,7 @@ window.MonoWorld = (function () {
 
     const bAnimGrp = new THREE.Group();
 
-    // UPGRADE VILLA MEWAH & GRAND HOTEL BINTANG 5 VIA MONOLUXURY!
+    // UPGRADE VILLA HIJAU & GRAND HOTEL MERAH VIA MONOLUXURY
     if (window.MonoLuxury) {
       const luxBuild = houses >= 5
         ? window.MonoLuxury.buildGrandHotel(ownerInfo, { box, cyl, cone, sph, M, boardEnvMap })

@@ -1,13 +1,14 @@
 // =========================================================================
-// MONOPOLI-LUXURY.JS V1.2 — VILLA HIJAU MEWAH, GRAND HOTEL MERAH BINTANG 5,
-// REALISME DIORAMA + EKSPRESI 3D RAMPING + FIX EMOTICON BANGKRUT HILANG
-// + SLOW-MO TANPA TEKS (BERSIH & LEGA DI LAYAR HP!)
+// MONOPOLI-LUXURY.JS V1.4 — VILLA HIJAU LURUS SIMETRIS, HOTEL MERAH ★5,
+// VIDEOTRON LIVE ALUN-ALUN LURUS (HADAP SELATAN) + EKSPRESI 3D RAMPING
+// + FIX EMOTICON BANGKRUT HILANG + SLOW-MO TANPA TEKS
 // =========================================================================
 window.MonoLuxury = (function () {
   const _texCache = {};
   let dynamicItems = [];
   const moodMap = new Map(); // playerId -> { sprite, mood, expiresAt, startedAt }
   let slowMoBills = [];
+  let videotron = null; // { canvas, ctx, tex, group, lastDraw, lastSig, leds }
 
   function getCachedTex(key, builder) {
     if (_texCache[key]) return _texCache[key];
@@ -16,6 +17,38 @@ window.MonoLuxury = (function () {
     tex.userData = { _keep: true };
     _texCache[key] = tex;
     return tex;
+  }
+
+  function fillRoundRect(ctx, x, y, w, h, r) {
+    const rad = Math.min(r, w / 2, h / 2);
+    ctx.beginPath();
+    ctx.moveTo(x + rad, y);
+    ctx.lineTo(x + w - rad, y);
+    ctx.quadraticCurveTo(x + w, y, x + w, y + rad);
+    ctx.lineTo(x + w, y + h - rad);
+    ctx.quadraticCurveTo(x + w, y + h, x + w - rad, y + h);
+    ctx.lineTo(x + rad, y + h);
+    ctx.quadraticCurveTo(x, y + h, x, y + h - rad);
+    ctx.lineTo(x, y + rad);
+    ctx.quadraticCurveTo(x, y, x + rad, y);
+    ctx.closePath();
+    ctx.fill();
+  }
+
+  function strokeRoundRect(ctx, x, y, w, h, r) {
+    const rad = Math.min(r, w / 2, h / 2);
+    ctx.beginPath();
+    ctx.moveTo(x + rad, y);
+    ctx.lineTo(x + w - rad, y);
+    ctx.quadraticCurveTo(x + w, y, x + w, y + rad);
+    ctx.lineTo(x + w, y + h - rad);
+    ctx.quadraticCurveTo(x + w, y + h, x + w - rad, y + h);
+    ctx.lineTo(x + rad, y + h);
+    ctx.quadraticCurveTo(x, y + h, x, y + h - rad);
+    ctx.lineTo(x, y + rad);
+    ctx.quadraticCurveTo(x, y, x + rad, y);
+    ctx.closePath();
+    ctx.stroke();
   }
 
   // -----------------------------------------------------------------------
@@ -116,7 +149,6 @@ window.MonoLuxury = (function () {
     });
   }
 
-  // Fasad Grand Hotel MERAH MEWAH + Jendela Emas Menyala (Ciri Khas Hotel Monopoli)
   function getHotelFacadeTexture() {
     return getCachedTex('hotel_facade_crimson', () => {
       const c = document.createElement('canvas'); c.width = 256; c.height = 256;
@@ -155,7 +187,6 @@ window.MonoLuxury = (function () {
     });
   }
 
-  // Tekstur Sprite Ekspresi Wajah 3D Ramping (Simpel & Tidak Menutupi Petak Lain!)
   function getMoodTexture(mood) {
     return getCachedTex('mood_badge_v2_' + mood, () => {
       const c = document.createElement('canvas'); c.width = 256; c.height = 256;
@@ -180,7 +211,6 @@ window.MonoLuxury = (function () {
       ctx.strokeStyle = cfg.ring;
       ctx.stroke();
 
-      // Ekor balon kecil menunjuk kepala karakter
       ctx.beginPath();
       ctx.moveTo(110, 192);
       ctx.lineTo(128, 228);
@@ -229,7 +259,7 @@ window.MonoLuxury = (function () {
   }
 
   // -----------------------------------------------------------------------
-  // 2. CLUSTER VILLA HIJAU MEWAH (1–4 RUMAH CIRI KHAS HIJAU MONOPOLI)
+  // 2. CLUSTER VILLA HIJAU MEWAH (ATAP SIMETRIS LURUS 100% TIDAK MIRING!)
   // -----------------------------------------------------------------------
   function buildLuxuryHouses(houses, ownerInfo, api) {
     const { box, sph, boardEnvMap } = api;
@@ -295,10 +325,12 @@ window.MonoLuxury = (function () {
 
       const roofY = isDoubleStory ? 0.37 : 0.22;
       const eaves = box(0.39, 0.028, 0.34, 0xf8fafc, 0, roofY + 0.013, -0.005);
-      const mainRoof = new THREE.Mesh(new THREE.ConeGeometry(0.28, 0.18, 4), roofGreenMat);
+      // Putar geometri dulu baru di-scale agar atap limasan 100% simetris lurus
+      const roofGeo = new THREE.ConeGeometry(0.28, 0.18, 4);
+      roofGeo.rotateY(Math.PI / 4);
+      roofGeo.scale(1.08, 1.0, 0.94);
+      const mainRoof = new THREE.Mesh(roofGeo, roofGreenMat);
       mainRoof.position.set(0, roofY + 0.11, -0.005);
-      mainRoof.rotation.y = Math.PI / 4;
-      mainRoof.scale.set(1.08, 1.0, 0.94);
 
       const greenTrim = box(0.35, 0.02, 0.30, 0x4ade80, 0, roofY - 0.005, -0.005, { basic: true });
       const crown = new THREE.Mesh(new THREE.OctahedronGeometry(0.03, 0), goldMat);
@@ -427,7 +459,237 @@ window.MonoLuxury = (function () {
   }
 
   // -----------------------------------------------------------------------
-  // 4. EKSPRESI 3D RAMPING + SLOW-MO TANPA TEKS + FIX HAPUS SAAT BANGKRUT
+  // 4. VIDEOTRON BESAR ALUN-ALUN LURUS (MENAMPILKAN TIAP PEMAIN LIVE!)
+  // -----------------------------------------------------------------------
+  function drawVideotronCanvas(elapsed = 0) {
+    if (!videotron) return;
+    const { canvas, ctx, tex } = videotron;
+    const W = canvas.width, H = canvas.height;
+
+    const playersArr = Array.isArray(window.players) ? window.players : [];
+    const curIdx = Number.isInteger(window.currentPlayerIdx) ? window.currentPlayerIdx : 0;
+    const activeCityName = (window.MonoCities && window.MonoCities.getActive().name) || 'Kota Kudus';
+    const tilesArr = (window.MonoData && Array.isArray(window.MonoData.TILES)) ? window.MonoData.TILES : [];
+    const fmtShort = (window.MonoData && typeof window.MonoData.formatRpShort === 'function')
+      ? window.MonoData.formatRpShort
+      : (v) => 'Rp ' + Math.round((v || 0) / 1000) + 'rb';
+
+    const bg = ctx.createLinearGradient(0, 0, 0, H);
+    bg.addColorStop(0, '#020617');
+    bg.addColorStop(0.5, '#0f172a');
+    bg.addColorStop(1, '#020617');
+    ctx.fillStyle = bg;
+    ctx.fillRect(0, 0, W, H);
+
+    ctx.fillStyle = 'rgba(56, 189, 248, 0.05)';
+    for (let sy = 0; sy < H; sy += 8) ctx.fillRect(0, sy, W, 2);
+
+    ctx.strokeStyle = '#38bdf8';
+    ctx.lineWidth = 6;
+    strokeRoundRect(ctx, 6, 6, W - 12, H - 12, 18);
+
+    const hdrGrad = ctx.createLinearGradient(14, 14, W - 14, 14);
+    hdrGrad.addColorStop(0, '#1e3a8a');
+    hdrGrad.addColorStop(0.5, '#0284c7');
+    hdrGrad.addColorStop(1, '#1e3a8a');
+    ctx.fillStyle = hdrGrad;
+    fillRoundRect(ctx, 14, 14, W - 28, 46, 12);
+
+    const pulseOn = Math.floor(elapsed * 2.2) % 2 === 0;
+    ctx.fillStyle = pulseOn ? '#ef4444' : '#7f1d1d';
+    ctx.beginPath();
+    ctx.arc(38, 37, 8, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.textBaseline = 'middle';
+    ctx.textAlign = 'left';
+    ctx.fillStyle = '#fef08a';
+    ctx.font = '900 18px Nunito, sans-serif';
+    ctx.fillText('LIVE', 54, 38);
+
+    ctx.textAlign = 'center';
+    ctx.fillStyle = '#ffffff';
+    ctx.font = '900 22px Fredoka, Nunito, sans-serif';
+    ctx.fillText(`MONOPOLI ${activeCityName.toUpperCase()}`, W / 2 + 12, 38);
+
+    const aliveCount = playersArr.filter(p => p && !p.bankrupt).length;
+    ctx.textAlign = 'right';
+    ctx.fillStyle = '#bae6fd';
+    ctx.font = '900 16px Nunito, sans-serif';
+    ctx.fillText(playersArr.length ? `${aliveCount}/${playersArr.length} AKTIF` : 'STANDBY', W - 28, 38);
+
+    if (!playersArr.length) {
+      ctx.textAlign = 'center';
+      ctx.fillStyle = '#38bdf8';
+      ctx.font = '900 32px Fredoka, Nunito, sans-serif';
+      ctx.fillText('SELAMAT DATANG!', W / 2, H / 2 - 22);
+      ctx.fillStyle = '#fde047';
+      ctx.font = '900 22px Nunito, sans-serif';
+      ctx.fillText(`ALUN-ALUN ${activeCityName.toUpperCase()}`, W / 2, H / 2 + 18);
+      ctx.fillStyle = '#94a3b8';
+      ctx.font = '800 17px Nunito, sans-serif';
+      ctx.fillText('Mulai permainan untuk menampilkan klasemen pemain', W / 2, H / 2 + 58);
+    } else {
+      const cols = playersArr.length <= 2 ? 1 : 2;
+      const rows = playersArr.length <= 2 ? Math.max(1, playersArr.length) : 2;
+      const padX = 16, gapX = 12, gapY = 10;
+      const areaTop = 72, areaBot = H - 56;
+      const areaH = areaBot - areaTop;
+      const cardW = (W - padX * 2 - gapX * (cols - 1)) / cols;
+      const cardH = (areaH - gapY * (rows - 1)) / rows;
+
+      playersArr.slice(0, 4).forEach((p, idx) => {
+        if (!p) return;
+        const cIdx = idx % cols;
+        const rIdx = Math.floor(idx / cols);
+        const cx = padX + cIdx * (cardW + gapX);
+        const cy = areaTop + rIdx * (cardH + gapY);
+
+        const isTurn = idx === curIdx && !p.bankrupt && !window.isGameOver;
+        const isDead = !!p.bankrupt;
+        const isMinus = !isDead && p.money < 0;
+        const accent = isDead ? '#475569' : (p.color || '#38bdf8');
+
+        ctx.fillStyle = isDead
+          ? 'rgba(30, 41, 59, 0.55)'
+          : (isTurn ? 'rgba(250, 204, 21, 0.18)' : 'rgba(15, 23, 42, 0.88)');
+        fillRoundRect(ctx, cx, cy, cardW, cardH, 14);
+
+        ctx.strokeStyle = isTurn ? '#fde047' : accent;
+        ctx.lineWidth = isTurn ? 4.5 : 2.5;
+        strokeRoundRect(ctx, cx, cy, cardW, cardH, 14);
+
+        ctx.fillStyle = accent;
+        fillRoundRect(ctx, cx + 6, cy + 8, 9, cardH - 16, 4);
+
+        const avSize = Math.min(54, cardH - 28);
+        const avX = cx + 24 + avSize / 2;
+        const avY = cy + cardH / 2;
+        ctx.fillStyle = isDead ? '#334155' : 'rgba(255,255,255,0.14)';
+        ctx.beginPath();
+        ctx.arc(avX, avY, avSize / 2, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.font = `${Math.round(avSize * 0.62)}px sans-serif`;
+        ctx.fillText(isDead ? '💀' : ((p.char && p.char.emoji) || '🙂'), avX, avY + 2);
+
+        const tx = avX + avSize / 2 + 12;
+        const maxTW = cx + cardW - tx - 10;
+        ctx.textAlign = 'left';
+
+        const rawName = String(p.name || `P${idx + 1}`).slice(0, 12);
+        ctx.fillStyle = isDead ? '#94a3b8' : '#ffffff';
+        ctx.font = cols === 1 ? '900 24px Nunito, sans-serif' : '900 19px Nunito, sans-serif';
+        ctx.fillText(isTurn ? `▶ ${rawName}` : rawName, tx, cy + cardH * 0.27, maxTW);
+
+        ctx.fillStyle = isDead ? '#64748b' : (isMinus ? '#fb7185' : '#4ade80');
+        ctx.font = cols === 1 ? '900 26px Fredoka, Nunito, sans-serif' : '900 22px Fredoka, Nunito, sans-serif';
+        ctx.fillText(isDead ? 'BANGKRUT' : fmtShort(p.money), tx, cy + cardH * 0.56, maxTW);
+
+        const tileShort = (tilesArr[p.tile] && tilesArr[p.tile].short) || '';
+        const statusTxt = isDead
+          ? 'Keluar permainan'
+          : (p.inJail ? '🚔 Penjara' : (isMinus ? '😢 Minus' : `📍 ${tileShort}`));
+        ctx.fillStyle = isTurn ? '#fef08a' : (isMinus ? '#fda4af' : '#bae6fd');
+        ctx.font = '800 14px Nunito, sans-serif';
+        ctx.fillText(statusTxt, tx, cy + cardH * 0.81, maxTW);
+      });
+    }
+
+    ctx.fillStyle = '#0f172a';
+    fillRoundRect(ctx, 14, H - 44, W - 28, 32, 9);
+    ctx.strokeStyle = 'rgba(250, 204, 21, 0.55)';
+    ctx.lineWidth = 2;
+    strokeRoundRect(ctx, 14, H - 44, W - 28, 32, 9);
+
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    let tickerText = `✨ ${activeCityName.toUpperCase()} • MONOPOLI 3D ✨`;
+    if (playersArr.length) {
+      const spIdx = Math.floor(elapsed / 2.8) % playersArr.length;
+      const sp = playersArr[spIdx];
+      if (sp) {
+        const tileName = (tilesArr[sp.tile] && tilesArr[sp.tile].name) || 'Papan';
+        const em = sp.bankrupt ? '💀' : ((sp.char && sp.char.emoji) || '🎮');
+        tickerText = sp.bankrupt
+          ? `${em} ${sp.name.toUpperCase()} — BANGKRUT`
+          : `★ ${em} ${sp.name.toUpperCase()} • ${fmtShort(sp.money)} • ${tileName}`;
+      }
+    }
+    ctx.fillStyle = '#fde047';
+    ctx.font = '900 15px Nunito, sans-serif';
+    ctx.fillText(tickerText, W / 2, H - 27, W - 52);
+
+    tex.needsUpdate = true;
+  }
+
+  function buildAlunVideotron(parent, isNight, api) {
+    const { box, sph, boardEnvMap } = api;
+    const g = new THREE.Group();
+    // Berdiri LURUS sejajar papan di tepi Timur pelataran Alun-Alun (tidak miring!)
+    g.position.set(3.70, 0.30, 0.05);
+    g.rotation.y = 0;
+
+    const steelMat = makePbrMat(0x1e293b, 0.65, 0.30, boardEnvMap);
+    const steelLight = makePbrMat(0x64748b, 0.70, 0.28, boardEnvMap);
+    const goldAccent = makePbrMat(0xfacc15, 0.80, 0.22, boardEnvMap, 0x92400e);
+
+    g.add(
+      box(0.86, 0.14, 0.86, 0x475569, 0, 0.07, 0),
+      box(0.68, 0.10, 0.68, 0x94a3b8, 0, 0.19, 0)
+    );
+
+    const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.19, 1.90, 12), steelMat);
+    pole.position.set(0, 1.14, 0);
+    const collar1 = new THREE.Mesh(new THREE.CylinderGeometry(0.21, 0.21, 0.08, 12), steelLight);
+    collar1.position.set(0, 0.55, 0);
+    const collar2 = new THREE.Mesh(new THREE.CylinderGeometry(0.20, 0.20, 0.08, 12), steelLight);
+    collar2.position.set(0, 1.94, 0);
+    g.add(pole, collar1, collar2);
+
+    const canvas = document.createElement('canvas');
+    canvas.width = 640;
+    canvas.height = 384;
+    const ctx = canvas.getContext('2d');
+    const tex = new THREE.CanvasTexture(canvas);
+    tex.anisotropy = 4;
+    tex.minFilter = THREE.LinearFilter;
+
+    const cab = new THREE.Mesh(new THREE.BoxGeometry(3.92, 2.36, 0.24), steelMat);
+    cab.position.set(0, 3.20, 0);
+    const topBar = new THREE.Mesh(new THREE.BoxGeometry(4.02, 0.09, 0.30), steelLight);
+    topBar.position.set(0, 4.41, 0);
+    const botBar = new THREE.Mesh(new THREE.BoxGeometry(4.02, 0.10, 0.32), steelLight);
+    botBar.position.set(0, 2.00, 0);
+    const leftTrim = new THREE.Mesh(new THREE.BoxGeometry(0.08, 2.40, 0.28), goldAccent);
+    leftTrim.position.set(-1.98, 3.20, 0);
+    const rightTrim = new THREE.Mesh(new THREE.BoxGeometry(0.08, 2.40, 0.28), goldAccent);
+    rightTrim.position.set(1.98, 3.20, 0);
+    g.add(cab, topBar, botBar, leftTrim, rightTrim);
+
+    const screenMat = new THREE.MeshBasicMaterial({ map: tex });
+    const frontScreen = new THREE.Mesh(new THREE.PlaneGeometry(3.72, 2.16), screenMat);
+    frontScreen.position.set(0, 3.20, 0.13);
+    const backScreen = new THREE.Mesh(new THREE.PlaneGeometry(3.72, 2.16), screenMat);
+    backScreen.position.set(0, 3.20, -0.13);
+    backScreen.rotation.y = Math.PI;
+    g.add(frontScreen, backScreen);
+
+    const leds = [];
+    [-1.4, -0.46, 0.46, 1.4].forEach(lx => {
+      const bulb = sph(0.065, isNight ? 0x38bdf8 : 0xfacc15, lx, 4.50, 0, { basic: true });
+      g.add(bulb);
+      leds.push(bulb);
+    });
+
+    parent.add(g);
+    videotron = { canvas, ctx, tex, group: g, lastDraw: -10, lastSig: '', leds };
+    drawVideotronCanvas(0);
+  }
+
+  // -----------------------------------------------------------------------
+  // 5. EKSPRESI 3D RAMPING + SLOW-MO TANPA TEKS + FIX HAPUS SAAT BANGKRUT
   // -----------------------------------------------------------------------
   function ensureSlowMoOverlay() {
     let el = document.getElementById('mono-slowmo-fx');
@@ -465,7 +727,6 @@ window.MonoLuxury = (function () {
     if (!player) return;
     const pid = player.id;
 
-    // FIX: Hapus emoticon lebih dulu jika mood kosong ATAU pemain sudah bangkrut
     if (!mood || player.bankrupt) {
       removePlayerMood(pid);
       return;
@@ -533,10 +794,14 @@ window.MonoLuxury = (function () {
   }
 
   // -----------------------------------------------------------------------
-  // 5. PERINDAH REALISME DIORAMA TENGAH & LANGIT
+  // 6. PERINDAH REALISME DIORAMA TENGAH & LANGIT
   // -----------------------------------------------------------------------
   function resetDynamicItems() {
     dynamicItems = [];
+    if (videotron && videotron.tex) {
+      try { videotron.tex.dispose(); } catch (e) {}
+    }
+    videotron = null;
   }
 
   function enhanceCenterDiorama(cGrp, arena, api) {
@@ -602,6 +867,8 @@ window.MonoLuxury = (function () {
       cGrp.add(ped);
       dynamicItems.push(ped);
     }
+
+    buildAlunVideotron(cGrp, isNight, api);
   }
 
   function enhanceSkyEnvironment(envGroup, arena, api) {
@@ -671,6 +938,26 @@ window.MonoLuxury = (function () {
       }
     }
 
+    if (videotron) {
+      const playersArr = Array.isArray(window.players) ? window.players : [];
+      const curIdx = Number.isInteger(window.currentPlayerIdx) ? window.currentPlayerIdx : 0;
+      const cityId = (window.MonoCities && window.MonoCities.getActiveId()) || 'kudus';
+      const sig = `${cityId}|${curIdx}|${playersArr.map(p => `${p?.name}:${p?.money}:${p?.tile}:${p?.inJail ? 1 : 0}:${p?.bankrupt ? 1 : 0}`).join(',')}`;
+
+      if (sig !== videotron.lastSig || (elapsed - videotron.lastDraw) >= 0.45) {
+        videotron.lastSig = sig;
+        videotron.lastDraw = elapsed;
+        drawVideotronCanvas(elapsed);
+      }
+
+      if (Array.isArray(videotron.leds)) {
+        const beat = Math.floor(elapsed * 3);
+        videotron.leds.forEach((b, idx) => {
+          b.material.color.setHex((beat + idx) % 2 === 0 ? 0x38bdf8 : 0xfacc15);
+        });
+      }
+    }
+
     for (let i = slowMoBills.length - 1; i >= 0; i--) {
       const b = slowMoBills[i], ud = b.userData;
       if (ud.delay > 0) { ud.delay -= dt; continue; }
@@ -688,7 +975,6 @@ window.MonoLuxury = (function () {
       }
     }
 
-    // Sapu bersih emoticon milik pemain yang sudah bangkrut / hilang dari arena
     const playersArr = Array.isArray(window.players) ? window.players : [];
     const aliveById = new Map();
     playersArr.forEach(p => {
