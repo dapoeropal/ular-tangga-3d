@@ -1,6 +1,7 @@
 // =========================================================================
-// MONOPOLI-LUXURY.JS V1.1 — VILLA HIJAU MEWAH, GRAND HOTEL MERAH BINTANG 5,
-// REALISME DIORAMA + EKSPRESI 3D (KAGET, SENYUM CUAN, SEDIH) + SLOW MOTION
+// MONOPOLI-LUXURY.JS V1.2 — VILLA HIJAU MEWAH, GRAND HOTEL MERAH BINTANG 5,
+// REALISME DIORAMA + EKSPRESI 3D RAMPING + FIX EMOTICON BANGKRUT HILANG
+// + SLOW-MO TANPA TEKS (BERSIH & LEGA DI LAYAR HP!)
 // =========================================================================
 window.MonoLuxury = (function () {
   const _texCache = {};
@@ -115,7 +116,7 @@ window.MonoLuxury = (function () {
     });
   }
 
-  // Fasad Grand Hotel MERAH MEWAH + Jendela Emas Menyala (Ciri Khas Hotel Monopoli!)
+  // Fasad Grand Hotel MERAH MEWAH + Jendela Emas Menyala (Ciri Khas Hotel Monopoli)
   function getHotelFacadeTexture() {
     return getCachedTex('hotel_facade_crimson', () => {
       const c = document.createElement('canvas'); c.width = 256; c.height = 256;
@@ -154,36 +155,36 @@ window.MonoLuxury = (function () {
     });
   }
 
-  // Tekstur Sprite Ekspresi Wajah 3D (Kaget, Senyum Terima Uang, Sedih)
+  // Tekstur Sprite Ekspresi Wajah 3D Ramping (Simpel & Tidak Menutupi Petak Lain!)
   function getMoodTexture(mood) {
-    return getCachedTex('mood_badge_' + mood, () => {
+    return getCachedTex('mood_badge_v2_' + mood, () => {
       const c = document.createElement('canvas'); c.width = 256; c.height = 256;
       const ctx = c.getContext('2d');
       ctx.clearRect(0, 0, 256, 256);
 
       const cfg = mood === 'shocked'
-        ? { bg1: '#ef4444', bg2: '#991b1b', ring: '#fde047', emoji: '😱', label: 'KAGET!!' }
+        ? { bg1: '#ef4444', bg2: '#991b1b', ring: '#fde047', emoji: '😱' }
         : (mood === 'happy_cash'
-          ? { bg1: '#22c55e', bg2: '#15803d', ring: '#fef08a', emoji: '🤑', label: 'CUAN!!' }
-          : { bg1: '#3b82f6', bg2: '#1e3a8a', ring: '#93c5fd', emoji: '😢', label: 'SEDIH...' });
+          ? { bg1: '#22c55e', bg2: '#15803d', ring: '#fef08a', emoji: '🤑' }
+          : { bg1: '#3b82f6', bg2: '#1e3a8a', ring: '#93c5fd', emoji: '😢' });
 
       ctx.save();
       ctx.beginPath();
-      ctx.arc(128, 114, 92, 0, Math.PI * 2);
-      const grad = ctx.createRadialGradient(104, 82, 18, 128, 114, 96);
+      ctx.arc(128, 118, 78, 0, Math.PI * 2);
+      const grad = ctx.createRadialGradient(108, 92, 14, 128, 118, 82);
       grad.addColorStop(0, cfg.bg1);
       grad.addColorStop(1, cfg.bg2);
       ctx.fillStyle = grad;
       ctx.fill();
-      ctx.lineWidth = 10;
+      ctx.lineWidth = 9;
       ctx.strokeStyle = cfg.ring;
       ctx.stroke();
 
-      // Ekor balon komik menunjuk kepala karakter
+      // Ekor balon kecil menunjuk kepala karakter
       ctx.beginPath();
-      ctx.moveTo(106, 202);
-      ctx.lineTo(128, 244);
-      ctx.lineTo(150, 202);
+      ctx.moveTo(110, 192);
+      ctx.lineTo(128, 228);
+      ctx.lineTo(146, 192);
       ctx.closePath();
       ctx.fillStyle = cfg.bg2;
       ctx.fill();
@@ -194,28 +195,8 @@ window.MonoLuxury = (function () {
 
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      ctx.font = '96px sans-serif';
-      ctx.fillText(cfg.emoji, 128, 102);
-
-      ctx.fillStyle = 'rgba(15, 23, 42, 0.88)';
-      ctx.beginPath();
-      ctx.roundRect ? ctx.roundRect(38, 154, 180, 38, 14) : ctx.fillRect(38, 154, 180, 38);
-      ctx.fill();
-      ctx.fillStyle = '#ffffff';
-      ctx.font = '900 24px Nunito, sans-serif';
-      ctx.fillText(cfg.label, 128, 174);
-
-      ctx.font = '38px sans-serif';
-      if (mood === 'shocked') {
-        ctx.fillText('⚡', 44, 48);
-        ctx.fillText('💦', 212, 52);
-      } else if (mood === 'happy_cash') {
-        ctx.fillText('💵', 42, 50);
-        ctx.fillText('✨', 214, 48);
-      } else {
-        ctx.fillText('💧', 44, 52);
-        ctx.fillText('☁️', 210, 48);
-      }
+      ctx.font = '104px sans-serif';
+      ctx.fillText(cfg.emoji, 128, 122);
 
       return new THREE.CanvasTexture(c);
     });
@@ -248,7 +229,7 @@ window.MonoLuxury = (function () {
   }
 
   // -----------------------------------------------------------------------
-  // 2. CLUSTER VILLA HIJAU MEWAH (1–4 RUMAH CIRI KHAS HIJAU MONOPOLI!)
+  // 2. CLUSTER VILLA HIJAU MEWAH (1–4 RUMAH CIRI KHAS HIJAU MONOPOLI)
   // -----------------------------------------------------------------------
   function buildLuxuryHouses(houses, ownerInfo, api) {
     const { box, sph, boardEnvMap } = api;
@@ -336,7 +317,7 @@ window.MonoLuxury = (function () {
   }
 
   // -----------------------------------------------------------------------
-  // 3. GRAND HOTEL MERAH BINTANG 5 (CIRI KHAS MERAH MONOPOLI + EMAS MEWAH!)
+  // 3. GRAND HOTEL MERAH BINTANG 5 (CIRI KHAS MERAH MONOPOLI + EMAS MEWAH)
   // -----------------------------------------------------------------------
   function buildGrandHotel(ownerInfo, api) {
     const { box, cyl, cone, sph, boardEnvMap } = api;
@@ -446,71 +427,80 @@ window.MonoLuxury = (function () {
   }
 
   // -----------------------------------------------------------------------
-  // 4. SISTEM EKSPRESI WAJAH 3D (😱 KAGET, 🤑 SENYUM CUAN, 😢 SEDIH) & SLOW-MO
+  // 4. EKSPRESI 3D RAMPING + SLOW-MO TANPA TEKS + FIX HAPUS SAAT BANGKRUT
   // -----------------------------------------------------------------------
   function ensureSlowMoOverlay() {
     let el = document.getElementById('mono-slowmo-fx');
     if (!el) {
       el = document.createElement('div');
       el.id = 'mono-slowmo-fx';
-      el.style.cssText = 'position:fixed;inset:0;z-index:16;pointer-events:none;opacity:0;transition:opacity 0.28s ease;background:radial-gradient(circle at center, transparent 42%, rgba(220,38,38,0.42) 100%);';
-      const badge = document.createElement('div');
-      badge.id = 'mono-slowmo-badge';
-      badge.style.cssText = 'position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);padding:8px 18px;border-radius:999px;background:rgba(15,23,42,0.88);border:2px solid #fde047;color:#fef08a;font-family:Baloo 2,Fredoka,sans-serif;font-weight:800;font-size:15px;letter-spacing:0.04em;box-shadow:0 12px 30px rgba(0,0,0,0.45);';
-      badge.textContent = '⏱️ SLOW MOTION • AWAS SEWA MAHAL!';
-      el.appendChild(badge);
+      el.style.cssText = 'position:fixed;inset:0;z-index:16;pointer-events:none;opacity:0;transition:opacity 0.28s ease;background:radial-gradient(circle at center, transparent 48%, rgba(220,38,38,0.34) 100%);';
       document.body.appendChild(el);
     }
+    const oldBadge = document.getElementById('mono-slowmo-badge');
+    if (oldBadge) oldBadge.remove();
     return el;
   }
 
-  function setSlowMoEffect(active, label = '⏱️ SLOW MOTION • AWAS SEWA MAHAL!') {
+  function setSlowMoEffect(active) {
     const el = ensureSlowMoOverlay();
-    const badge = document.getElementById('mono-slowmo-badge');
-    if (badge && label) badge.textContent = label;
     el.style.opacity = active ? '1' : '0';
   }
 
-  function setPlayerMood(player, mood, durationMs = 0) {
-    if (!window.scene || !player || player.bankrupt) return;
-    const pid = player.id;
-    let rec = moodMap.get(pid);
+  function removePlayerMood(playerId) {
+    const rec = moodMap.get(playerId);
+    if (!rec) return;
+    if (rec.sprite) {
+      rec.sprite.visible = false;
+      try {
+        if (rec.sprite.parent) rec.sprite.parent.remove(rec.sprite);
+        if (window.scene) window.scene.remove(rec.sprite);
+        if (rec.sprite.material) rec.sprite.material.dispose();
+      } catch (e) {}
+    }
+    moodMap.delete(playerId);
+  }
 
-    if (!mood) {
-      if (rec) {
-        try { window.scene.remove(rec.sprite); rec.sprite.material.dispose(); } catch (e) {}
-        moodMap.delete(pid);
-      }
+  function setPlayerMood(player, mood, durationMs = 0) {
+    if (!player) return;
+    const pid = player.id;
+
+    // FIX: Hapus emoticon lebih dulu jika mood kosong ATAU pemain sudah bangkrut
+    if (!mood || player.bankrupt) {
+      removePlayerMood(pid);
       return;
     }
+    if (!window.scene) return;
 
+    let rec = moodMap.get(pid);
     const tex = getMoodTexture(mood);
     if (!rec) {
       const mat = new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false });
       const sprite = new THREE.Sprite(mat);
-      sprite.scale.set(1.38, 1.38, 1);
+      sprite.scale.set(0.92, 0.92, 1);
       sprite.renderOrder = 999;
       window.scene.add(sprite);
       rec = { sprite, mood, expiresAt: 0, startedAt: performance.now() };
       moodMap.set(pid, rec);
-    } else if (rec.mood !== mood) {
-      rec.sprite.material.map = tex;
-      rec.sprite.material.needsUpdate = true;
-      rec.mood = mood;
-      rec.startedAt = performance.now();
+    } else {
+      if (rec.sprite.parent !== window.scene) window.scene.add(rec.sprite);
+      rec.sprite.visible = true;
+      if (rec.mood !== mood) {
+        rec.sprite.material.map = tex;
+        rec.sprite.material.needsUpdate = true;
+        rec.mood = mood;
+        rec.startedAt = performance.now();
+      }
     }
 
     rec.expiresAt = durationMs > 0 ? (performance.now() + durationMs) : 0;
     if (player.mesh) {
-      rec.sprite.position.set(player.mesh.position.x, player.mesh.position.y + 2.25, player.mesh.position.z);
+      rec.sprite.position.set(player.mesh.position.x, player.mesh.position.y + 1.98, player.mesh.position.z);
     }
   }
 
   function clearAllMoods() {
-    moodMap.forEach(rec => {
-      try { if (window.scene) window.scene.remove(rec.sprite); rec.sprite.material.dispose(); } catch (e) {}
-    });
-    moodMap.clear();
+    Array.from(moodMap.keys()).forEach(removePlayerMood);
     for (let i = slowMoBills.length - 1; i >= 0; i--) {
       const b = slowMoBills[i];
       try { if (window.scene) window.scene.remove(b); b.material.dispose(); } catch (e) {}
@@ -519,11 +509,10 @@ window.MonoLuxury = (function () {
     setSlowMoEffect(false);
   }
 
-  // Lembaran uang melayang pelan (slow-motion) dari korban ke pemilik properti
   function spawnSlowMoCashTransfer(fromPos, toPos, count = 10) {
     if (!window.scene || !fromPos || !toPos) return;
     const total = Math.min(14, Math.max(6, count));
-    const billGeo = new THREE.BoxGeometry(0.36, 0.04, 0.20);
+    const billGeo = new THREE.BoxGeometry(0.32, 0.035, 0.18);
     for (let i = 0; i < total; i++) {
       const bill = new THREE.Mesh(
         billGeo,
@@ -536,7 +525,7 @@ window.MonoLuxury = (function () {
         delay: i * 0.14,
         t: 0,
         dur: 1.45,
-        arcH: 2.9 + (i % 3) * 0.55
+        arcH: 2.7 + (i % 3) * 0.50
       };
       window.scene.add(bill);
       slowMoBills.push(bill);
@@ -699,52 +688,57 @@ window.MonoLuxury = (function () {
       }
     }
 
+    // Sapu bersih emoticon milik pemain yang sudah bangkrut / hilang dari arena
+    const playersArr = Array.isArray(window.players) ? window.players : [];
+    const aliveById = new Map();
+    playersArr.forEach(p => {
+      if (p && !p.bankrupt && p.mesh) aliveById.set(p.id, p);
+    });
+    Array.from(moodMap.keys()).forEach(pid => {
+      if (!aliveById.has(pid)) removePlayerMood(pid);
+    });
+
     const now = performance.now();
-    if (Array.isArray(window.players)) {
-      window.players.forEach(p => {
-        if (!p || p.bankrupt || !p.mesh) {
-          if (p && moodMap.has(p.id)) setPlayerMood(p, null);
-          return;
+    aliveById.forEach(p => {
+      let rec = moodMap.get(p.id);
+
+      if (rec && rec.expiresAt > 0 && now >= rec.expiresAt) {
+        if (p.money < 0) setPlayerMood(p, 'sad', 0);
+        else removePlayerMood(p.id);
+        rec = moodMap.get(p.id);
+      } else if (!rec && p.money < 0) {
+        setPlayerMood(p, 'sad', 0);
+        rec = moodMap.get(p.id);
+      } else if (rec && rec.mood === 'sad' && p.money >= 0) {
+        removePlayerMood(p.id);
+        rec = null;
+      }
+
+      if (rec && rec.sprite) {
+        const age = (now - rec.startedAt) * 0.001;
+        const pop = Math.min(1, age * 5.5);
+        const bounce = pop < 1 ? (0.65 + Math.sin(pop * Math.PI * 0.7) * 0.45) : 1.0;
+
+        let ox = 0, oy = 1.98;
+        if (rec.mood === 'shocked') {
+          ox = Math.sin(elapsed * 34) * 0.11;
+          oy = 2.06 + Math.abs(Math.sin(elapsed * 14)) * 0.12;
+          if (!p._moving) p.mesh.rotation.z = Math.sin(elapsed * 26) * 0.11;
+        } else if (rec.mood === 'happy_cash') {
+          oy = 2.04 + Math.abs(Math.sin(elapsed * 8)) * 0.18;
+          if (!p._moving) p.mesh.rotation.z = Math.sin(elapsed * 7) * 0.06;
+        } else if (rec.mood === 'sad') {
+          oy = 1.92 + Math.sin(elapsed * 2.2) * 0.06;
+          if (!p._moving) p.mesh.rotation.z = 0;
         }
-        let rec = moodMap.get(p.id);
 
-        if (rec && rec.expiresAt > 0 && now >= rec.expiresAt) {
-          setPlayerMood(p, p.money < 0 ? 'sad' : null, 0);
-          rec = moodMap.get(p.id);
-        } else if (!rec && p.money < 0) {
-          setPlayerMood(p, 'sad', 0);
-          rec = moodMap.get(p.id);
-        } else if (rec && rec.mood === 'sad' && p.money >= 0) {
-          setPlayerMood(p, null);
-          rec = null;
-        }
-
-        if (rec && rec.sprite) {
-          const age = (now - rec.startedAt) * 0.001;
-          const pop = Math.min(1, age * 5.5);
-          const bounce = pop < 1 ? (0.6 + Math.sin(pop * Math.PI * 0.7) * 0.55) : 1.0;
-
-          let ox = 0, oy = 2.25;
-          if (rec.mood === 'shocked') {
-            ox = Math.sin(elapsed * 34) * 0.14;
-            oy = 2.38 + Math.abs(Math.sin(elapsed * 14)) * 0.16;
-            if (!p._moving) p.mesh.rotation.z = Math.sin(elapsed * 26) * 0.12;
-          } else if (rec.mood === 'happy_cash') {
-            oy = 2.34 + Math.abs(Math.sin(elapsed * 8)) * 0.24;
-            if (!p._moving) p.mesh.rotation.z = Math.sin(elapsed * 7) * 0.07;
-          } else if (rec.mood === 'sad') {
-            oy = 2.12 + Math.sin(elapsed * 2.2) * 0.07;
-            if (!p._moving) p.mesh.rotation.z = 0;
-          }
-
-          rec.sprite.position.set(p.mesh.position.x + ox, p.mesh.position.y + oy, p.mesh.position.z);
-          const sc = (rec.mood === 'sad' ? 1.25 : 1.48) * bounce;
-          rec.sprite.scale.set(sc, sc, 1);
-        } else if (!p._moving && Math.abs(p.mesh.rotation.z) > 0.001) {
-          p.mesh.rotation.z *= 0.85;
-        }
-      });
-    }
+        rec.sprite.position.set(p.mesh.position.x + ox, p.mesh.position.y + oy, p.mesh.position.z);
+        const sc = (rec.mood === 'sad' ? 0.86 : 0.98) * bounce;
+        rec.sprite.scale.set(sc, sc, 1);
+      } else if (!p._moving && Math.abs(p.mesh.rotation.z) > 0.001) {
+        p.mesh.rotation.z *= 0.85;
+      }
+    });
   }
 
   return {
@@ -753,6 +747,7 @@ window.MonoLuxury = (function () {
     enhanceCenterDiorama,
     enhanceSkyEnvironment,
     setPlayerMood,
+    removePlayerMood,
     setSlowMoEffect,
     spawnSlowMoCashTransfer,
     clearAllMoods,
