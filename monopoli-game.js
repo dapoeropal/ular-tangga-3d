@@ -1,8 +1,8 @@
 // =========================================================================
-// MONOPOLI-GAME.JS V3.8 — MULTI-KOTA + ATURAN SANTAI (BANGUN MUDAH!)
-// + BOLEH LANGSUNG BANGUN 1-4 VILLA & GRAND HOTEL TANPA WAJIB 1 KOMPLEK
-// + KARTU BEBAS PENJARA BISA DITUKAR UANG TUNAI Rp 300.000 (SYNC MABAR!)
-// + LARI KONTINU NYAMAN + RIWAYAT LOG + REJOIN + UPLOAD FOTO PER KOTA
+// MONOPOLI-GAME.JS V3.9 — MULTI-KOTA + BANGUN DI TANAH SENDIRI SAJA
+// + KARTU BEBAS PENJARA TUKAR TUNAI Rp 1.000.000 (SYNC MABAR!)
+// + SLOW-MO & EKSPRESI 3D (KAGET, SENYUM CUAN, SEDIH SAAT UANG MINUS)
+// + FIX BANGKRUT >2 PEMAIN: PROPERTI JADI BEBAS & LANJUT SAMPAI 1 PEMENANG
 // =========================================================================
 (function runMonopoliGameEngineV3() {
   const { GROUPS, TILES, DANA_CARDS, KES_CARDS, ARENAS, PLAYER_COLORS, PLAYER_COLOR_HEX, formatRp, formatRpShort } = window.MonoData;
@@ -14,6 +14,7 @@
     try { if (typeof sfx !== 'undefined' && sfx && typeof sfx[fn] === 'function') sfx[fn](...args); } catch (e) {}
   };
   const sleep = (ms) => new Promise(r => setTimeout(r, ms));
+  const Lux = () => window.MonoLuxury || null;
 
   function makeSeededRng(seed) {
     let s = (Number(seed) || 12345) >>> 0;
@@ -28,7 +29,7 @@
     return a;
   }
 
-  // Nilai tukar tunai Kartu Bebas Penjara
+  // Nilai tukar tunai Kartu Bebas Penjara (Rp 1.000.000)
   const JAIL_CARD_SELL_PRICE = 1000000;
 
   // Konfigurasi Setup & Profil Mabar
@@ -471,7 +472,7 @@
   }
 
   // -----------------------------------------------------------------------
-  // HELPER ATURAN MONOPOLI SANTAI (BANGUN VILLA & HOTEL LANGSUNG MUDAH!)
+  // HELPER ATURAN (BANGUN HANYA SAAT BERHENTI DI TANAH SENDIRI!)
   // -----------------------------------------------------------------------
   function getOwnerInfo(ownerId) {
     const p = ownerId !== null && ownerId !== undefined ? window.players[ownerId] : null;
@@ -502,13 +503,16 @@
     };
   }
 
-  // Aturan Santai: Boleh langsung bangun 1-4 Villa & Upgrade Grand Hotel di kota milik sendiri!
+  // Hanya boleh bangun Villa Hijau / Hotel Merah saat berhenti di kotak tanah milik sendiri!
   function canBuildOnTile(player, tileId) {
     const tile = TILES[tileId], st = tileOwnership[tileId];
     if (!tile || tile.type !== 'city' || !st || st.ownerId !== player.id) return { ok: false, reason: '' };
     const grp = GROUPS[tile.group];
     if (st.mortgaged) return { ok: false, reason: '🔒 Tebus tanah dari gadai dulu sebelum bangun' };
     if (st.houses >= 5) return { ok: false, reason: '🏨 Sudah maksimal (Grand Hotel Bintang 5)' };
+    if (player.tile !== tileId) {
+      return { ok: false, reason: '📍 Berhenti di kotak/tanah ini dulu untuk bangun!' };
+    }
 
     const isHotel = st.houses === 4;
     const bank = getBankStock();
@@ -520,7 +524,7 @@
       ok: true,
       isHotel,
       cost: grp.houseCost,
-      label: isHotel ? '🏨 Upgrade Grand Hotel' : `🏠 Villa ke-${st.houses + 1}`
+      label: isHotel ? '🏨 Upgrade Hotel Merah' : `🏠 Villa Hijau ke-${st.houses + 1}`
     };
   }
 
@@ -589,7 +593,7 @@
         ${tile.price ? `<div class="text-xs font-black mt-0.5 bg-black/25 inline-block px-3 py-0.5 rounded-full">Harga: ${formatRp(tile.price)}</div>` : ''}
       </div>
       <div class="mt-2.5 text-xs font-extrabold text-slate-700 bg-slate-50 p-2.5 rounded-xl border space-y-1">
-        <div>Status: ${owner ? `<span style="color:${owner.color}">🚩 Milik ${owner.char.emoji} ${owner.name}</span> ${st.mortgaged ? '(🔒 Digadai)' : (st.houses >= 5 ? '(🏨 Grand Hotel)' : (st.houses > 0 ? '(' + '🏠'.repeat(st.houses) + ')' : ''))}` : 'Belum ada pemilik'}</div>
+        <div>Status: ${owner ? `<span style="color:${owner.color}">🚩 Milik ${owner.char.emoji} ${owner.name}</span> ${st.mortgaged ? '(🔒 Digadai)' : (st.houses >= 5 ? '(🏨 Hotel Merah)' : (st.houses > 0 ? '(' + '🏠'.repeat(st.houses) + ')' : ''))}` : '🟢 Kosong — Bisa dibeli!'}</div>
         ${tile.type === 'city' ? `<div>Sewa Saat Ini: <span class="text-sky-700">${formatRp(owner ? calculateRent(tileIdx, 7) : tile.rent[0])}</span> • Hotel: <span class="text-rose-600">${formatRpShort(tile.rent[5])}</span></div>` : ''}
         ${tile.type === 'tax' ? `<div>Pajak Wajib: <span class="text-rose-600">${formatRp(tile.amount)}</span></div>` : ''}
       </div>
@@ -605,7 +609,48 @@
     if (delta < 0 && player.mesh) World.spawnBurst(player.mesh.position, 0xef4444, 10);
     spawnFloatingMoneyPopup(delta, player.name);
     if (reason) logActivity(`${player.name}: ${delta >= 0 ? '+' : ''}${formatRpShort(delta)} (${reason})`);
+
+    if (Lux()) {
+      if (player.money < 0) Lux().setPlayerMood(player, 'sad', 0);
+      else if (delta > 0 && reason) Lux().setPlayerMood(player, 'happy_cash', 1900);
+    }
     updateMonoHUD();
+  }
+
+  // -----------------------------------------------------------------------
+  // HELPER PINDAH GILIRAN AMAN (MELEWATI SEMUA PEMAIN YANG SUDAH BANGKRUT!)
+  // -----------------------------------------------------------------------
+  function advanceToNextAlivePlayer() {
+    hasRolledThisTurn = false;
+    extraTurnPending = false;
+    doublesStreak = 0;
+    pendingBuyTileId = null;
+
+    const prevIdx = window.currentPlayerIdx;
+    const total = window.players.length;
+    if (!total) return false;
+
+    let guard = 0;
+    do {
+      window.currentPlayerIdx = (window.currentPlayerIdx + 1) % total;
+      guard++;
+    } while (window.players[window.currentPlayerIdx]?.bankrupt && guard <= total + 2);
+
+    const nextP = window.players[window.currentPlayerIdx];
+    if (!nextP || nextP.bankrupt) return false;
+
+    if (window.currentPlayerIdx <= prevIdx) {
+      globalRound++;
+      if (globalRound >= 3 && globalRound % 3 === 0) {
+        if (!eventDeck.length) eventDeck = [...getCityEvents()];
+        activeCityEvent = eventDeck.shift();
+        showActionBanner(activeCityEvent.name, activeCityEvent.desc, 'from-indigo-600 via-purple-600 to-fuchsia-600');
+        logActivity(`${activeCityEvent.name} — ${activeCityEvent.desc}`);
+      }
+    }
+
+    if (nextP.mesh) World.focusOnPos(nextP.mesh.position, false);
+    return true;
   }
 
   // -----------------------------------------------------------------------
@@ -656,6 +701,7 @@
   // -----------------------------------------------------------------------
   function startGame(onlineSession = null) {
     PLAY_SFX('playClick'); clearTimeout(botTimer);
+    Lux()?.clearAllMoods?.();
     World.setPeekMode(false);
     document.body.classList.remove('in-setup');
     document.getElementById('mono-setup-modal').classList.add('hidden');
@@ -737,6 +783,7 @@
             window.scene.remove(p.mesh);
           } else if (p.mesh) {
             p.mesh.position.copy(World.getPlayerTilePos(p.tile, p.id));
+            if (p.money < 0) Lux()?.setPlayerMood?.(p, 'sad', 0);
           }
         });
       }
@@ -755,6 +802,10 @@
         });
       }
 
+      if (!window.isGameOver && window.players[window.currentPlayerIdx]?.bankrupt) {
+        advanceToNextAlivePlayer();
+      }
+
       logActivity(`🔄 Masuk kembali ke Room ${onlineSession.roomCode} (Ronde ${globalRound})!`);
       const activeP = window.players[window.currentPlayerIdx] || window.players[0];
       if (activeP && activeP.mesh) World.focusOnPos(activeP.mesh.position, false);
@@ -768,7 +819,7 @@
 
     const activeCityName = (window.MonoCities && window.MonoCities.getActive().name) || 'Kota Kudus';
     if (onlineSession && Mabar.isHost()) saveOnlineSnapshot('', Mabar.getMyUid());
-    logActivity(onlineSession ? `🌐 Mabar ${activeCityName} • Room ${onlineSession.roomCode} Dimulai!` : `🏁 Selamat datang di ${activeCityName}! Langsung bangun Villa & Hotel di kotamu!`);
+    logActivity(onlineSession ? `🌐 Mabar ${activeCityName} • Room ${onlineSession.roomCode} Dimulai!` : `🏁 Selamat datang di ${activeCityName}! Bangun Villa Hijau & Hotel Merah saat berhenti di tanahmu!`);
     updateMonoHUD();
     World.focusOnPos(window.players[0].mesh.position, false);
     scheduleBotIfNeeded();
@@ -778,7 +829,8 @@
     const cur = window.players[window.currentPlayerIdx];
     if (!cur) return;
 
-    document.getElementById('hud-parking-pot').textContent = `🅿️ ${formatRpShort(parkingPot)}`;
+    const aliveCount = window.players.filter(p => !p.bankrupt).length;
+    document.getElementById('hud-parking-pot').textContent = `🅿️ ${formatRpShort(parkingPot)} • 👥${aliveCount}`;
     document.getElementById('hud-cur-avatar').textContent = cur.char.emoji;
     document.getElementById('hud-cur-name').textContent = `${cur.isBot ? '🤖 ' : ''}${cur.name}${cur.inJail ? ' 🚔' : ''}`;
     document.getElementById('hud-cur-money').textContent = formatRp(cur.money);
@@ -801,6 +853,7 @@
     window.players.forEach((p, idx) => {
       const active = idx === window.currentPlayerIdx;
       const ownedCount = tileOwnership.filter(s => s.ownerId === p.id).length;
+      const moodIcon = p.bankrupt ? '💀' : (p.money < 0 ? '😢' : '');
       const div = document.createElement('div');
       div.className = `px-2 py-1 rounded-xl border-2 transition text-center leading-tight ${
         p.bankrupt ? 'bg-slate-200/90 border-slate-300 opacity-60 line-through' :
@@ -809,12 +862,12 @@
       div.innerHTML = `
         <div class="flex items-center justify-center gap-1">
           <span class="w-2 h-2 rounded-full shrink-0" style="background:${p.color}"></span>
-          <span class="text-xs leading-none">${p.char.emoji}</span>
+          <span class="text-xs leading-none">${p.char.emoji}${moodIcon}</span>
           <span class="text-[10px] font-black text-slate-900 truncate">${p.name}</span>
         </div>
         <div class="flex items-center justify-center gap-1 mt-0.5">
           <span class="${p.money < 0 ? 'text-rose-600' : 'text-emerald-700'} text-[10px] font-black">${formatRpShort(p.money)}</span>
-          <span class="text-[9px] font-extrabold text-slate-500">• 🚩${ownedCount}${p.jailFreeCards > 0 ? ' 🎟️' : ''}</span>
+          <span class="text-[9px] font-extrabold text-slate-500">• ${p.bankrupt ? 'Bangkrut' : `🚩${ownedCount}${p.jailFreeCards > 0 ? ' 🎟️' : ''}`}</span>
         </div>
       `;
       listEl.appendChild(div);
@@ -832,6 +885,7 @@
       btnRoll.disabled = true; btnRoll.classList.remove('hidden', 'ring-4', 'ring-amber-300/70', 'roll-ready'); btnEnd.classList.add('hidden');
       if (pendingBuyTileId !== null) btnRoll.textContent = `🏡 Menunggu ${cur.name}...`;
       else if (window.isAnimating) btnRoll.textContent = '⏳ Berjalan...';
+      else if (cur.bankrupt) btnRoll.textContent = '⏭️ Lanjut pemain berikut...';
       else btnRoll.textContent = cur.isBot ? `🤖 Giliran ${cur.name}...` : `⏳ Giliran ${cur.name}...`;
     } else if (!hasRolledThisTurn || extraTurnPending) {
       btnRoll.disabled = false; btnRoll.classList.remove('hidden'); btnEnd.classList.add('hidden');
@@ -971,6 +1025,7 @@
     player.inJail = true; player.jailTurns = 0; extraTurnPending = false; doublesStreak = 0;
     player.tile = 10; player.mesh.position.copy(World.getPlayerTilePos(10, player.id));
     World.focusOnPos(player.mesh.position, true);
+    Lux()?.setPlayerMood?.(player, 'shocked', 2200);
     showActionBanner(`🚔 ${player.name} MASUK PENJARA!`, 'Langsung ke Sel Jeruji tanpa gaji!', 'from-rose-600 to-red-700');
     logActivity(`🚔 ${player.name} masuk Penjara!`);
     updateMonoHUD(); await sleep(P(1250, 700));
@@ -1006,9 +1061,9 @@
       ? `<div class="grid grid-cols-2 gap-1 text-[11px] bg-slate-50 p-2 rounded-xl border mt-2 text-left font-bold text-slate-700">
           <div>Sewa Tanah:</div><div class="text-right">${formatRpShort(tile.rent[0])}</div>
           <div>1 Komplek Penuh:</div><div class="text-right">${formatRpShort(tile.rent[0] * 2)}</div>
-          <div>1 Villa 🏠:</div><div class="text-right">${formatRpShort(tile.rent[1])}</div>
-          <div>4 Villa 🏠:</div><div class="text-right">${formatRpShort(tile.rent[4])}</div>
-          <div>Grand Hotel 🏨:</div><div class="text-right text-rose-600">${formatRpShort(tile.rent[5])}</div>
+          <div>1 Villa Hijau 🏠:</div><div class="text-right">${formatRpShort(tile.rent[1])}</div>
+          <div>4 Villa Hijau 🏠:</div><div class="text-right">${formatRpShort(tile.rent[4])}</div>
+          <div>Hotel Merah 🏨:</div><div class="text-right text-rose-600">${formatRpShort(tile.rent[5])}</div>
           <div>Harga 1 Villa:</div><div class="text-right text-emerald-700">${formatRpShort(grp.houseCost)}</div>
         </div>`
       : (tile.type === 'transport'
@@ -1067,9 +1122,10 @@
     await showCardModal(deckType, cardObj, player);
 
     if (cardObj.action === 'gain') adjustMoney(player, cardObj.amount, cardObj.title);
-    else if (cardObj.action === 'pay') { adjustMoney(player, -cardObj.amount, cardObj.title); parkingPot += cardObj.amount; await checkBankruptcy(player, null); }
+    else if (cardObj.action === 'pay') { adjustMoney(player, -cardObj.amount, cardObj.title); parkingPot += cardObj.amount; await checkBankruptcy(player); }
     else if (cardObj.action === 'jail_free') {
       player.jailFreeCards++;
+      Lux()?.setPlayerMood?.(player, 'happy_cash', 2400);
       logActivity(`🎟️ ${player.name} dapat Kartu Bebas Penjara (bisa ditukar ${formatRpShort(JAIL_CARD_SELL_PRICE)}!)`);
       window.showToast(`🎟️ Dapat Kartu Bebas Penjara! Buka 🏘️ Properti jika mau tukar +${formatRpShort(JAIL_CARD_SELL_PRICE)}!`);
     }
@@ -1083,10 +1139,10 @@
     } else if (cardObj.action === 'pay_all') {
       let total = 0;
       for (const o of window.players) if (o.id !== player.id && !o.bankrupt) { o.money += cardObj.amount; total += cardObj.amount; }
-      adjustMoney(player, -total, cardObj.title); await checkBankruptcy(player, null);
+      adjustMoney(player, -total, cardObj.title); await checkBankruptcy(player);
     } else if (cardObj.action === 'repairs') {
       const b = countPlayerBuildings(player.id), cost = b.houses * cardObj.house + b.hotels * cardObj.hotel;
-      if (cost > 0) { adjustMoney(player, -cost, `Perbaikan ${b.houses}🏠 ${b.hotels}🏨`); parkingPot += cost; await checkBankruptcy(player, null); }
+      if (cost > 0) { adjustMoney(player, -cost, `Perbaikan ${b.houses}🏠 ${b.hotels}🏨`); parkingPot += cost; await checkBankruptcy(player); }
       else window.showToast(`✨ ${player.name} belum punya bangunan, bebas biaya!`);
     }
     updateMonoHUD();
@@ -1102,6 +1158,7 @@
       if (parkingPot > 0) {
         const prize = parkingPot; parkingPot = 50000; PLAY_SFX('playWin');
         adjustMoney(player, prize, 'Jackpot Parkir Bebas');
+        Lux()?.setPlayerMood?.(player, 'happy_cash', 3000);
         if (World.spawnFireworks) World.spawnFireworks(4);
         showActionBanner(`🅿️ JACKPOT PARKIR BEBAS!`, `${player.name} borong ${formatRp(prize)}! 🎉`, 'from-emerald-500 to-teal-500');
       } else window.showToast(`🅿️ ${player.name} istirahat santai di Parkir Bebas.`);
@@ -1112,13 +1169,12 @@
       } else {
         PLAY_SFX('playStartled'); adjustMoney(player, -tile.amount, tile.name); parkingPot += tile.amount;
         showActionBanner(`💸 ${tile.name.toUpperCase()}`, `${player.name} membayar ${formatRp(tile.amount)}!`, 'from-rose-500 to-red-600');
-        await checkBankruptcy(player, null);
+        await checkBankruptcy(player);
       }
     } else if (tile.type === 'dana' || tile.type === 'kesempatan') await executeCardEffect(player, tile.type);
     else if (tile.type === 'city' || tile.type === 'transport' || tile.type === 'utility') {
       const st = tileOwnership[tile.id];
       if (st.ownerId === null) {
-        // Aturan Santai: Boleh langsung beli properti sejak Putaran 1 agar cepat seru!
         pendingBuyTileId = tile.id;
         updateMonoHUD();
         if (Mabar.canControlPlayer(player)) {
@@ -1131,12 +1187,52 @@
         const owner = window.players[st.ownerId];
         if (owner && !owner.bankrupt) {
           const rent = calculateRent(tile.id, lastDiceSum);
-          PLAY_SFX('playGubrak'); adjustMoney(player, -rent, `Sewa ${tile.name}`); adjustMoney(owner, rent, `Sewa dari ${player.name}`);
-          if (player.mesh && owner.mesh && World.spawnCoinStream) {
-            World.spawnCoinStream(player.mesh.position, owner.mesh.position, Math.min(12, Math.max(5, Math.round(rent / 40000))));
+          const hasBuildings = st.houses > 0;
+          const isHotel = st.houses >= 5;
+          const lux = Lux();
+
+          if (hasBuildings) {
+            try {
+              lux?.setSlowMoEffect?.(true, isHotel ? '⏱️ SLOW MOTION • KENA HOTEL MERAH!!' : '⏱️ SLOW MOTION • KENA VILLA HIJAU!!');
+              if (player.mesh) World.focusOnPos(player.mesh.position, true);
+              lux?.setPlayerMood?.(player, 'shocked', 3600);
+              lux?.setPlayerMood?.(owner, 'happy_cash', 3600);
+              PLAY_SFX('playStartled');
+              showActionBanner(
+                `😱 KENA ${isHotel ? 'HOTEL MERAH' : 'VILLA HIJAU'} ${tile.short}!`,
+                `${player.name} ➔ 🤑 ${owner.name} (${formatRp(rent)})`,
+                isHotel ? 'from-rose-700 via-red-600 to-amber-500' : 'from-emerald-600 via-amber-500 to-rose-600'
+              );
+              await sleep(P(1250, 800));
+              PLAY_SFX('playGubrak');
+              if (player.mesh && owner.mesh && lux?.spawnSlowMoCashTransfer) {
+                lux.spawnSlowMoCashTransfer(player.mesh.position, owner.mesh.position, isHotel ? 14 : 9);
+              }
+              player.money -= rent;
+              owner.money += rent;
+              if (player.mesh) World.spawnBurst(player.mesh.position, 0xef4444, 14);
+              if (owner.mesh) World.spawnBurst(owner.mesh.position, 0x22c55e, 16);
+              spawnFloatingMoneyPopup(-rent, player.name);
+              spawnFloatingMoneyPopup(rent, owner.name);
+              logActivity(`😱 ${player.name} bayar sewa ${isHotel ? 'Hotel' : 'Villa'} ${tile.name} ${formatRpShort(rent)} ke 🤑 ${owner.name}`);
+              updateMonoHUD();
+              await sleep(P(1550, 950));
+            } finally {
+              lux?.setSlowMoEffect?.(false);
+            }
+          } else {
+            PLAY_SFX('playGubrak');
+            lux?.setPlayerMood?.(player, 'shocked', 2200);
+            lux?.setPlayerMood?.(owner, 'happy_cash', 2400);
+            adjustMoney(player, -rent, `Sewa ${tile.name}`);
+            adjustMoney(owner, rent, `Sewa dari ${player.name}`);
+            if (player.mesh && owner.mesh && World.spawnCoinStream) {
+              World.spawnCoinStream(player.mesh.position, owner.mesh.position, Math.min(12, Math.max(5, Math.round(rent / 40000))));
+            }
+            showActionBanner(`💸 BAYAR SEWA ${tile.short}!`, `${player.name} ➔ ${owner.name} (${formatRp(rent)})`, 'from-amber-500 to-rose-600');
           }
-          showActionBanner(`💸 BAYAR SEWA ${tile.short}!`, `${player.name} ➔ ${owner.name} (${formatRp(rent)})`, 'from-amber-500 to-rose-600');
-          await checkBankruptcy(player, owner);
+
+          await checkBankruptcy(player);
         }
       } else if (st.ownerId === player.id) {
         const bCheck = canBuildOnTile(player, tile.id);
@@ -1146,10 +1242,10 @@
           const m = document.getElementById('mono-action-modal'), card = document.getElementById('mono-action-card');
           card.innerHTML = `
             <div class="rounded-2xl p-3 text-white text-center shadow" style="background:${grp.color}">
-              <div class="text-[10px] font-black uppercase tracking-wider opacity-90">🏠 MAMPIR DI KOTA SENDIRI</div>
+              <div class="text-[10px] font-black uppercase tracking-wider opacity-90">🏠 MAMPIR DI TANAH SENDIRI</div>
               <div class="font-display font-bold text-xl mt-0.5">${tile.name}</div>
               <div class="text-xs font-black mt-0.5 bg-black/25 inline-block px-3 py-0.5 rounded-full">
-                ${curH === 4 ? '4 Villa ➔ Siap Upgrade 🏨 GRAND HOTEL!' : `Saat ini: ${curH}/4 Villa 🏠`}
+                ${curH === 4 ? '4 Villa Hijau ➔ Siap Upgrade 🏨 HOTEL MERAH!' : `Saat ini: ${curH}/4 Villa Hijau 🏠`}
               </div>
             </div>
             <div class="mt-2.5 text-xs font-extrabold text-slate-700 bg-slate-50 p-2.5 rounded-xl border text-center space-y-1">
@@ -1158,7 +1254,7 @@
             </div>
             <div class="grid grid-cols-2 gap-2 mt-3">
               <button id="qb-no" class="btn-juicy py-2.5 rounded-xl bg-slate-200 text-slate-800 font-display font-bold text-sm border-2 border-white">Nanti Saja</button>
-              <button id="qb-yes" class="btn-juicy py-2.5 rounded-xl bg-emerald-500 text-white font-display font-bold text-sm border-2 border-white">🏗️ ${bCheck.isHotel ? 'BANGUN HOTEL!' : 'BANGUN!'}</button>
+              <button id="qb-yes" class="btn-juicy py-2.5 rounded-xl ${bCheck.isHotel ? 'bg-rose-600' : 'bg-emerald-500'} text-white font-display font-bold text-sm border-2 border-white">🏗️ ${bCheck.isHotel ? 'BANGUN HOTEL!' : 'BANGUN VILLA!'}</button>
             </div>
           `;
           m.classList.remove('hidden');
@@ -1186,13 +1282,37 @@
   async function executeSyncedAction(act, actionId = '') {
     if (window.isGameOver || !act) return;
     const player = window.players[window.currentPlayerIdx];
-    if (!player || player.bankrupt) return;
+    if (!player) return;
+
+    // Izinkan aksi 'end' tetap jalan walau player saat ini bangkrut agar tidak macet
+    if (act.type === 'end') {
+      advanceToNextAlivePlayer();
+      updateMonoHUD();
+      saveOnlineSnapshot(actionId, act.by);
+      scheduleBotIfNeeded();
+      return;
+    }
+
+    if (player.bankrupt) return;
+
+    if (act.type === 'forfeit') {
+      await checkBankruptcy(player, true);
+      if (player.bankrupt && !window.isGameOver) {
+        await sleep(P(1100, 600));
+        advanceToNextAlivePlayer();
+      }
+      updateMonoHUD();
+      saveOnlineSnapshot(actionId, act.by);
+      scheduleBotIfNeeded();
+      return;
+    }
 
     if (act.type === 'sell_jail_card') {
       if (player.jailFreeCards <= 0) return;
       player.jailFreeCards--;
       PLAY_SFX('playWin');
       adjustMoney(player, JAIL_CARD_SELL_PRICE, 'Tukar Kartu Bebas Penjara');
+      Lux()?.setPlayerMood?.(player, 'happy_cash', 2800);
       if (World.spawnFireworks) World.spawnFireworks(2);
       showActionBanner(`🎟️ KARTU DITUKAR TUNAI!`, `${player.name} cairkan +${formatRp(JAIL_CARD_SELL_PRICE)}! 💰`, 'from-amber-500 via-yellow-500 to-emerald-500');
       if (!document.getElementById('mono-props-modal').classList.contains('hidden')) renderPropertyModal(player);
@@ -1233,7 +1353,7 @@
             if (player.jailTurns >= 3) {
               player.inJail = false; player.jailTurns = 0; adjustMoney(player, -50000, 'Denda Wajib 3x Penjara'); parkingPot += 50000;
               window.showToast(`🔓 Giliran ke-3: ${player.name} bayar Rp 50rb & melangkah!`);
-              await checkBankruptcy(player, null);
+              await checkBankruptcy(player);
               if (!player.bankrupt) { await movePlayerSteps(player, lastDiceSum); await handleTileLanding(player); }
             } else window.showToast(`🚔 Belum kembar (${d1}+${d2}). ${player.name} tetap di Penjara.`);
           }
@@ -1261,6 +1381,12 @@
           }
         }
       } finally {
+        Lux()?.setSlowMoEffect?.(false);
+        // Jika pemain aktif bangkrut dan masih ada >=2 pemain bertahan -> otomatis lanjut!
+        if (player.bankrupt && !window.isGameOver) {
+          await sleep(P(1400, 700));
+          advanceToNextAlivePlayer();
+        }
         window.isAnimating = false;
         updateMonoHUD();
         saveOnlineSnapshot(actionId, act.by);
@@ -1296,12 +1422,13 @@
         const chk = canBuildOnTile(player, tile.id);
         if (!chk.ok) { if (chk.reason) window.showToast(chk.reason); return; }
         st.houses++; PLAY_SFX('playBonusSix');
-        adjustMoney(player, -chk.cost, `Bangun ${st.houses >= 5 ? 'Grand Hotel' : 'Villa'} di ${tile.name}`);
+        adjustMoney(player, -chk.cost, `Bangun ${st.houses >= 5 ? 'Hotel Merah' : 'Villa Hijau'} di ${tile.name}`);
         World.updateTileBuilding(tile.id, getOwnerInfo(player.id), st.houses, false);
+        Lux()?.setPlayerMood?.(player, 'happy_cash', 1800);
         if (st.houses >= 5) {
-          showActionBanner(`🏨 GRAND HOTEL BERDIRI DI ${tile.short}!`, `4 Villa ditukar 1 Grand Hotel Bintang 5 milik ${player.name}!`, 'from-rose-600 via-red-500 to-amber-500');
+          showActionBanner(`🏨 HOTEL MERAH BERDIRI DI ${tile.short}!`, `4 Villa ditukar 1 Grand Hotel Merah milik ${player.name}!`, 'from-rose-600 via-red-500 to-amber-500');
         } else {
-          window.showToast(`🏗️ ${player.name} bangun Villa ke-${st.houses} di ${tile.name}!`);
+          window.showToast(`🏗️ ${player.name} bangun Villa Hijau ke-${st.houses} di ${tile.name}!`);
         }
       } else if (act.act === 'sell') {
         const chk = canSellOnTile(player, tile.id);
@@ -1320,33 +1447,10 @@
         adjustMoney(player, -redeemVal, `Tebus ${tile.name}`);
         World.updateTileBuilding(tile.id, getOwnerInfo(player.id), st.houses, false);
       }
+
       if (!document.getElementById('mono-props-modal').classList.contains('hidden')) renderPropertyModal(player);
       updateMonoHUD();
       saveOnlineSnapshot(actionId, act.by);
-      return;
-    }
-
-    if (act.type === 'end') {
-      hasRolledThisTurn = false; extraTurnPending = false; doublesStreak = 0; pendingBuyTileId = null;
-      const prevIdx = window.currentPlayerIdx;
-      let guard = 0;
-      do { window.currentPlayerIdx = (window.currentPlayerIdx + 1) % window.players.length; guard++; } while (window.players[window.currentPlayerIdx].bankrupt && guard < 8);
-
-      if (window.currentPlayerIdx <= prevIdx) {
-        globalRound++;
-        if (globalRound >= 3 && globalRound % 3 === 0) {
-          if (!eventDeck.length) eventDeck = [...getCityEvents()];
-          activeCityEvent = eventDeck.shift();
-          showActionBanner(activeCityEvent.name, activeCityEvent.desc, 'from-indigo-600 via-purple-600 to-fuchsia-600');
-          logActivity(`${activeCityEvent.name} — ${activeCityEvent.desc}`);
-        }
-      }
-
-      const nextP = window.players[window.currentPlayerIdx];
-      if (nextP && nextP.mesh) World.focusOnPos(nextP.mesh.position, false);
-      updateMonoHUD();
-      saveOnlineSnapshot(actionId, act.by);
-      scheduleBotIfNeeded();
     }
   }
 
@@ -1358,7 +1462,24 @@
 
     list.innerHTML = '';
 
-    // 1. KOTAK TUKAR KARTU BEBAS PENJARA JADI UANG TUNAI Rp 300.000!
+    if (p.money < 0) {
+      const debtBox = document.createElement('div');
+      debtBox.className = 'p-3 rounded-2xl bg-rose-50 border-2 border-rose-300 flex items-center justify-between gap-2';
+      debtBox.innerHTML = `
+        <div class="min-w-0">
+          <div class="font-display font-bold text-xs text-rose-900">😢 Uang Minus ${formatRp(p.money)}</div>
+          <div class="text-[10px] font-bold text-rose-700 leading-tight">Jual Villa/Gadai/Tukar Kartu, atau menyerah (properti jadi bebas).</div>
+        </div>
+        <button id="btn-forfeit-now" type="button" class="btn-juicy bg-rose-600 text-white font-black text-[10px] px-2.5 py-2 rounded-xl border-2 border-white shrink-0">🏳️ Bangkrut</button>
+      `;
+      debtBox.querySelector('#btn-forfeit-now').onclick = () => {
+        PLAY_SFX('playClick');
+        document.getElementById('mono-props-modal').classList.add('hidden');
+        dispatchOrRun({ type: 'forfeit' });
+      };
+      list.appendChild(debtBox);
+    }
+
     if (p.jailFreeCards > 0) {
       const cardBox = document.createElement('div');
       cardBox.className = 'p-3 rounded-2xl bg-gradient-to-r from-amber-100 via-yellow-50 to-emerald-100 border-2 border-amber-400 shadow-sm flex items-center justify-between gap-2';
@@ -1378,15 +1499,14 @@
       list.appendChild(cardBox);
     }
 
-    // 2. PANDUAN ATURAN SANTAI
     const guide = document.createElement('details');
     guide.className = 'bg-sky-50 border border-sky-200 rounded-2xl px-3 py-2 text-[11px] font-bold text-sky-950';
     guide.innerHTML = `
-      <summary class="cursor-pointer font-black text-sky-900">📖 Aturan Bangun Villa, Hotel & Kartu (Mode Santai)</summary>
+      <summary class="cursor-pointer font-black text-sky-900">📖 Aturan Bangun Villa Hijau, Hotel Merah & Bangkrut</summary>
       <ul class="mt-1.5 space-y-0.5 list-disc pl-4 text-slate-700 leading-snug">
-        <li><b>Langsung Bangun:</b> Boleh bangun <b>1–4 Villa Mewah</b> di kota mana saja yang sudah kamu beli (tidak wajib tunggu 1 komplek penuh!).</li>
-        <li><b>Grand Hotel Bintang 5 🏨:</b> Cukup bangun <b>4 Villa</b> di kota itu, lalu langsung upgrade jadi Grand Hotel!</li>
-        <li><b>Bonus Komplek ⭐:</b> Jika kuasai 1 komplek warna penuh, sewa tanah kosong otomatis naik <b>2× lipat</b>.</li>
+        <li><b>Bangun di Tanah Sendiri:</b> Kamu hanya bisa bangun <b>Villa Hijau 🏠</b> atau <b>Hotel Merah 🏨</b> saat sedang <b>berhenti tepat di kotak/tanah milikmu</b>.</li>
+        <li><b>Upgrade Hotel Merah:</b> Setelah punya 4 Villa Hijau di kota itu, upgrade ke 1 Grand Hotel Merah.</li>
+        <li><b>Pemain Bangkrut:</b> Semua propertinya langsung <b>BEBAS & bisa dibeli lagi</b> oleh pemain lain; game lanjut sampai tinggal 1 pemenang!</li>
         <li><b>Kartu Bebas Penjara 🎟️:</b> Bisa dipakai keluar penjara gratis ATAU ditukar tunai <b>${formatRp(JAIL_CARD_SELL_PRICE)}</b> kapan saja!</li>
       </ul>
     `;
@@ -1395,28 +1515,29 @@
     if (!owned.length) {
       const empty = document.createElement('div');
       empty.className = 'text-center text-sm font-bold text-slate-500 py-8';
-      empty.textContent = 'Belum punya properti. Beli kota di petak kosong lalu langsung bangun Villa & Hotel mewah! 🏡';
+      empty.textContent = 'Belum punya properti. Beli kota di petak kosong lalu bangun Villa Hijau saat mampir! 🏡';
       list.appendChild(empty);
       return;
     }
 
     owned.forEach(tile => {
       const st = tileOwnership[tile.id], grp = tile.group ? GROUPS[tile.group] : null;
+      const isHere = p.tile === tile.id;
       const isMono = tile.type === 'city' && ownsFullGroup(p.id, tile.group);
       const bChk = canBuildOnTile(p, tile.id);
       const sChk = canSellOnTile(p, tile.id);
       const mChk = canMortgageTile(p, tile.id);
       const mortVal = Math.round(tile.price * 0.5), redeemVal = Math.round(tile.price * 0.55);
-      const houseTag = st.mortgaged ? '🔒 DIGADAI' : (st.houses >= 5 ? '🏨 GRAND HOTEL ★5' : (st.houses > 0 ? `${'🏠'.repeat(st.houses)} (${st.houses}/4 Villa)` : 'Tanah Kosong (0/4)'));
+      const houseTag = st.mortgaged ? '🔒 DIGADAI' : (st.houses >= 5 ? '🏨 HOTEL MERAH ★5' : (st.houses > 0 ? `${'🏠'.repeat(st.houses)} (${st.houses}/4 Villa)` : 'Tanah Kosong (0/4)'));
 
       const row = document.createElement('div');
-      row.className = 'p-2.5 rounded-2xl border-2 border-slate-200 bg-slate-50 flex flex-col gap-1.5';
+      row.className = `p-2.5 rounded-2xl border-2 flex flex-col gap-1.5 ${isHere ? 'border-emerald-400 bg-emerald-50/70' : 'border-slate-200 bg-slate-50'}`;
       row.innerHTML = `
         <div class="flex items-center justify-between gap-2">
           <div class="flex items-center gap-2 min-w-0">
             <span class="w-4 h-8 rounded-lg shrink-0" style="background:${grp ? grp.color : '#334155'}"></span>
             <div class="min-w-0">
-              <div class="font-display font-bold text-sm text-slate-900 truncate">${tile.name}</div>
+              <div class="font-display font-bold text-sm text-slate-900 truncate">${isHere ? '📍 ' : ''}${tile.name}</div>
               <div class="text-[11px] font-extrabold text-slate-600">${houseTag} ${isMono ? '• ⭐ Komplek 2×' : ''}</div>
             </div>
           </div>
@@ -1424,7 +1545,7 @@
         </div>
         ${tile.type === 'city' && !bChk.ok && bChk.reason ? `<div class="text-[10px] font-extrabold text-amber-800 bg-amber-50 px-2 py-0.5 rounded-lg border border-amber-200">${bChk.reason}</div>` : ''}
         <div class="flex flex-wrap gap-1.5">
-          ${tile.type === 'city' ? `<button data-act="build" ${!bChk.ok ? 'disabled' : ''} class="btn-juicy flex-1 py-1.5 px-2 rounded-xl bg-emerald-500 disabled:opacity-35 text-white text-[11px] font-black">+ ${st.houses === 4 ? '🏨 Grand Hotel' : `🏠 Villa ${st.houses + 1}`} (${formatRpShort(grp.houseCost)})</button>` : ''}
+          ${tile.type === 'city' ? `<button data-act="build" ${!bChk.ok ? 'disabled' : ''} class="btn-juicy flex-1 py-1.5 px-2 rounded-xl ${st.houses === 4 ? 'bg-rose-600' : 'bg-emerald-500'} disabled:opacity-35 text-white text-[11px] font-black">+ ${st.houses === 4 ? '🏨 Hotel Merah' : `🏠 Villa ${st.houses + 1}`} (${formatRpShort(grp.houseCost)})</button>` : ''}
           ${st.houses > 0 ? `<button data-act="sell" ${!sChk.ok ? 'disabled' : ''} class="btn-juicy py-1.5 px-2.5 rounded-xl bg-amber-500 disabled:opacity-35 text-white text-[11px] font-black">- Jual (+${formatRpShort(grp.houseCost * 0.5)})</button>` : ''}
           ${!st.mortgaged && st.houses === 0 ? `<button data-act="mort" ${!mChk.ok ? 'disabled' : ''} class="btn-juicy py-1.5 px-2.5 rounded-xl bg-slate-700 disabled:opacity-35 text-white text-[11px] font-black">Gadai (+${formatRpShort(mortVal)})</button>` : ''}
           ${st.mortgaged ? `<button data-act="redeem" ${p.money < redeemVal ? 'disabled' : ''} class="btn-juicy py-1.5 px-2.5 rounded-xl bg-indigo-600 disabled:opacity-40 text-white text-[11px] font-black">Tebus (-${formatRpShort(redeemVal)})</button>` : ''}
@@ -1470,50 +1591,77 @@
       return;
     }
 
-    // Bot juga ikut bangun Villa & Grand Hotel biar papan cepat ramai dan mewah!
-    const ownedCities = TILES.filter(t => t.type === 'city' && tileOwnership[t.id].ownerId === bot.id && !tileOwnership[t.id].mortgaged);
-    for (const tile of ownedCities) {
-      const chk = canBuildOnTile(bot, tile.id);
+    // Bot HANYA boleh bangun Villa Hijau / Hotel Merah di kotak tempat bot sedang berhenti!
+    const hereTile = TILES[bot.tile];
+    if (hereTile && hereTile.type === 'city' && tileOwnership[hereTile.id]?.ownerId === bot.id) {
+      const chk = canBuildOnTile(bot, hereTile.id);
       if (chk.ok && bot.money >= chk.cost + 260000) {
-        dispatchOrRun({ type: 'prop', act: 'build', tileId: tile.id });
-        return;
+        dispatchOrRun({ type: 'prop', act: 'build', tileId: hereTile.id });
       }
     }
   }
 
-  async function checkBankruptcy(player, creditor) {
-    if (player.money >= 0) return;
-    if (player.isBot) botManageProperties(player);
-    if (player.money >= 0) return;
-    if (!player.isBot && player.money + getTotalLiquidationValue(player.id) >= 0) {
+  // FIX BANGKRUT >2 PEMAIN: Semua properti jadi FREE & game lanjut sampai 1 pemenang!
+  async function checkBankruptcy(player, forceBankrupt = false) {
+    if (!forceBankrupt && player.money >= 0) return;
+    if (!forceBankrupt && player.isBot) botManageProperties(player);
+    if (!forceBankrupt && player.money >= 0) return;
+
+    if (!forceBankrupt && !player.isBot && player.money + getTotalLiquidationValue(player.id) >= 0) {
+      Lux()?.setPlayerMood?.(player, 'sad', 0);
       window.showToast('⚠️ Uang minus! Buka 🏘️ Properti untuk tukar kartu / jual Villa / gadai tanah!');
-      updateMonoHUD(); return;
+      updateMonoHUD();
+      return;
     }
-    player.bankrupt = true; extraTurnPending = false; PLAY_SFX('playStartled');
+
+    player.bankrupt = true;
+    extraTurnPending = false;
+    doublesStreak = 0;
+    pendingBuyTileId = null;
+    hasRolledThisTurn = true;
+    PLAY_SFX('playStartled');
+    Lux()?.setPlayerMood?.(player, null);
+
+    if (Mabar.canControlPlayer(player)) {
+      document.getElementById('mono-action-modal')?.classList.add('hidden');
+      document.getElementById('mono-props-modal')?.classList.add('hidden');
+    }
+
     if (player.mesh && window.scene) window.scene.remove(player.mesh);
 
+    let releasedCount = 0;
     TILES.forEach(t => {
       const st = tileOwnership[t.id];
       if (st.ownerId === player.id) {
-        st.ownerId = creditor && !creditor.bankrupt ? creditor.id : null;
-        st.houses = 0; st.mortgaged = false;
-        World.updateTileBuilding(t.id, st.ownerId !== null ? getOwnerInfo(creditor.id) : null, 0, false);
+        st.ownerId = null;
+        st.houses = 0;
+        st.mortgaged = false;
+        releasedCount++;
+        World.updateTileBuilding(t.id, null, 0, false);
       }
     });
-    showActionBanner(`💀 ${player.name} BANGKRUT!`, 'Semua aset diserahkan!', 'from-slate-800 to-rose-700');
-    logActivity(`💀 ${player.name} dinyatakan BANGKRUT!`);
 
     const alive = window.players.filter(p => !p.bankrupt);
     if (alive.length <= 1) {
       window.isGameOver = true;
-      const winner = alive[0] || window.players[0]; PLAY_SFX('playWin');
+      const winner = alive[0] || window.players[0];
+      PLAY_SFX('playWin');
+      Lux()?.setPlayerMood?.(winner, 'happy_cash', 6000);
       if (World.spawnFireworks) World.spawnFireworks(6);
       const winTitle = (window.MonoCities && window.MonoCities.getActive().winnerTitle) || 'SULTAN KOTA KUDUS! 🏆';
       document.getElementById('mono-winner-emoji').textContent = winner.char.emoji;
       document.getElementById('mono-winner-name').textContent = `${winner.name} — ${winTitle}`;
       document.getElementById('mono-winner-money').textContent = `Total Uang Tunai: ${formatRp(winner.money)}`;
       document.getElementById('mono-win-modal').classList.remove('hidden');
+      logActivity(`🏆 ${winner.name} bertahan terakhir & JUARA!`);
+    } else {
+      const infoText = releasedCount > 0
+        ? `${releasedCount} properti jadi BEBAS & bisa dibeli lagi! (${alive.length} pemain tersisa)`
+        : `Permainan lanjut! (${alive.length} pemain tersisa)`;
+      showActionBanner(`💀 ${player.name} BANGKRUT!`, infoText, 'from-slate-800 to-rose-700');
+      logActivity(`💀 ${player.name} BANGKRUT — ${infoText}`);
     }
+
     updateMonoHUD();
   }
 
@@ -1535,8 +1683,13 @@
   function requestEndTurn() {
     if (window.isAnimating || window.isGameOver || pendingBuyTileId !== null) return;
     const cur = window.players[window.currentPlayerIdx];
-    if (!cur || (!Mabar.canControlPlayer(cur) && !Mabar.canDriveBot(cur))) return;
-    if (!cur.bankrupt && cur.money < 0) { window.showToast('⚠️ Uang masih minus! Buka Properti untuk jual/gadai aset dulu!'); return; }
+    if (!cur) return;
+    if (cur.bankrupt) {
+      if (Mabar.isHost() || !Mabar.isActive()) dispatchOrRun({ type: 'end' });
+      return;
+    }
+    if (!Mabar.canControlPlayer(cur) && !Mabar.canDriveBot(cur)) return;
+    if (cur.money < 0) { window.showToast('⚠️ Uang masih minus! Buka Properti untuk jual/gadai/bangkrut!'); return; }
     dispatchOrRun({ type: 'end' });
   }
 
@@ -1544,7 +1697,16 @@
     clearTimeout(botTimer);
     if (window.isGameOver || window.isAnimating || pendingBuyTileId !== null) return;
     const p = window.players[window.currentPlayerIdx];
-    if (!p || p.bankrupt || !Mabar.canDriveBot(p)) return;
+    if (!p) return;
+
+    if (p.bankrupt) {
+      if (!Mabar.isActive() || Mabar.isHost()) {
+        botTimer = setTimeout(() => dispatchOrRun({ type: 'end' }), 350);
+      }
+      return;
+    }
+
+    if (!Mabar.canDriveBot(p)) return;
 
     if (!hasRolledThisTurn || extraTurnPending) {
       botTimer = setTimeout(() => requestRollTurn(), P(1550, 780));
@@ -1558,6 +1720,7 @@
 
   function returnToSetup() {
     PLAY_SFX('playClick'); clearTimeout(botTimer);
+    Lux()?.clearAllMoods?.();
     let rejoinedCode = '';
     if (Mabar.isActive()) {
       rejoinedCode = Mabar.getRoomCode();
@@ -1604,12 +1767,10 @@
       onPlayersChange: () => { updateMonoHUD(); scheduleBotIfNeeded(); }
     });
 
-    // Setup Tabs
     document.querySelectorAll('.mono-tab-btn').forEach(b => {
       b.onclick = () => switchSetupTab(b.dataset.tab);
     });
 
-    // Upload & Reset Foto Custom Petak Per Kota
     const fotoInp = document.getElementById('mono-foto-input');
     if (fotoInp) {
       fotoInp.onchange = async (e) => {
@@ -1644,7 +1805,6 @@
       };
     }
 
-    // Intip Arena 3D
     document.getElementById('btn-mono-peek').onclick = enterPeekArena;
     document.getElementById('btn-mpeek-close').onclick = exitPeekArena;
     document.getElementById('btn-mpeek-prev').onclick = () => {
@@ -1658,7 +1818,6 @@
       setupArena = ARENA_KEYS[idx]; World.applyArena(setupArena); updatePeekBarUI();
     };
 
-    // Mabar Controls
     const openOnlineCharPick = () => Chars.openPicker(0, myOnlineProfile.charIndex, myOnlineProfile.evolved, (idx, evo) => {
       myOnlineProfile.charIndex = idx; myOnlineProfile.evolved = evo;
       const ch = Chars.getAll()[idx];
@@ -1684,7 +1843,6 @@
       window.showToast(`📋 Kode ${Mabar.getRoomCode()} disalin!`);
     };
 
-    // Chat Mabar In-Game & Riwayat Log
     document.getElementById('btn-mono-chat').onclick = () => {
       PLAY_SFX('playClick');
       document.getElementById('mono-chat-panel').classList.toggle('hidden');
@@ -1701,7 +1859,6 @@
     };
     document.getElementById('mono-log-pill')?.addEventListener('click', showLogHistoryModal);
 
-    // Auto-masuk room dari link WA (?room=XXXXX) atau pulihkan room jika tab HP sempat reload
     const urlRoom = new URLSearchParams(window.location.search).get('room');
     const joinInp = document.getElementById('mm-join-code');
     if (urlRoom && urlRoom.trim().length >= 4) {
@@ -1715,7 +1872,6 @@
       if (joinInp && !joinInp.value && lastCode) joinInp.value = lastCode;
     }
 
-    // In-Game Buttons
     document.getElementById('btn-mono-start').onclick = () => startGame(null);
     document.getElementById('btn-mono-roll').onclick = requestRollTurn;
     document.getElementById('btn-mono-end').onclick = () => { PLAY_SFX('playClick'); requestEndTurn(); };
