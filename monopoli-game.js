@@ -1,8 +1,8 @@
 // =========================================================================
-// MONOPOLI-GAME.JS V3.3 — EXPLORE KOTA KUDUS 3D (FULL FINAL)
+// MONOPOLI-GAME.JS V3.6 — EXPLORE KOTA KUDUS 3D (UTUH + TEMPO NYAMAN)
 // + ATURAN MONOPOLI INDONESIA (BANGUN MERATA, 4 RUMAH -> HOTEL, STOK BANK)
-// + LARI KONTINU ALA ULAR TANGGA + REJOIN ROOM & SNAPSHOT STATE OTOMATIS
-// + AUTO-HIDE LOG/DADU + TOGGLE SKOR LANDSCAPE + UPLOAD FOTO CUSTOM
+// + LARI KONTINU NYAMAN + KAMERA HALUS + RIWAYAT LOG AKTIVITAS (KLIK PIL)
+// + REJOIN ROOM & SNAPSHOT STATE OTOMATIS + LANDSCAPE + UPLOAD FOTO CUSTOM
 // =========================================================================
 (function runMonopoliGameEngineV3() {
   const { GROUPS, TILES, DANA_CARDS, KES_CARDS, ARENAS, PLAYER_COLORS, PLAYER_COLOR_HEX, formatRp, formatRpShort } = window.MonoData;
@@ -45,6 +45,7 @@
   let tileOwnership = [];
   let parkingPot = 100000;
   let danaDeck = [], kesDeck = [];
+  let activityHistory = [];
   let globalRound = 1, activeCityEvent = null, eventDeck = [];
   let hasRolledThisTurn = false, extraTurnPending = false, doublesStreak = 0, lastDiceSum = 7;
   let pendingBuyTileId = null;
@@ -61,23 +62,42 @@
   const P = (santaiMs, cepatMs) => (gamePace === 'cepat' ? cepatMs : santaiMs);
 
   function logActivity(msg) {
+    if (!msg) return;
+    activityHistory.unshift(msg);
+    if (activityHistory.length > 25) activityHistory.pop();
     const el = document.getElementById('mono-log-pill');
-    if (!el || !msg) return;
-    el.textContent = msg;
+    if (!el) return;
+    el.textContent = `📜 ${msg}`;
     el.classList.remove('hidden');
     clearTimeout(el._t);
-    el._t = setTimeout(() => el.classList.add('hidden'), 3400);
+    el._t = setTimeout(() => el.classList.add('hidden'), 4200);
+  }
+
+  function showLogHistoryModal() {
+    PLAY_SFX('playClick');
+    const m = document.getElementById('mono-action-modal'), card = document.getElementById('mono-action-card');
+    if (!m || !card) return;
+    const rows = activityHistory.length
+      ? activityHistory.map((it, i) => `<div class="px-2.5 py-1.5 rounded-xl bg-slate-50 border border-slate-200 text-xs font-bold text-slate-800">${i === 0 ? '🆕 ' : ''}${it}</div>`).join('')
+      : '<div class="text-xs font-bold text-slate-500 text-center py-6">Belum ada catatan aktivitas.</div>';
+    card.innerHTML = `
+      <div class="font-display font-bold text-lg text-slate-900 mb-2">📜 Riwayat Aktivitas</div>
+      <div class="max-h-64 overflow-y-auto custom-scroll space-y-1.5 pr-1">${rows}</div>
+      <button id="log-close" class="btn-juicy w-full mt-3 py-2 rounded-xl bg-indigo-600 text-white font-display font-bold text-sm border-2 border-white">Tutup ✓</button>
+    `;
+    m.classList.remove('hidden');
+    card.querySelector('#log-close').onclick = () => { PLAY_SFX('playClick'); m.classList.add('hidden'); };
   }
 
   function showActionBanner(title, sub, gradClass = 'from-indigo-600 via-sky-500 to-cyan-500') {
     const box = document.getElementById('mono-action-banner');
     if (!box) return;
-    box.className = `fixed top-24 left-1/2 -translate-x-1/2 z-[45] pointer-events-none px-4 py-1.5 rounded-full border-2 border-white shadow-xl text-center max-w-[90vw] bg-gradient-to-r ${gradClass}`;
+    box.className = `rounded-full border-2 border-white shadow-xl text-center bg-gradient-to-r ${gradClass}`;
     document.getElementById('mono-banner-title').textContent = title;
     document.getElementById('mono-banner-sub').textContent = sub || '';
     box.classList.remove('hidden');
     clearTimeout(box._t);
-    box._t = setTimeout(() => box.classList.add('hidden'), P(2600, 1700));
+    box._t = setTimeout(() => box.classList.add('hidden'), P(2800, 1800));
   }
 
   function spawnFloatingMoneyPopup(delta, label = '') {
@@ -615,6 +635,7 @@
 
     (window.players || []).forEach(p => { if (p.mesh && window.scene) window.scene.remove(p.mesh); });
     window.players = [];
+    activityHistory = [];
 
     const arenaToUse = onlineSession ? onlineSession.arena : setupArena;
     const shapeToUse = onlineSession ? (onlineSession.boardShape || 'klasik') : setupBoardShape;
@@ -654,7 +675,6 @@
       });
     });
 
-    // Jika Rejoin di tengah permainan -> pulihkan uang, posisi bidak, rumah/hotel & giliran terakhir!
     if (onlineSession && onlineSession.savedState) {
       const st = onlineSession.savedState;
       parkingPot = Number.isFinite(st.parkingPot) ? st.parkingPot : 100000;
@@ -787,7 +807,7 @@
     }
   }
 
-  // GERAK LARI KONTINU MULUS PERSIS ULAR TANGGA (CATMULL-ROM + RIG PENUH!)
+  // GERAK LARI KONTINU NYAMAN + KAMERA HALUS AGAR LANDMARK KOTA KUDUS ENAK DINIKMATI!
   async function movePlayerSteps(player, steps) {
     const dir = steps >= 0 ? 1 : -1, count = Math.abs(steps);
     if (count === 0) return;
@@ -807,13 +827,14 @@
 
     PLAY_SFX(style.sfx || 'playHop');
 
-    const msPerStep = style.kind === 'speedster' ? P(280, 185)
-      : (style.kind === 'vehicle' ? P(340, 225)
-      : (style.kind === 'hulk' ? P(460, 300) : P(410, 265)));
-    const totalDur = Math.max(380, count * msPerStep);
+    const msPerStep = style.kind === 'speedster' ? P(470, 290)
+      : (style.kind === 'vehicle' ? P(560, 345)
+      : (style.kind === 'hulk' ? P(740, 440) : P(660, 395)));
+    const totalDur = Math.max(680, count * msPerStep);
 
     let passedCount = 0;
     let lastTrail = 0;
+    let lastCamFocus = 0;
     const tmpPos = new THREE.Vector3(), lookPos = new THREE.Vector3(), fwd = new THREE.Vector3();
 
     await new Promise(resolve => {
@@ -841,8 +862,8 @@
         if (fwd.lengthSq() > 0.00001) {
           const targetYaw = Math.atan2(fwd.x, fwd.z);
           const diff = ((targetYaw - player.mesh.rotation.y + Math.PI * 3) % (Math.PI * 2)) - Math.PI;
-          player.mesh.rotation.y += diff * 0.22;
-          bankRoll = THREE.MathUtils.clamp(-diff * 0.55, -0.30, 0.30);
+          player.mesh.rotation.y += diff * 0.18;
+          bankRoll = THREE.MathUtils.clamp(-diff * 0.50, -0.28, 0.28);
         }
 
         player.mesh.position.copy(tmpPos);
@@ -850,11 +871,12 @@
 
         if (World.getCamMode() === 'pov') {
           World.updateRacingPOV(player.mesh.position, fwd, true);
-        } else if (World.getCamMode() === 'santai') {
+        } else if (World.getCamMode() === 'santai' && (!lastCamFocus || now - lastCamFocus > 220)) {
+          lastCamFocus = now;
           World.focusOnPos(player.mesh.position, true);
         }
 
-        const trailGap = (style.kind === 'runner' || style.kind === 'hulk') ? 85 : 42;
+        const trailGap = (style.kind === 'runner' || style.kind === 'hulk') ? 105 : 54;
         if (now - lastTrail > trailGap) {
           lastTrail = now;
           World.spawnCharacterTrail(player.mesh.position, style);
@@ -897,11 +919,12 @@
       requestAnimationFrame(frame);
     });
 
+    if (World.getCamMode() === 'santai') World.focusOnPos(player.mesh.position, true);
     World.spawnShockwaveRing?.(player.mesh.position, style.color, style.kind === 'hulk' ? 2.5 : 1.7);
     World.spawnBurst(player.mesh.position, style.color, 12);
     World.setPovVignette(false);
     player._moving = false;
-    await sleep(P(380, 180));
+    await sleep(P(540, 240));
   }
 
   async function movePlayerDirectTo(player, targetTile, collectStart = true) {
@@ -917,7 +940,7 @@
     World.focusOnPos(player.mesh.position, true);
     showActionBanner(`🚔 ${player.name} MASUK PENJARA!`, 'Langsung ke Sel Jeruji tanpa gaji!', 'from-rose-600 to-red-700');
     logActivity(`🚔 ${player.name} masuk Penjara!`);
-    updateMonoHUD(); await sleep(P(1200, 700));
+    updateMonoHUD(); await sleep(P(1250, 700));
   }
 
   function askJailChoiceLocal(player) {
@@ -998,7 +1021,7 @@
       let doneCalled = false;
       const done = () => { if (doneCalled) return; doneCalled = true; m.classList.add('hidden'); resolve(); };
       card.querySelector('#c-ok').onclick = () => { PLAY_SFX('playClick'); done(); };
-      if (player.isBot || Mabar.isActive()) setTimeout(done, P(2400, 1500));
+      if (player.isBot || Mabar.isActive()) setTimeout(done, P(2500, 1500));
     });
   }
 
@@ -1140,21 +1163,21 @@
 
         const d1 = act.d1, d2 = act.d2, isDouble = d1 === d2;
         lastDiceSum = d1 + d2;
-        await World.animateDice3D(d1, d2, P(1300, 900));
+        await World.animateDice3D(d1, d2, P(1380, 920));
 
         const pill = document.getElementById('mono-dice-pill');
         pill.textContent = `🎲 ${player.name}: ${d1} + ${d2} = ${lastDiceSum}${isDouble ? ' (KEMBAR!)' : ''}`;
         pill.classList.remove('hidden');
         clearTimeout(pill._t);
-        pill._t = setTimeout(() => pill.classList.add('hidden'), 4000);
+        pill._t = setTimeout(() => pill.classList.add('hidden'), 4400);
 
-        await sleep(P(1150, 550));
+        await sleep(P(1200, 560));
 
         if (player.inJail) {
           if (isDouble) {
             player.inJail = false; player.jailTurns = 0;
             showActionBanner(`🎉 BEBAS PENJARA!`, `${player.name} dapat Dadu Kembar (${d1}+${d2})!`, 'from-emerald-500 to-cyan-500');
-            await sleep(P(750, 350));
+            await sleep(P(780, 360));
             await movePlayerSteps(player, lastDiceSum);
             await handleTileLanding(player);
           } else {
@@ -1447,12 +1470,12 @@
     if (!p || p.bankrupt || !Mabar.canDriveBot(p)) return;
 
     if (!hasRolledThisTurn || extraTurnPending) {
-      botTimer = setTimeout(() => requestRollTurn(), P(1450, 750));
+      botTimer = setTimeout(() => requestRollTurn(), P(1550, 780));
     } else {
       botTimer = setTimeout(() => {
         botManageProperties(p);
-        setTimeout(() => requestEndTurn(), P(700, 350));
-      }, P(1300, 650));
+        setTimeout(() => requestEndTurn(), P(760, 360));
+      }, P(1400, 680));
     }
   }
 
@@ -1461,7 +1484,6 @@
     let rejoinedCode = '';
     if (Mabar.isActive()) {
       rejoinedCode = Mabar.getRoomCode();
-      // Jika game belum selesai, jaga slot & room agar bisa langsung masuk lagi!
       Mabar.leaveRoom(true, true, !window.isGameOver);
     }
     document.body.classList.add('in-setup');
@@ -1581,7 +1603,7 @@
       window.showToast(`📋 Kode ${Mabar.getRoomCode()} disalin!`);
     };
 
-    // Chat Mabar In-Game
+    // Chat Mabar In-Game & Riwayat Log
     document.getElementById('btn-mono-chat').onclick = () => {
       PLAY_SFX('playClick');
       document.getElementById('mono-chat-panel').classList.toggle('hidden');
@@ -1596,6 +1618,7 @@
       Mabar.sendChat(inp.value, myOnlineProfile.name);
       inp.value = '';
     };
+    document.getElementById('mono-log-pill')?.addEventListener('click', showLogHistoryModal);
 
     // Auto-masuk room dari link WA (?room=XXXXX) atau pulihkan room jika tab HP sempat reload
     const urlRoom = new URLSearchParams(window.location.search).get('room');

@@ -1,7 +1,7 @@
 // =========================================================================
-// MONOPOLI-WORLD.JS V3.1 — DIORAMA 3D KOTA KUDUS (GUNUNG MURIA + KALI GELIS)
-// + 40 LANDMARK 3D KHAS KUDUS (MENARA KUDUS, GKKK, SIMPANG 7, PIJAR PARK)
-// + POV BALAP + PENANDA KEPEMILIKAN 3-IN-1 + MODE INTIP 3D
+// MONOPOLI-WORLD.JS V3.6 — DIORAMA 3D KOTA KUDUS (UTUH + UPGRADE ORNAMEN)
+// + 40 LANDMARK 3D KHAS KUDUS + AIR MANCUR + LAMPION DANDANGAN + KABUT MURIA
+// + BALIHO 5 GAYA + RUMAH/HOTEL 3D + POV BALAP + RIG LARI/IDLE ULAR TANGGA
 // =========================================================================
 window.MonoWorld = (function () {
   const { GROUPS, TILES, ARENAS, formatRpShort } = window.MonoData;
@@ -18,6 +18,9 @@ window.MonoWorld = (function () {
   let trafficCars = [];
   let muriaBirds = [];
   let waterRipples = [];
+  let fountainDroplets = [];
+  let swayingOrnaments = [];
+  let spinningBlades = [];
   let flyingCoins = [];
   let popAnims = [];
   let ambientField = null;
@@ -38,7 +41,7 @@ window.MonoWorld = (function () {
   let camMode = 'santai';
   let isPeekMode = false;
   let targetFov = 44;
-  const camTargetPos = new THREE.Vector3(0, 24, 22);
+  const camTargetPos = new THREE.Vector3(0, 27, 24.5);
   const ctrlTargetPos = new THREE.Vector3(0, 0.4, 0);
   let isCamLerping = false;
   const clock = new THREE.Clock();
@@ -208,7 +211,6 @@ window.MonoWorld = (function () {
     let lift = 0, pitchX = 0, rollZ = bankRoll, yawExtra = 0;
 
     if (style.kind === 'vehicle') {
-      // Mobil / Hot Wheels / Transformer kendaraan: drift di tikungan + roda berputar!
       lift = 0.02 + Math.abs(Math.sin(elapsed * 20)) * 0.02;
       pitchX = -0.04 * env;
       yawExtra = THREE.MathUtils.clamp(-bankRoll * 1.45, -0.45, 0.45);
@@ -216,12 +218,10 @@ window.MonoWorld = (function () {
       inner.scale.set(bs.x * 0.99, bs.y * 0.99, bs.z * (1 + env * 0.04));
       if (Array.isArray(ud.wheels)) ud.wheels.forEach(w => { w.rotation.x += 0.44; });
     } else if (style.kind === 'fly') {
-      // Naga / Iron Man / Thor / Superman: melayang + badan condong terbang!
       lift = (0.92 + Math.sin(stepProgress * Math.PI * 1.4) * 0.14) * env;
       pitchX = (mesh.userData?.charData?.isDragon ? 0.16 : 0.42) * env;
       inner.scale.copy(bs);
     } else if (style.kind === 'hover') {
-      // BoBoiBoy Taufan Evolusi: meluncur di atas Hoverboard!
       lift = (0.34 + Math.sin(stepProgress * Math.PI * 2.0) * 0.07) * env;
       pitchX = 0.12 * env;
       inner.scale.copy(bs);
@@ -230,7 +230,6 @@ window.MonoWorld = (function () {
         ud.armR.rotation.set(0.25 * env, 0,  0.45 * env);
       }
     } else if (style.kind === 'snowboard') {
-      // GuGu Gaga: keluarin papan snowboard & carving kiri-kanan!
       if (ud.snowboard) ud.snowboard.visible = true;
       const carve = Math.sin(stepProgress * Math.PI);
       lift = 0.08 * env;
@@ -243,7 +242,6 @@ window.MonoWorld = (function () {
         ud.armR.rotation.set(0.15 * env, 0,  0.48 * env);
       }
     } else if (style.kind === 'naruto') {
-      // Naruto Run asli Ular Tangga: condong 0.48, kedua tangan lurus ke belakang, kaki lari cepat!
       const stride = stepProgress * Math.PI * 2.8;
       lift = Math.abs(Math.sin(stride)) * 0.13 * env;
       pitchX = 0.48 * env;
@@ -258,12 +256,10 @@ window.MonoWorld = (function () {
       }
       if (ud.bandTail) ud.bandTail.rotation.x = (0.48 + Math.sin(stride * 2) * 0.18) * env;
     } else if (style.kind === 'spidey') {
-      // Spider-Man: salto akrobatik 360° per petak!
       lift = Math.sin(segT * Math.PI) * 1.02;
       pitchX = segT * Math.PI * 2;
       inner.scale.copy(bs);
     } else if (style.kind === 'hulk') {
-      // Hulk: lompatan berat tinggi!
       const arc = Math.sin(segT * Math.PI);
       lift = arc * 0.95;
       pitchX = arc * 0.18;
@@ -275,7 +271,6 @@ window.MonoWorld = (function () {
         ud.armR.rotation.x = -arc * 1.1;
       }
     } else {
-      // LARI NYATA (Avengers, BoBoiBoy, SpongeBob, Pokémon, Hewan, Dino, Flash, Batman!)
       const isFast = style.kind === 'speedster';
       const stride = stepProgress * Math.PI * (isFast ? 3.8 : 2.6);
       const swing = Math.sin(stride) * env;
@@ -303,7 +298,6 @@ window.MonoWorld = (function () {
       }
     }
 
-    // Sayap (baik characters.js maupun characters-upgrade.js), jubah, ekor & aura ikut aktif!
     const wL = ud.wingL || ud._wingL, wR = ud.wingR || ud._wingR;
     if (wL && wR) {
       const fa = Math.sin(elapsed * (ud._isFastWing ? 24 : 15)) * 0.55;
@@ -391,12 +385,12 @@ window.MonoWorld = (function () {
     fwd.y = 0;
     if (fwd.lengthSq() < 0.0001) fwd.set(0, 0, -1); else fwd.normalize();
     targetFov = 58; setPovVignette(true);
-    camTargetPos.set(pos.x - fwd.x * 4.4, pos.y + 2.85, pos.z - fwd.z * 4.4);
+    camTargetPos.set(pos.x - fwd.x * 4.7, pos.y + 3.05, pos.z - fwd.z * 4.7);
     ctrlTargetPos.set(pos.x + fwd.x * 3.8, pos.y + 0.92, pos.z + fwd.z * 3.8);
     isCamLerping = true;
     if (snap && window.camera && window.controls) {
-      window.camera.position.lerp(camTargetPos, 0.22);
-      window.controls.target.lerp(ctrlTargetPos, 0.26);
+      window.camera.position.lerp(camTargetPos, 0.18);
+      window.controls.target.lerp(ctrlTargetPos, 0.22);
     }
   }
 
@@ -416,18 +410,15 @@ window.MonoWorld = (function () {
     const steelMat = makeSilverMat(0xe2e8f0, 0.22);
     const steelDark = makeSilverMat(0x94a3b8, 0.32);
 
-    // Pedestal beton bertingkat abu-abu
     grp.add(
       box(2.15, 0.14, 0.62, 0xcbd5e1, 0, 0.07, 0),
       box(1.92, 0.10, 0.50, 0x94a3b8, 0, 0.19, 0)
     );
 
-    // Lengkung rangka tengah perak
     const mainArch = new THREE.Mesh(new THREE.TorusGeometry(0.62, 0.068, 8, 22, Math.PI), steelMat);
     mainArch.position.set(0, 0.22, 0);
     grp.add(mainArch);
 
-    // Rangka silang V (truss) di dalam lengkung tengah
     const struts = [
       { x: -0.34, y: 0.44, h: 0.48, rot: -0.34 },
       { x: -0.14, y: 0.52, h: 0.60, rot:  0.28 },
@@ -441,22 +432,19 @@ window.MonoWorld = (function () {
       grp.add(bar);
     });
 
-    // 2 Sayap Daun Tembakau Bersirip (Kiri & Kanan)
     [-1, 1].forEach(side => {
       const wing = new THREE.Group();
       wing.position.set(side * 0.20, 0.34, -0.02);
       wing.rotation.z = side * -0.52;
       wing.rotation.y = side * 0.26;
 
-      // Bingkai oval luar sayap
       const rim = new THREE.Mesh(new THREE.TorusGeometry(0.56, 0.032, 8, 28), steelMat);
       rim.scale.set(1.28, 0.64, 1);
       rim.position.set(side * 0.56, 0.36, 0);
       wing.add(rim);
 
-      // 9 Kisi-kisi / sirip baja sejajar membentuk tekstur daun tembakau
       for (let i = 1; i <= 9; i++) {
-        const u = (i / 10) * 2 - 1; // -0.8 .. +0.8
+        const u = (i / 10) * 2 - 1;
         const ribLen = Math.sqrt(Math.max(0.08, 1 - u * u)) * 1.38;
         const rib = new THREE.Mesh(new THREE.BoxGeometry(ribLen, 0.022, 0.045), steelDark);
         rib.position.set(side * 0.56, 0.36 + u * 0.34, 0);
@@ -465,7 +453,6 @@ window.MonoWorld = (function () {
       grp.add(wing);
     });
 
-    // Plakat tulisan "KUDUS KOTA KRETEK" di sisi depan-kanan
     const c = document.createElement('canvas'); c.width = 256; c.height = 64;
     const ctx = c.getContext('2d');
     ctx.fillStyle = '#334155'; ctx.fillRect(0, 0, 256, 64);
@@ -490,7 +477,6 @@ window.MonoWorld = (function () {
     const silverDomeMat = makeSilverMat(0xe2e8f0, 0.20);
     const brickDark = 0x8c3114, brickMid = 0xb4491c, brickWarm = 0xc95b26;
 
-    // Pelataran batu + tembok pagar bata merah + gapura candi kecil di depan
     root.add(
       box(2.10, 0.08, 1.18, 0xe7e5e4, 0.04, 0.04, 0),
       box(1.06, 0.22, 0.09, brickDark, -0.44, 0.18, 0.50),
@@ -500,11 +486,9 @@ window.MonoWorld = (function () {
       box(0.07, 0.07, 0.02, 0xf8fafc, -0.82, 0.26, 0.575, { basic: true })
     );
 
-    // --- A. MENARA KUDUS (SISI KIRI) ---
     const m = new THREE.Group();
     m.position.set(-0.48, 0.08, -0.02);
 
-    // Kaki / batur bertingkat 4 trap bata merah khas arsitektur Majapahit
     m.add(
       box(0.84, 0.16, 0.80, brickDark, 0, 0.08, 0),
       box(0.76, 0.16, 0.72, brickMid,  0, 0.24, 0),
@@ -512,7 +496,6 @@ window.MonoWorld = (function () {
       box(0.60, 0.10, 0.56, brickDark, 0, 0.53, 0)
     );
 
-    // Deretan piring keramik putih-biru ikonik di sekeliling dinding bata
     [-0.25, -0.15, -0.05, 0.05, 0.15, 0.25].forEach(px => {
       m.add(
         box(0.055, 0.055, 0.02, 0xf8fafc, px, 0.41, 0.325, { basic: true }),
@@ -520,14 +503,12 @@ window.MonoWorld = (function () {
       );
     });
 
-    // Badan menara ramping + relung pintu candi tinggi di sisi depan
     m.add(
       box(0.48, 0.54, 0.48, brickWarm, 0, 0.84, 0),
       box(0.20, 0.34, 0.08, brickDark, 0, 0.85, 0.25),
       box(0.10, 0.22, 0.04, 0x3b1508,  0, 0.82, 0.29)
     );
 
-    // Pelipit / kepala badan melebar bertingkat + pagar langkan tipis
     m.add(
       box(0.56, 0.07, 0.56, brickDark, 0, 1.14, 0),
       box(0.64, 0.08, 0.64, brickMid,  0, 1.21, 0),
@@ -535,7 +516,6 @@ window.MonoWorld = (function () {
       box(0.62, 0.04, 0.62, 0xe7e5e4,  0, 1.33, 0)
     );
 
-    // Ruang bedug terbuka (4 tiang kayu) + JAM BUNDAR PUTIH berjarum!
     [[-0.22, -0.22], [0.22, -0.22], [-0.22, 0.22], [0.22, 0.22]].forEach(([px, pz]) => {
       m.add(cyl(0.026, 0.026, 0.32, 6, 0x3b1d0a, px, 1.50, pz));
     });
@@ -547,7 +527,6 @@ window.MonoWorld = (function () {
     const handM = box(0.055, 0.016, 0.02, 0x0f172a, 0.025, 1.52, 0.255, { basic: true });
     m.add(clockFace, clockRim, handH, handM);
 
-    // Atap Tajug Tumpang 2 Tingkat gelap melebar + ornamen merah sudut + mustaka perak
     const roof1 = cone(0.62, 0.22, 4, 0x261208, 0, 1.72, 0); roof1.rotation.y = Math.PI / 4;
     const roof2 = cone(0.38, 0.22, 4, 0x1c0d06, 0, 1.90, 0); roof2.rotation.y = Math.PI / 4;
     [[-0.41, -0.41], [0.41, -0.41], [-0.41, 0.41], [0.41, 0.41]].forEach(([rx, rz]) => {
@@ -558,27 +537,23 @@ window.MonoWorld = (function () {
     m.add(roof1, roof2, mustaka);
     root.add(m);
 
-    // --- B. MASJID AL-AQSHA (SISI KANAN) ---
     const msj = new THREE.Group();
     msj.position.set(0.50, 0.08, -0.02);
 
-    // Dinding putih + lis parapet hijau bergerigi + jendela lengkung gelap
     msj.add(
       box(0.94, 0.50, 0.80, 0xf8fafc, 0, 0.25, 0),
       box(0.98, 0.09, 0.84, 0x15803d, 0, 0.53, 0),
-      box(0.34, 0.20, 0.04, 0x166534, 0.20, 0.40, 0.405), // Panel kaligrafi hijau
+      box(0.34, 0.20, 0.04, 0x166534, 0.20, 0.40, 0.405),
       box(0.28, 0.05, 0.045, 0xfef08a, 0.20, 0.40, 0.41, { basic: true })
     );
     [-0.30, -0.08, 0.20].forEach(wx => msj.add(box(0.14, 0.18, 0.04, 0x1e293b, wx, 0.20, 0.405)));
 
-    // Kubah Perak Metalik Besar Bergaris (Ribbed Silver Dome) + Puncak
     const dome = new THREE.Mesh(new THREE.SphereGeometry(0.34, 18, 14, 0, Math.PI * 2, 0, Math.PI * 0.64), silverDomeMat);
     dome.position.set(-0.04, 0.55, -0.04); dome.scale.set(1, 1.18, 1);
     const domeTip = new THREE.Mesh(new THREE.ConeGeometry(0.032, 0.18, 8), silverDomeMat);
     domeTip.position.set(-0.04, 1.02, -0.04);
     msj.add(dome, domeTip);
 
-    // 2 Menara Ramping Putih-Hijau di Kanan Depan Masjid
     [[0.46, 0.36], [0.46, -0.18]].forEach(([mx, mz]) => {
       msj.add(
         cyl(0.055, 0.068, 0.84, 8, 0xf8fafc, mx, 0.42, mz),
@@ -599,7 +574,6 @@ window.MonoWorld = (function () {
     const goldMat = makeSilverMat(0xeab308, 0.24);
     const silverMat = makeSilverMat(0xdbe3ec, 0.20);
 
-    // Plaza batu krem bertingkat + pagar tanaman hijau rapi di sekeliling
     grp.add(
       box(1.56, 0.12, 1.56, 0xe7e5e4, 0, 0.06, 0),
       box(1.18, 0.14, 1.18, 0xd6d3d1, 0, 0.19, 0),
@@ -609,14 +583,12 @@ window.MonoWorld = (function () {
       box(0.16, 0.12, 1.14, 0x15803d,  0.64, 0.16, 0)
     );
 
-    // Batang bawah EMAS (filter) + batang tengah PERAK (menyambung mulus)
     const goldBase = new THREE.Mesh(new THREE.CylinderGeometry(0.155, 0.175, 0.88, 16), goldMat);
     goldBase.position.set(0, 0.70, 0);
     const silverShaft = new THREE.Mesh(new THREE.CylinderGeometry(0.135, 0.155, 1.06, 16), silverMat);
     silverShaft.position.set(0, 1.66, 0);
     grp.add(goldBase, silverShaft);
 
-    // Puncak Asap Perak 3D Meruncing (S-Curve + Simpul Spiral persis Monumen Oasis!)
     const smokeCurve = new THREE.CatmullRomCurve3([
       new THREE.Vector3( 0.00, 2.16,  0.00),
       new THREE.Vector3(-0.15, 2.42,  0.04),
@@ -637,7 +609,6 @@ window.MonoWorld = (function () {
       const u = i / steps;
       const pt = smokeCurve.getPointAt(u);
       const N = frames.normals[i], B = frames.binormals[i];
-      // Meruncing halus dari 0.135 (pangkal) ke 0.018 (ujung atas)
       const r = 0.135 * Math.pow(1 - u, 0.78) + 0.016;
       for (let j = 0; j <= radSegs; j++) {
         const th = (j / radSegs) * Math.PI * 2;
@@ -663,7 +634,6 @@ window.MonoWorld = (function () {
     const smokeMesh = new THREE.Mesh(smokeGeo, silverMat);
     grp.add(smokeMesh);
 
-    // 2 Pohon Palem Mini + Tiang Bendera Merah Putih di Sisi Plaza Oasis
     [[-0.56, -0.52], [0.56, -0.52]].forEach(([px, pz]) => {
       grp.add(
         cyl(0.032, 0.048, 0.62, 6, 0x78350f, px, 0.42, pz),
@@ -685,7 +655,6 @@ window.MonoWorld = (function () {
     const grp = new THREE.Group();
     const statueMat = makeSilverMat(0x94a3b8, 0.34);
 
-    // Bundaran taman ber-kanstin HITAM-PUTIH + hamparan rumput & semak rimbun
     const curbR = 0.92;
     for (let k = 0; k < 12; k++) {
       const a = (k / 12) * Math.PI * 2;
@@ -695,7 +664,6 @@ window.MonoWorld = (function () {
     }
     grp.add(cyl(0.86, 0.88, 0.12, 16, 0x16a34a, 0, 0.06, 0));
 
-    // Pot bunga warna-warni & semak taman di sekeliling tugu (seperti foto aslinya)
     const potCols = [0xf97316, 0x22c55e, 0x38bdf8, 0xec4899, 0xfacc15, 0xef4444];
     for (let k = 0; k < 6; k++) {
       const a = (k / 6) * Math.PI * 2 + 0.35;
@@ -706,19 +674,16 @@ window.MonoWorld = (function () {
       );
     }
 
-    // Plinth gelap + Tugu Kotak Krem Tinggi
     grp.add(
       box(0.84, 0.18, 0.84, 0x475569, 0, 0.21, 0),
       box(0.68, 1.38, 0.68, 0xe2cfb3, 0, 0.99, 0),
       box(0.74, 0.08, 0.74, 0x64748b, 0, 1.70, 0)
     );
 
-    // Plakat Lambang Perisai Kuning-Merah di Sisi Depan Tugu (Canvas Texture Tajam!)
     const pc = document.createElement('canvas'); pc.width = 128; pc.height = 192;
     const pctx = pc.getContext('2d');
     pctx.fillStyle = '#c89b3c'; pctx.fillRect(0, 0, 128, 192);
     pctx.strokeStyle = '#78350f'; pctx.lineWidth = 8; pctx.strokeRect(4, 4, 120, 184);
-    // Lambang lingkaran kuning + perisai merah-putih di tengah
     pctx.fillStyle = '#facc15'; pctx.beginPath(); pctx.arc(64, 72, 42, 0, Math.PI * 2); pctx.fill();
     pctx.fillStyle = '#dc2626'; pctx.fillRect(46, 54, 36, 20);
     pctx.fillStyle = '#ffffff'; pctx.fillRect(46, 74, 36, 18);
@@ -730,7 +695,6 @@ window.MonoWorld = (function () {
     plaque.position.set(0, 1.12, 0.345);
     grp.add(plaque);
 
-    // 2 Lengan Lampu Sorot Melengkung di Sudut Atas Tugu
     [-0.36, 0.36].forEach(sx => {
       grp.add(
         box(0.18, 0.03, 0.03, 0x94a3b8, sx * 1.18, 1.72, 0.24),
@@ -739,27 +703,19 @@ window.MonoWorld = (function () {
       );
     });
 
-    // --- PATUNG JENDERAL AHMAD YANI (BERDIRI TEGAP BERSERAGAM MILITER!) ---
     const st = new THREE.Group();
     st.position.set(0, 1.74, 0);
-
-    // Alas kaki patung + 2 kaki celana militer + sepatu bot
     st.add(
       new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.06, 0.36), statueMat).translateY(0.03),
       new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.082, 0.56, 10), statueMat).translateX(-0.095).translateY(0.34),
       new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.082, 0.56, 10), statueMat).translateX( 0.095).translateY(0.34),
       new THREE.Mesh(new THREE.BoxGeometry(0.13, 0.08, 0.20), statueMat).translateX(-0.095).translateY(0.08).translateZ(0.03),
-      new THREE.Mesh(new THREE.BoxGeometry(0.13, 0.08, 0.20), statueMat).translateX( 0.095).translateY(0.08).translateZ(0.03)
-    );
-
-    // Badan jas militer (tunik berkancing & sabuk pinggang)
-    st.add(
+      new THREE.Mesh(new THREE.BoxGeometry(0.13, 0.08, 0.20), statueMat).translateX( 0.095).translateY(0.08).translateZ(0.03),
       new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.52, 0.22), statueMat).translateY(0.88),
       new THREE.Mesh(new THREE.BoxGeometry(0.40, 0.06, 0.24), makeSilverMat(0x64748b, 0.4)).translateY(0.76),
-      new THREE.Mesh(new THREE.BoxGeometry(0.44, 0.08, 0.20), statueMat).translateY(1.12) // Bahu tegap
+      new THREE.Mesh(new THREE.BoxGeometry(0.44, 0.08, 0.20), statueMat).translateY(1.12)
     );
 
-    // Tangan kanan lurus di samping + Tangan kiri menekuk ke depan (sikap khas patung A. Yani!)
     const armR = new THREE.Mesh(new THREE.CylinderGeometry(0.058, 0.052, 0.46, 8), statueMat);
     armR.position.set(-0.24, 0.88, 0.01); armR.rotation.z = 0.08;
     const armLUp = new THREE.Mesh(new THREE.CylinderGeometry(0.058, 0.052, 0.26, 8), statueMat);
@@ -768,11 +724,9 @@ window.MonoWorld = (function () {
     armLFore.position.set(0.22, 0.86, 0.14); armLFore.rotation.x = Math.PI / 2.2;
     st.add(armR, armLUp, armLFore);
 
-    // Leher + Kepala + Topi Pet Perwira Militer!
     st.add(
       new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.07, 0.08, 8), statueMat).translateY(1.18),
       new THREE.Mesh(new THREE.SphereGeometry(0.125, 12, 10), statueMat).translateY(1.30),
-      // Topi Pet Perwira (crown lebar + visor depan)
       new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.12, 0.09, 12), statueMat).translateY(1.42),
       new THREE.Mesh(new THREE.BoxGeometry(0.20, 0.028, 0.14), makeSilverMat(0x475569, 0.35)).translateY(1.38).translateZ(0.11)
     );
@@ -783,13 +737,12 @@ window.MonoWorld = (function () {
   }
 
   // -----------------------------------------------------------------------
-  // 40 MINIATUR DIORAMA 3D REALISTIS KHAS LOKASI KOTA KUDUS
+  // 40 MINIATUR DIORAMA 3D REALISTIS KHAS LOKASI KOTA KUDUS (UTUH LENGKAP!)
   // -----------------------------------------------------------------------
   function buildCityLandmark3D(tile) {
     const g = new THREE.Group();
     const lm = tile.lm;
 
-    // Alas miniatur tematik (berbeda-beda tiap jenis lokasi: rumput, aspal, kayu, bata, batu)
     const addBase = (hex = 0xe7e5e4, rimHex = 0x94a3b8) => {
       g.add(
         box(1.50, 0.06, 0.78, rimHex, 0, 0.03, 0),
@@ -798,19 +751,16 @@ window.MonoWorld = (function () {
     };
 
     if (lm === 'gkkk_gate') {
-      // 0. START — Gerbang Kudus Kota Kretek (GKKK)
       const gkkk = buildGerbangGKKK3D();
       gkkk.position.set(0, 0.01, -0.88);
       g.add(gkkk);
 
     } else if (lm === 'menara_kudus') {
-      // 39. MENARA KUDUS — Komplek Menara & Masjid Al-Aqsha
       const mkTile = buildMenaraKudusComplex3D(0.72);
       mkTile.position.set(0, 0.06, 0);
       g.add(mkTile);
 
     } else if (lm === 'taman_oasis') {
-      // 14. TAMAN OASIS DJARUM — Tugu Asap Emas-Perak + Kolam Taman
       addBase(0x22c55e, 0xd6d3d1);
       g.add(cyl(0.24, 0.24, 0.03, 12, 0x38bdf8, -0.46, 0.105, 0.12));
       const oasisMini = buildMonumenOasis3D(0.30);
@@ -818,9 +768,7 @@ window.MonoWorld = (function () {
       g.add(oasisMini);
 
     } else if (lm === 'simpang_tujuh') {
-      // 37. SIMPANG TUJUH — Masjid Agung Kudus + Pendopo Kabupaten + Tiang Bendera
       addBase(0x65a30d, 0xd6d3d1);
-      // Masjid Agung (Kiri)
       g.add(
         box(0.66, 0.34, 0.46, 0xf8fafc, -0.34, 0.26, -0.02),
         box(0.70, 0.06, 0.50, 0x15803d, -0.34, 0.45, -0.02),
@@ -828,11 +776,9 @@ window.MonoWorld = (function () {
         cyl(0.04, 0.055, 0.84, 8, 0xf8fafc, -0.62, 0.52, 0.12),
         cone(0.075, 0.16, 8, 0xfacc15, -0.62, 0.99, 0.12)
       );
-      // Pendopo Kabupaten Kudus (Kanan)
       const joglo1 = cone(0.42, 0.24, 4, 0x92400e, 0.36, 0.46, -0.02); joglo1.rotation.y = Math.PI / 4;
       const joglo2 = cone(0.22, 0.20, 4, 0x78350f, 0.36, 0.65, -0.02); joglo2.rotation.y = Math.PI / 4;
       g.add(box(0.56, 0.24, 0.42, 0xfef3c7, 0.36, 0.22, -0.02), joglo1, joglo2);
-      // Tiang Bendera RI di tengah
       g.add(
         cyl(0.015, 0.018, 0.72, 6, 0xe2e8f0, 0.02, 0.46, 0.22),
         box(0.18, 0.055, 0.02, 0xdc2626, 0.11, 0.77, 0.22, { basic: true }),
@@ -840,40 +786,31 @@ window.MonoWorld = (function () {
       );
 
     } else if (lm === 'kuliner_lentog') {
-      // 1. TANJUNG KARANG — Warung Tenda & Pikulan Lentog Tanjung
       addBase(0xd6d3d1, 0x78716c);
-      // Tenda warung bergaris hijau-putih + 4 tiang bambu
       [[-0.56, -0.22], [0.18, -0.22], [-0.56, 0.22], [0.18, 0.22]].forEach(([px, pz]) => {
         g.add(cyl(0.022, 0.026, 0.56, 6, 0x78350f, px, 0.38, pz));
       });
       g.add(
         box(0.84, 0.07, 0.54, 0x16a34a, -0.19, 0.67, 0),
         box(0.86, 0.05, 0.14, 0xffffff, -0.19, 0.675, 0.18),
-        // Meja pikulan kayu + 2 panci aluminium lodeh tahu/nangka
         box(0.62, 0.24, 0.26, 0xb45309, -0.20, 0.22, -0.04),
         cyl(0.11, 0.10, 0.16, 10, 0xe2e8f0, -0.36, 0.41, -0.04),
         cyl(0.11, 0.10, 0.16, 10, 0xcbd5e1, -0.06, 0.41, -0.04),
-        // Bangku kayu panjang di depan
         box(0.56, 0.06, 0.12, 0x92400e, -0.20, 0.15, 0.20),
-        // Mangkuk Lentog beralas daun pisang di kanan
         cyl(0.20, 0.14, 0.10, 12, 0xfef08a, 0.46, 0.15, 0.04),
         cyl(0.16, 0.16, 0.03, 10, 0x22c55e, 0.46, 0.21, 0.04),
         sph(0.07, 0xf8fafc, 0.43, 0.25, 0.04), sph(0.065, 0xd97706, 0.50, 0.24, 0.06)
       );
 
     } else if (lm === 'desa_kaliwungu') {
-      // 3. KALIWUNGU — Desa Wisata, Gapura Bata & Sawah Terasering
       addBase(0x65a30d, 0x78350f);
-      // Rumah Joglo Desa (Kiri)
       const rf = cone(0.40, 0.26, 4, 0xb45309, -0.34, 0.48, -0.06); rf.rotation.y = Math.PI / 4;
       g.add(box(0.54, 0.24, 0.38, 0xfef3c7, -0.34, 0.22, -0.06), rf);
-      // Gapura bata desa kecil di depan kiri
       g.add(
         box(0.09, 0.34, 0.09, 0x9a3412, -0.52, 0.26, 0.24),
         box(0.09, 0.34, 0.09, 0x9a3412, -0.16, 0.26, 0.24),
         box(0.46, 0.07, 0.11, 0xc2410c, -0.34, 0.44, 0.24)
       );
-      // Terasering sawah hijau & pohon rindang (Kanan)
       g.add(
         box(0.56, 0.07, 0.54, 0x4ade80, 0.36, 0.13, 0),
         box(0.44, 0.08, 0.36, 0x22c55e, 0.36, 0.20, -0.08),
@@ -882,16 +819,13 @@ window.MonoWorld = (function () {
       );
 
     } else if (lm === 'bus_jati') {
-      // 5. TERMINAL INDUK JATI — Kanopi Peron Memanjang + 2 Bus AKAP Kudus
       addBase(0x475569, 0x334155);
-      // Gedung & kanopi peron terminal di belakang
       g.add(
         box(1.32, 0.28, 0.22, 0xf8fafc, 0, 0.24, -0.22),
         box(1.38, 0.06, 0.42, 0x0284c7, 0, 0.52, -0.10),
         box(1.38, 0.04, 0.44, 0xfacc15, 0, 0.56, -0.10)
       );
       [-0.56, 0, 0.56].forEach(px => g.add(cyl(0.025, 0.03, 0.42, 6, 0x64748b, px, 0.31, 0.06)));
-      // Bus 1 (Merah-Kuning) & Bus 2 (Biru-Putih)
       [[-0.32, 0xdc2626, 0xfacc15], [0.34, 0x2563eb, 0xf8fafc]].forEach(([bx, cMain, cAcc]) => {
         g.add(
           box(0.54, 0.22, 0.24, cMain, bx, 0.24, 0.18),
@@ -903,16 +837,13 @@ window.MonoWorld = (function () {
       });
 
     } else if (lm === 'kaw_jati') {
-      // 6. KAWASAN JATI — Gedung Kantor Modern + Pabrik Atap Gergaji + Cerobong
       addBase(0x94a3b8, 0x475569);
-      // Gedung kantor kaca (Kiri)
       g.add(
         box(0.46, 0.68, 0.42, 0x1e3a8a, -0.40, 0.44, -0.04),
         box(0.48, 0.12, 0.44, 0x38bdf8, -0.40, 0.56, -0.04),
         box(0.48, 0.12, 0.44, 0x38bdf8, -0.40, 0.34, -0.04),
         box(0.50, 0.06, 0.46, 0xfacc15, -0.40, 0.80, -0.04)
       );
-      // Aula pabrik atap gergaji (Kanan) + cerobong putih-merah
       g.add(box(0.68, 0.30, 0.44, 0xf1f5f9, 0.24, 0.25, -0.04));
       [0.02, 0.24, 0.46].forEach(rx => {
         const saw = cone(0.16, 0.18, 4, 0x0284c7, rx, 0.48, -0.04); saw.rotation.y = Math.PI / 4; g.add(saw);
@@ -923,81 +854,66 @@ window.MonoWorld = (function () {
       );
 
     } else if (lm === 'museum_kretek') {
-      // 8. MUSEUM KRETEK — Rumah Adat Joglo Pencu Kudus (Atap Curam 60° + Umpak + Gebyog!)
       addBase(0xd6d3d1, 0x78350f);
-      // Pondasi umpak batu tinggi (peil tinggi khas Kudus)
       g.add(box(0.96, 0.12, 0.54, 0x78716c, -0.10, 0.16, -0.02));
-      // Dinding kayu jati ukir Gebyog + pintu kupu tarung emas + teras Jogosatru
       g.add(
         box(0.84, 0.28, 0.44, 0x6b3210, -0.10, 0.36, -0.04),
         box(0.28, 0.22, 0.04, 0xd97706, -0.10, 0.34,  0.19),
-        box(0.88, 0.08, 0.22, 0x92400e, -0.10, 0.48,  0.18) // Atap panggang-pe teras
+        box(0.88, 0.08, 0.22, 0x92400e, -0.10, 0.48,  0.18)
       );
-      // Atap Joglo Pencu 2 tingkat SUPER CURAM khas Kudus!
       const baseRoof = cone(0.62, 0.26, 4, 0x9a3412, -0.10, 0.62, -0.04); baseRoof.rotation.y = Math.PI / 4;
       const pencuTop = cone(0.30, 0.48, 4, 0x7c2d12, -0.10, 0.94, -0.04); pencuTop.rotation.y = Math.PI / 4;
       g.add(baseRoof, pencuTop, box(0.18, 0.06, 0.05, 0xfacc15, -0.10, 1.18, -0.04));
-      // Monumen daun tembakau hijau di halaman kanan
       g.add(
         cyl(0.14, 0.18, 0.12, 8, 0xe7e5e4, 0.50, 0.16, 0.08),
         cone(0.13, 0.40, 6, 0x16a34a, 0.50, 0.42, 0.08, { flat: true })
       );
 
     } else if (lm === 'taman_krida') {
-      // 9. TAMAN KRIDA WISATA — Patung Dinosaurus Hijau + Kolam Air Mancur + Gapura
       addBase(0x4ade80, 0x15803d);
-      // Kolam air mancur bundar di kiri
       g.add(
         cyl(0.26, 0.28, 0.08, 12, 0xe2e8f0, -0.40, 0.14, 0.04),
         cyl(0.21, 0.21, 0.09, 12, 0x38bdf8, -0.40, 0.15, 0.04),
         cyl(0.03, 0.04, 0.22, 6, 0xbae6fd, -0.40, 0.28, 0.04, { basic: true })
       );
-      // Patung Dinosaurus Leher Panjang (Ikon Taman Krida Kudus!) di tengah-kanan
       const dino = new THREE.Group(); dino.position.set(0.24, 0.10, 0.02);
       dino.add(
-        box(0.34, 0.18, 0.18, 0x16a34a, 0, 0.22, 0),       // Badan
+        box(0.34, 0.18, 0.18, 0x16a34a, 0, 0.22, 0),
         cyl(0.04, 0.045, 0.20, 6, 0x15803d, -0.11, 0.10, -0.06),
         cyl(0.04, 0.045, 0.20, 6, 0x15803d,  0.11, 0.10, -0.06),
         cyl(0.04, 0.045, 0.20, 6, 0x15803d, -0.11, 0.10,  0.06),
         cyl(0.04, 0.045, 0.20, 6, 0x15803d,  0.11, 0.10,  0.06),
-        cyl(0.045, 0.07, 0.42, 6, 0x22c55e, -0.18, 0.44, 0), // Leher panjang
-        sph(0.075, 0x22c55e, -0.22, 0.64, 0),                // Kepala
-        cone(0.06, 0.30, 5, 0x15803d, 0.28, 0.20, 0)         // Ekor
+        cyl(0.045, 0.07, 0.42, 6, 0x22c55e, -0.18, 0.44, 0),
+        sph(0.075, 0x22c55e, -0.22, 0.64, 0),
+        cone(0.06, 0.30, 5, 0x15803d, 0.28, 0.20, 0)
       );
       dino.children[dino.children.length - 1].rotation.z = -1.25;
       g.add(dino);
-      // Gapura taman warna-warni
       const arch = new THREE.Mesh(new THREE.TorusGeometry(0.24, 0.045, 6, 14, Math.PI), M(0xf97316));
       arch.position.set(-0.04, 0.12, -0.24);
       g.add(arch);
 
     } else if (lm === 'gor_wergu') {
-      // 11. GOR & STADION WERGU — Stadion Sepak Bola + 4 Menara Lampu Sorot + Kubah GOR
       addBase(0x94a3b8, 0x475569);
-      // Stadion Wergu Wetan (Kiri-Tengah)
       g.add(
         box(0.84, 0.22, 0.56, 0xe2e8f0, -0.22, 0.20, 0),
         box(0.62, 0.23, 0.38, 0x22c55e, -0.22, 0.21, 0),
-        box(0.03, 0.24, 0.36, 0xffffff, -0.22, 0.21, 0, { basic: true }), // Garis tengah lapangan
-        box(0.82, 0.06, 0.14, 0x0284c7, -0.22, 0.36, -0.22) // Atap tribun utama
+        box(0.03, 0.24, 0.36, 0xffffff, -0.22, 0.21, 0, { basic: true }),
+        box(0.82, 0.06, 0.14, 0x0284c7, -0.22, 0.36, -0.22)
       );
-      // 4 Menara Lampu Sorot Stadion
       [[-0.60, -0.24], [0.16, -0.24], [-0.60, 0.24], [0.16, 0.24]].forEach(([lx, lz]) => {
         g.add(
           cyl(0.018, 0.025, 0.58, 6, 0x475569, lx, 0.40, lz),
           box(0.11, 0.06, 0.05, 0xfef08a, lx, 0.70, lz, { basic: true })
         );
       });
-      // Gedung Kubah GOR Bung Karno (Kanan)
       g.add(
         cyl(0.26, 0.28, 0.24, 12, 0xf8fafc, 0.44, 0.22, 0),
         sph(0.25, 0x0ea5e9, 0.44, 0.34, 0)
       );
 
     } else if (lm === 'kampus_umk') {
-      // 13. KAMPUS UMK BAE — Gedung Rektorat Putih-Biru-Kuning + Monumen Logo U UMK!
       addBase(0x22c55e, 0xd6d3d1);
-      // Gedung Rektorat UMK 3 lantai (putih + kaca biru + aksen kuning UMK)
       g.add(
         box(1.16, 0.44, 0.38, 0xf8fafc, 0, 0.32, -0.10),
         box(1.18, 0.08, 0.40, 0x0284c7, 0, 0.36, -0.10),
@@ -1005,7 +921,6 @@ window.MonoWorld = (function () {
         box(0.42, 0.20, 0.42, 0x1d4ed8, 0, 0.64, -0.10),
         box(0.46, 0.05, 0.44, 0xfacc15, 0, 0.76, -0.10)
       );
-      // Monumen Logo Bentuk 'U' Kuning-Biru khas UMK di halaman depan!
       g.add(
         box(0.32, 0.08, 0.20, 0xe2e8f0, 0, 0.14, 0.22),
         box(0.05, 0.22, 0.05, 0xfacc15, -0.09, 0.28, 0.22, { basic: true }),
@@ -1014,55 +929,45 @@ window.MonoWorld = (function () {
       );
 
     } else if (lm === 'train') {
-      // 15. STASIUN KUDUS (1880-an) — 2 Bangunan Kolonial Kembar + Kanopi Peron + Lokomotif Klasik!
       addBase(0x78716c, 0x44403c);
-      // 2 Bangunan Stasiun Kembar Krem-Putih berkaca kuning & atap genteng merah
       [-0.50, 0.50].forEach(sx => {
         const rf = cone(0.26, 0.18, 4, 0xb91c1c, sx, 0.56, -0.06); rf.rotation.y = Math.PI / 4;
         g.add(
           box(0.34, 0.36, 0.48, 0xfef3c7, sx, 0.28, -0.06),
-          box(0.12, 0.14, 0.50, 0xfde047, sx, 0.30, -0.06), // Kaca kuning khas Stasiun Kudus!
+          box(0.12, 0.14, 0.50, 0xfde047, sx, 0.30, -0.06),
           rf
         );
       });
-      // Kanopi peron besi memanjang di tengah
       g.add(
         box(0.76, 0.05, 0.42, 0x64748b, 0, 0.50, -0.06),
         cyl(0.02, 0.02, 0.40, 6, 0x334155, -0.22, 0.30, -0.20),
         cyl(0.02, 0.02, 0.40, 6, 0x334155,  0.22, 0.30, -0.20)
       );
-      // Rel ganda & Lokomotif Uap Klasik Hitam-Merah
       g.add(
         box(1.36, 0.03, 0.04, 0x1e293b, 0, 0.11, 0.12),
         box(1.36, 0.03, 0.04, 0x1e293b, 0, 0.11, 0.26),
         box(0.54, 0.18, 0.16, 0x1e293b, 0, 0.22, 0.19),
         box(0.56, 0.05, 0.17, 0xdc2626, 0, 0.15, 0.19),
-        cyl(0.035, 0.045, 0.16, 6, 0x0f172a, -0.18, 0.36, 0.19) // Cerobong uap
+        cyl(0.035, 0.045, 0.16, 6, 0x0f172a, -0.18, 0.36, 0.19)
       );
 
     } else if (lm === 'pasar_kliwon') {
-      // 16. PASAR KLIWON KUDUS — Gedung Grosir 3 Lantai + Atap Limasan Jawa + Kios
       addBase(0xcbd5e1, 0x64748b);
       g.add(
         box(1.26, 0.46, 0.50, 0xfef3c7, 0, 0.33, -0.04),
         box(1.28, 0.06, 0.52, 0xea580c, 0, 0.36, -0.04),
         box(1.28, 0.06, 0.52, 0xd97706, 0, 0.56, -0.04),
-        // Deretan jendela & kanopi kios lantai bawah
         box(1.14, 0.10, 0.10, 0x0284c7, 0, 0.26, 0.24)
       );
-      // Atap Limasan Jawa di tengah atas gedung grosir
       const limasan = cone(0.46, 0.26, 4, 0xb45309, 0, 0.72, -0.04); limasan.rotation.y = Math.PI / 4;
       g.add(limasan, box(0.48, 0.10, 0.04, 0x1d4ed8, 0, 0.50, 0.23));
 
     } else if (lm === 'pasar_bitingan') {
-      // 18. PASAR BITINGAN — Hanggar Pasar Induk + Tenda Kuliner Malam Warna-Warni
       addBase(0x94a3b8, 0x475569);
-      // 2 Hanggar besar beratap merah-putih di belakang
       [-0.34, 0.34].forEach(hx => {
         const rf = cone(0.36, 0.22, 4, 0xdc2626, hx, 0.46, -0.12); rf.rotation.y = Math.PI / 4;
         g.add(box(0.56, 0.26, 0.36, 0xf8fafc, hx, 0.23, -0.12), rf);
       });
-      // 3 Tenda lapak pedagang malam di depan
       [[-0.46, 0x0284c7], [0.0, 0xf97316], [0.46, 0xeab308]].forEach(([tx, col]) => {
         g.add(
           box(0.32, 0.16, 0.20, 0x78350f, tx, 0.18, 0.20),
@@ -1071,34 +976,28 @@ window.MonoWorld = (function () {
       });
 
     } else if (lm === 'sentra_jenang') {
-      // 19. JL. SUNAN KUDUS — Museum Jenang Mubarok (Fasad Emas) + Mangkuk Soto Kudus!
       addBase(0xfef3c7, 0xb45309);
-      // Fasad Museum Jenang Mubarok bernuansa Emas-Cokelat (Kiri)
       const jRoof = cone(0.44, 0.24, 4, 0x78350f, -0.28, 0.66, -0.02); jRoof.rotation.y = Math.PI / 4;
       g.add(
         box(0.72, 0.44, 0.44, 0x92400e, -0.28, 0.32, -0.02),
-        box(0.56, 0.26, 0.04, 0xfacc15, -0.28, 0.36,  0.21, { em: 0xb45309 }), // Panel kaligrafi emas
+        box(0.56, 0.26, 0.04, 0xfacc15, -0.28, 0.36,  0.21, { em: 0xb45309 }),
         box(0.76, 0.06, 0.48, 0xfde047, -0.28, 0.54, -0.02),
         jRoof
       );
-      // Mangkuk Soto Kerbau Kudus Porselen Putih-Biru + Kuah + Seledri (Kanan)
       g.add(
         cyl(0.28, 0.15, 0.24, 14, 0xffffff, 0.38, 0.22, 0.04),
-        cyl(0.25, 0.25, 0.05, 14, 0x0284c7, 0.38, 0.28, 0.04), // Lis biru mangkuk klasik
-        cyl(0.24, 0.24, 0.03, 12, 0xd97706, 0.38, 0.34, 0.04), // Kuah soto hangat
+        cyl(0.25, 0.25, 0.05, 14, 0x0284c7, 0.38, 0.28, 0.04),
+        cyl(0.24, 0.24, 0.03, 12, 0xd97706, 0.38, 0.34, 0.04),
         sph(0.07, 0x16a34a, 0.36, 0.37, 0.04), sph(0.06, 0xfef08a, 0.44, 0.36, 0.06)
       );
 
     } else if (lm === 'patiayam') {
-      // 21. MUSEUM PATIAYAM — Gapura Gading Gajah + Gedung Museum + Patung Stegodon 3D!
       addBase(0xa16207, 0x78350f);
-      // Bukit Dome Patiayam & Gedung Museum 2 Lantai di belakang
       g.add(
         cone(0.38, 0.46, 6, 0x65a30d, -0.44, 0.32, -0.12, { flat: true }),
         box(0.66, 0.38, 0.34, 0xfef3c7, 0.26, 0.29, -0.14),
         box(0.70, 0.07, 0.38, 0x92400e, 0.26, 0.50, -0.14)
       );
-      // Patung Gajah Purba Stegodon 3D di depan kiri (badan + kepala + belalai + 2 gading!)
       const el = new THREE.Group(); el.position.set(-0.22, 0.10, 0.14);
       el.add(
         box(0.32, 0.22, 0.20, 0x78716c, 0, 0.24, 0),
@@ -1107,79 +1006,62 @@ window.MonoWorld = (function () {
         cyl(0.04, 0.045, 0.16, 6, 0x57534e, -0.10, 0.08,  0.06),
         cyl(0.04, 0.045, 0.16, 6, 0x57534e,  0.10, 0.08,  0.06),
         sph(0.11, 0x78716c, 0.18, 0.28, 0),
-        cyl(0.025, 0.04, 0.22, 6, 0x78716c, 0.27, 0.18, 0) // Belalai
+        cyl(0.025, 0.04, 0.22, 6, 0x78716c, 0.27, 0.18, 0)
       );
-      // 2 Gading panjang melengkung khas Stegodon
       [-0.06, 0.06].forEach(gz => {
         const tusk = cyl(0.012, 0.022, 0.26, 6, 0xfefce8, 0.29, 0.24, gz);
         tusk.rotation.z = -1.1; el.add(tusk);
       });
       g.add(el);
-      // Gapura Gading Gajah Raksasa di pintu kanan depan
       const g1 = new THREE.Mesh(new THREE.TorusGeometry(0.24, 0.035, 6, 12, Math.PI * 0.8), M(0xfefce8));
       g1.position.set(0.36, 0.24, 0.20); g1.rotation.z = 0.2;
       g.add(g1);
 
     } else if (lm === 'waduk_logung') {
-      // 23. WADUK LOGUNG DAWE — Air Bendungan + Dinding Dam + Spillway Pelimpah + Perahu!
       addBase(0x0284c7, 0x0369a1);
-      // Bukit hijau Dawe di sisi kiri & kanan belakang
       g.add(
         cone(0.36, 0.54, 6, 0x15803d, -0.48, 0.36, -0.14, { flat: true }),
         cone(0.32, 0.48, 6, 0x16a34a,  0.48, 0.34, -0.14, { flat: true }),
-        // Tanggul dam beton melintang + jalan inspeksi
         box(1.22, 0.24, 0.18, 0xcbd5e1, 0, 0.22, 0.06),
-        // Saluran pelimpah (Ogee Spillway) air putih mengalir ke bawah!
         box(0.34, 0.25, 0.26, 0x7dd3fc, 0, 0.22, 0.16, { basic: true }),
         box(0.34, 0.06, 0.14, 0xffffff, 0, 0.12, 0.28, { basic: true }),
-        // Perahu wisata mini di danau belakang
         box(0.28, 0.07, 0.12, 0xfacc15, -0.06, 0.14, -0.16),
-        // Menara pandang kecil di sisi kanan dam
         cyl(0.05, 0.06, 0.42, 6, 0xf8fafc, 0.36, 0.44, 0.06),
         cone(0.10, 0.12, 6, 0xdc2626, 0.36, 0.70, 0.06)
       );
 
     } else if (lm === 'waterpark') {
-      // 24. KRETEK WATERPARK — Kolam Biru + Ember Tumpah + Seluncuran Spiral + Payung!
       addBase(0x38bdf8, 0xe2e8f0);
-      // Menara Ember Tumpah (Kiri)
       g.add(
         box(0.28, 0.56, 0.28, 0xfacc15, -0.38, 0.38, -0.06),
-        cyl(0.14, 0.10, 0.16, 10, 0xef4444, -0.38, 0.72, -0.06), // Ember tumpah atas
-        box(0.12, 0.32, 0.08, 0xbae6fd, -0.22, 0.48, -0.06, { basic: true }) // Cipratan air
+        cyl(0.14, 0.10, 0.16, 10, 0xef4444, -0.38, 0.72, -0.06),
+        box(0.12, 0.32, 0.08, 0xbae6fd, -0.22, 0.48, -0.06, { basic: true })
       );
-      // Seluncuran air lengkung merah-oranye
       const slide = new THREE.Mesh(new THREE.TorusGeometry(0.34, 0.07, 6, 14, Math.PI * 0.78), M(0xf97316));
       slide.position.set(0.02, 0.38, -0.04); slide.rotation.z = -0.35;
       g.add(slide);
-      // Payung pantai warna-warni di kanan kolam
       g.add(
         cyl(0.02, 0.02, 0.36, 6, 0xf8fafc, 0.48, 0.28, 0.12),
         cone(0.22, 0.12, 8, 0xec4899, 0.48, 0.48, 0.12)
       );
 
     } else if (lm === 'ojek_colo') {
-      // 25. TERMINAL COLO — Shelter Pangkalan Ojek Muria + 2 Motor Ojek 3D!
       addBase(0x64748b, 0x15803d);
-      // Shelter pangkalan beratap hijau-kuning
       g.add(
         box(0.76, 0.36, 0.36, 0x15803d, -0.26, 0.28, -0.12),
         box(0.84, 0.08, 0.44, 0xfacc15, -0.26, 0.50, -0.12)
       );
-      // 2 Motor Ojek Gunung 3D siap narik ke Sunan Muria
       [[0.36, -0.06, 0xef4444], [0.32, 0.20, 0x0284c7]].forEach(([mx, mz, col]) => {
         g.add(
           box(0.38, 0.14, 0.12, col, mx, 0.21, mz),
-          box(0.12, 0.10, 0.16, 0x1e293b, mx - 0.12, 0.31, mz), // Setang
+          box(0.12, 0.10, 0.16, 0x1e293b, mx - 0.12, 0.31, mz),
           cyl(0.07, 0.07, 0.08, 8, 0x0f172a, mx - 0.13, 0.14, mz),
           cyl(0.07, 0.07, 0.08, 8, 0x0f172a, mx + 0.13, 0.14, mz)
         );
       });
 
     } else if (lm === 'pijar_park') {
-      // 26. PIJAR PARK KAJAR — Hutan Pinus + Cottage A-Frame + Dek Kedai Pinus + Glamping!
       addBase(0x16a34a, 0x78350f);
-      // Hutan Pinus di belakang kiri & kanan
       [[-0.52, -0.18, 0.88], [-0.26, -0.22, 0.72], [0.52, -0.16, 0.84]].forEach(([px, pz, ph]) => {
         g.add(
           cyl(0.03, 0.045, 0.30, 6, 0x78350f, px, 0.24, pz),
@@ -1187,78 +1069,62 @@ window.MonoWorld = (function () {
           cone(0.14, ph * 0.45, 6, 0x15803d, px, 0.56 + ph * 0.3, pz, { flat: true })
         );
       });
-      // Cottage Kayu A-Frame Estetik di tengah!
       const cabin = cone(0.32, 0.46, 4, 0x78350f, 0.06, 0.34, -0.06); cabin.rotation.y = Math.PI / 4;
       g.add(
         cabin,
-        box(0.22, 0.22, 0.06, 0xfef08a, 0.06, 0.22, 0.12, { basic: true }), // Kaca hangat cottage
-        // Dek kayu Kedai Pinus di kanan depan + tenda glamping putih di kiri depan
+        box(0.22, 0.22, 0.06, 0xfef08a, 0.06, 0.22, 0.12, { basic: true }),
         box(0.42, 0.06, 0.28, 0xb45309, 0.42, 0.13, 0.16),
         cone(0.20, 0.26, 6, 0xfefce8, -0.34, 0.23, 0.16)
       );
 
     } else if (lm === 'montel') {
-      // 27. AIR TERJUN MONTEL COLO — Tebing Batu Berundak + Curug Deras + Jembatan Bambu!
       addBase(0x15803d, 0x57534e);
-      // Tebing batu berundak lumut di belakang
       g.add(
         box(1.18, 0.72, 0.34, 0x57534e, 0, 0.46, -0.14, { flat: true }),
         box(0.72, 0.24, 0.38, 0x44403c, -0.24, 0.80, -0.14, { flat: true }),
-        // Air terjun deras putih-biru + buih di kolam jernih
         box(0.24, 0.76, 0.10, 0x7dd3fc, 0.06, 0.48, 0.04, { basic: true }),
         box(0.14, 0.74, 0.12, 0xffffff, 0.06, 0.48, 0.05, { basic: true }),
         cyl(0.38, 0.40, 0.06, 12, 0x0ea5e9, 0.06, 0.12, 0.18),
         sph(0.10, 0xffffff, 0.06, 0.16, 0.10, { basic: true }),
-        // Jembatan bambu kecil di depan kolam
         box(0.56, 0.05, 0.14, 0xb45309, -0.34, 0.18, 0.22)
       );
 
     } else if (lm === 'rahtawu') {
-      // 29. DESA RAHTAWU — Puncak Abiyoso + Sungai Kali Gelis + Jembatan & Gazebo!
       addBase(0x4d7c0f, 0x57534e);
-      // 2 Puncak Pegunungan Rahtawu (Abiyoso & Saptorenggo)
       g.add(
         cone(0.46, 0.86, 6, 0x15803d, -0.30, 0.52, -0.10, { flat: true }),
         cone(0.36, 0.68, 6, 0x16a34a,  0.28, 0.44, -0.12, { flat: true }),
-        // Aliran Kali Gelis berbatu di depan
         box(1.38, 0.05, 0.22, 0x38bdf8, 0, 0.12, 0.20),
         sph(0.08, 0x78716c, -0.42, 0.15, 0.22), sph(0.07, 0x78716c, 0.46, 0.15, 0.18)
       );
-      // Jembatan lengkung & Gazebo tepi sungai
       const br = new THREE.Mesh(new THREE.TorusGeometry(0.20, 0.04, 6, 12, Math.PI), M(0x92400e));
       br.position.set(0, 0.14, 0.20); br.rotation.y = Math.PI / 2;
       const gzRoof = cone(0.22, 0.16, 4, 0xb45309, 0.46, 0.40, 0.06); gzRoof.rotation.y = Math.PI / 4;
       g.add(br, box(0.22, 0.16, 0.22, 0xfef3c7, 0.46, 0.22, 0.06), gzRoof);
 
     } else if (lm === 'sunan_muria') {
-      // 31. MAKAM SUNAN MURIA COLO — Tangga Lereng + Gapura Paduraksa Bata + Masjid Tajug 3!
       addBase(0x15803d, 0x78350f);
-      // Bukit hijau berundak + tangga batu menanjak di depan
       g.add(
         cyl(0.56, 0.68, 0.28, 8, 0x166534, 0, 0.24, -0.04, { flat: true }),
         box(0.24, 0.08, 0.24, 0xd6d3d1, 0, 0.14, 0.24),
         box(0.24, 0.14, 0.16, 0xe7e5e4, 0, 0.20, 0.16),
-        // Gapura Paduraksa Bata Merah khas Walisongo di depan masjid
         box(0.10, 0.28, 0.09, 0x9a3412, -0.14, 0.46, 0.16),
         box(0.10, 0.28, 0.09, 0x9a3412,  0.14, 0.46, 0.16),
         cone(0.20, 0.16, 4, 0x7c2d12, 0, 0.66, 0.16)
       );
-      // Masjid Sunan Muria beratap Tajug Tumpang 3 di puncak!
       const t1 = cone(0.42, 0.18, 4, 0x451a03, 0, 0.68, -0.08); t1.rotation.y = Math.PI / 4;
       const t2 = cone(0.28, 0.16, 4, 0x3b1508, 0, 0.84, -0.08); t2.rotation.y = Math.PI / 4;
       const t3 = cone(0.16, 0.14, 4, 0x291306, 0, 0.98, -0.08); t3.rotation.y = Math.PI / 4;
       g.add(box(0.52, 0.22, 0.40, 0xf8fafc, 0, 0.49, -0.08), t1, t2, t3, sph(0.05, 0xfacc15, 0, 1.08, -0.08, { basic: true }));
 
     } else if (lm === 'hills_vaganza') {
-      // 32. THE HILLS VAGANZA — Kincir Angin Belanda 3D + Taman Bunga + Gazebo!
       addBase(0x86efac, 0x16a34a);
-      // Kincir Angin Ikonik (Kiri-Tengah)
       const wm = new THREE.Group(); wm.position.set(-0.24, 0.10, -0.04);
       wm.add(
         cyl(0.14, 0.22, 0.56, 8, 0xfef3c7, 0, 0.28, 0),
         cone(0.17, 0.18, 8, 0xdc2626, 0, 0.64, 0)
       );
-      // 4 Bilah Kincir Angin menyilang di depan
+      // Bilah kincir angin sekarang berputar otomatis!
       const blades = new THREE.Group(); blades.position.set(0, 0.50, 0.17); blades.rotation.z = 0.35;
       blades.add(
         box(0.66, 0.06, 0.03, 0x78350f, 0, 0, 0),
@@ -1266,8 +1132,8 @@ window.MonoWorld = (function () {
         sph(0.045, 0xfacc15, 0, 0, 0.02)
       );
       wm.add(blades);
+      spinningBlades.push(blades);
       g.add(wm);
-      // Taman bunga warna-warni & gazebo (Kanan)
       [0xec4899, 0xfacc15, 0xa855f7, 0xf97316].forEach((fc, idx) => {
         g.add(sph(0.09, fc, 0.18 + (idx % 2) * 0.24, 0.16, -0.12 + Math.floor(idx / 2) * 0.26));
       });
@@ -1275,40 +1141,32 @@ window.MonoWorld = (function () {
       g.add(box(0.28, 0.20, 0.28, 0xffffff, 0.44, 0.22, -0.06), gz);
 
     } else if (lm === 'mall_kudus') {
-      // 34. KUDUS EXTENSION MALL (KEM) — Fasad Mall Modern Kaca Biru + Kanopi Drop-off + Neon Box!
       addBase(0x94a3b8, 0x334155);
       g.add(
         box(1.26, 0.50, 0.48, 0xe2e8f0, 0, 0.35, -0.06),
-        box(1.16, 0.26, 0.50, 0x0284c7, 0, 0.36, -0.06), // Kaca mal luas
+        box(1.16, 0.26, 0.50, 0x0284c7, 0, 0.36, -0.06),
         box(1.28, 0.06, 0.50, 0x1e3a8a, 0, 0.62, -0.06),
-        // Kanopi lobi drop-off melengkung di depan + Neon Box kuning-merah
         box(0.56, 0.06, 0.24, 0x38bdf8, 0, 0.28, 0.22),
         box(0.68, 0.14, 0.08, 0xfacc15, 0, 0.72, 0.14, { basic: true }),
-        // Mobil parkir kecil di depan mall
         box(0.22, 0.09, 0.12, 0xef4444, -0.44, 0.15, 0.24),
         box(0.22, 0.09, 0.12, 0xf8fafc,  0.44, 0.15, 0.24)
       );
 
     } else if (lm === 'lingkar_kudus') {
-      // 35. JALAN LINGKAR KUDUS — Jalan 4 Lajur + Median Taman + Rambu Hijau + Truk!
       addBase(0x334155, 0x1e293b);
-      // Median taman hijau tengah + marka jalan + portal rambu hijau
       g.add(
         box(1.38, 0.06, 0.10, 0x16a34a, 0, 0.12, 0),
         box(1.34, 0.02, 0.03, 0xf8fafc, 0, 0.105, -0.18, { basic: true }),
         box(1.34, 0.02, 0.03, 0xf8fafc, 0, 0.105,  0.18, { basic: true }),
-        // Portal rambu penunjuk arah hijau melintang
         cyl(0.022, 0.026, 0.54, 6, 0x94a3b8, -0.10, 0.36, -0.28),
         cyl(0.022, 0.026, 0.54, 6, 0x94a3b8, -0.10, 0.36,  0.28),
         box(0.06, 0.14, 0.62, 0x15803d, -0.10, 0.56, 0),
-        // Truk kontainer biru & mobil putih melaju berlawanan
         box(0.42, 0.20, 0.18, 0x0284c7, -0.42, 0.21, -0.18),
         box(0.16, 0.16, 0.18, 0xf8fafc, -0.14, 0.19, -0.18),
         box(0.28, 0.12, 0.16, 0xef4444,  0.42, 0.17,  0.18)
       );
 
     } else if (lm === 'pln') {
-      // 12. PLN UP3 KUDUS — Gardu Trafo + Menara SUTET + Petir Emas Berputar
       addBase(0x94a3b8, 0x475569);
       g.add(
         box(0.46, 0.30, 0.36, 0xf8fafc, -0.36, 0.25, 0),
@@ -1322,7 +1180,6 @@ window.MonoWorld = (function () {
       g.add(bolt); animatedLandmarks.push({ mesh: bolt, baseY: 0.52, spin: 2.2 });
 
     } else if (lm === 'pdam') {
-      // 28. PDAM TIRTA MURIA — Rumah Pompa + Menara Tandon Air + Tetesan Kristal
       addBase(0xe0f2fe, 0x0284c7);
       g.add(box(0.44, 0.26, 0.36, 0xf8fafc, -0.38, 0.23, 0), box(0.46, 0.06, 0.38, 0x0284c7, -0.38, 0.38, 0));
       [[-0.06, -0.08], [0.14, -0.08], [-0.06, 0.08], [0.14, 0.08]].forEach(([px, pz]) => {
@@ -1357,7 +1214,6 @@ window.MonoWorld = (function () {
       g.add(dm); animatedLandmarks.push({ mesh: dm, baseY: 0.50, spin: 2.2 });
 
     } else if (lm === 'jail_cell') {
-      // 10. POLRES KUDUS — Pos Penjagaan + Sel Jeruji + Palang Portal
       g.add(
         box(1.18, 0.78, 0.96, 0x475569, -0.76, 0.39, 0.76),
         box(1.24, 0.12, 1.04, 0x1e3a8a, -0.76, 0.82, 0.76),
@@ -1366,7 +1222,6 @@ window.MonoWorld = (function () {
       [-1.08, -0.88, -0.68, -0.48].forEach(bx => g.add(cyl(0.03, 0.03, 0.76, 6, 0xe2e8f0, bx, 0.40, 0.26)));
 
     } else if (lm === 'parking_spot') {
-      // 20. ALUN-ALUN BEBAS — Taman Pojok + Koin Emas Jackpot + Pohon
       g.add(
         cyl(0.72, 0.76, 0.08, 14, 0x22c55e, -0.78, 0.04, -0.78),
         cyl(0.24, 0.24, 0.36, 12, 0xfacc15, -0.88, 0.24, -0.88, { em: 0xb45309 }),
@@ -1377,7 +1232,6 @@ window.MonoWorld = (function () {
       );
 
     } else if (lm === 'police_car') {
-      // 30. RAZIA SIMPANG 7 — Mobil Patroli Polisi + Sirine + Cone Razia Oranye
       const pc = new THREE.Group(); pc.position.set(0.72, 0.20, -0.72); pc.rotation.y = -Math.PI / 4;
       pc.add(
         box(0.88, 0.24, 0.48, 0x1e293b, 0, 0.02, 0),
@@ -1435,7 +1289,6 @@ window.MonoWorld = (function () {
     ctx.closePath(); ctx.fill();
   }
 
-  // Ilustrasi Pemandangan & Ikon Khas Masing-Masing Tempat di Tengah Petak
   function drawTilePictureCard(ctx, tile, x, y, w, h) {
     ctx.save();
     ctx.beginPath();
@@ -1453,7 +1306,6 @@ window.MonoWorld = (function () {
     const isFood   = ['kuliner_lentog', 'sentra_jenang', 'pasar_kliwon', 'pasar_bitingan'].includes(lm);
     const isNight  = ['mall_kudus', 'kaw_jati', 'pln', 'lingkar_kudus'].includes(lm);
 
-    // 1. Langit Gradasi Sesuai Suasana Lokasi
     const sky = ctx.createLinearGradient(x, y, x, y + h);
     if (isWater)       { sky.addColorStop(0, '#0284c7'); sky.addColorStop(1, '#bae6fd'); }
     else if (isNature) { sky.addColorStop(0, '#38bdf8'); sky.addColorStop(1, '#dcfce7'); }
@@ -1465,11 +1317,9 @@ window.MonoWorld = (function () {
     else               { sky.addColorStop(0, '#60a5fa'); sky.addColorStop(1, '#fef9c3'); }
     ctx.fillStyle = sky; ctx.fillRect(x, y, w, h);
 
-    // Matahari / Cahaya Latar
     ctx.fillStyle = 'rgba(255,255,255,0.45)';
     ctx.beginPath(); ctx.arc(x + w * 0.80, y + h * 0.25, 26, 0, Math.PI * 2); ctx.fill();
 
-    // 2. Siluet Pemandangan Khas Lokasi
     if (isNature || lm === 'ojek_colo') {
       ctx.fillStyle = '#15803d';
       ctx.beginPath(); ctx.moveTo(x, y + h); ctx.lineTo(x + w * 0.32, y + h * 0.34); ctx.lineTo(x + w * 0.68, y + h); ctx.closePath(); ctx.fill();
@@ -1501,7 +1351,6 @@ window.MonoWorld = (function () {
       ctx.fillStyle = 'rgba(15,23,42,0.16)'; ctx.fillRect(x, y + h * 0.72, w, h * 0.28);
     }
 
-    // 3. Emoji Ikon Besar di Tengah Kartu sebagai Fokus Visual
     const iconMap = {
       kuliner_lentog: '🍲', desa_kaliwungu: '🏡', bus_jati: '🚌', kaw_jati: '🏭',
       museum_kretek: '🏛️', taman_krida: '🎡', gor_wergu: '🏟️', kampus_umk: '🎓',
@@ -1518,7 +1367,6 @@ window.MonoWorld = (function () {
     ctx.fillText(em, x + w * 0.5, y + h * 0.52);
 
     ctx.restore();
-    // Bingkai Kartu Gambar
     ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 6;
     ctx.beginPath();
     ctx.moveTo(x + r, y); ctx.lineTo(x + w - r, y); ctx.quadraticCurveTo(x + w, y, x + w, y + r);
@@ -1554,7 +1402,6 @@ window.MonoWorld = (function () {
       ctx.fillStyle = hg; ctx.fillRect(12, 12, W - 24, 174);
       ctx.fillStyle = '#fde047'; ctx.fillRect(12, 186, W - 24, 10);
 
-      // Gambar Pemandangan Tempat di Tengah Petak (tidak polos lagi!)
       drawTilePictureCard(ctx, tile, 26, 206, W - 52, 174);
 
       ctx.fillStyle = '#0284c7'; fillRoundRect(ctx, 42, 394, W - 84, 78, 22);
@@ -1598,7 +1445,6 @@ window.MonoWorld = (function () {
         ctx.drawImage(img, x, y, w, h);
         ctx.restore();
 
-        // Bingkai putih rapi di sekeliling foto
         ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 6;
         ctx.beginPath();
         ctx.moveTo(x + r, y); ctx.lineTo(x + w - r, y); ctx.quadraticCurveTo(x + w, y, x + w, y + r);
@@ -1615,7 +1461,6 @@ window.MonoWorld = (function () {
     return tex;
   }
 
-  // Tentukan gaya baliho 3D berdasarkan karakter lokasi agar tidak seragam/membosankan
   function getSignStyle(tile) {
     if (tile.type === 'dana' || tile.type === 'kesempatan' || tile.type === 'tax') return 'mini';
     if (tile.type === 'transport' || tile.type === 'utility') return 'road';
@@ -1625,7 +1470,6 @@ window.MonoWorld = (function () {
     return 'modern';
   }
 
-  // BALIHO 3D VARIATIF (5 GAYA KHAS KOTA KUDUS + PADUAN WARNA KEPEMILIKAN!)
   function createSignBoardTexture(tile, ownerInfo = null, houses = 0, isMortgaged = false) {
     const style = getSignStyle(tile);
     const c = document.createElement('canvas'); c.width = 512; c.height = 200;
@@ -1635,31 +1479,28 @@ window.MonoWorld = (function () {
       : (tile.type === 'dana' ? '#0284c7' : tile.type === 'kesempatan' ? '#ea580c' : tile.type === 'tax' ? '#be123c' : '#15803d');
     const ownerColor = ownerInfo ? (isMortgaged ? '#475569' : (ownerInfo.color || '#ef4444')) : null;
 
-    // 1. Latar berbeda sesuai tipe baliho (tetap padukan warna pemilik jika sudah dibeli)
     const bg = ctx.createLinearGradient(0, 0, 0, 200);
     if (ownerColor) {
       bg.addColorStop(0, ownerColor);
       bg.addColorStop(0.55, '#0f172a');
       bg.addColorStop(1, ownerColor);
     } else if (style === 'heritage') {
-      bg.addColorStop(0, '#451a03'); bg.addColorStop(1, '#78350f'); // Cokelat ukir klasik Kudus
+      bg.addColorStop(0, '#451a03'); bg.addColorStop(1, '#78350f');
     } else if (style === 'nature') {
-      bg.addColorStop(0, '#14532d'); bg.addColorStop(1, '#166534'); // Hijau rimba Muria
+      bg.addColorStop(0, '#14532d'); bg.addColorStop(1, '#166534');
     } else if (style === 'road') {
-      bg.addColorStop(0, '#047857'); bg.addColorStop(1, '#065f46'); // Hijau rambu jalan raya
+      bg.addColorStop(0, '#047857'); bg.addColorStop(1, '#065f46');
     } else if (style === 'mini') {
       bg.addColorStop(0, groupColor); bg.addColorStop(1, '#0f172a');
     } else {
-      bg.addColorStop(0, '#0f172a'); bg.addColorStop(1, '#1e293b'); // Videotron modern
+      bg.addColorStop(0, '#0f172a'); bg.addColorStop(1, '#1e293b');
     }
     ctx.fillStyle = bg;
     ctx.fillRect(0, 0, 512, 200);
 
-    // Pita warna zona di atas
     ctx.fillStyle = style === 'road' ? '#ffffff' : groupColor;
     ctx.fillRect(10, 10, 492, style === 'road' ? 14 : 34);
 
-    // Bingkai luar
     const defaultBorder = style === 'heritage' ? '#f59e0b' : (style === 'nature' ? '#86efac' : (style === 'road' ? '#ffffff' : '#38bdf8'));
     ctx.strokeStyle = ownerColor || defaultBorder;
     ctx.lineWidth = 14;
@@ -1668,7 +1509,6 @@ window.MonoWorld = (function () {
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
 
-    // Label kecil atas (kecuali rambu jalan yang dibuat simpel)
     if (style !== 'road') {
       ctx.fillStyle = '#ffffff';
       ctx.font = '900 20px Nunito, sans-serif';
@@ -1676,7 +1516,6 @@ window.MonoWorld = (function () {
       ctx.fillText(topLabel.slice(0, 26), 256, 28);
     }
 
-    // Judul Nama Tempat
     const rawTitle = (tile.name && tile.name.length <= 16) ? tile.name : (tile.short || tile.name || '');
     const title = String(rawTitle).toUpperCase();
     ctx.font = title.length > 13 ? '900 42px Nunito, sans-serif' : '900 50px Nunito, sans-serif';
@@ -1686,7 +1525,6 @@ window.MonoWorld = (function () {
     ctx.fillStyle = '#ffffff';
     ctx.fillText(title, 256, style === 'road' ? 86 : 98);
 
-    // Pita Bawah: Pemilik atau Harga
     if (ownerInfo) {
       ctx.fillStyle = ownerColor;
       fillRoundRect(ctx, 26, 138, 460, 44, 14);
@@ -1721,7 +1559,6 @@ window.MonoWorld = (function () {
 
     let board;
     if (style === 'modern') {
-      // 1. VIDEOTRON MODERN: 1 tiang baja tebal di tengah + layar lebar tinggi + neon atas
       grp.add(
         cyl(0.085, 0.11, 1.38, 10, 0x334155, 0, 0.69, 0),
         box(0.42, 0.10, 0.32, 0x1e293b, 0, 0.05, 0)
@@ -1738,7 +1575,6 @@ window.MonoWorld = (function () {
       grp.rotation.y = 0.22;
 
     } else if (style === 'heritage') {
-      // 2. GAPURA HERITAGE KUDUS: 2 tiang bata/kayu + atap Joglo mini di atas papan!
       [-0.62, 0.62].forEach(px => {
         grp.add(
           box(0.11, 1.24, 0.11, 0x9a3412, px, 0.62, 0),
@@ -1750,7 +1586,6 @@ window.MonoWorld = (function () {
         [frameMat, frameMat, frameMat, frameMat, faceMat, faceMat]
       );
       board.position.set(0, 1.36, 0.02);
-      // Atap limasan/joglo mini khas Kudus
       const roof = new THREE.Mesh(new THREE.ConeGeometry(1.12, 0.34, 4), M(0x9a3412));
       roof.position.set(0, 1.82, 0.02);
       roof.rotation.y = Math.PI / 4;
@@ -1761,7 +1596,6 @@ window.MonoWorld = (function () {
       grp.rotation.y = 0.18;
 
     } else if (style === 'nature') {
-      // 3. PAPAN KAYU WISATA ALAM: tiang kayu cokelat + palang gantung + ornamen daun
       [-0.58, 0.58].forEach(px => {
         grp.add(cyl(0.05, 0.065, 1.56, 7, 0x78350f, px, 0.78, 0));
       });
@@ -1780,7 +1614,6 @@ window.MonoWorld = (function () {
       grp.rotation.y = 0.16;
 
     } else if (style === 'road') {
-      // 4. RAMBU JALAN RAYA: 1 tiang besi di sisi kanan (model cantilever jalan raya!)
       grp.add(
         cyl(0.045, 0.055, 1.72, 8, 0x94a3b8, 0.68, 0.86, 0),
         box(0.18, 0.10, 0.18, 0x475569, 0.68, 0.05, 0),
@@ -1797,7 +1630,6 @@ window.MonoWorld = (function () {
       grp.rotation.y = 0.24;
 
     } else {
-      // 5. TOTEM PENDEK (Dana Umum, Kesempatan, Pajak): rendah & ringkas agar papan tidak penuh sesak!
       grp.add(
         cyl(0.04, 0.055, 0.82, 8, 0x475569, 0, 0.41, 0),
         cyl(0.14, 0.18, 0.07, 8, 0x334155, 0, 0.035, 0)
@@ -1847,10 +1679,10 @@ window.MonoWorld = (function () {
     const c = document.createElement('canvas'); c.width = 32; c.height = 256;
     const ctx = c.getContext('2d');
     const pals = {
-      nusantara: ['#0284c7', '#7dd3fc', '#fef9c3'], // Kudus Cerah
-      muria:     ['#1d4ed8', '#93c5fd', '#dcfce7'], // Lereng Muria Sejuk
-      kota:      ['#020617', '#0f172a', '#1e3a8a'], // Simpang 7 Malam
-      pantai:    ['#4c1d95', '#ea580c', '#fde047']  // Senja Kretek
+      nusantara: ['#0284c7', '#7dd3fc', '#fef9c3'],
+      muria:     ['#1d4ed8', '#93c5fd', '#dcfce7'],
+      kota:      ['#020617', '#0f172a', '#1e3a8a'],
+      pantai:    ['#4c1d95', '#ea580c', '#fde047']
     };
     const [topC, midC, botC] = pals[arenaId] || pals.nusantara;
     const g = ctx.createLinearGradient(0, 0, 0, 256);
@@ -1950,7 +1782,6 @@ window.MonoWorld = (function () {
     ambientField = pts;
   }
 
-  // 1. JALAN LINGKAR LUAR PAPAN + 3 KENDARAAN MINI MELAJU!
   function addRingRoadTraffic(isNight) {
     const isCircle = boardShape !== 'klasik';
     const R = boardShape === 'muria' ? 16.9 : (boardShape === 'bundaran' ? 15.8 : 13.75);
@@ -1973,9 +1804,9 @@ window.MonoWorld = (function () {
     }
 
     const specs = [
-      { kind: 'bus',    col: 0xef4444, acc: 0xfacc15, prog: 0.15, spd: 0.11 }, // Bus AKAP Kudus
-      { kind: 'truck',  col: 0x0284c7, acc: 0xf8fafc, prog: 1.48, spd: 0.09 }, // Truk Ekspedisi
-      { kind: 'angkot', col: 0xf59e0b, acc: 0xffffff, prog: 2.82, spd: 0.14 }  // Mobil / Angkot Kota
+      { kind: 'bus',    col: 0xef4444, acc: 0xfacc15, prog: 0.15, spd: 0.11 },
+      { kind: 'truck',  col: 0x0284c7, acc: 0xf8fafc, prog: 1.48, spd: 0.09 },
+      { kind: 'angkot', col: 0xf59e0b, acc: 0xffffff, prog: 2.82, spd: 0.14 }
     ];
 
     specs.forEach(sp => {
@@ -1998,13 +1829,11 @@ window.MonoWorld = (function () {
           box(0.52, 0.20, 0.54, sp.acc, 0, 0.42, -0.04)
         );
       }
-      // 4 Roda
       [[-0.34, 0.42], [0.34, 0.42], [-0.34, -0.42], [0.34, -0.42]].forEach(([wx, wz]) => {
         const wh = cyl(0.11, 0.11, 0.10, 8, 0x0f172a, wx, 0.11, wz);
         wh.rotation.z = Math.PI / 2;
         car.add(wh);
       });
-      // Lampu depan menyala saat malam / senja
       if (isNight) {
         const zFront = sp.kind === 'bus' ? 0.75 : (sp.kind === 'truck' ? 0.72 : 0.49);
         car.add(
@@ -2018,7 +1847,6 @@ window.MonoWorld = (function () {
     });
   }
 
-  // 2. BURUNG KECIL MELINGKARI PUNCAK GUNUNG MURIA!
   function addMuriaBirds() {
     for (let i = 0; i < 4; i++) {
       const bird = new THREE.Group();
@@ -2038,23 +1866,113 @@ window.MonoWorld = (function () {
     }
   }
 
-  // 3. EFEK BUIH AIR MENGALIR DI CURUG MONTEL & KALI GELIS!
-  function addFlowingWaterFX(parent) {
-    for (let i = 0; i < 6; i++) {
-      const foam = box(0.22, 0.08, 0.08, 0xffffff, 0.1 + (i % 2 === 0 ? -0.05 : 0.05), 0.3, -4.32, { basic: true });
-      foam.userData = { kind: 'fall', t: i / 6 };
-      parent.add(foam);
-      waterRipples.push(foam);
-    }
-    for (let i = 0; i < 8; i++) {
-      const rip = box(0.42, 0.03, 0.14, 0xe0f2fe, 0, 0.20, 0, { basic: true });
-      rip.userData = { kind: 'river', t: i / 8 };
-      parent.add(rip);
-      waterRipples.push(rip);
+  // UPGRADE ORNAMEN 1: 2 KOLAM AIR MANCUR + BANGKU TAMAN + DERETAN LAMPION DANDANGAN!
+  function addAlunFountainsAndOrnaments(parent, isNight) {
+    // 2 Kolam Air Mancur Simetris di sudut diagonal kosong lapangan rumput
+    [[-2.55, 2.75], [2.45, -2.75]].forEach(([fx, fz], fIdx) => {
+      const fg = new THREE.Group();
+      fg.position.set(fx, 0.30, fz);
+      fg.add(
+        cyl(0.64, 0.70, 0.14, 16, 0xe7e5e4, 0, 0.07, 0),
+        cyl(0.54, 0.54, 0.15, 16, 0x0ea5e9, 0, 0.075, 0),
+        cyl(0.13, 0.17, 0.34, 10, 0xcbd5e1, 0, 0.22, 0),
+        cyl(0.26, 0.13, 0.08, 12, 0xe2e8f0, 0, 0.38, 0),
+        sph(0.085, 0xbae6fd, 0, 0.46, 0, { basic: true })
+      );
+      for (let k = 0; k < 4; k++) {
+        const ang = (k / 4) * Math.PI * 2 + fIdx * 0.4;
+        const drop = sph(0.052, 0xe0f2fe, 0, 0.46, 0, { basic: true });
+        drop.userData = { ang, phase: k * 0.25 + fIdx * 0.5, rad: 0.38, baseY: 0.44 };
+        fg.add(drop);
+        fountainDroplets.push(drop);
+      }
+      parent.add(fg);
+    });
+
+    // 4 Bangku Taman Kayu + Pot Bunga Warna-Warni
+    const benches = [
+      [0, -4.16, 0], [0, 4.16, Math.PI],
+      [-3.86, -2.0, Math.PI / 2], [-3.86, 2.0, Math.PI / 2]
+    ];
+    benches.forEach(([bx, bz, rot], bi) => {
+      const bg = new THREE.Group();
+      bg.position.set(bx, 0.30, bz);
+      bg.rotation.y = rot;
+      bg.add(
+        box(0.84, 0.06, 0.22, 0x92400e, 0, 0.16, 0),
+        box(0.84, 0.17, 0.05, 0x78350f, 0, 0.26, -0.09),
+        box(0.06, 0.16, 0.18, 0x1e293b, -0.32, 0.08, 0),
+        box(0.06, 0.16, 0.18, 0x1e293b,  0.32, 0.08, 0),
+        cyl(0.10, 0.075, 0.13, 8, 0xb45309, -0.58, 0.065, 0),
+        sph(0.11, bi % 2 === 0 ? 0xec4899 : 0xfacc15, -0.58, 0.19, 0, { flat: true }),
+        cyl(0.10, 0.075, 0.13, 8, 0xb45309,  0.58, 0.065, 0),
+        sph(0.11, bi % 2 === 0 ? 0xf97316 : 0xa855f7,  0.58, 0.19, 0, { flat: true })
+      );
+      parent.add(bg);
+    });
+
+    // Deretan Lampion Festival Dandangan di 4 Sisi Tepi Alun-Alun
+    const lampionCols = [0xef4444, 0xfacc15, 0xf97316, 0xec4899];
+    const sides = [
+      { ax: 'x', fixed: -4.92, from: -2.8, to: 2.8 },
+      { ax: 'x', fixed:  4.92, from: -2.8, to: 2.8 },
+      { ax: 'z', fixed: -4.68, from: -2.8, to: 2.8 },
+      { ax: 'z', fixed:  4.68, from: -2.8, to: 2.8 }
+    ];
+    sides.forEach((sd, sIdx) => {
+      const p1 = sd.ax === 'x' ? [sd.from, sd.fixed] : [sd.fixed, sd.from];
+      const p2 = sd.ax === 'x' ? [sd.to,   sd.fixed] : [sd.fixed, sd.to];
+      parent.add(
+        cyl(0.028, 0.038, 1.28, 6, 0x475569, p1[0], 0.86, p1[1]),
+        cyl(0.028, 0.038, 1.28, 6, 0x475569, p2[0], 0.86, p2[1])
+      );
+      for (let k = 0; k < 5; k++) {
+        const u = (k + 0.5) / 5;
+        const posVal = sd.from + (sd.to - sd.from) * u;
+        const sag = Math.sin(u * Math.PI) * 0.15;
+        const lx = sd.ax === 'x' ? posVal : sd.fixed;
+        const lz = sd.ax === 'x' ? sd.fixed : posVal;
+        const col = lampionCols[(k + sIdx) % lampionCols.length];
+        const lmp = new THREE.Group();
+        lmp.position.set(lx, 1.44 - sag, lz);
+        lmp.add(
+          sph(0.11, col, 0, 0, 0, isNight ? { basic: true } : { em: col }),
+          cyl(0.038, 0.038, 0.035, 6, 0xfacc15, 0,  0.105, 0),
+          cyl(0.028, 0.028, 0.055, 6, 0xfacc15, 0, -0.115, 0)
+        );
+        lmp.userData = { phase: k * 0.9 + sIdx * 1.3 };
+        parent.add(lmp);
+        swayingOrnaments.push(lmp);
+      }
+    });
+  }
+
+  // UPGRADE ORNAMEN 2: SILUET PUNCAK GUNUNG MURIA BERTINGKAT + KABUT LERENG TIPIS!
+  function addMuriaMountainPanorama(arenaId) {
+    const isNight = arenaId === 'kota';
+    const mistCol = arenaId === 'pantai' ? 0xfed7aa : (isNight ? 0x94a3b8 : 0xf8fafc);
+    const mGroup = new THREE.Group();
+    mGroup.position.set(0, -0.68, -28.0);
+    mGroup.add(
+      cone(10.5, 12.2, 7, isNight ? 0x1e293b : 0x14532d,  0.0, 6.0,  0.0, { flat: true }),
+      cone( 7.6,  9.4, 7, isNight ? 0x334155 : 0x15803d, -8.2, 4.6,  2.0, { flat: true }),
+      cone( 7.2,  8.8, 7, isNight ? 0x334155 : 0x166534,  8.4, 4.3,  1.6, { flat: true }),
+      cone( 5.0,  5.6, 6, isNight ? 0x1e293b : 0x16a34a, -3.8, 2.7,  5.5, { flat: true }),
+      cone( 4.8,  5.4, 6, isNight ? 0x1e293b : 0x15803d,  4.4, 2.6,  5.2, { flat: true })
+    );
+    envGroup.add(mGroup);
+
+    const mistMat = new THREE.MeshBasicMaterial({ color: mistCol, transparent: true, opacity: isNight ? 0.14 : 0.28 });
+    for (let i = 0; i < 5; i++) {
+      const m = new THREE.Mesh(new THREE.SphereGeometry(2.3, 10, 8), mistMat);
+      m.scale.set(2.3, 0.36, 1.05);
+      m.position.set((i - 2) * 6.8, 5.2 + (i % 2) * 1.4, -21.5 - (i % 3) * 1.6);
+      m.userData = { speed: 0.24 + (i % 3) * 0.08 };
+      envGroup.add(m);
+      floatingClouds.push(m);
     }
   }
 
-  // 4. KOIN EMAS 3D TERBANG SAAT BAYAR SEWA!
   function spawnCoinStream(fromPos, toPos, count = 8) {
     if (!window.scene || !fromPos || !toPos) return;
     const total = Math.min(14, Math.max(4, count));
@@ -2075,7 +1993,6 @@ window.MonoWorld = (function () {
     }
   }
 
-  // 5. KEMBANG API 3D MERIAH (JACKPOT ALUN-ALUN & JUARA)!
   function spawnFireworks(rounds = 4) {
     const cols = [0xfacc15, 0x38bdf8, 0xf43f5e, 0x4ade80, 0xc084fc, 0xf97316];
     for (let r = 0; r < rounds; r++) {
@@ -2087,7 +2004,6 @@ window.MonoWorld = (function () {
     }
   }
 
-  // Helper bentuk persegi panjang bersudut membulat (khas Alun-alun Simpang 7)
   function createRoundedRectShape(w, h, r) {
     const s = new THREE.Shape();
     const x = -w / 2, y = -h / 2;
@@ -2113,14 +2029,13 @@ window.MonoWorld = (function () {
     return m;
   }
 
-  // DIORAMA TENGAH PAPAN: ALUN-ALUN SIMPANG 7 LEBAR + JALAN RAMPING (PROPORSI FOTO UDARA!)
+  // DIORAMA TENGAH PAPAN: ALUN-ALUN SIMPANG 7 LEBAR + JALAN RAMPING + AIR MANCUR + LAMPION!
   function buildCenterKudusDiorama3D(arena) {
     const cGrp = new THREE.Group();
     const isNight = arena.id === 'kota' || arena.id === 'pantai';
     const roadCol = isNight ? 0x1e293b : 0x374151;
     const baseWalkCol = isNight ? 0x334155 : 0xd6d3d1;
 
-    // 1. Dasar Trotoar & Blok Kota (Terang, BUKAN aspal hitam penuh!)
     if (boardShape === 'klasik') {
       cGrp.add(box(17.10, 0.24, 17.10, baseWalkCol, 0, 0.0, 0));
     } else {
@@ -2131,17 +2046,15 @@ window.MonoWorld = (function () {
       if (boardShape === 'muria') cGrp.scale.setScalar(0.92);
     }
 
-    // 2. Jalan Aspal Lingkar RAMPING (lebar 1.12) + 7 Cabang Simpang Tujuh!
     cGrp.add(makeRoundedExtrude(12.84, 13.34, 3.27, 0.09, roadCol, 0.165));
-    // 7 Cabang jalan menuju tepi papan (Simpang Tujuh)
     const branches = [
-      [1.08, 0.08, 2.40, -3.75, 0.125, -7.30,  0.00], // Jl. Utara-Barat
-      [1.08, 0.08, 2.40,  3.75, 0.125, -7.30, -0.14], // Jl. Pemuda (Utara-Timur)
-      [2.40, 0.08, 0.96,  7.25, 0.125, -1.65,  0.14], // Jl. A. Yani Atas
-      [2.40, 0.08, 0.96,  7.25, 0.125,  1.65, -0.12], // Jl. A. Yani Bawah
-      [1.08, 0.08, 2.60,  4.10, 0.125,  7.25, -0.22], // Jl. Sudirman (Tenggara)
-      [2.40, 0.08, 1.04, -7.25, 0.125,  1.35,  0.06], // Jl. Barat
-      [1.08, 0.08, 2.40, -3.90, 0.125,  7.25,  0.10]  // Jl. Barat-Daya
+      [1.08, 0.08, 2.40, -3.75, 0.125, -7.30,  0.00],
+      [1.08, 0.08, 2.40,  3.75, 0.125, -7.30, -0.14],
+      [2.40, 0.08, 0.96,  7.25, 0.125, -1.65,  0.14],
+      [2.40, 0.08, 0.96,  7.25, 0.125,  1.65, -0.12],
+      [1.08, 0.08, 2.60,  4.10, 0.125,  7.25, -0.22],
+      [2.40, 0.08, 1.04, -7.25, 0.125,  1.35,  0.06],
+      [1.08, 0.08, 2.40, -3.90, 0.125,  7.25,  0.10]
     ];
     branches.forEach(([w, h, d, x, y, z, rot]) => {
       const br = box(w, h, d, roadCol, x, y, z);
@@ -2149,7 +2062,6 @@ window.MonoWorld = (function () {
       cGrp.add(br);
     });
 
-    // Marka garis putih putus-putus & zebra cross tipis di jalan ramping
     [-2.4, -0.8, 0.8, 2.4].forEach(off => {
       cGrp.add(
         box(0.45, 0.02, 0.07, 0xf8fafc, off, 0.172,  6.11, { basic: true }),
@@ -2166,16 +2078,13 @@ window.MonoWorld = (function () {
       );
     });
 
-    // 3. ALUN-ALUN SIMPANG TUJUH LEBAR (10.6 x 11.1 — Mendominasi Tengah Persis Foto!)
     cGrp.add(
-      makeRoundedExtrude(10.60, 11.10, 2.15, 0.12, 0xe7e5e4, 0.22), // Kanstin batu
-      makeRoundedExtrude(10.16, 10.66, 1.95, 0.12, 0xc2785c, 0.25), // Jalur jogging terakota
-      makeRoundedExtrude( 8.95,  9.45, 1.50, 0.12, isNight ? 0x14532d : 0x5c9414, 0.28), // Rumput luar
-      makeRoundedExtrude( 7.70,  8.20, 1.15, 0.10, isNight ? 0x166534 : 0x76a818, 0.295) // Rumput tengah cerah
+      makeRoundedExtrude(10.60, 11.10, 2.15, 0.12, 0xe7e5e4, 0.22),
+      makeRoundedExtrude(10.16, 10.66, 1.95, 0.12, 0xc2785c, 0.25),
+      makeRoundedExtrude( 8.95,  9.45, 1.50, 0.12, isNight ? 0x14532d : 0x5c9414, 0.28),
+      makeRoundedExtrude( 7.70,  8.20, 1.15, 0.10, isNight ? 0x166534 : 0x76a818, 0.295)
     );
 
-    // 4. Detail Khas Foto Udara di Dalam Alun-Alun:
-    // (a) Sisi Timur: Teras Paving Kotak-Kotak + Podium Kecil Menjorok ke Rumput!
     cGrp.add(
       box(1.18, 0.03, 5.40, 0xd6b094, 3.65, 0.298, 0.15),
       box(1.05, 0.035, 1.05, 0xe7d3c1, 2.65, 0.302, 0.20)
@@ -2183,13 +2092,11 @@ window.MonoWorld = (function () {
     for (let pz = -2.1; pz <= 2.3; pz += 0.88) {
       cGrp.add(box(1.10, 0.036, 0.06, 0xa87c61, 3.65, 0.302, pz));
     }
-    // (b) Sisi Barat: Jalur Taman Melengkung di Tepi Pohon
     cGrp.add(
       box(0.55, 0.03, 5.60, 0xd6c3a5, -3.82, 0.298, 0.0),
       cyl(0.65, 0.65, 0.035, 12, 0xd6c3a5, -3.55, 0.298, 0.0)
     );
 
-    // 5. Cincin Pohon Peneduh Rindang Mengelilingi Alun-Alun (24 pohon persis foto udara!)
     const treeRing = [
       [-3.2, -4.65], [-2.0, -4.75], [-0.7, -4.78], [0.7, -4.78], [2.0, -4.75], [3.2, -4.65],
       [-3.2,  4.65], [-2.0,  4.75], [-0.7,  4.78], [0.7,  4.78], [2.0,  4.75], [3.2,  4.65],
@@ -2208,7 +2115,6 @@ window.MonoWorld = (function () {
       cGrp.add(tr);
     });
 
-    // 4 Lampu Taman Klasik di Sudut Dalam Alun-Alun
     [[-3.65, -3.85], [3.65, -3.85], [-3.65, 3.85], [3.65, 3.85]].forEach(([lx, lz]) => {
       const gl = new THREE.Group(); gl.position.set(lx, 0.28, lz);
       gl.add(
@@ -2222,40 +2128,37 @@ window.MonoWorld = (function () {
       cGrp.add(gl);
     });
 
-    // 6. 4 LANDMARK IKONIK KOTA KUDUS + BANGUNAN KOTA DI LUAR JALAN RAMPING!
-    // (a) UTARA: Komplek Menara Kudus & Masjid Al-Aqsha
+    // Tambahkan Air Mancur + Bangku Taman + Lampion Dandangan!
+    addAlunFountainsAndOrnaments(cGrp, isNight);
+
     const menaraDiorama = buildMenaraKudusComplex3D(0.94);
     menaraDiorama.position.set(0, 0.12, -7.35);
     cGrp.add(menaraDiorama);
 
-    // (b) TIMUR: Taman Median Hijau Jl. A. Yani + Monumen Tugu Asap Taman Oasis!
     cGrp.add(
       box(1.55, 0.08, 2.25, 0x16a34a, 7.25, 0.16, 0),
-      cyl(0.34, 0.36, 0.09, 8, 0xf8fafc, 6.72, 0.17, -0.72) // Tugu putih segi-8 di ujung median!
+      cyl(0.34, 0.36, 0.09, 8, 0xf8fafc, 6.72, 0.17, -0.72)
     );
     const oasisDiorama = buildMonumenOasis3D(0.76);
     oasisDiorama.position.set(7.25, 0.12, 0.05);
     oasisDiorama.rotation.y = -Math.PI / 2;
     cGrp.add(oasisDiorama);
 
-    // (c) BARAT: Bundaran Patung Jenderal Ahmad Yani Kudus (menghadap Alun-Alun!)
     const ayaniDiorama = buildPatungAYani3D(0.76);
     ayaniDiorama.position.set(-7.25, 0.12, -0.25);
     ayaniDiorama.rotation.y = Math.PI / 2;
     cGrp.add(ayaniDiorama);
 
-    // (d) SELATAN: Gedung Panjang Plaza Kudus (Ramayana/Matahari) + JPO Diagonal di Tenggara!
     const southPlaza = new THREE.Group();
     southPlaza.position.set(-0.15, 0.12, 7.36);
     southPlaza.add(
       box(4.65, 0.66, 1.12, 0xe2e8f0, 0, 0.33, 0),
       box(4.78, 0.10, 1.20, 0x94a3b8, 0, 0.68, 0),
-      box(2.10, 0.12, 0.92, 0x64748b, 0, 0.76, 0), // Atap skylight tengah
-      box(4.20, 0.18, 0.06, 0x0284c7, 0, 0.42, -0.57, { basic: isNight }) // Kaca depan menghadap Alun-Alun
+      box(2.10, 0.12, 0.92, 0x64748b, 0, 0.76, 0),
+      box(4.20, 0.18, 0.06, 0x0284c7, 0, 0.42, -0.57, { basic: isNight })
     );
     cGrp.add(southPlaza);
 
-    // JPO (Jembatan Penyeberangan Orang) melintang diagonal di sudut Tenggara persis foto!
     const jpo = new THREE.Group();
     jpo.position.set(3.55, 0.12, 6.90);
     jpo.rotation.y = 0.42;
@@ -2267,7 +2170,6 @@ window.MonoWorld = (function () {
     );
     cGrp.add(jpo);
 
-    // (e) Deretan Rumah Atap Genteng Merah Khas Kudus di 4 Sudut Blok Kota
     const cornerHouses = [
       [-6.35, -6.55, 1.15, 0.82, 0xb45309], [-6.85, -5.45, 0.95, 0.72, 0xc2410c],
       [ 6.35, -6.55, 1.15, 0.85, 0x9a3412], [ 6.85, -5.35, 0.95, 0.75, 0xe2e8f0],
@@ -2282,14 +2184,12 @@ window.MonoWorld = (function () {
       cGrp.children[cGrp.children.length - 1].rotation.y = Math.PI / 4;
     });
 
-    // 7. Arena Dadu Marmer Emas di Pusat Lapangan Hijau Alun-Alun
     const dicePad = new THREE.Mesh(
       new THREE.CylinderGeometry(2.28, 2.46, 0.14, 36),
       [M(arena.gold), new THREE.MeshLambertMaterial({ map: createCenterLogoTexture() }), M(arena.gold)]
     );
     dicePad.position.set(0, 0.34, 0); dicePad.receiveShadow = true; cGrp.add(dicePad);
 
-    // 8. 2 Pedestal Kartu 3D Rapi di Sudut Diagonal Dalam Lapangan Hijau
     const buildDeckPed = (x, z, baseHex, cardHex, iconHex, spinDir) => {
       const ped = new THREE.Group(); ped.position.set(x, 0.30, z); ped.rotation.y = Math.PI / 4;
       ped.add(
@@ -2304,7 +2204,6 @@ window.MonoWorld = (function () {
     buildDeckPed(-2.65, -2.85, 0x1e3a8a, 0x0284c7, 0xfacc15,  1);
     buildDeckPed( 2.45,  2.95, 0x9a3412, 0xea580c, 0xfef08a, -1);
 
-    // 9. 3 Mobil Mini Melaju Pas di Tengah Jalan Aspal Ramping!
     [0.0, 0.33, 0.66].forEach((startU, idx) => {
       const carCols = [0xf8fafc, 0x38bdf8, 0xef4444];
       const mCar = new THREE.Group();
@@ -2330,7 +2229,8 @@ window.MonoWorld = (function () {
     const arena = ARENAS[arenaId] || ARENAS.nusantara;
     disposeGroupChildren(boardGroup); disposeGroupChildren(envGroup);
     animatedLandmarks = []; clickableTileMeshes = [];
-    floatingClouds = []; orbitBalloons = []; trafficCars = []; muriaBirds = []; waterRipples = []; popAnims = []; ambientField = null;
+    floatingClouds = []; orbitBalloons = []; trafficCars = []; muriaBirds = []; waterRipples = [];
+    fountainDroplets = []; swayingOrnaments = []; spinningBlades = []; popAnims = []; ambientField = null;
     updateSkyDome(arena.id);
     buildingGroups = new Array(40).fill(null); tileSignData = new Array(40).fill(null); tileAnchors = new Array(40).fill(null);
 
@@ -2340,14 +2240,12 @@ window.MonoWorld = (function () {
     const ground = new THREE.Mesh(new THREE.CircleGeometry(76, 36), M(arena.ground));
     ground.rotation.x = -Math.PI / 2; ground.position.y = -0.68; ground.receiveShadow = true; envGroup.add(ground);
 
-    // Panorama Sekeliling Kota Kudus (Pegunungan Muria di Utara + Pohon & Gedung Kota)
     for (let i = 0; i < 20; i++) {
       const a = (i / 20) * Math.PI * 2 + 0.10, r = 20.8 + (i % 3) * 4.2, x = Math.cos(a) * r, z = Math.sin(a) * r;
       if (arena.id === 'kota') {
         const h = 4.2 + (i % 4) * 2.4;
         envGroup.add(box(2.4, h, 2.4, i % 2 === 0 ? 0x1e293b : 0x334155, x, h * 0.5 - 0.65, z), box(2.48, 0.20, 2.48, i % 2 === 0 ? 0x38bdf8 : 0xfacc15, x, h - 0.58, z, { basic: true }));
       } else if (z < -10) {
-        // Deretan Bukit Pegunungan Muria di sisi belakang!
         const h = 5.5 + (i % 3) * 2.4;
         envGroup.add(cone(3.6, h, 7, i % 2 === 0 ? 0x15803d : 0x166534, x, h * 0.5 - 0.68, z, { flat: true }));
       } else {
@@ -2358,26 +2256,27 @@ window.MonoWorld = (function () {
     }
 
     const isNight = arena.id === 'kota' || arena.id === 'pantai';
- if (boardShape === 'klasik') {
-   boardGroup.add(box(24.0, 0.44, 24.0, arena.rim, 0, -0.34, 0));
-   [[24.4, 0.52, 0.56, 0, 0.04, 11.84], [24.4, 0.52, 0.56, 0, 0.04, -11.84], [0.56, 0.52, 23.2, 11.84, 0.04, 0], [0.56, 0.52, 23.2, -11.84, 0.04, 0]].forEach(([w, h, d, x, y, z]) => {
-     boardGroup.add(box(w, h, d, arena.rim, x, y, z), box(w + 0.04, 0.09, d + 0.04, arena.gold, x, y + 0.26, z));
-   });
-   [[-11.84, -11.84], [11.84, -11.84], [-11.84, 11.84], [11.84, 11.84]].forEach(([lx, lz]) => {
-     addStreetLamp(boardGroup, lx, 0.30, lz, isNight);
-   });
- } else {
-   const deckR = boardShape === 'muria' ? 15.5 : 14.5;
-   boardGroup.add(cyl(deckR, deckR + 0.45, 0.44, 48, arena.rim, 0, -0.34, 0));
-   const outerGold = new THREE.Mesh(new THREE.TorusGeometry(deckR + 0.05, 0.14, 8, 56), M(arena.gold));
-   outerGold.rotation.x = Math.PI / 2; outerGold.position.y = -0.10;
-   boardGroup.add(outerGold);
-   for (let k = 0; k < 8; k++) {
-     const la = (k / 8) * Math.PI * 2;
-     addStreetLamp(boardGroup, Math.cos(la) * (deckR - 0.15), -0.10, Math.sin(la) * (deckR - 0.15), isNight);
-   }
- }
- boardGroup.add(buildCenterKudusDiorama3D(arena));
+    if (boardShape === 'klasik') {
+      boardGroup.add(box(24.0, 0.44, 24.0, arena.rim, 0, -0.34, 0));
+      [[24.4, 0.52, 0.56, 0, 0.04, 11.84], [24.4, 0.52, 0.56, 0, 0.04, -11.84], [0.56, 0.52, 23.2, 11.84, 0.04, 0], [0.56, 0.52, 23.2, -11.84, 0.04, 0]].forEach(([w, h, d, x, y, z]) => {
+        boardGroup.add(box(w, h, d, arena.rim, x, y, z), box(w + 0.04, 0.09, d + 0.04, arena.gold, x, y + 0.26, z));
+      });
+      [[-11.84, -11.84], [11.84, -11.84], [-11.84, 11.84], [11.84, 11.84]].forEach(([lx, lz]) => {
+        addStreetLamp(boardGroup, lx, 0.30, lz, isNight);
+      });
+    } else {
+      const deckR = boardShape === 'muria' ? 15.5 : 14.5;
+      boardGroup.add(cyl(deckR, deckR + 0.45, 0.44, 48, arena.rim, 0, -0.34, 0));
+      const outerGold = new THREE.Mesh(new THREE.TorusGeometry(deckR + 0.05, 0.14, 8, 56), M(arena.gold));
+      outerGold.rotation.x = Math.PI / 2; outerGold.position.y = -0.10;
+      boardGroup.add(outerGold);
+      for (let k = 0; k < 8; k++) {
+        const la = (k / 8) * Math.PI * 2;
+        addStreetLamp(boardGroup, Math.cos(la) * (deckR - 0.15), -0.10, Math.sin(la) * (deckR - 0.15), isNight);
+      }
+    }
+    boardGroup.add(buildCenterKudusDiorama3D(arena));
+    addMuriaMountainPanorama(arena.id);
     addFloatingClouds(arena.id);
     addHotAirBalloons();
     addAmbientAtmosphere(arena.id);
@@ -2387,16 +2286,16 @@ window.MonoWorld = (function () {
     const sideMat = M(0x334155);
     TILES.forEach((tile, idx) => {
       const lay = getTileLayout(idx);
-   const tileY = lay.y !== undefined ? lay.y : 0.28;
-   const tGroup = new THREE.Group(); tGroup.position.set(lay.x, tileY, lay.z); tGroup.rotation.y = lay.rotY;
-   const mesh = new THREE.Mesh(new THREE.BoxGeometry(lay.w - 0.05, 0.28, lay.d - 0.05), [sideMat, sideMat, new THREE.MeshLambertMaterial({ map: createTileCanvasTexture(tile) }), sideMat, sideMat, sideMat]);
-   mesh.position.y = -0.14; mesh.receiveShadow = true; mesh.userData.tileId = idx;
-   tGroup.add(mesh); clickableTileMeshes.push(mesh);
+      const tileY = lay.y !== undefined ? lay.y : 0.28;
+      const tGroup = new THREE.Group(); tGroup.position.set(lay.x, tileY, lay.z); tGroup.rotation.y = lay.rotY;
+      const mesh = new THREE.Mesh(new THREE.BoxGeometry(lay.w - 0.05, 0.28, lay.d - 0.05), [sideMat, sideMat, new THREE.MeshLambertMaterial({ map: createTileCanvasTexture(tile) }), sideMat, sideMat, sideMat]);
+      mesh.position.y = -0.14; mesh.receiveShadow = true; mesh.userData.tileId = idx;
+      tGroup.add(mesh); clickableTileMeshes.push(mesh);
 
-   if (tileY > 0.36) {
-     const pilH = tileY + 0.56;
-     tGroup.add(cyl(0.46, 0.62, pilH, 8, 0x64748b, 0, -0.28 - pilH * 0.5, 0));
-   }
+      if (tileY > 0.36) {
+        const pilH = tileY + 0.56;
+        tGroup.add(cyl(0.46, 0.62, pilH, 8, 0x64748b, 0, -0.28 - pilH * 0.5, 0));
+      }
 
       const landmark3D = buildCityLandmark3D(tile);
       if (!lay.isCorner) {
@@ -2416,22 +2315,21 @@ window.MonoWorld = (function () {
   }
 
   function updateTileBuilding(tileIdx, ownerInfo, houses, isMortgaged) {
- const grp = buildingGroups[tileIdx];
- if (!grp) return;
- disposeGroupChildren(grp);
+    const grp = buildingGroups[tileIdx];
+    if (!grp) return;
+    disposeGroupChildren(grp);
 
- // Padukan warna kepemilikan langsung ke Baliho 3D!
- const signObj = tileSignData[tileIdx];
- if (signObj && TILES[tileIdx]) {
-   if (signObj.faceMat.map) { try { signObj.faceMat.map.dispose(); } catch (e) {} }
-   signObj.faceMat.map = createSignBoardTexture(TILES[tileIdx], ownerInfo, houses, isMortgaged);
-   signObj.faceMat.needsUpdate = true;
-   const accentHex = ownerInfo ? (isMortgaged ? 0x64748b : ownerInfo.colorHex) : 0xfacc15;
-   signObj.frameMat.color.setHex(accentHex);
-   signObj.ledMat.color.setHex(ownerInfo ? accentHex : 0xfef08a);
- }
+    const signObj = tileSignData[tileIdx];
+    if (signObj && TILES[tileIdx]) {
+      if (signObj.faceMat.map) { try { signObj.faceMat.map.dispose(); } catch (e) {} }
+      signObj.faceMat.map = createSignBoardTexture(TILES[tileIdx], ownerInfo, houses, isMortgaged);
+      signObj.faceMat.needsUpdate = true;
+      const accentHex = ownerInfo ? (isMortgaged ? 0x64748b : ownerInfo.colorHex) : 0xfacc15;
+      signObj.frameMat.color.setHex(accentHex);
+      signObj.ledMat.color.setHex(ownerInfo ? accentHex : 0xfef08a);
+    }
 
- if (!ownerInfo) return;
+    if (!ownerInfo) return;
 
     const hex = isMortgaged ? 0x64748b : ownerInfo.colorHex;
     const borderOpts = isMortgaged ? {} : { basic: true };
@@ -2456,33 +2354,27 @@ window.MonoWorld = (function () {
 
     if (isMortgaged || houses <= 0) return;
 
-    // Kavling 3D tepat di depan landmark (z = -0.42 -> 100% terlihat jelas di semua bentuk papan!)
     const zLot = -0.42;
     const bAnimGrp = new THREE.Group();
 
     if (houses >= 5) {
-      // === GRAND HOTEL 3D MEWAH (3 LANTAI MERAH-EMAS + LOBI KACA + PLANG "HOTEL") ===
       const hGrp = new THREE.Group();
       hGrp.position.set(0, 0, zLot);
 
-      // Plinth taman marmer + semak kiri-kanan
       hGrp.add(
         box(1.22, 0.06, 0.38, 0xe7e5e4, 0, 0.03, 0),
         sph(0.09, 0x16a34a, -0.52, 0.10, 0.06, { flat: true }),
         sph(0.09, 0x16a34a,  0.52, 0.10, 0.06, { flat: true })
       );
 
-      // Gedung Hotel 3 Lantai Merah Marun + Sayap Balkon Putih
       hGrp.add(
         box(0.84, 0.72, 0.32, 0xb91c1c, 0, 0.42, -0.01),
         box(0.96, 0.48, 0.24, 0xdc2626, 0, 0.30, -0.02),
-        box(0.88, 0.06, 0.36, 0xfacc15, 0, 0.80, -0.01, { em: 0xb45309 }), // Lis atap emas
-        // Lobi Kaca Biru + Kanopi Drop-off Emas
+        box(0.88, 0.06, 0.36, 0xfacc15, 0, 0.80, -0.01, { em: 0xb45309 }),
         box(0.28, 0.20, 0.06, 0x38bdf8, 0, 0.16, 0.15, { basic: true }),
         box(0.36, 0.04, 0.12, 0xfacc15, 0, 0.27, 0.18)
       );
 
-      // Deretan Jendela Hotel Menyala Hangat (Lantai 2 & 3, depan + belakang)
       [-0.26, 0, 0.26].forEach(wx => {
         hGrp.add(
           box(0.13, 0.11, 0.34, 0xfef08a, wx, 0.44, -0.01, { basic: true }),
@@ -2490,7 +2382,6 @@ window.MonoWorld = (function () {
         );
       });
 
-      // Atap Piramida Merah Tua + Plang Neon "HOTEL" di Puncak!
       const hRoof = cone(0.46, 0.22, 4, 0x7f1d1d, 0, 0.94, -0.01);
       hRoof.rotation.y = Math.PI / 4;
       hRoof.scale.set(1.25, 1, 0.65);
@@ -2517,11 +2408,9 @@ window.MonoWorld = (function () {
 
       bAnimGrp.add(hGrp);
     } else {
-      // === 1–4 MINIATUR RUMAH 3D REALISTIS (DINDING KREM + ATAP HIJAU + PINTU + JENDELA) ===
       const spacing = 0.41;
       const startX = -((houses - 1) * spacing) / 2;
       const lotW = houses * spacing + 0.14;
-      // Teras rumput kavling rapi di bawah deretan rumah
       bAnimGrp.add(box(lotW, 0.04, 0.34, 0x4ade80, 0, 0.02, zLot));
 
       for (let i = 0; i < houses; i++) {
@@ -2529,16 +2418,14 @@ window.MonoWorld = (function () {
         const h = new THREE.Group();
         h.position.set(hx, 0.04, zLot);
 
-        // Pondasi batu + badan rumah krem/putih + atap limasan hijau zamrud + cerobong
         const roof = cone(0.25, 0.19, 4, 0x15803d, 0, 0.36, 0);
         roof.rotation.y = Math.PI / 4;
         h.add(
-          box(0.32, 0.04, 0.28, 0x94a3b8, 0, 0.02, 0),       // Pondasi
-          box(0.29, 0.23, 0.25, 0xfefce8, 0, 0.155, 0),      // Dinding krem bersih
-          box(0.32, 0.03, 0.28, 0x16a34a, 0, 0.27, 0),       // Lis atap hijau
+          box(0.32, 0.04, 0.28, 0x94a3b8, 0, 0.02, 0),
+          box(0.29, 0.23, 0.25, 0xfefce8, 0, 0.155, 0),
+          box(0.32, 0.03, 0.28, 0x16a34a, 0, 0.27, 0),
           roof,
-          box(0.05, 0.10, 0.05, 0x9a3412, 0.08, 0.37, -0.05), // Cerobong bata
-          // Pintu kayu + 2 jendela kuning menyala di sisi depan & belakang!
+          box(0.05, 0.10, 0.05, 0x9a3412, 0.08, 0.37, -0.05),
           box(0.075, 0.13, 0.025, 0x78350f,  0.00, 0.105, 0.125),
           box(0.065, 0.065, 0.265, 0xfef08a, -0.085, 0.16, 0, { basic: true }),
           box(0.065, 0.065, 0.265, 0xfef08a,  0.085, 0.16, 0, { basic: true })
@@ -2586,7 +2473,7 @@ window.MonoWorld = (function () {
 
       if (camMode !== 'papan') {
         targetFov = 44; setPovVignette(false);
-        ctrlTargetPos.set(0, 0.4, 0); camTargetPos.set(0, 16.5, 14.5); isCamLerping = true;
+        ctrlTargetPos.set(0, 0.4, 0); camTargetPos.set(0, 17.5, 15.8); isCamLerping = true;
       }
 
       function step(now) {
@@ -2637,7 +2524,11 @@ window.MonoWorld = (function () {
     targetFov = 44; setPovVignette(false);
     const isPort = window.innerHeight > window.innerWidth;
     ctrlTargetPos.set(vec.x * 0.72, vec.y + 0.5, vec.z * 0.72);
-    camTargetPos.set(vec.x * 0.66, close ? (isPort ? 15.0 : 11.5) : (isPort ? 23.0 : 17.5), vec.z * 0.66 + (close ? (isPort ? 14.0 : 11.0) : (isPort ? 19.5 : 15.5)));
+    camTargetPos.set(
+      vec.x * 0.66,
+      close ? (isPort ? 16.5 : 13.4) : (isPort ? 24.5 : 20.5),
+      vec.z * 0.66 + (close ? (isPort ? 15.0 : 12.6) : (isPort ? 20.5 : 17.8))
+    );
     isCamLerping = true;
   }
 
@@ -2679,7 +2570,7 @@ window.MonoWorld = (function () {
     onTileTapCb = onTileTap;
     window.scene = new THREE.Scene();
     window.camera = new THREE.PerspectiveCamera(44, window.innerWidth / window.innerHeight, 0.6, 190);
-    window.camera.position.set(0, 24, 22);
+    window.camera.position.set(0, 27, 24.5);
 
     window.renderer = new THREE.WebGLRenderer({ canvas: canvasEl, antialias: true, powerPreference: 'high-performance' });
     maxAniso = Math.min(8, window.renderer.capabilities.getMaxAnisotropy ? window.renderer.capabilities.getMaxAnisotropy() : 4);
@@ -2701,7 +2592,7 @@ window.MonoWorld = (function () {
 
     window.controls = new THREE.OrbitControls(window.camera, window.renderer.domElement);
     window.controls.enableDamping = true; window.controls.dampingFactor = 0.08;
-    window.controls.maxPolarAngle = Math.PI / 2.18; window.controls.minDistance = 7; window.controls.maxDistance = 48;
+    window.controls.maxPolarAngle = Math.PI / 2.18; window.controls.minDistance = 7; window.controls.maxDistance = 50;
     window.controls.addEventListener('start', () => { isCamLerping = false; });
 
     window.scene.add(envGroup, boardGroup);
@@ -2754,14 +2645,14 @@ window.MonoWorld = (function () {
         window.camera.updateProjectionMatrix();
       }
       if (isCamLerping) {
-        const a = 1 - Math.exp(-5.0 * dt);
+        const a = 1 - Math.exp(-4.6 * dt);
         window.camera.position.lerp(camTargetPos, a);
         window.controls.target.lerp(ctrlTargetPos, a);
         if (window.camera.position.distanceTo(camTargetPos) < 0.08) isCamLerping = false;
       }
       if (document.body.classList.contains('in-setup') && !isPeekMode) {
-        const ang = elapsed * 0.14;
-        window.camera.position.set(Math.sin(ang) * 25.5, 19.0, Math.cos(ang) * 25.5);
+        const ang = elapsed * 0.13;
+        window.camera.position.set(Math.sin(ang) * 26.0, 19.2, Math.cos(ang) * 26.0);
         window.controls.target.set(0, 0.3, 0);
       }
       for (let i = 0; i < animatedLandmarks.length; i++) {
@@ -2770,6 +2661,25 @@ window.MonoWorld = (function () {
         al.mesh.rotation.y += al.spin * dt;
         al.mesh.position.y = al.baseY + Math.sin(elapsed * 2.6 + i) * 0.08;
       }
+      // Animasi Air Mancur Alun-Alun, Lampion Dandangan & Kincir Angin!
+      for (let i = 0; i < fountainDroplets.length; i++) {
+        const dr = fountainDroplets[i], ud = dr.userData;
+        const u = (elapsed * 1.15 + ud.phase) % 1;
+        dr.position.set(
+          Math.cos(ud.ang) * ud.rad * u,
+          ud.baseY + Math.sin(u * Math.PI) * 0.42 - u * 0.32,
+          Math.sin(ud.ang) * ud.rad * u
+        );
+        dr.scale.setScalar(0.65 + Math.sin(u * Math.PI) * 0.55);
+      }
+      for (let i = 0; i < swayingOrnaments.length; i++) {
+        const sw = swayingOrnaments[i];
+        sw.rotation.z = Math.sin(elapsed * 2.4 + sw.userData.phase) * 0.12;
+      }
+      for (let i = 0; i < spinningBlades.length; i++) {
+        spinningBlades[i].rotation.z -= dt * 1.6;
+      }
+
       for (let i = 0; i < floatingClouds.length; i++) {
         const cl = floatingClouds[i];
         cl.position.x += cl.userData.speed * dt;
@@ -2778,7 +2688,6 @@ window.MonoWorld = (function () {
       for (let i = 0; i < orbitBalloons.length; i++) {
         const b = orbitBalloons[i], ud = b.userData;
         if (ud.isAlunCar) {
-          // Jalur rounded-rect pas di garis tengah jalan ramping (hx=5.86, hz=6.11, r=2.71)
           ud.u = (ud.u + ud.speed * dt) % 1;
           const hx = 5.86, hz = 6.11, r = 2.71, cx = hx - r, cz = hz - r;
           const sx = 2 * cx, sz = 2 * cz, arc = 0.5 * Math.PI * r;
@@ -2811,68 +2720,63 @@ window.MonoWorld = (function () {
         }
         ambientField.geometry.attributes.position.needsUpdate = true;
       }
-      // Animasi Lalu Lintas Jalan Lingkar (Otomatis Kotak / Melingkar)
-   for (let i = 0; i < trafficCars.length; i++) {
-     const car = trafficCars[i], ud = car.userData;
-     ud.prog = (ud.prog + ud.spd * dt) % 4;
-     const R = ud.R;
-     if (ud.isCircle) {
-       const a = (ud.prog / 4) * Math.PI * 2;
-       car.position.set(Math.cos(a) * R, -0.60, Math.sin(a) * R);
-       car.rotation.y = -a;
-     } else {
-       const seg = Math.floor(ud.prog), f = ud.prog - seg;
-       if (seg === 0)      { car.position.set(R - f * 2 * R, -0.60, R);  car.rotation.y = -Math.PI / 2; }
-       else if (seg === 1) { car.position.set(-R, -0.60, R - f * 2 * R); car.rotation.y = Math.PI; }
-       else if (seg === 2) { car.position.set(-R + f * 2 * R, -0.60, -R); car.rotation.y = Math.PI / 2; }
-       else                { car.position.set(R, -0.60, -R + f * 2 * R); car.rotation.y = 0; }
-     }
-   }
-   // Animasi Burung di Gunung Muria
-   for (let i = 0; i < muriaBirds.length; i++) {
-     const b = muriaBirds[i], ud = b.userData;
-     ud.ang += ud.spd * dt;
-     b.position.set(ud.cx + Math.cos(ud.ang) * ud.rad, ud.y + Math.sin(elapsed * 2.2 + i) * 0.28, ud.cz + Math.sin(ud.ang) * ud.rad);
-     b.rotation.y = -ud.ang;
-     const flap = Math.sin(elapsed * 12 + i * 2) * 0.48;
-     ud.leftW.rotation.z = flap; ud.rightW.rotation.z = -flap;
-   }
-   // Animasi Air Mengalir Curug Montel & Kali Gelis
-   for (let i = 0; i < waterRipples.length; i++) {
-     const wr = waterRipples[i], ud = wr.userData;
-     if (ud.kind === 'fall') {
-       ud.t = (ud.t + dt * 0.85) % 1;
-       wr.position.y = 1.95 - ud.t * 1.72;
-     } else {
-       ud.t = (ud.t + dt * 0.16) % 1;
-       const zPos = -7.6 + ud.t * 15.2;
-       wr.position.set(-2.1 + ud.t * 3.7, 0.20, zPos);
-     }
-   }
-   // Animasi Bangunan Membal Muncul
-   for (let i = popAnims.length - 1; i >= 0; i--) {
-     const pa = popAnims[i];
-     pa.t = Math.min(1, pa.t + dt * 2.4);
-     const s = pa.t < 1 ? 1 + Math.sin(pa.t * Math.PI) * 0.22 * (1 - pa.t) : 1;
-     pa.mesh.scale.setScalar(Math.min(1.18, pa.t * s));
-     if (pa.t >= 1) { pa.mesh.scale.setScalar(1); popAnims.splice(i, 1); }
-   }
-   // Animasi Koin Emas 3D Terbang Saat Bayar Sewa
-   for (let i = flyingCoins.length - 1; i >= 0; i--) {
-     const c = flyingCoins[i], ud = c.userData;
-     if (ud.delay > 0) { ud.delay -= dt; continue; }
-     c.visible = true;
-     ud.t += dt / ud.dur;
-     const p = Math.min(1, ud.t);
-     c.position.lerpVectors(ud.from, ud.to, p);
-     c.position.y += Math.sin(p * Math.PI) * ud.arcH;
-     c.rotation.z += 14 * dt;
-     if (p >= 1) {
-       spawnBurst(ud.to, 0xfacc15, 4);
-       window.scene.remove(c); c.material.dispose();
-       flyingCoins.splice(i, 1);
-     }
-   }
+      for (let i = 0; i < trafficCars.length; i++) {
+        const car = trafficCars[i], ud = car.userData;
+        ud.prog = (ud.prog + ud.spd * dt) % 4;
+        const R = ud.R;
+        if (ud.isCircle) {
+          const a = (ud.prog / 4) * Math.PI * 2;
+          car.position.set(Math.cos(a) * R, -0.60, Math.sin(a) * R);
+          car.rotation.y = -a;
+        } else {
+          const seg = Math.floor(ud.prog), f = ud.prog - seg;
+          if (seg === 0)      { car.position.set(R - f * 2 * R, -0.60, R);  car.rotation.y = -Math.PI / 2; }
+          else if (seg === 1) { car.position.set(-R, -0.60, R - f * 2 * R); car.rotation.y = Math.PI; }
+          else if (seg === 2) { car.position.set(-R + f * 2 * R, -0.60, -R); car.rotation.y = Math.PI / 2; }
+          else                { car.position.set(R, -0.60, -R + f * 2 * R); car.rotation.y = 0; }
+        }
+      }
+      for (let i = 0; i < muriaBirds.length; i++) {
+        const b = muriaBirds[i], ud = b.userData;
+        ud.ang += ud.spd * dt;
+        b.position.set(ud.cx + Math.cos(ud.ang) * ud.rad, ud.y + Math.sin(elapsed * 2.2 + i) * 0.28, ud.cz + Math.sin(ud.ang) * ud.rad);
+        b.rotation.y = -ud.ang;
+        const flap = Math.sin(elapsed * 12 + i * 2) * 0.48;
+        ud.leftW.rotation.z = flap; ud.rightW.rotation.z = -flap;
+      }
+      for (let i = 0; i < waterRipples.length; i++) {
+        const wr = waterRipples[i], ud = wr.userData;
+        if (ud.kind === 'fall') {
+          ud.t = (ud.t + dt * 0.85) % 1;
+          wr.position.y = 1.95 - ud.t * 1.72;
+        } else {
+          ud.t = (ud.t + dt * 0.16) % 1;
+          const zPos = -7.6 + ud.t * 15.2;
+          wr.position.set(-2.1 + ud.t * 3.7, 0.20, zPos);
+        }
+      }
+      for (let i = popAnims.length - 1; i >= 0; i--) {
+        const pa = popAnims[i];
+        pa.t = Math.min(1, pa.t + dt * 2.4);
+        const s = pa.t < 1 ? 1 + Math.sin(pa.t * Math.PI) * 0.22 * (1 - pa.t) : 1;
+        pa.mesh.scale.setScalar(Math.min(1.18, pa.t * s));
+        if (pa.t >= 1) { pa.mesh.scale.setScalar(1); popAnims.splice(i, 1); }
+      }
+      for (let i = flyingCoins.length - 1; i >= 0; i--) {
+        const c = flyingCoins[i], ud = c.userData;
+        if (ud.delay > 0) { ud.delay -= dt; continue; }
+        c.visible = true;
+        ud.t += dt / ud.dur;
+        const p = Math.min(1, ud.t);
+        c.position.lerpVectors(ud.from, ud.to, p);
+        c.position.y += Math.sin(p * Math.PI) * ud.arcH;
+        c.rotation.z += 14 * dt;
+        if (p >= 1) {
+          spawnBurst(ud.to, 0xfacc15, 4);
+          window.scene.remove(c); c.material.dispose();
+          flyingCoins.splice(i, 1);
+        }
+      }
       if (Array.isArray(window.players)) {
         window.players.forEach((p, idx) => {
           if (!p || !p.mesh || p.bankrupt || p._moving) return;
@@ -2894,7 +2798,7 @@ window.MonoWorld = (function () {
       if (curP && curP.mesh && !curP.bankrupt) {
         activeTurnRing.visible = true;
         const ringY = (tileAnchors[curP.tile]?.y || 0.28) + 0.03;
-     activeTurnRing.position.set(curP.mesh.position.x, ringY, curP.mesh.position.z);
+        activeTurnRing.position.set(curP.mesh.position.x, ringY, curP.mesh.position.z);
         activeTurnRing.scale.setScalar(1 + Math.sin(elapsed * 5) * 0.10);
       } else activeTurnRing.visible = false;
 

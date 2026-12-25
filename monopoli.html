@@ -34,7 +34,7 @@
 
     /* Panel Kaca Modern */
     .mono-glass {
-      background: rgba(255, 255, 255, 0.93);
+      background: rgba(255, 255, 255, 0.94);
       backdrop-filter: blur(14px);
       -webkit-backdrop-filter: blur(14px);
       box-shadow: 0 22px 55px rgba(15, 23, 42, 0.38), inset 0 1px 0 rgba(255, 255, 255, 0.9);
@@ -75,41 +75,85 @@
       body:not(.in-setup) #mono-rotate-hint:not(.dismissed) { display: flex; }
     }
 
-    /* HUD Anti-Tutup Khusus HP Landscape (Pindah ke Ruang Kosong Kiri & Kanan!) */
-    @media (orientation: landscape) and (max-height: 580px) {
+    /* =====================================================================
+       ZONA TEKS ANTI-TUMPUK (PORTRAIT & DESKTOP)
+       ===================================================================== */
+    #mono-action-banner {
+      position: fixed !important;
+      top: 148px !important;
+      left: 50% !important;
+      transform: translateX(-50%) !important;
+      z-index: 45 !important;
+      pointer-events: none !important;
+      max-width: 90vw !important;
+      padding: 6px 16px !important;
+      box-shadow: 0 10px 26px rgba(15, 23, 42, 0.35) !important;
+    }
+    #mono-banner-title, #mono-banner-sub {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    #mono-toast {
+      top: auto !important;
+      bottom: 112px !important;
+      left: 50% !important;
+      transform: translateX(-50%) !important;
+      max-width: 88vw !important;
+      line-height: 1.25 !important;
+    }
+
+    /* =====================================================================
+       HUD ANTI-TUTUP KHUSUS HP LANDSCAPE (PINGGIR KIRI & KANAN LEGA!)
+       ===================================================================== */
+    @media (orientation: landscape) and (max-height: 600px) {
+      /* Modal Setup lebih ringkas saat HP miring */
+      #mono-setup-modal { padding: 6px 10px !important; }
+      #mono-setup-modal .mono-glass { max-height: 96vh !important; border-radius: 1.25rem !important; }
+      #mono-setup-header { padding: 8px 12px !important; }
+      #mono-setup-tabs { padding: 6px 10px !important; }
+      #mono-setup-footer { padding: 8px 12px !important; }
+      #btn-mono-start { padding-top: 8px !important; padding-bottom: 8px !important; font-size: 15px !important; }
+
       #mono-hud { padding: 6px 10px !important; }
       #mono-hud-top { max-width: 100% !important; margin: 0 !important; }
 
-      /* Kartu Giliran Ramping di Pojok Kiri Atas */
+      /* 1. Kartu Giliran Ramping di Pojok Kiri Atas */
       #hud-cur-card {
         padding: 4px 8px !important;
-        max-width: 190px !important;
+        max-width: 186px !important;
         border-radius: 14px !important;
         gap: 6px !important;
       }
       #hud-cur-avatar { width: 28px !important; height: 28px !important; font-size: 15px !important; border-radius: 10px !important; }
-      #hud-cur-name { font-size: 11px !important; }
-      #hud-cur-money { font-size: 10px !important; }
-      #hud-cur-tile { font-size: 9px !important; }
+      #hud-cur-name { font-size: 11px !important; line-height: 1.15 !important; }
+      #hud-cur-money { font-size: 10px !important; line-height: 1.15 !important; }
+      #hud-cur-tile { font-size: 9px !important; line-height: 1.15 !important; }
 
-      /* Tombol Kontrol Ramping di Pojok Kanan Atas */
-            #btn-mono-mic, #btn-mono-ptt, #btn-mono-chat, #btn-mono-landscape, #btn-mono-perf, #btn-mono-sound, #btn-mono-cam, #btn-mono-home {
-
+      /* 2. Tombol Kontrol Ramping di Pojok Kanan Atas */
+      #btn-mono-mic, #btn-mono-ptt, #btn-mono-chat, #btn-mono-landscape, #btn-mono-perf, #btn-mono-sound, #btn-mono-cam, #btn-mono-home {
         width: 30px !important; height: 30px !important; font-size: 12px !important; border-radius: 10px !important;
       }
       #hud-parking-pot { font-size: 9px !important; padding: 1px 8px !important; }
 
-      /* Daftar 4 Pemain Pindah Vertikal ke Pinggir Kiri (Di Luar Papan!) */
+      /* 3. Daftar 4 Pemain Pindah Vertikal ke Pinggir Kiri (Anti-Tutup Papan & Voice Pill) */
       #hud-players-dock {
         position: fixed !important;
         left: 10px !important;
-        top: 62px !important;
-        width: 132px !important;
+        top: 60px !important;
+        width: 136px !important;
         display: flex !important;
         flex-direction: column !important;
         align-items: flex-start !important;
         gap: 4px !important;
         margin: 0 !important;
+        pointer-events: none !important;
+      }
+      #hud-players-wrap {
+        max-height: calc(100vh - 122px);
+        overflow-y: auto;
+        width: 136px;
+        pointer-events: auto;
       }
       #hud-players-bar {
         display: flex !important;
@@ -125,37 +169,58 @@
         border-width: 1.5px !important;
       }
 
-      /* Pil Event & Pil Dadu Ringkas di Tengah Atas */
+      /* 4. Zona Tengah Atas & Bawah Terpisah Rapi (Bebas Tabrakan Teks!) */
+      #mono-dice-pill {
+        position: fixed !important;
+        top: 6px !important;
+        left: 50% !important;
+        transform: translateX(-50%) !important;
+        font-size: 10.5px !important;
+        padding: 2px 11px !important;
+        max-width: 40vw !important;
+        white-space: nowrap !important;
+        overflow: hidden !important;
+        text-overflow: ellipsis !important;
+      }
       #hud-event-pill {
         position: fixed !important;
-        top: 34px !important;
+        top: 32px !important;
         left: 50% !important;
         transform: translateX(-50%) !important;
         font-size: 9px !important;
         padding: 2px 10px !important;
-        max-width: 44vw !important;
+        max-width: 42vw !important;
+        white-space: nowrap !important;
+        overflow: hidden !important;
+        text-overflow: ellipsis !important;
       }
-      #mono-dice-pill {
-        position: fixed !important;
-        top: 7px !important;
-        left: 50% !important;
-        transform: translateX(-50%) !important;
-        font-size: 11px !important;
-        padding: 2px 12px !important;
+      #mono-action-banner {
+        top: 56px !important;
+        max-width: 46vw !important;
+        padding: 4px 12px !important;
       }
+      #mono-banner-title { font-size: 12px !important; }
+      #mono-banner-sub { font-size: 10px !important; }
 
-      /* Pil Log Ramping di Tengah Bawah (Auto-Hide) */
+      #mono-toast {
+        bottom: 42px !important;
+        left: 46% !important;
+        transform: translateX(-50%) !important;
+        max-width: 42vw !important;
+        font-size: 10px !important;
+        padding: 4px 10px !important;
+      }
       #mono-log-pill {
         position: fixed !important;
         bottom: 8px !important;
-        left: 50% !important;
+        left: 44% !important;
         transform: translateX(-50%) !important;
-        max-width: 42vw !important;
+        max-width: 34vw !important;
         font-size: 10px !important;
         padding: 3px 10px !important;
       }
 
-      /* Dock Aksi Ringkas di Pojok Kanan Bawah (Pas Jempol Kanan!) */
+      /* 5. Dock Aksi Ringkas di Pojok Kanan Bawah (Pas Jempol Kanan!) */
       #mono-hud-bottom {
         position: fixed !important;
         right: 10px !important;
@@ -175,12 +240,12 @@
       #btn-mono-props { padding: 7px 10px !important; font-size: 11px !important; border-radius: 12px !important; }
       #btn-mono-resetcam { width: 34px !important; height: 34px !important; font-size: 14px !important; border-radius: 12px !important; }
 
-      /* Panel Chat Aman di Sisi Kanan */
+      /* 6. Panel Chat & Voice Pill Aman di Samping */
       #mono-chat-panel {
         position: fixed !important;
         right: 10px !important;
-        top: 64px !important;
-        width: 240px !important;
+        top: 62px !important;
+        width: 235px !important;
         max-height: 175px !important;
       }
       #mono-voice-pill { bottom: 8px !important; left: 10px !important; font-size: 10px !important; }
@@ -200,7 +265,7 @@
   </div>
 
   <!-- TOAST & POP-UP UANG MELAYANG -->
-  <div id="mono-toast" class="hidden fixed top-28 left-1/2 -translate-x-1/2 z-[70] bg-slate-900/95 text-white text-xs sm:text-sm font-extrabold px-4 py-2 rounded-full border-2 border-amber-300 shadow-xl pointer-events-none text-center max-w-[92vw]"></div>
+  <div id="mono-toast" class="hidden fixed left-1/2 -translate-x-1/2 z-[70] bg-slate-900/95 text-white text-xs sm:text-sm font-extrabold px-4 py-2 rounded-full border-2 border-amber-300 shadow-xl pointer-events-none text-center max-w-[92vw]"></div>
   <div id="mono-money-fx" class="fixed top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 z-[65] pointer-events-none flex flex-col items-center gap-1"></div>
 
   <!-- BAR MELAYANG MODE "INTIP ARENA 3D" -->
@@ -208,7 +273,7 @@
     <div class="flex items-center justify-between gap-2">
       <button id="btn-mpeek-prev" type="button" class="btn-juicy w-10 h-10 rounded-2xl bg-white/15 hover:bg-white/25 border border-white/40 font-black text-base flex items-center justify-center shrink-0">◀</button>
       <div class="text-center min-w-0 flex-1">
-        <div id="mpeek-name" class="font-display text-base sm:text-lg font-bold text-amber-300 truncate">🏝️ Diorama Nusantara</div>
+        <div id="mpeek-name" class="font-display text-base sm:text-lg font-bold text-amber-300 truncate">🕌 Diorama Kudus Cerah</div>
         <div id="mpeek-desc" class="text-[10px] font-bold text-sky-100 truncate">Geser untuk putar 3D & cubit untuk zoom!</div>
       </div>
       <button id="btn-mpeek-next" type="button" class="btn-juicy w-10 h-10 rounded-2xl bg-white/15 hover:bg-white/25 border border-white/40 font-black text-base flex items-center justify-center shrink-0">▶</button>
@@ -230,11 +295,11 @@
     </div>
   </div>
 
-  <!-- MODAL SETUP AWAL (3 TAB MODERN SEPERTI ULAR TANGGA 3D) -->
+  <!-- MODAL SETUP AWAL -->
   <div id="mono-setup-modal" class="fixed inset-0 z-30 flex items-center justify-center p-2.5 sm:p-4 bg-slate-950/45 backdrop-blur-[2px]">
     <div class="mono-glass modal-pop w-full max-w-lg max-h-[94vh] flex flex-col rounded-[1.85rem] border-2 border-white/90 overflow-hidden">
-   <!-- HEADER -->
-      <div class="flex items-center justify-between gap-2 bg-gradient-to-r from-emerald-900 via-teal-800 to-amber-700 text-white p-3.5 shadow shrink-0 border-b border-amber-300/30">
+      <!-- HEADER -->
+      <div id="mono-setup-header" class="flex items-center justify-between gap-2 bg-gradient-to-r from-emerald-900 via-teal-800 to-amber-700 text-white p-3.5 shadow shrink-0 border-b border-amber-300/30">
         <div class="flex items-center gap-2.5 min-w-0">
           <div class="w-10 h-10 rounded-2xl bg-gradient-to-br from-amber-300 to-orange-500 flex items-center justify-center text-2xl shadow-md border border-white/60 shrink-0">🕌</div>
           <div class="min-w-0">
@@ -246,7 +311,7 @@
       </div>
 
       <!-- TAB NAVIGASI -->
-      <div class="px-3 pt-2.5 pb-2 bg-slate-50 border-b border-slate-200 shrink-0">
+      <div id="mono-setup-tabs" class="px-3 pt-2.5 pb-2 bg-slate-50 border-b border-slate-200 shrink-0">
         <div class="grid grid-cols-4 gap-1 p-1 bg-slate-200/75 rounded-2xl">
           <button type="button" data-tab="arena" class="mono-tab-btn py-2 rounded-xl font-display font-bold text-[11px] sm:text-sm border bg-white text-indigo-950 border-white shadow transition">🌍 Arena</button>
           <button type="button" data-tab="pemain" class="mono-tab-btn py-2 rounded-xl font-display font-bold text-[11px] sm:text-sm border bg-transparent text-slate-600 border-transparent transition">👥 Pemain</button>
@@ -262,11 +327,11 @@
           <div id="mono-arena-hero" class="relative overflow-hidden rounded-2xl border-2 border-white shadow-lg p-3 text-white bg-gradient-to-r from-emerald-500 to-teal-600">
             <div class="flex items-center justify-between gap-2.5">
               <div class="flex items-center gap-2.5 min-w-0">
-                <div id="mono-hero-icon" class="w-12 h-12 rounded-2xl bg-white/25 border-2 border-white/60 flex items-center justify-center text-3xl shadow shrink-0">🏝️</div>
+                <div id="mono-hero-icon" class="w-12 h-12 rounded-2xl bg-white/25 border-2 border-white/60 flex items-center justify-center text-3xl shadow shrink-0">🕌</div>
                 <div class="min-w-0">
                   <div class="text-[10px] font-black uppercase tracking-wider text-white/90">✨ Diorama Aktif</div>
-                  <div id="mono-hero-title" class="font-display text-lg font-bold leading-tight truncate">Diorama Nusantara</div>
-                  <div id="mono-hero-desc" class="text-[11px] font-extrabold text-white/95 truncate">40 Landmark 3D Kota Nusantara</div>
+                  <div id="mono-hero-title" class="font-display text-lg font-bold leading-tight truncate">Diorama Kudus Cerah</div>
+                  <div id="mono-hero-desc" class="text-[11px] font-extrabold text-white/95 truncate">40 Landmark 3D Kota Kudus</div>
                 </div>
               </div>
               <button id="btn-mono-peek" type="button" class="btn-juicy bg-white text-indigo-950 border-2 border-amber-200 px-3 py-2 rounded-2xl font-black text-xs flex flex-col items-center justify-center leading-tight shrink-0 shadow-md">
@@ -378,7 +443,7 @@
         </div>
       </div>
 
-      <div class="p-3 bg-slate-50 border-t border-slate-200 shrink-0">
+      <div id="mono-setup-footer" class="p-3 bg-slate-50 border-t border-slate-200 shrink-0">
         <button id="btn-mono-start" type="button" class="btn-juicy w-full py-3 rounded-2xl bg-gradient-to-r from-emerald-500 to-green-600 text-white font-display font-bold text-lg border-2 border-white shadow-lg">
           🚀 MULAI MAIN MONOPOLI 3D!
         </button>
@@ -447,10 +512,10 @@
 
       <!-- Daftar Pemain + Tombol Buka/Tutup (Di Landscape otomatis pindah ke Pinggir Kiri!) -->
       <div id="hud-players-dock" class="space-y-1">
-        <div id="hud-players-wrap">
+        <div id="hud-players-wrap" class="custom-scroll">
           <div id="hud-players-bar"></div>
         </div>
-        <button id="btn-mono-toggle-players" type="button" class="pointer-events-auto btn-juicy bg-white/90 text-indigo-950 border border-sky-300 px-2.5 py-0.5 rounded-full font-black text-[10px] shadow">
+        <button id="btn-mono-toggle-players" type="button" class="pointer-events-auto btn-juicy bg-white/92 text-indigo-950 border border-sky-300 px-2.5 py-0.5 rounded-full font-black text-[10px] shadow">
           👥 Sembunyikan
         </button>
       </div>
@@ -474,7 +539,7 @@
     <!-- DOCK BAWAH -->
     <div id="mono-hud-bottom" class="flex flex-col items-center gap-1.5 w-full max-w-md mx-auto pb-0.5">
       <div id="mono-dice-pill" class="hidden bg-slate-900/90 text-amber-300 text-xs font-black px-3.5 py-1 rounded-full border border-white/60 shadow-lg"></div>
-      <div id="mono-log-pill" class="hidden bg-slate-900/78 backdrop-blur-sm text-white text-[11px] font-bold px-3.5 py-1 rounded-full shadow max-w-[92vw] truncate"></div>
+      <div id="mono-log-pill" title="Ketuk untuk lihat riwayat aktivitas" class="pointer-events-auto cursor-pointer hidden bg-slate-900/82 backdrop-blur-sm text-white text-[11px] font-bold px-3.5 py-1 rounded-full border border-white/25 shadow max-w-[92vw] truncate"></div>
 
       <div id="mono-dock-row" class="pointer-events-auto flex items-center justify-center gap-2 w-full">
         <button id="btn-mono-props" type="button" class="btn-juicy bg-indigo-600 text-white font-display font-bold text-xs sm:text-sm px-3.5 py-3 rounded-2xl border-2 border-white shadow-lg shrink-0">🏘️ Properti</button>
@@ -549,11 +614,11 @@
   <script src="./heroes-upgrade.js?v=107"></script>
   <script src="./justice-league.js?v=119"></script>
 
-  <!-- 2. MESIN MODULAR MONOPOLI 3D NUSANTARA V3.0 -->
+  <!-- 2. MESIN MODULAR MONOPOLI 3D KOTA KUDUS -->
   <script src="./monopoli-data.js?v=146"></script>
   <script src="./monopoli-chars.js?v=152"></script>
   <script src="./monopoli-mabar.js?v=156"></script>
-  <script src="./monopoli-world.js?v=153"></script>
-  <script src="./monopoli-game.js?v=156"></script>
+  <script src="./monopoli-world.js?v=158"></script>
+  <script src="./monopoli-game.js?v=158"></script>
 </body>
 </html>
