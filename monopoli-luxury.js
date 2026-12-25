@@ -1,7 +1,7 @@
 // =========================================================================
-// MONOPOLI-LUXURY.JS V1.4 — VILLA HIJAU LURUS SIMETRIS, HOTEL MERAH ★5,
-// VIDEOTRON LIVE ALUN-ALUN LURUS (HADAP SELATAN) + EKSPRESI 3D RAMPING
-// + FIX EMOTICON BANGKRUT HILANG + SLOW-MO TANPA TEKS
+// MONOPOLI-LUXURY.JS V1.5 — VILLA HIJAU LURUS SIMETRIS, HOTEL MERAH ★5,
+// VIDEOTRON LIVE DI SISI JALAN ALUN-ALUN (SEJAJAR POHON UTARA-SELATAN)
+// + EKSPRESI 3D RAMPING + FIX EMOTICON BANGKRUT HILANG + SLOW-MO TANPA TEKS
 // =========================================================================
 window.MonoLuxury = (function () {
   const _texCache = {};
@@ -325,7 +325,6 @@ window.MonoLuxury = (function () {
 
       const roofY = isDoubleStory ? 0.37 : 0.22;
       const eaves = box(0.39, 0.028, 0.34, 0xf8fafc, 0, roofY + 0.013, -0.005);
-      // Putar geometri dulu baru di-scale agar atap limasan 100% simetris lurus
       const roofGeo = new THREE.ConeGeometry(0.28, 0.18, 4);
       roofGeo.rotateY(Math.PI / 4);
       roofGeo.scale(1.08, 1.0, 0.94);
@@ -459,7 +458,7 @@ window.MonoLuxury = (function () {
   }
 
   // -----------------------------------------------------------------------
-  // 4. VIDEOTRON BESAR ALUN-ALUN LURUS (MENAMPILKAN TIAP PEMAIN LIVE!)
+  // 4. VIDEOTRON BESAR DI SISI JALAN (MEMBENTANG UTARA-SELATAN SEJAJAR POHON!)
   // -----------------------------------------------------------------------
   function drawVideotronCanvas(elapsed = 0) {
     if (!videotron) return;
@@ -627,24 +626,26 @@ window.MonoLuxury = (function () {
   function buildAlunVideotron(parent, isNight, api) {
     const { box, sph, boardEnvMap } = api;
     const g = new THREE.Group();
-    // Berdiri LURUS sejajar papan di tepi Timur pelataran Alun-Alun (tidak miring!)
-    g.position.set(3.70, 0.30, 0.05);
-    g.rotation.y = 0;
+    // Posisi di sisi jalan Timur tepat di barisan pohon (celah antara pohon z=-0.7 & z=+0.7)
+    // Membentang lurus dari Utara ke Selatan sejajar jalan & pohon (-Math.PI / 2)!
+    g.position.set(4.52, 0.25, 0.0);
+    g.rotation.y = -Math.PI / 2;
 
     const steelMat = makePbrMat(0x1e293b, 0.65, 0.30, boardEnvMap);
     const steelLight = makePbrMat(0x64748b, 0.70, 0.28, boardEnvMap);
     const goldAccent = makePbrMat(0xfacc15, 0.80, 0.22, boardEnvMap, 0x92400e);
 
+    // Pondasi ringkas pas di celah antar pohon & tidak menyentuh tiang lampion
     g.add(
-      box(0.86, 0.14, 0.86, 0x475569, 0, 0.07, 0),
-      box(0.68, 0.10, 0.68, 0x94a3b8, 0, 0.19, 0)
+      box(0.74, 0.14, 0.66, 0x475569, 0, 0.07, 0),
+      box(0.58, 0.10, 0.52, 0x94a3b8, 0, 0.19, 0)
     );
 
-    const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.19, 1.90, 12), steelMat);
+    const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.18, 1.90, 12), steelMat);
     pole.position.set(0, 1.14, 0);
-    const collar1 = new THREE.Mesh(new THREE.CylinderGeometry(0.21, 0.21, 0.08, 12), steelLight);
+    const collar1 = new THREE.Mesh(new THREE.CylinderGeometry(0.20, 0.20, 0.08, 12), steelLight);
     collar1.position.set(0, 0.55, 0);
-    const collar2 = new THREE.Mesh(new THREE.CylinderGeometry(0.20, 0.20, 0.08, 12), steelLight);
+    const collar2 = new THREE.Mesh(new THREE.CylinderGeometry(0.19, 0.19, 0.08, 12), steelLight);
     collar2.position.set(0, 1.94, 0);
     g.add(pole, collar1, collar2);
 
@@ -668,6 +669,7 @@ window.MonoLuxury = (function () {
     rightTrim.position.set(1.98, 3.20, 0);
     g.add(cab, topBar, botBar, leftTrim, rightTrim);
 
+    // 2 sisi layar (hadap Barat ke lapangan Alun-Alun & hadap Timur ke sisi jalan) — anti mirror!
     const screenMat = new THREE.MeshBasicMaterial({ map: tex });
     const frontScreen = new THREE.Mesh(new THREE.PlaneGeometry(3.72, 2.16), screenMat);
     frontScreen.position.set(0, 3.20, 0.13);
