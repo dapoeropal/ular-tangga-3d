@@ -1,8 +1,8 @@
 // =========================================================================
-// MONOPOLI-GAME.JS V3.6 — EXPLORE KOTA KUDUS 3D (UTUH + TEMPO NYAMAN)
+// MONOPOLI-GAME.JS V3.7 — MULTI-KOTA (KUDUS, SEMARANG, YOGYAKARTA) FULL
 // + ATURAN MONOPOLI INDONESIA (BANGUN MERATA, 4 RUMAH -> HOTEL, STOK BANK)
 // + LARI KONTINU NYAMAN + KAMERA HALUS + RIWAYAT LOG AKTIVITAS (KLIK PIL)
-// + REJOIN ROOM & SNAPSHOT STATE OTOMATIS + LANDSCAPE + UPLOAD FOTO CUSTOM
+// + REJOIN ROOM & SNAPSHOT STATE OTOMATIS + LANDSCAPE + UPLOAD FOTO PER KOTA
 // =========================================================================
 (function runMonopoliGameEngineV3() {
   const { GROUPS, TILES, DANA_CARDS, KES_CARDS, ARENAS, PLAYER_COLORS, PLAYER_COLOR_HEX, formatRp, formatRpShort } = window.MonoData;
@@ -33,6 +33,7 @@
   let setupStartCash = 1500000;
   let setupArena = 'nusantara';
   let setupBoardShape = 'klasik'; // 'klasik' | 'bundaran' | 'muria'
+  let setupCity = 'kudus'; // 'kudus' | 'semarang' | 'jogja'
   let gamePace = 'santai'; // 'santai' | 'cepat'
   let setupConfigs = [
     { name: 'Pemain 1', charIndex: 0, isBot: false, evolved: false },
@@ -60,6 +61,29 @@
   const ARENA_KEYS = Object.keys(ARENAS);
 
   const P = (santaiMs, cepatMs) => (gamePace === 'cepat' ? cepatMs : santaiMs);
+
+  function getCityEvents() {
+    return (window.MonoCities && window.MonoCities.getActive().events) || CITY_EVENTS;
+  }
+
+  function applyCitySelection(cityId, syncHost = true) {
+    const city = window.MonoCities ? window.MonoCities.setActive(cityId) : null;
+    setupCity = city ? city.id : 'kudus';
+
+    const titleEl = document.getElementById('mono-app-title');
+    const subEl = document.getElementById('mono-app-sub');
+    const iconEl = document.getElementById('mono-app-icon');
+    const headerEl = document.getElementById('mono-setup-header');
+    if (city && titleEl) titleEl.textContent = `Monopoli 3D ${city.name}`;
+    if (city && subEl) subEl.textContent = `${city.badge} • Mabar Online`;
+    if (city && iconEl) iconEl.textContent = city.icon;
+    if (city && headerEl) {
+      headerEl.className = `flex items-center justify-between gap-2 bg-gradient-to-r ${city.grad} text-white p-3.5 shadow shrink-0 border-b border-amber-300/30`;
+    }
+
+    World.applyArena(setupArena);
+    if (syncHost) Mabar.syncHostSettings(setupArena, setupStartCash, setupBoardShape, setupCity);
+  }
 
   function logActivity(msg) {
     if (!msg) return;
@@ -146,19 +170,21 @@
   }
 
   // -----------------------------------------------------------------------
-  // UPLOAD FOTO PETAK DARI HP + AUTO-CROP & KOMPRES RINGAN (320x200 JPEG)
+  // UPLOAD FOTO PETAK PER KOTA (AUTO-CROP & KOMPRES RINGAN 320x200 JPEG)
   // -----------------------------------------------------------------------
-  const FOTO_STORE_KEY = 'mono_custom_tile_imgs';
+  function getFotoStoreKey() {
+    return setupCity === 'kudus' ? 'mono_custom_tile_imgs' : ('mono_custom_tile_imgs_' + setupCity);
+  }
   let uploadTargetTileId = null;
 
   function loadCustomTileImgs() {
-    try { return JSON.parse(localStorage.getItem(FOTO_STORE_KEY) || '{}') || {}; }
+    try { return JSON.parse(localStorage.getItem(getFotoStoreKey()) || '{}') || {}; }
     catch (e) { return {}; }
   }
 
   function saveCustomTileImgs(mapObj) {
     try {
-      localStorage.setItem(FOTO_STORE_KEY, JSON.stringify(mapObj));
+      localStorage.setItem(getFotoStoreKey(), JSON.stringify(mapObj));
       return true;
     } catch (e) {
       window.showToast?.('⚠️ Memori browser penuh! Hapus beberapa foto dulu.');
@@ -206,7 +232,8 @@
     const saved = loadCustomTileImgs();
     const editableTiles = TILES.filter(t => t.type === 'city' || t.type === 'transport' || t.type === 'utility');
     const filledCount = editableTiles.filter(t => !!saved[t.id]).length;
-    if (cntEl) cntEl.textContent = `${filledCount} / ${editableTiles.length} foto custom • Auto-kompres ringan (320×200)`;
+    const cityName = (window.MonoCities && window.MonoCities.getActive().shortName) || 'Kudus';
+    if (cntEl) cntEl.textContent = `${cityName}: ${filledCount} / ${editableTiles.length} foto custom (320×200)`;
 
     listEl.innerHTML = '';
     editableTiles.forEach(tile => {
@@ -253,9 +280,10 @@
 
   function updatePeekBarUI() {
     const ar = ARENAS[setupArena] || ARENAS.nusantara;
+    const ct = window.MonoCities ? window.MonoCities.getActive() : { icon: '🕌', name: 'Kota Kudus' };
     const nEl = document.getElementById('mpeek-name');
     const dEl = document.getElementById('mpeek-desc');
-    if (nEl) nEl.textContent = `${ar.icon} Diorama ${ar.name}`;
+    if (nEl) nEl.textContent = `${ct.icon} ${ct.name} • ${ar.name}`;
     if (dEl) dEl.textContent = 'Geser untuk putar 3D • Cubit untuk zoom • Ketuk kota untuk lihat landmark!';
   }
 
@@ -302,13 +330,35 @@
   function renderMonoSetupUI() {
     const chars = Chars.getAll();
     const ar = ARENAS[setupArena] || ARENAS.nusantara;
-    document.getElementById('mono-hero-icon').textContent = ar.icon;
-    document.getElementById('mono-hero-title').textContent = `Diorama ${ar.name}`;
-    document.getElementById('mono-hero-desc').textContent = '40 Landmark Kota Kudus • Gunung Muria & Kali Gelis 3D';
+    const activeCity = window.MonoCities ? window.MonoCities.getActive() : { icon: '🕌', name: 'Kota Kudus', badge: '40 Landmark Kota Kudus • Gunung Muria & Kali Gelis 3D' };
+
+    document.getElementById('mono-hero-icon').textContent = activeCity.icon || ar.icon;
+    document.getElementById('mono-hero-title').textContent = `${activeCity.name} • ${ar.name}`;
+    document.getElementById('mono-hero-desc').textContent = activeCity.badge;
     document.getElementById('mono-arena-hero').className = `relative overflow-hidden rounded-2xl border-2 border-white shadow-lg p-3 text-white bg-gradient-to-r ${ar.cardBg}`;
 
     const totBadge = document.getElementById('mono-char-total-badge');
     if (totBadge) totBadge.textContent = `${chars.length} Karakter 3D`;
+
+    // TOMBOL PILIH KOTA (Kudus, Semarang, Yogyakarta)
+    const cityBox = document.getElementById('mono-city-btns');
+    if (cityBox && window.MonoCities) {
+      cityBox.innerHTML = '';
+      window.MonoCities.getAll().forEach(c => {
+        const b = document.createElement('button'); b.type = 'button';
+        b.className = `btn-juicy py-2 rounded-xl font-display font-bold text-xs border-2 ${
+          setupCity === c.id ? `bg-gradient-to-r ${c.grad} text-white border-white ring-2 ring-amber-300` : 'bg-white text-slate-700 border-slate-200'
+        }`;
+        b.textContent = `${c.icon} ${c.shortName}`;
+        b.onclick = () => {
+          PLAY_SFX('playClick');
+          applyCitySelection(c.id, true);
+          renderMonoSetupUI();
+          window.showToast?.(`${c.icon} Peta ${c.name} dipasang!`);
+        };
+        cityBox.appendChild(b);
+      });
+    }
 
     const shapeBox = document.getElementById('mono-shape-btns');
     if (shapeBox) {
@@ -316,7 +366,7 @@
       [
         { k: 'klasik',   lbl: '🟩 Klasik' },
         { k: 'bundaran', lbl: '⭕ Bundaran' },
-        { k: 'muria',    lbl: '⛰️ Muria 3D' }
+        { k: 'muria',    lbl: '⛰️ Lereng 3D' }
       ].forEach(s => {
         const b = document.createElement('button'); b.type = 'button';
         b.className = `btn-juicy py-2 rounded-xl font-display font-bold text-xs border-2 ${
@@ -326,7 +376,7 @@
         b.onclick = () => {
           PLAY_SFX('playClick'); setupBoardShape = s.k;
           World.setBoardShape(s.k); World.applyArena(setupArena);
-          Mabar.syncHostSettings(setupArena, setupStartCash, setupBoardShape);
+          Mabar.syncHostSettings(setupArena, setupStartCash, setupBoardShape, setupCity);
           renderMonoSetupUI();
         };
         shapeBox.appendChild(b);
@@ -340,7 +390,7 @@
       b.textContent = `${a.icon} ${a.name}`;
       b.onclick = () => {
         PLAY_SFX('playClick'); setupArena = a.id; World.applyArena(a.id);
-        Mabar.syncHostSettings(setupArena, setupStartCash, setupBoardShape);
+        Mabar.syncHostSettings(setupArena, setupStartCash, setupBoardShape, setupCity);
         renderMonoSetupUI();
       };
       arenaBox.appendChild(b);
@@ -353,7 +403,7 @@
       b.textContent = formatRpShort(val);
       b.onclick = () => {
         PLAY_SFX('playClick'); setupStartCash = val;
-        Mabar.syncHostSettings(setupArena, setupStartCash, setupBoardShape);
+        Mabar.syncHostSettings(setupArena, setupStartCash, setupBoardShape, setupCity);
         renderMonoSetupUI();
       };
       cashBox.appendChild(b);
@@ -622,7 +672,7 @@
   }
 
   // -----------------------------------------------------------------------
-  // START GAME (OFFLINE VS BOT, MABAR ONLINE, & REJOIN MID-GAME!)
+  // START GAME (OFFLINE VS BOT, MABAR ONLINE, MULTI-KOTA & REJOIN MID-GAME!)
   // -----------------------------------------------------------------------
   function startGame(onlineSession = null) {
     PLAY_SFX('playClick'); clearTimeout(botTimer);
@@ -637,6 +687,10 @@
     window.players = [];
     activityHistory = [];
 
+    const cityToUse = onlineSession ? (onlineSession.cityId || 'kudus') : setupCity;
+    if (window.MonoCities) window.MonoCities.setActive(cityToUse);
+    setupCity = cityToUse;
+
     const arenaToUse = onlineSession ? onlineSession.arena : setupArena;
     const shapeToUse = onlineSession ? (onlineSession.boardShape || 'klasik') : setupBoardShape;
     const cashToUse = onlineSession ? onlineSession.startCash : setupStartCash;
@@ -648,7 +702,7 @@
     parkingPot = 100000;
     danaDeck = shuffleSeeded(DANA_CARDS, seedToUse + 11);
     kesDeck = shuffleSeeded(KES_CARDS, seedToUse + 37);
-    eventDeck = shuffleSeeded(CITY_EVENTS, seedToUse + 99);
+    eventDeck = shuffleSeeded(getCityEvents(), seedToUse + 99);
     globalRound = 1; activeCityEvent = null;
     document.getElementById('hud-event-pill')?.classList.add('hidden');
     window.isAnimating = false; window.isGameOver = false;
@@ -679,7 +733,7 @@
       const st = onlineSession.savedState;
       parkingPot = Number.isFinite(st.parkingPot) ? st.parkingPot : 100000;
       globalRound = st.globalRound || 1;
-      activeCityEvent = st.activeCityEventId ? (CITY_EVENTS.find(e => e.id === st.activeCityEventId) || null) : null;
+      activeCityEvent = st.activeCityEventId ? (getCityEvents().find(e => e.id === st.activeCityEventId) || null) : null;
       window.currentPlayerIdx = Number.isInteger(st.currentPlayerIdx) ? st.currentPlayerIdx : 0;
       hasRolledThisTurn = !!st.hasRolledThisTurn;
       extraTurnPending = !!st.extraTurnPending;
@@ -732,8 +786,9 @@
       return;
     }
 
+    const activeCityName = (window.MonoCities && window.MonoCities.getActive().name) || 'Kota Kudus';
     if (onlineSession && Mabar.isHost()) saveOnlineSnapshot('', Mabar.getMyUid());
-    logActivity(onlineSession ? `🌐 Mabar Room ${onlineSession.roomCode} Dimulai!` : '🏁 Ketuk kota mana saja di papan 3D untuk melihat landmark & statusnya!');
+    logActivity(onlineSession ? `🌐 Mabar ${activeCityName} • Room ${onlineSession.roomCode} Dimulai!` : `🏁 Selamat datang di ${activeCityName}! Ketuk petak 3D untuk cek landmark.`);
     updateMonoHUD();
     World.focusOnPos(window.players[0].mesh.position, false);
     scheduleBotIfNeeded();
@@ -807,7 +862,7 @@
     }
   }
 
-  // GERAK LARI KONTINU NYAMAN + KAMERA HALUS AGAR LANDMARK KOTA KUDUS ENAK DINIKMATI!
+  // GERAK LARI KONTINU NYAMAN + KAMERA HALUS AGAR LANDMARK ENAK DINIKMATI!
   async function movePlayerSteps(player, steps) {
     const dir = steps >= 0 ? 1 : -1, count = Math.abs(steps);
     if (count === 0) return;
@@ -1287,7 +1342,7 @@
       if (window.currentPlayerIdx <= prevIdx) {
         globalRound++;
         if (globalRound >= 3 && globalRound % 3 === 0) {
-          if (!eventDeck.length) eventDeck = [...CITY_EVENTS];
+          if (!eventDeck.length) eventDeck = [...getCityEvents()];
           activeCityEvent = eventDeck.shift();
           showActionBanner(activeCityEvent.name, activeCityEvent.desc, 'from-indigo-600 via-purple-600 to-fuchsia-600');
           logActivity(`${activeCityEvent.name} — ${activeCityEvent.desc}`);
@@ -1432,8 +1487,9 @@
       window.isGameOver = true;
       const winner = alive[0] || window.players[0]; PLAY_SFX('playWin');
       if (World.spawnFireworks) World.spawnFireworks(6);
+      const winTitle = (window.MonoCities && window.MonoCities.getActive().winnerTitle) || 'SULTAN KOTA KUDUS! 🏆';
       document.getElementById('mono-winner-emoji').textContent = winner.char.emoji;
-      document.getElementById('mono-winner-name').textContent = `${winner.name} — SULTAN KOTA KUDUS! 🏆`;
+      document.getElementById('mono-winner-name').textContent = `${winner.name} — ${winTitle}`;
       document.getElementById('mono-winner-money').textContent = `Total Uang Tunai: ${formatRp(winner.money)}`;
       document.getElementById('mono-win-modal').classList.remove('hidden');
     }
@@ -1508,13 +1564,17 @@
     World.init(document.getElementById('mono-canvas'), showTileInspectModal);
     Chars.bindPickerControls();
     initDefaultChars();
+    applyCitySelection(setupCity, false);
     renderMonoSetupUI();
     setTimeout(() => { initDefaultChars(); renderMonoSetupUI(); }, 350);
 
     Mabar.init({
-      onArenaSync: (arId, cash, bShape) => {
+      onArenaSync: (arId, cash, bShape, cityId) => {
         setupArena = arId; setupStartCash = cash || 1500000;
         setupBoardShape = bShape || 'klasik';
+        if (cityId && window.MonoCities) {
+          applyCitySelection(cityId, false);
+        }
         World.setBoardShape(setupBoardShape);
         World.applyArena(setupArena); renderMonoSetupUI();
       },
@@ -1528,7 +1588,7 @@
       b.onclick = () => switchSetupTab(b.dataset.tab);
     });
 
-    // Upload & Reset Foto Custom Petak
+    // Upload & Reset Foto Custom Petak Per Kota
     const fotoInp = document.getElementById('mono-foto-input');
     if (fotoInp) {
       fotoInp.onchange = async (e) => {
@@ -1556,7 +1616,7 @@
     if (fotoResetBtn) {
       fotoResetBtn.onclick = () => {
         PLAY_SFX('playClick');
-        localStorage.removeItem(FOTO_STORE_KEY);
+        localStorage.removeItem(getFotoStoreKey());
         World.applyArena(setupArena);
         renderFotoSetupUI();
         window.showToast?.('🗑️ Semua foto custom direset ke bawaan.');
@@ -1591,7 +1651,7 @@
       myOnlineProfile.name = e.target.value;
       Mabar.syncMyProfile(myOnlineProfile);
     };
-    document.getElementById('btn-mm-host').onclick = () => { PLAY_SFX('playClick'); Mabar.hostRoom(myOnlineProfile, setupArena, setupStartCash, null, setupBoardShape); };
+    document.getElementById('btn-mm-host').onclick = () => { PLAY_SFX('playClick'); Mabar.hostRoom(myOnlineProfile, setupArena, setupStartCash, null, setupBoardShape, setupCity); };
     document.getElementById('btn-mm-join').onclick = () => { PLAY_SFX('playClick'); Mabar.joinRoom(document.getElementById('mm-join-code').value, myOnlineProfile); };
     document.getElementById('btn-mm-leave').onclick = () => { PLAY_SFX('playClick'); Mabar.leaveRoom(false); };
     document.getElementById('btn-mm-addbot').onclick = () => { PLAY_SFX('playClick'); Mabar.addBotToLobby(); };
@@ -1629,7 +1689,7 @@
       switchSetupTab('mabar');
       Mabar.joinRoom(cleanCode, myOnlineProfile);
     } else if (typeof Mabar.tryRestoreSession === 'function') {
-      Mabar.tryRestoreSession(myOnlineProfile, setupArena, setupStartCash, () => switchSetupTab('mabar'));
+      Mabar.tryRestoreSession(myOnlineProfile, setupArena, setupStartCash, () => switchSetupTab('mabar'), setupBoardShape, setupCity);
       const lastCode = typeof Mabar.getLastRoomCode === 'function' ? Mabar.getLastRoomCode() : '';
       if (joinInp && !joinInp.value && lastCode) joinInp.value = lastCode;
     }

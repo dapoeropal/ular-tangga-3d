@@ -1,5 +1,5 @@
 // =========================================================================
-// MONOPOLI-MABAR.JS V4.7 — REJOIN ROOM SAAT MAIN (PERSIS ULAR TANGGA!)
+// MONOPOLI-MABAR.JS V4.8 — MULTI-KOTA (KUDUS, SEMARANG, JOGJA) + REJOIN
 // + SIMPAN STATE OTOMATIS + AUTO-RECLAIM SLOT OFFLINE + VOICE CHAT V3
 // + PANEL 🎤 TES MIC DI LOBBY + ANTI-PUTUS + WAKE LOCK
 // =========================================================================
@@ -68,7 +68,7 @@ window.MonoMabar = (function () {
   let roomRef = null, playersRef = null, settingsRef = null, statusRef = null;
   let actionsRef = null, chatRef = null, connRef = null;
   let roomPlayersObj = {};
-  let roomSettings = { arena: 'nusantara', startCash: 1500000, boardShape: 'klasik' };
+  let roomSettings = { arena: 'nusantara', startCash: 1500000, boardShape: 'klasik', cityId: 'kudus' };
   let joinedOk = false;
   let matchStarted = false;
   let fbOnline = true;
@@ -1007,7 +1007,7 @@ window.MonoMabar = (function () {
   }
 
   // =========================================================================
-  // WAKE LOCK, PRESENCE, LOBBY & REJOIN STATE SYNC (PERSIS ULAR TANGGA!)
+  // WAKE LOCK, PRESENCE, LOBBY, MULTI-KOTA & REJOIN STATE SYNC
   // =========================================================================
   async function requestWakeLock() {
     try {
@@ -1083,7 +1083,8 @@ window.MonoMabar = (function () {
     document.getElementById('mm-role-badge').textContent = isHost ? '👑 HOST ROOM' : '🎮 TAMU ROOM';
     document.getElementById('mm-room-code').textContent = roomCode;
     const ar = window.MonoData.ARENAS[roomSettings.arena] || window.MonoData.ARENAS.nusantara;
-    document.getElementById('mm-lobby-info').textContent = `${ar.icon} ${ar.name} • 💰 Modal ${window.MonoData.formatRpShort(roomSettings.startCash || 1500000)}`;
+    const ct = window.MonoCities ? window.MonoCities.getById(roomSettings.cityId) : { icon: '🕌', shortName: 'Kudus' };
+    document.getElementById('mm-lobby-info').textContent = `${ct.icon} ${ct.shortName} • ${ar.icon} ${ar.name} • 💰 ${window.MonoData.formatRpShort(roomSettings.startCash || 1500000)}`;
 
     const list = getOrderedPlayers(roomPlayersObj);
     const pEl = document.getElementById('mm-players-list');
@@ -1228,7 +1229,6 @@ window.MonoMabar = (function () {
         return;
       }
 
-      // Pantau siapa yang terputus & siapa yang berhasil masuk lagi!
       Object.entries(val).forEach(([uid, p]) => {
         if (!p || p.isBot || uid === myUid) return;
         const wasOffline = prevObj[uid] && prevObj[uid].connected === false;
@@ -1260,10 +1260,11 @@ window.MonoMabar = (function () {
       roomSettings = {
         arena: s.arena || 'nusantara',
         startCash: s.startCash || 1500000,
-        boardShape: s.boardShape || 'klasik'
+        boardShape: s.boardShape || 'klasik',
+        cityId: s.cityId || 'kudus'
       };
       if (mode === 'guest' && !matchStarted && typeof callbacks.onArenaSync === 'function') {
-        callbacks.onArenaSync(roomSettings.arena, roomSettings.startCash, roomSettings.boardShape);
+        callbacks.onArenaSync(roomSettings.arena, roomSettings.startCash, roomSettings.boardShape, roomSettings.cityId);
       }
       renderLobbyUI();
     });
@@ -1297,6 +1298,7 @@ window.MonoMabar = (function () {
             seed: seedSnap.val() || 12345,
             arena: stg.arena || 'nusantara',
             boardShape: stg.boardShape || 'klasik',
+            cityId: stg.cityId || 'kudus',
             startCash: stg.startCash || 1500000,
             players: getOrderedPlayers(pObj),
             savedState,
@@ -1304,7 +1306,6 @@ window.MonoMabar = (function () {
           });
         }
 
-        // Pasang listener aksi HANYA setelah snapshot selesai dimuat (skip aksi lama!)
         attachActionsListener(savedState ? (savedState.lastActionId || '__SKIP_ALL__') : '');
         updateMicUI();
       }
@@ -1326,7 +1327,7 @@ window.MonoMabar = (function () {
     }).catch(() => {});
   }
 
-  async function hostRoom(profile, arenaId, startCash, reuseCode = null, boardShape = 'klasik') {
+  async function hostRoom(profile, arenaId, startCash, reuseCode = null, boardShape = 'klasik', cityId = 'kudus') {
     if (!db) { toast('Firebase belum siap, cek koneksi internet! 🌐'); return; }
     const fromGesture = !reuseCode && (!navigator.userActivation || navigator.userActivation.isActive);
     try {
@@ -1350,7 +1351,7 @@ window.MonoMabar = (function () {
       mode = 'host';
       roomCode = code;
       joinedOk = true;
-      roomSettings = { arena: arenaId, startCash, boardShape };
+      roomSettings = { arena: arenaId, startCash, boardShape, cityId: cityId || 'kudus' };
       rememberLastRoom(code);
 
       try {
@@ -1373,7 +1374,7 @@ window.MonoMabar = (function () {
         const oldVal = snap.val();
         if (oldVal && oldVal.players && oldVal.players[myUid]) {
           roomPlayersObj = oldVal.players;
-          if (oldVal.settings) roomSettings = oldVal.settings;
+          if (oldVal.settings) roomSettings = { cityId: 'kudus', ...oldVal.settings };
           await db.ref(`mono_rooms/${code}/players/${myUid}`).update({
             connected: true,
             name: oldVal.status === 'playing' ? oldVal.players[myUid].name : hostData.name,
@@ -1427,7 +1428,6 @@ window.MonoMabar = (function () {
       const list = getOrderedPlayers(playersMap);
       let targetUid = playersMap[myUid] ? myUid : null;
 
-      // === LOGIKA REJOIN SAAT PERMAINAN SEDANG BERJALAN (PERSIS ULAR TANGGA!) ===
       if (val.status === 'playing' && !targetUid) {
         const reqName = (profile?.name || '').trim().toLowerCase();
         let match = list.find(p => !p.isBot && p.connected === false && reqName && (p.name || '').trim().toLowerCase() === reqName);
@@ -1456,7 +1456,7 @@ window.MonoMabar = (function () {
       roomCode = code;
       joinedOk = true;
       roomPlayersObj = playersMap;
-      if (val.settings) roomSettings = val.settings;
+      if (val.settings) roomSettings = { cityId: 'kudus', ...val.settings };
       rememberLastRoom(code);
 
       try {
@@ -1499,13 +1499,13 @@ window.MonoMabar = (function () {
     }
   }
 
-  function tryRestoreSession(profile, arenaId, startCash, onRestoring) {
+  function tryRestoreSession(profile, arenaId, startCash, onRestoring, boardShape = 'klasik', cityId = 'kudus') {
     let savedHost = '', savedGuest = '';
     try {
       savedHost = sessionStorage.getItem('mono_active_host_room') || '';
       savedGuest = sessionStorage.getItem('mono_active_guest_room') || '';
     } catch (e) {}
-    if (savedHost && savedHost.length >= 4) { onRestoring?.(); hostRoom(profile, arenaId, startCash, savedHost); }
+    if (savedHost && savedHost.length >= 4) { onRestoring?.(); hostRoom(profile, arenaId, startCash, savedHost, boardShape, cityId); }
     else if (savedGuest && savedGuest.length >= 4) { onRestoring?.(); joinRoom(savedGuest, profile); }
   }
 
@@ -1522,9 +1522,9 @@ window.MonoMabar = (function () {
     });
   }
 
-  async function syncHostSettings(arenaId, startCash, boardShape = 'klasik') {
+  async function syncHostSettings(arenaId, startCash, boardShape = 'klasik', cityId = 'kudus') {
     if (mode !== 'host' || !roomRef || matchStarted) return;
-    roomSettings = { arena: arenaId, startCash, boardShape };
+    roomSettings = { arena: arenaId, startCash, boardShape, cityId: cityId || 'kudus' };
     await roomRef.child('settings').set(roomSettings).catch(() => {});
   }
 
@@ -1560,8 +1560,6 @@ window.MonoMabar = (function () {
     chatRef.push({ uid: myUid, name: myName || getMyDisplayName(), text: clean, ts: Date.now() }).catch(() => {});
   }
 
-  // keepSlotForRejoin = true -> jika keluar saat sedang main (salah pencet Home),
-  // slot & room TETAP DIJAGA (hanya ditandai connected: false) biar bisa langsung masuk lagi!
   function leaveRoom(silent = false, clearSaved = true, keepSlotForRejoin = false) {
     leaveVoiceChat();
     releaseWakeLock();
@@ -1596,8 +1594,9 @@ window.MonoMabar = (function () {
     if (!roomCode) return;
     const url = `${window.location.origin}${window.location.pathname}?room=${roomCode}`;
     const infoTxt = document.getElementById('mm-lobby-info')?.textContent || '';
+    const ct = window.MonoCities ? window.MonoCities.getById(roomSettings.cityId) : { icon: '🕌', name: 'Kota Kudus' };
     const msg = [
-      `🕌 Yuk Mabar *Monopoli 3D Kota Kudus*!`,
+      `${ct.icon} Yuk Mabar *Monopoli 3D ${ct.name}*!`,
       infoTxt ? `🌍 ${infoTxt}` : null,
       `🔑 Kode Room: *${roomCode}*`,
       ``,
