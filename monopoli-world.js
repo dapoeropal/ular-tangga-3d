@@ -1,7 +1,7 @@
 // =========================================================================
-// MONOPOLI-WORLD.JS V3.7 — DIORAMA 3D MULTI-KOTA (KUDUS, SEMARANG, JOGJA)
-// + 40 LANDMARK 3D KUDUS UTUH + PLUG-IN SEMARANG & JOGJA (MonoWorldCities)
-// + AIR MANCUR + LAMPION DANDANGAN + KABUT GUNUNG + BALIHO 5 GAYA + RIG LARI
+// MONOPOLI-WORLD.JS V3.8 — DIORAMA 3D MULTI-KOTA + LUXURY VILLA & GRAND HOTEL
+// + 40 LANDMARK KUDUS UTUH + PLUG-IN SEMARANG & JOGJA (MonoWorldCities)
+// + PLUG-IN REALISME & BANGUNAN MEWAH (MonoLuxury) + RIG LARI/IDLE
 // =========================================================================
 window.MonoWorld = (function () {
   const { GROUPS, TILES, ARENAS, formatRpShort } = window.MonoData;
@@ -2038,7 +2038,7 @@ window.MonoWorld = (function () {
     return m;
   }
 
-  // DIORAMA TENGAH PAPAN (OTOMATIS MENYESUAIKAN KUDUS / SEMARANG / JOGJA!)
+  // DIORAMA TENGAH PAPAN (OTOMATIS MENYESUAIKAN KUDUS / SEMARANG / JOGJA + LUXURY!)
   function buildCenterKudusDiorama3D(arena) {
     const cGrp = new THREE.Group();
     const isNight = arena.id === 'kota' || arena.id === 'pantai';
@@ -2139,7 +2139,11 @@ window.MonoWorld = (function () {
 
     addAlunFountainsAndOrnaments(cGrp, isNight);
 
-    // 4 LANDMARK UTAMA PER KOTA (Semarang / Jogja via MonoWorldCities, Kudus default)
+    // UPGRADE REALISME DIORAMA (Tekstur rumput bergaris, paving, pendaran lampu, bunga & pejalan kaki!)
+    if (window.MonoLuxury) {
+      window.MonoLuxury.enhanceCenterDiorama(cGrp, arena, { box, cyl, cone, sph, M, boardEnvMap });
+    }
+
     const activeCityId = (window.MonoCities && window.MonoCities.getActiveId()) || 'kudus';
     const usedCityCenter = !!(window.MonoWorldCities && window.MonoWorldCities.addCenterCityLandmarks(activeCityId, cGrp, isNight, { box, cyl, cone, sph, M }));
     if (!usedCityCenter) {
@@ -2244,6 +2248,7 @@ window.MonoWorld = (function () {
     animatedLandmarks = []; clickableTileMeshes = [];
     floatingClouds = []; orbitBalloons = []; trafficCars = []; muriaBirds = []; waterRipples = [];
     fountainDroplets = []; swayingOrnaments = []; spinningBlades = []; popAnims = []; ambientField = null;
+    if (window.MonoLuxury) window.MonoLuxury.resetDynamicItems();
     updateSkyDome(arena.id);
     buildingGroups = new Array(40).fill(null); tileSignData = new Array(40).fill(null); tileAnchors = new Array(40).fill(null);
 
@@ -2290,6 +2295,9 @@ window.MonoWorld = (function () {
     }
     boardGroup.add(buildCenterKudusDiorama3D(arena));
     addMuriaMountainPanorama(arena.id);
+    if (window.MonoLuxury) {
+      window.MonoLuxury.enhanceSkyEnvironment(envGroup, arena, { box, cyl, cone, sph, M, boardEnvMap });
+    }
     addFloatingClouds(arena.id);
     addHotAirBalloons();
     addAmbientAtmosphere(arena.id);
@@ -2367,83 +2375,33 @@ window.MonoWorld = (function () {
 
     if (isMortgaged || houses <= 0) return;
 
-    const zLot = -0.42;
     const bAnimGrp = new THREE.Group();
 
-    if (houses >= 5) {
+    // UPGRADE VILLA MEWAH & GRAND HOTEL BINTANG 5 VIA MONOLUXURY!
+    if (window.MonoLuxury) {
+      const luxBuild = houses >= 5
+        ? window.MonoLuxury.buildGrandHotel(ownerInfo, { box, cyl, cone, sph, M, boardEnvMap })
+        : window.MonoLuxury.buildLuxuryHouses(houses, ownerInfo, { box, cyl, cone, sph, M, boardEnvMap });
+      bAnimGrp.add(luxBuild);
+    } else if (houses >= 5) {
+      const zLot = -0.42;
       const hGrp = new THREE.Group();
       hGrp.position.set(0, 0, zLot);
-
       hGrp.add(
         box(1.22, 0.06, 0.38, 0xe7e5e4, 0, 0.03, 0),
-        sph(0.09, 0x16a34a, -0.52, 0.10, 0.06, { flat: true }),
-        sph(0.09, 0x16a34a,  0.52, 0.10, 0.06, { flat: true })
-      );
-
-      hGrp.add(
         box(0.84, 0.72, 0.32, 0xb91c1c, 0, 0.42, -0.01),
-        box(0.96, 0.48, 0.24, 0xdc2626, 0, 0.30, -0.02),
-        box(0.88, 0.06, 0.36, 0xfacc15, 0, 0.80, -0.01, { em: 0xb45309 }),
-        box(0.28, 0.20, 0.06, 0x38bdf8, 0, 0.16, 0.15, { basic: true }),
-        box(0.36, 0.04, 0.12, 0xfacc15, 0, 0.27, 0.18)
+        box(0.88, 0.06, 0.36, 0xfacc15, 0, 0.80, -0.01, { em: 0xb45309 })
       );
-
-      [-0.26, 0, 0.26].forEach(wx => {
-        hGrp.add(
-          box(0.13, 0.11, 0.34, 0xfef08a, wx, 0.44, -0.01, { basic: true }),
-          box(0.13, 0.11, 0.34, 0xfef08a, wx, 0.64, -0.01, { basic: true })
-        );
-      });
-
-      const hRoof = cone(0.46, 0.22, 4, 0x7f1d1d, 0, 0.94, -0.01);
-      hRoof.rotation.y = Math.PI / 4;
-      hRoof.scale.set(1.25, 1, 0.65);
-      hGrp.add(hRoof);
-
-      if (!_flagTexCache.__hotelSign) {
-        const hc = document.createElement('canvas'); hc.width = 192; hc.height = 64;
-        const hctx = hc.getContext('2d');
-        hctx.fillStyle = '#991b1b'; hctx.fillRect(0, 0, 192, 64);
-        hctx.strokeStyle = '#facc15'; hctx.lineWidth = 8; hctx.strokeRect(4, 4, 184, 56);
-        hctx.fillStyle = '#fef08a'; hctx.font = '900 38px Fredoka, sans-serif';
-        hctx.textAlign = 'center'; hctx.textBaseline = 'middle';
-        hctx.fillText('HOTEL', 96, 34);
-        const hTex = new THREE.CanvasTexture(hc); hTex.anisotropy = maxAniso; hTex.userData = { _keep: true };
-        _flagTexCache.__hotelSign = hTex;
-      }
-      const hSignMat = new THREE.MeshBasicMaterial({ map: _flagTexCache.__hotelSign });
-      const hSign = new THREE.Mesh(
-        new THREE.BoxGeometry(0.48, 0.16, 0.05),
-        [M(0xfacc15), M(0xfacc15), M(0xfacc15), M(0xfacc15), hSignMat, hSignMat]
-      );
-      hSign.position.set(0, 0.92, 0.15);
-      hGrp.add(hSign);
-
       bAnimGrp.add(hGrp);
     } else {
+      const zLot = -0.42;
       const spacing = 0.41;
       const startX = -((houses - 1) * spacing) / 2;
-      const lotW = houses * spacing + 0.14;
-      bAnimGrp.add(box(lotW, 0.04, 0.34, 0x4ade80, 0, 0.02, zLot));
-
       for (let i = 0; i < houses; i++) {
         const hx = startX + i * spacing;
-        const h = new THREE.Group();
-        h.position.set(hx, 0.04, zLot);
-
-        const roof = cone(0.25, 0.19, 4, 0x15803d, 0, 0.36, 0);
+        const roof = cone(0.25, 0.19, 4, 0x15803d, hx, 0.40, zLot);
         roof.rotation.y = Math.PI / 4;
-        h.add(
-          box(0.32, 0.04, 0.28, 0x94a3b8, 0, 0.02, 0),
-          box(0.29, 0.23, 0.25, 0xfefce8, 0, 0.155, 0),
-          box(0.32, 0.03, 0.28, 0x16a34a, 0, 0.27, 0),
-          roof,
-          box(0.05, 0.10, 0.05, 0x9a3412, 0.08, 0.37, -0.05),
-          box(0.075, 0.13, 0.025, 0x78350f,  0.00, 0.105, 0.125),
-          box(0.065, 0.065, 0.265, 0xfef08a, -0.085, 0.16, 0, { basic: true }),
-          box(0.065, 0.065, 0.265, 0xfef08a,  0.085, 0.16, 0, { basic: true })
-        );
-        bAnimGrp.add(h);
+        bAnimGrp.add(box(0.29, 0.23, 0.25, 0xfefce8, hx, 0.195, zLot), roof);
       }
     }
 
@@ -2451,7 +2409,7 @@ window.MonoWorld = (function () {
     grp.add(bAnimGrp);
     popAnims.push({ mesh: bAnimGrp, t: 0 });
     if (tileAnchors[tileIdx]) {
-      spawnBurst(new THREE.Vector3(tileAnchors[tileIdx].x, (tileAnchors[tileIdx].y || 0.28) + 0.35, tileAnchors[tileIdx].z), houses >= 5 ? 0xfacc15 : 0x4ade80, 12);
+      spawnBurst(new THREE.Vector3(tileAnchors[tileIdx].x, (tileAnchors[tileIdx].y || 0.28) + 0.35, tileAnchors[tileIdx].z), houses >= 5 ? 0xfacc15 : 0x4ade80, 14);
     }
   }
 
@@ -2691,6 +2649,7 @@ window.MonoWorld = (function () {
       for (let i = 0; i < spinningBlades.length; i++) {
         spinningBlades[i].rotation.z -= dt * 1.6;
       }
+      if (window.MonoLuxury) window.MonoLuxury.update(dt, elapsed);
 
       for (let i = 0; i < floatingClouds.length; i++) {
         const cl = floatingClouds[i];
