@@ -1,8 +1,8 @@
 // =========================================================================
-// MONOPOLI-GAME.JS V3.7 — MULTI-KOTA (KUDUS, SEMARANG, YOGYAKARTA) FULL
-// + ATURAN MONOPOLI INDONESIA (BANGUN MERATA, 4 RUMAH -> HOTEL, STOK BANK)
-// + LARI KONTINU NYAMAN + KAMERA HALUS + RIWAYAT LOG AKTIVITAS (KLIK PIL)
-// + REJOIN ROOM & SNAPSHOT STATE OTOMATIS + LANDSCAPE + UPLOAD FOTO PER KOTA
+// MONOPOLI-GAME.JS V3.8 — MULTI-KOTA + ATURAN SANTAI (BANGUN MUDAH!)
+// + BOLEH LANGSUNG BANGUN 1-4 VILLA & GRAND HOTEL TANPA WAJIB 1 KOMPLEK
+// + KARTU BEBAS PENJARA BISA DITUKAR UANG TUNAI Rp 300.000 (SYNC MABAR!)
+// + LARI KONTINU NYAMAN + RIWAYAT LOG + REJOIN + UPLOAD FOTO PER KOTA
 // =========================================================================
 (function runMonopoliGameEngineV3() {
   const { GROUPS, TILES, DANA_CARDS, KES_CARDS, ARENAS, PLAYER_COLORS, PLAYER_COLOR_HEX, formatRp, formatRpShort } = window.MonoData;
@@ -27,6 +27,9 @@
     for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rng() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; }
     return a;
   }
+
+  // Nilai tukar tunai Kartu Bebas Penjara
+  const JAIL_CARD_SELL_PRICE = 1000000;
 
   // Konfigurasi Setup & Profil Mabar
   let setupCount = 4;
@@ -340,7 +343,6 @@
     const totBadge = document.getElementById('mono-char-total-badge');
     if (totBadge) totBadge.textContent = `${chars.length} Karakter 3D`;
 
-    // TOMBOL PILIH KOTA (Kudus, Semarang, Yogyakarta)
     const cityBox = document.getElementById('mono-city-btns');
     if (cityBox && window.MonoCities) {
       cityBox.innerHTML = '';
@@ -469,7 +471,7 @@
   }
 
   // -----------------------------------------------------------------------
-  // HELPER ATURAN MONOPOLI INDONESIA
+  // HELPER ATURAN MONOPOLI SANTAI (BANGUN VILLA & HOTEL LANGSUNG MUDAH!)
   // -----------------------------------------------------------------------
   function getOwnerInfo(ownerId) {
     const p = ownerId !== null && ownerId !== undefined ? window.players[ownerId] : null;
@@ -500,31 +502,13 @@
     };
   }
 
-  function groupHasAnyBuildings(groupKey) {
-    const g = GROUPS[groupKey];
-    return !!(g && g.tiles.some(tid => (tileOwnership[tid]?.houses || 0) > 0));
-  }
-
+  // Aturan Santai: Boleh langsung bangun 1-4 Villa & Upgrade Grand Hotel di kota milik sendiri!
   function canBuildOnTile(player, tileId) {
     const tile = TILES[tileId], st = tileOwnership[tileId];
     if (!tile || tile.type !== 'city' || !st || st.ownerId !== player.id) return { ok: false, reason: '' };
     const grp = GROUPS[tile.group];
-    if (!ownsFullGroup(player.id, tile.group)) {
-      return { ok: false, reason: '🔒 Lengkapi 1 komplek warna (tanpa gadai) dulu' };
-    }
-    if (st.houses >= 5) return { ok: false, reason: '🏨 Sudah maksimal (1 Hotel)' };
-
-    const minH = Math.min(...grp.tiles.map(tid => tileOwnership[tid].houses));
-    if (st.houses > minH) {
-      const otherTid = grp.tiles.find(tid => tileOwnership[tid].houses === minH);
-      const otherName = TILES[otherTid]?.short || 'kota lain';
-      return {
-        ok: false,
-        reason: st.houses === 4
-          ? `🏨 Syarat Hotel: bangun 4 rumah di ${otherName} dulu!`
-          : `⚖️ Bangun merata: bangun di ${otherName} (${minH}🏠) dulu`
-      };
-    }
+    if (st.mortgaged) return { ok: false, reason: '🔒 Tebus tanah dari gadai dulu sebelum bangun' };
+    if (st.houses >= 5) return { ok: false, reason: '🏨 Sudah maksimal (Grand Hotel Bintang 5)' };
 
     const isHotel = st.houses === 4;
     const bank = getBankStock();
@@ -536,7 +520,7 @@
       ok: true,
       isHotel,
       cost: grp.houseCost,
-      label: isHotel ? '🏨 Upgrade Hotel' : `🏠 Rumah ke-${st.houses + 1}`
+      label: isHotel ? '🏨 Upgrade Grand Hotel' : `🏠 Villa ke-${st.houses + 1}`
     };
   }
 
@@ -544,19 +528,14 @@
     const tile = TILES[tileId], st = tileOwnership[tileId];
     if (!tile || tile.type !== 'city' || !st || st.ownerId !== player.id || st.houses <= 0) return { ok: false, reason: '' };
     const grp = GROUPS[tile.group];
-    const maxH = Math.max(...grp.tiles.map(tid => tileOwnership[tid].houses));
-    if (st.houses < maxH) {
-      const otherTid = grp.tiles.find(tid => tileOwnership[tid].houses === maxH);
-      return { ok: false, reason: `⚖️ Jual merata: jual dari ${TILES[otherTid]?.short || 'kota lain'} dulu` };
-    }
     return { ok: true, refund: Math.round(grp.houseCost * 0.5) };
   }
 
   function canMortgageTile(player, tileId) {
     const tile = TILES[tileId], st = tileOwnership[tileId];
     if (!tile || !st || st.ownerId !== player.id || st.mortgaged) return { ok: false, reason: '' };
-    if (st.houses > 0 || (tile.type === 'city' && groupHasAnyBuildings(tile.group))) {
-      return { ok: false, reason: '⚠️ Jual semua rumah/hotel di komplek ini dulu sebelum gadai!' };
+    if (st.houses > 0) {
+      return { ok: false, reason: '⚠️ Jual semua Villa/Hotel di kota ini dulu sebelum gadai!' };
     }
     return { ok: true, value: Math.round(tile.price * 0.5) };
   }
@@ -584,7 +563,8 @@
   }
 
   function getTotalLiquidationValue(playerId) {
-    let val = 0;
+    const p = window.players[playerId];
+    let val = (p && p.jailFreeCards ? p.jailFreeCards * JAIL_CARD_SELL_PRICE : 0);
     TILES.forEach(t => {
       const st = tileOwnership[t.id];
       if (st.ownerId !== playerId) return;
@@ -609,7 +589,7 @@
         ${tile.price ? `<div class="text-xs font-black mt-0.5 bg-black/25 inline-block px-3 py-0.5 rounded-full">Harga: ${formatRp(tile.price)}</div>` : ''}
       </div>
       <div class="mt-2.5 text-xs font-extrabold text-slate-700 bg-slate-50 p-2.5 rounded-xl border space-y-1">
-        <div>Status: ${owner ? `<span style="color:${owner.color}">🚩 Milik ${owner.char.emoji} ${owner.name}</span> ${st.mortgaged ? '(🔒 Digadai)' : (st.houses >= 5 ? '(🏨 Hotel)' : (st.houses > 0 ? '(' + '🏠'.repeat(st.houses) + ')' : ''))}` : 'Belum ada pemilik'}</div>
+        <div>Status: ${owner ? `<span style="color:${owner.color}">🚩 Milik ${owner.char.emoji} ${owner.name}</span> ${st.mortgaged ? '(🔒 Digadai)' : (st.houses >= 5 ? '(🏨 Grand Hotel)' : (st.houses > 0 ? '(' + '🏠'.repeat(st.houses) + ')' : ''))}` : 'Belum ada pemilik'}</div>
         ${tile.type === 'city' ? `<div>Sewa Saat Ini: <span class="text-sky-700">${formatRp(owner ? calculateRent(tileIdx, 7) : tile.rent[0])}</span> • Hotel: <span class="text-rose-600">${formatRpShort(tile.rent[5])}</span></div>` : ''}
         ${tile.type === 'tax' ? `<div>Pajak Wajib: <span class="text-rose-600">${formatRp(tile.amount)}</span></div>` : ''}
       </div>
@@ -788,7 +768,7 @@
 
     const activeCityName = (window.MonoCities && window.MonoCities.getActive().name) || 'Kota Kudus';
     if (onlineSession && Mabar.isHost()) saveOnlineSnapshot('', Mabar.getMyUid());
-    logActivity(onlineSession ? `🌐 Mabar ${activeCityName} • Room ${onlineSession.roomCode} Dimulai!` : `🏁 Selamat datang di ${activeCityName}! Ketuk petak 3D untuk cek landmark.`);
+    logActivity(onlineSession ? `🌐 Mabar ${activeCityName} • Room ${onlineSession.roomCode} Dimulai!` : `🏁 Selamat datang di ${activeCityName}! Langsung bangun Villa & Hotel di kotamu!`);
     updateMonoHUD();
     World.focusOnPos(window.players[0].mesh.position, false);
     scheduleBotIfNeeded();
@@ -802,8 +782,8 @@
     document.getElementById('hud-cur-avatar').textContent = cur.char.emoji;
     document.getElementById('hud-cur-name').textContent = `${cur.isBot ? '🤖 ' : ''}${cur.name}${cur.inJail ? ' 🚔' : ''}`;
     document.getElementById('hud-cur-money').textContent = formatRp(cur.money);
-    const lapTag = (cur.laps || 0) < 1 ? ' • 🔒 Putaran 1' : '';
-    document.getElementById('hud-cur-tile').textContent = `📍 ${TILES[cur.tile].name}${lapTag}`;
+    const cardTag = cur.jailFreeCards > 0 ? ` • 🎟️×${cur.jailFreeCards}` : '';
+    document.getElementById('hud-cur-tile').textContent = `📍 ${TILES[cur.tile].name}${cardTag}`;
 
     const evPill = document.getElementById('hud-event-pill');
     if (evPill) {
@@ -834,7 +814,7 @@
         </div>
         <div class="flex items-center justify-center gap-1 mt-0.5">
           <span class="${p.money < 0 ? 'text-rose-600' : 'text-emerald-700'} text-[10px] font-black">${formatRpShort(p.money)}</span>
-          <span class="text-[9px] font-extrabold text-slate-500">• ${(p.laps || 0) < 1 ? '🔒P1' : '🚩' + ownedCount}</span>
+          <span class="text-[9px] font-extrabold text-slate-500">• 🚩${ownedCount}${p.jailFreeCards > 0 ? ' 🎟️' : ''}</span>
         </div>
       `;
       listEl.appendChild(div);
@@ -846,6 +826,8 @@
     const canControl = Mabar.canControlPlayer(cur) && !cur.bankrupt && !window.isGameOver;
 
     btnProp.disabled = window.isAnimating || !canControl || pendingBuyTileId !== null;
+    btnProp.textContent = (canControl && cur.jailFreeCards > 0) ? `🏘️ Properti 🎟️` : `🏘️ Properti`;
+
     if (!canControl || window.isAnimating || pendingBuyTileId !== null) {
       btnRoll.disabled = true; btnRoll.classList.remove('hidden', 'ring-4', 'ring-amber-300/70', 'roll-ready'); btnEnd.classList.add('hidden');
       if (pendingBuyTileId !== null) btnRoll.textContent = `🏡 Menunggu ${cur.name}...`;
@@ -956,11 +938,7 @@
             player.laps = (player.laps || 0) + 1;
             const gaji = activeCityEvent?.id === 'cfd' ? 250000 : 200000;
             PLAY_SFX('playBonusSix'); adjustMoney(player, gaji, 'Lewat START');
-            if (player.laps === 1) {
-              showActionBanner(`🔓 ${player.name} PUTARAN 1 SELESAI!`, `Gaji +${formatRpShort(gaji)} • Sekarang boleh beli properti! 🏡`, 'from-emerald-500 to-teal-600');
-            } else {
-              showActionBanner(`🏁 ${player.name} LEWAT START!`, `Gaji cair +${formatRpShort(gaji)}! 💰`, 'from-emerald-500 to-green-600');
-            }
+            showActionBanner(`🏁 ${player.name} LEWAT START!`, `Gaji cair +${formatRpShort(gaji)}! 💰`, 'from-emerald-500 to-green-600');
           }
         }
 
@@ -1028,10 +1006,10 @@
       ? `<div class="grid grid-cols-2 gap-1 text-[11px] bg-slate-50 p-2 rounded-xl border mt-2 text-left font-bold text-slate-700">
           <div>Sewa Tanah:</div><div class="text-right">${formatRpShort(tile.rent[0])}</div>
           <div>1 Komplek Penuh:</div><div class="text-right">${formatRpShort(tile.rent[0] * 2)}</div>
-          <div>1 Rumah 🏠:</div><div class="text-right">${formatRpShort(tile.rent[1])}</div>
-          <div>4 Rumah 🏠:</div><div class="text-right">${formatRpShort(tile.rent[4])}</div>
-          <div>Hotel 🏨:</div><div class="text-right text-rose-600">${formatRpShort(tile.rent[5])}</div>
-          <div>Harga 1 Rumah:</div><div class="text-right text-emerald-700">${formatRpShort(grp.houseCost)}</div>
+          <div>1 Villa 🏠:</div><div class="text-right">${formatRpShort(tile.rent[1])}</div>
+          <div>4 Villa 🏠:</div><div class="text-right">${formatRpShort(tile.rent[4])}</div>
+          <div>Grand Hotel 🏨:</div><div class="text-right text-rose-600">${formatRpShort(tile.rent[5])}</div>
+          <div>Harga 1 Villa:</div><div class="text-right text-emerald-700">${formatRpShort(grp.houseCost)}</div>
         </div>`
       : (tile.type === 'transport'
         ? `<div class="text-xs font-bold text-slate-600 mt-2 bg-slate-50 p-2 rounded-xl border">Sewa: 25rb (1), 50rb (2), 100rb (3), 200rb (4 Transportasi).</div>`
@@ -1063,12 +1041,14 @@
   function showCardModal(deckType, cardObj, player) {
     return new Promise(resolve => {
       const isDana = deckType === 'dana'; PLAY_SFX('playBonusSix');
+      const isJailCard = cardObj.action === 'jail_free';
       const m = document.getElementById('mono-action-modal'), card = document.getElementById('mono-action-card');
       card.innerHTML = `
         <div class="rounded-2xl p-4 text-white text-center shadow-lg ${isDana ? 'bg-gradient-to-br from-sky-500 to-blue-700' : 'bg-gradient-to-br from-amber-500 to-orange-600'}">
           <div class="text-xs font-black uppercase tracking-widest opacity-90">${isDana ? '🏛️ KARTU DANA UMUM' : '❓ KARTU KESEMPATAN'}</div>
           <div class="font-display font-bold text-2xl mt-1">${cardObj.title}</div>
           <p class="text-sm font-bold mt-2 bg-black/20 rounded-xl p-2.5 leading-snug">${cardObj.desc}</p>
+          ${isJailCard ? `<p class="text-[11px] font-black mt-2 bg-amber-300 text-slate-950 rounded-xl px-2.5 py-1">💰 Bisa juga ditukar uang tunai +${formatRp(JAIL_CARD_SELL_PRICE)} di menu 🏘️ Properti!</p>` : ''}
         </div>
         <button id="c-ok" class="btn-juicy w-full mt-3 py-2.5 rounded-xl bg-indigo-600 text-white font-display font-bold text-base border-2 border-white">LANJUTKAN ✓</button>
       `;
@@ -1076,7 +1056,7 @@
       let doneCalled = false;
       const done = () => { if (doneCalled) return; doneCalled = true; m.classList.add('hidden'); resolve(); };
       card.querySelector('#c-ok').onclick = () => { PLAY_SFX('playClick'); done(); };
-      if (player.isBot || Mabar.isActive()) setTimeout(done, P(2500, 1500));
+      if (player.isBot || Mabar.isActive()) setTimeout(done, P(2600, 1500));
     });
   }
 
@@ -1088,7 +1068,11 @@
 
     if (cardObj.action === 'gain') adjustMoney(player, cardObj.amount, cardObj.title);
     else if (cardObj.action === 'pay') { adjustMoney(player, -cardObj.amount, cardObj.title); parkingPot += cardObj.amount; await checkBankruptcy(player, null); }
-    else if (cardObj.action === 'jail_free') { player.jailFreeCards++; window.showToast(`🎟️ ${player.name} mendapat Kartu Bebas Penjara!`); }
+    else if (cardObj.action === 'jail_free') {
+      player.jailFreeCards++;
+      logActivity(`🎟️ ${player.name} dapat Kartu Bebas Penjara (bisa ditukar ${formatRpShort(JAIL_CARD_SELL_PRICE)}!)`);
+      window.showToast(`🎟️ Dapat Kartu Bebas Penjara! Buka 🏘️ Properti jika mau tukar +${formatRpShort(JAIL_CARD_SELL_PRICE)}!`);
+    }
     else if (cardObj.action === 'go_jail') await sendToJail(player);
     else if (cardObj.action === 'move_to') { await movePlayerDirectTo(player, cardObj.tile, !!cardObj.collectStart); if (cardObj.tile !== 0) await handleTileLanding(player); }
     else if (cardObj.action === 'move_rel') { await movePlayerSteps(player, cardObj.delta); await handleTileLanding(player); }
@@ -1134,18 +1118,14 @@
     else if (tile.type === 'city' || tile.type === 'transport' || tile.type === 'utility') {
       const st = tileOwnership[tile.id];
       if (st.ownerId === null) {
-        if ((player.laps || 0) < 1) {
-          logActivity(`🔒 ${player.name} masih Putaran 1 — lewati START dulu untuk beli ${tile.short}!`);
-          window.showToast?.(`🔒 Selesaikan 1 putaran dulu (lewat START) baru bisa transaksi!`);
-        } else {
-          pendingBuyTileId = tile.id;
-          updateMonoHUD();
-          if (Mabar.canControlPlayer(player)) {
-            showBuyPropertyModal(player, tile);
-          } else if (Mabar.canDriveBot(player)) {
-            const shouldBuy = player.money >= tile.price + 120000 || (player.money >= tile.price && tile.price <= 200000);
-            setTimeout(() => dispatchOrRun({ type: 'buy', tileId: tile.id, buy: shouldBuy }), P(1050, 550));
-          }
+        // Aturan Santai: Boleh langsung beli properti sejak Putaran 1 agar cepat seru!
+        pendingBuyTileId = tile.id;
+        updateMonoHUD();
+        if (Mabar.canControlPlayer(player)) {
+          showBuyPropertyModal(player, tile);
+        } else if (Mabar.canDriveBot(player)) {
+          const shouldBuy = player.money >= tile.price + 120000 || (player.money >= tile.price && tile.price <= 200000);
+          setTimeout(() => dispatchOrRun({ type: 'buy', tileId: tile.id, buy: shouldBuy }), P(1050, 550));
         }
       } else if (st.ownerId !== player.id && !st.mortgaged) {
         const owner = window.players[st.ownerId];
@@ -1169,7 +1149,7 @@
               <div class="text-[10px] font-black uppercase tracking-wider opacity-90">🏠 MAMPIR DI KOTA SENDIRI</div>
               <div class="font-display font-bold text-xl mt-0.5">${tile.name}</div>
               <div class="text-xs font-black mt-0.5 bg-black/25 inline-block px-3 py-0.5 rounded-full">
-                ${curH === 4 ? '4 Rumah ➔ Siap Upgrade 🏨 HOTEL!' : `Saat ini: ${curH}/4 Rumah 🏠`}
+                ${curH === 4 ? '4 Villa ➔ Siap Upgrade 🏨 GRAND HOTEL!' : `Saat ini: ${curH}/4 Villa 🏠`}
               </div>
             </div>
             <div class="mt-2.5 text-xs font-extrabold text-slate-700 bg-slate-50 p-2.5 rounded-xl border text-center space-y-1">
@@ -1207,6 +1187,19 @@
     if (window.isGameOver || !act) return;
     const player = window.players[window.currentPlayerIdx];
     if (!player || player.bankrupt) return;
+
+    if (act.type === 'sell_jail_card') {
+      if (player.jailFreeCards <= 0) return;
+      player.jailFreeCards--;
+      PLAY_SFX('playWin');
+      adjustMoney(player, JAIL_CARD_SELL_PRICE, 'Tukar Kartu Bebas Penjara');
+      if (World.spawnFireworks) World.spawnFireworks(2);
+      showActionBanner(`🎟️ KARTU DITUKAR TUNAI!`, `${player.name} cairkan +${formatRp(JAIL_CARD_SELL_PRICE)}! 💰`, 'from-amber-500 via-yellow-500 to-emerald-500');
+      if (!document.getElementById('mono-props-modal').classList.contains('hidden')) renderPropertyModal(player);
+      updateMonoHUD();
+      saveOnlineSnapshot(actionId, act.by);
+      return;
+    }
 
     if (act.type === 'roll') {
       window.isAnimating = true; extraTurnPending = false; updateMonoHUD();
@@ -1303,12 +1296,12 @@
         const chk = canBuildOnTile(player, tile.id);
         if (!chk.ok) { if (chk.reason) window.showToast(chk.reason); return; }
         st.houses++; PLAY_SFX('playBonusSix');
-        adjustMoney(player, -chk.cost, `Bangun ${st.houses >= 5 ? 'Hotel' : 'Rumah'} di ${tile.name}`);
+        adjustMoney(player, -chk.cost, `Bangun ${st.houses >= 5 ? 'Grand Hotel' : 'Villa'} di ${tile.name}`);
         World.updateTileBuilding(tile.id, getOwnerInfo(player.id), st.houses, false);
         if (st.houses >= 5) {
-          showActionBanner(`🏨 HOTEL BERDIRI DI ${tile.short}!`, `4 Rumah ditukar 1 Hotel Mewah milik ${player.name}!`, 'from-rose-600 via-red-500 to-amber-500');
+          showActionBanner(`🏨 GRAND HOTEL BERDIRI DI ${tile.short}!`, `4 Villa ditukar 1 Grand Hotel Bintang 5 milik ${player.name}!`, 'from-rose-600 via-red-500 to-amber-500');
         } else {
-          window.showToast(`🏗️ ${player.name} bangun Rumah ke-${st.houses} di ${tile.name}!`);
+          window.showToast(`🏗️ ${player.name} bangun Villa ke-${st.houses} di ${tile.name}!`);
         }
       } else if (act.act === 'sell') {
         const chk = canSellOnTile(player, tile.id);
@@ -1363,22 +1356,46 @@
     const list = document.getElementById('mono-props-list');
     const owned = TILES.filter(t => tileOwnership[t.id].ownerId === p.id);
 
-    list.innerHTML = `
-      <details class="bg-amber-50 border border-amber-200 rounded-2xl px-3 py-2 text-[11px] font-bold text-amber-950">
-        <summary class="cursor-pointer font-black text-amber-900">📖 Aturan Bangun Rumah & Hotel (Monopoli Indonesia)</summary>
-        <ul class="mt-1.5 space-y-0.5 list-disc pl-4 text-slate-700 leading-snug">
-          <li>Wajib kuasai <b>1 komplek warna penuh</b> & tidak ada yang digadai (sewa tanah kosong otomatis <b>2×</b>).</li>
-          <li><b>Bangun Merata:</b> Rumah harus dibangun merata di semua kota dalam 1 komplek (selisih maks 1 rumah).</li>
-          <li><b>Upgrade Hotel 🏨:</b> Baru bisa bangun Hotel setelah <b>semua kota di komplek punya 4 Rumah</b> (4🏠 ditukar 1🏨).</li>
-          <li><b>Gadai 50% / Tebus 55%:</b> Jual semua rumah/hotel di komplek tersebut dulu sebelum menggadai tanah.</li>
-        </ul>
-      </details>
+    list.innerHTML = '';
+
+    // 1. KOTAK TUKAR KARTU BEBAS PENJARA JADI UANG TUNAI Rp 300.000!
+    if (p.jailFreeCards > 0) {
+      const cardBox = document.createElement('div');
+      cardBox.className = 'p-3 rounded-2xl bg-gradient-to-r from-amber-100 via-yellow-50 to-emerald-100 border-2 border-amber-400 shadow-sm flex items-center justify-between gap-2';
+      cardBox.innerHTML = `
+        <div class="min-w-0">
+          <div class="font-display font-bold text-sm text-amber-950">🎟️ Kartu Bebas Penjara (${p.jailFreeCards}×)</div>
+          <div class="text-[10px] font-extrabold text-amber-900/80 leading-tight">Bisa disimpan atau langsung dicairkan ke Bank!</div>
+        </div>
+        <button id="btn-sell-jail-card" type="button" class="btn-juicy bg-gradient-to-r from-amber-500 to-orange-500 text-white font-black text-[11px] px-3 py-2 rounded-xl border-2 border-white shrink-0 shadow">
+          💰 Tukar +${formatRpShort(JAIL_CARD_SELL_PRICE)}
+        </button>
+      `;
+      cardBox.querySelector('#btn-sell-jail-card').onclick = () => {
+        PLAY_SFX('playClick');
+        dispatchOrRun({ type: 'sell_jail_card' });
+      };
+      list.appendChild(cardBox);
+    }
+
+    // 2. PANDUAN ATURAN SANTAI
+    const guide = document.createElement('details');
+    guide.className = 'bg-sky-50 border border-sky-200 rounded-2xl px-3 py-2 text-[11px] font-bold text-sky-950';
+    guide.innerHTML = `
+      <summary class="cursor-pointer font-black text-sky-900">📖 Aturan Bangun Villa, Hotel & Kartu (Mode Santai)</summary>
+      <ul class="mt-1.5 space-y-0.5 list-disc pl-4 text-slate-700 leading-snug">
+        <li><b>Langsung Bangun:</b> Boleh bangun <b>1–4 Villa Mewah</b> di kota mana saja yang sudah kamu beli (tidak wajib tunggu 1 komplek penuh!).</li>
+        <li><b>Grand Hotel Bintang 5 🏨:</b> Cukup bangun <b>4 Villa</b> di kota itu, lalu langsung upgrade jadi Grand Hotel!</li>
+        <li><b>Bonus Komplek ⭐:</b> Jika kuasai 1 komplek warna penuh, sewa tanah kosong otomatis naik <b>2× lipat</b>.</li>
+        <li><b>Kartu Bebas Penjara 🎟️:</b> Bisa dipakai keluar penjara gratis ATAU ditukar tunai <b>${formatRp(JAIL_CARD_SELL_PRICE)}</b> kapan saja!</li>
+      </ul>
     `;
+    list.appendChild(guide);
 
     if (!owned.length) {
       const empty = document.createElement('div');
       empty.className = 'text-center text-sm font-bold text-slate-500 py-8';
-      empty.textContent = 'Belum punya properti. Selesaikan Putaran 1 lalu beli kota di petak kosong! 🏡';
+      empty.textContent = 'Belum punya properti. Beli kota di petak kosong lalu langsung bangun Villa & Hotel mewah! 🏡';
       list.appendChild(empty);
       return;
     }
@@ -1390,7 +1407,7 @@
       const sChk = canSellOnTile(p, tile.id);
       const mChk = canMortgageTile(p, tile.id);
       const mortVal = Math.round(tile.price * 0.5), redeemVal = Math.round(tile.price * 0.55);
-      const houseTag = st.mortgaged ? '🔒 DIGADAI' : (st.houses >= 5 ? '🏨 HOTEL MEWAH' : (st.houses > 0 ? `${'🏠'.repeat(st.houses)} (${st.houses}/4)` : 'Tanah Kosong (0/4)'));
+      const houseTag = st.mortgaged ? '🔒 DIGADAI' : (st.houses >= 5 ? '🏨 GRAND HOTEL ★5' : (st.houses > 0 ? `${'🏠'.repeat(st.houses)} (${st.houses}/4 Villa)` : 'Tanah Kosong (0/4)'));
 
       const row = document.createElement('div');
       row.className = 'p-2.5 rounded-2xl border-2 border-slate-200 bg-slate-50 flex flex-col gap-1.5';
@@ -1400,14 +1417,14 @@
             <span class="w-4 h-8 rounded-lg shrink-0" style="background:${grp ? grp.color : '#334155'}"></span>
             <div class="min-w-0">
               <div class="font-display font-bold text-sm text-slate-900 truncate">${tile.name}</div>
-              <div class="text-[11px] font-extrabold text-slate-600">${houseTag} ${isMono ? '• ⭐ Komplek' : ''}</div>
+              <div class="text-[11px] font-extrabold text-slate-600">${houseTag} ${isMono ? '• ⭐ Komplek 2×' : ''}</div>
             </div>
           </div>
           <div class="text-right text-[11px] font-black text-sky-700 shrink-0">Sewa: ${formatRpShort(calculateRent(tile.id, 7))}</div>
         </div>
         ${tile.type === 'city' && !bChk.ok && bChk.reason ? `<div class="text-[10px] font-extrabold text-amber-800 bg-amber-50 px-2 py-0.5 rounded-lg border border-amber-200">${bChk.reason}</div>` : ''}
         <div class="flex flex-wrap gap-1.5">
-          ${tile.type === 'city' ? `<button data-act="build" ${!bChk.ok ? 'disabled' : ''} class="btn-juicy flex-1 py-1.5 px-2 rounded-xl bg-emerald-500 disabled:opacity-35 text-white text-[11px] font-black">+ ${st.houses === 4 ? '🏨 Hotel' : `🏠 Rumah ${st.houses + 1}`} (${formatRpShort(grp.houseCost)})</button>` : ''}
+          ${tile.type === 'city' ? `<button data-act="build" ${!bChk.ok ? 'disabled' : ''} class="btn-juicy flex-1 py-1.5 px-2 rounded-xl bg-emerald-500 disabled:opacity-35 text-white text-[11px] font-black">+ ${st.houses === 4 ? '🏨 Grand Hotel' : `🏠 Villa ${st.houses + 1}`} (${formatRpShort(grp.houseCost)})</button>` : ''}
           ${st.houses > 0 ? `<button data-act="sell" ${!sChk.ok ? 'disabled' : ''} class="btn-juicy py-1.5 px-2.5 rounded-xl bg-amber-500 disabled:opacity-35 text-white text-[11px] font-black">- Jual (+${formatRpShort(grp.houseCost * 0.5)})</button>` : ''}
           ${!st.mortgaged && st.houses === 0 ? `<button data-act="mort" ${!mChk.ok ? 'disabled' : ''} class="btn-juicy py-1.5 px-2.5 rounded-xl bg-slate-700 disabled:opacity-35 text-white text-[11px] font-black">Gadai (+${formatRpShort(mortVal)})</button>` : ''}
           ${st.mortgaged ? `<button data-act="redeem" ${p.money < redeemVal ? 'disabled' : ''} class="btn-juicy py-1.5 px-2.5 rounded-xl bg-indigo-600 disabled:opacity-40 text-white text-[11px] font-black">Tebus (-${formatRpShort(redeemVal)})</button>` : ''}
@@ -1426,6 +1443,12 @@
       let guard = 0;
       while (bot.money < 0 && guard < 30) {
         guard++;
+        if (bot.jailFreeCards > 0) {
+          bot.jailFreeCards--;
+          bot.money += JAIL_CARD_SELL_PRICE;
+          logActivity(`🎟️ ${bot.name} tukar Kartu Bebas Penjara (+${formatRpShort(JAIL_CARD_SELL_PRICE)})!`);
+          continue;
+        }
         const sellable = TILES.find(t => canSellOnTile(bot, t.id).ok);
         if (sellable) {
           const st = tileOwnership[sellable.id];
@@ -1447,15 +1470,13 @@
       return;
     }
 
-    for (const gKey of Object.keys(GROUPS)) {
-      if (!ownsFullGroup(bot.id, gKey)) continue;
-      const grp = GROUPS[gKey];
-      for (const tid of grp.tiles) {
-        const chk = canBuildOnTile(bot, tid);
-        if (chk.ok && bot.money >= chk.cost + 220000) {
-          dispatchOrRun({ type: 'prop', act: 'build', tileId: tid });
-          return;
-        }
+    // Bot juga ikut bangun Villa & Grand Hotel biar papan cepat ramai dan mewah!
+    const ownedCities = TILES.filter(t => t.type === 'city' && tileOwnership[t.id].ownerId === bot.id && !tileOwnership[t.id].mortgaged);
+    for (const tile of ownedCities) {
+      const chk = canBuildOnTile(bot, tile.id);
+      if (chk.ok && bot.money >= chk.cost + 260000) {
+        dispatchOrRun({ type: 'prop', act: 'build', tileId: tile.id });
+        return;
       }
     }
   }
@@ -1465,7 +1486,7 @@
     if (player.isBot) botManageProperties(player);
     if (player.money >= 0) return;
     if (!player.isBot && player.money + getTotalLiquidationValue(player.id) >= 0) {
-      window.showToast('⚠️ Uang minus! Buka 🏘️ Properti untuk jual rumah / gadai tanah!');
+      window.showToast('⚠️ Uang minus! Buka 🏘️ Properti untuk tukar kartu / jual Villa / gadai tanah!');
       updateMonoHUD(); return;
     }
     player.bankrupt = true; extraTurnPending = false; PLAY_SFX('playStartled');
