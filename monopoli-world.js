@@ -1,8 +1,9 @@
 // =========================================================================
-// MONOPOLI-WORLD.JS V4.0 — DIORAMA 3D MULTI-KOTA + LUXURY VILLA & HOTEL
-// + 40 LANDMARK KUDUS UTUH + PLUG-IN SEMARANG & JOGJA (MonoWorldCities)
+// MONOPOLI-WORLD.JS V4.1 — DIORAMA 3D MULTI-KOTA + LUXURY VILLA & HOTEL
+// + 40 LANDMARK KUDUS UTUH + PLUG-IN SEMARANG & JOGJA (MonoWorldCities V2.0)
 // + PLUG-IN REALISME, VILLA HIJAU, HOTEL MERAH & VIDEOTRON (MonoLuxury)
-// + FIX ATAP GAPURA LIMASAN LURUS 100% (rotateY DULU BARU scale)
+// + JALAN ASPAL MARKA INDO + 4 TRAFFIC LIGHT + RPPJ/CHEVRON + MYSTERY BOX 3D
+// + FIX ATAP MIRING KUDUS + KONEKSI GERAK KERETA API KAI SEMARANG & JOGJA
 // =========================================================================
 window.MonoWorld = (function () {
   const { GROUPS, TILES, ARENAS, formatRpShort } = window.MonoData;
@@ -17,6 +18,7 @@ window.MonoWorld = (function () {
   let floatingClouds = [];
   let orbitBalloons = [];
   let trafficCars = [];
+  let trafficLights = [];
   let muriaBirds = [];
   let waterRipples = [];
   let fountainDroplets = [];
@@ -24,6 +26,7 @@ window.MonoWorld = (function () {
   let spinningBlades = [];
   let flyingCoins = [];
   let popAnims = [];
+  let shockwaveRings = [];
   let ambientField = null;
   let skyDomeMesh = null;
   let diceMeshes = [];
@@ -65,6 +68,16 @@ window.MonoWorld = (function () {
   function cone(r, h, seg, hex, x = 0, y = 0, z = 0, opts = {}) { const m = new THREE.Mesh(new THREE.ConeGeometry(r, h, seg), M(hex, opts)); m.position.set(x, y, z); return m; }
   function sph(r, hex, x = 0, y = 0, z = 0, opts = {}) { const m = new THREE.Mesh(new THREE.SphereGeometry(r, 10, 8), M(hex, opts)); m.position.set(x, y, z); return m; }
 
+  // Helper atap 4-sisi 100% lurus (rotateY DULU baru scale, anti-miring!)
+  function roof4Local(w, d, h, hex, x, y, z, opts = {}) {
+    const geo = new THREE.ConeGeometry(1.0, h, 4);
+    geo.rotateY(Math.PI / 4);
+    geo.scale(w / Math.SQRT2, 1.0, d / Math.SQRT2);
+    const m = new THREE.Mesh(geo, M(hex, opts));
+    m.position.set(x, y, z);
+    return m;
+  }
+
   function getOwnerFlagTexture(colorCss, emoji, isMortgaged) {
     const key = `${colorCss}_${emoji}_${isMortgaged ? 1 : 0}`;
     if (_flagTexCache[key]) return _flagTexCache[key];
@@ -86,8 +99,6 @@ window.MonoWorld = (function () {
     const v = document.getElementById('mono-pov-vignette');
     if (v) v.style.opacity = active ? '1' : '0';
   }
-
-  let shockwaveRings = [];
 
   function spawnShockwaveRing(pos, hexColor = 0xfacc15, maxScale = 2.2) {
     if (!window.scene || !pos) return;
@@ -402,6 +413,111 @@ window.MonoWorld = (function () {
     });
   }
 
+  // -----------------------------------------------------------------------
+  // FITUR V4.1: TRAFFIC LIGHT BERTUDUNG, RAMBU RPPJ/CHEVRON & MYSTERY BOX 3D
+  // -----------------------------------------------------------------------
+  function buildTrafficLightIndo(x, y, z, rotY = 0, phase = 0) {
+    const g = new THREE.Group();
+    g.position.set(x, y, z);
+    g.rotation.y = rotY;
+    g.add(
+      cyl(0.042, 0.062, 1.32, 8, 0x334155, 0, 0.66, 0),
+      cyl(0.09, 0.11, 0.08, 8, 0x1e293b, 0, 0.04, 0),
+      box(0.24, 0.62, 0.20, 0x0f172a, 0, 1.30, 0),
+      // 3 Tudung pelindung matahari khas lampu lalu lintas Indonesia
+      box(0.26, 0.04, 0.26, 0x1e293b, 0, 1.50, 0.04),
+      box(0.26, 0.04, 0.26, 0x1e293b, 0, 1.32, 0.04),
+      box(0.26, 0.04, 0.26, 0x1e293b, 0, 1.14, 0.04)
+    );
+    const mRed = new THREE.MeshBasicMaterial({ color: 0xff2222 });
+    const mYel = new THREE.MeshBasicMaterial({ color: 0x422006 });
+    const mGrn = new THREE.MeshBasicMaterial({ color: 0x052e16 });
+    const lRed = new THREE.Mesh(new THREE.SphereGeometry(0.062, 8, 6), mRed); lRed.position.set(0, 1.44, 0.105);
+    const lYel = new THREE.Mesh(new THREE.SphereGeometry(0.062, 8, 6), mYel); lYel.position.set(0, 1.26, 0.105);
+    const lGrn = new THREE.Mesh(new THREE.SphereGeometry(0.062, 8, 6), mGrn); lGrn.position.set(0, 1.08, 0.105);
+    g.add(lRed, lYel, lGrn);
+    trafficLights.push({ mRed, mYel, mGrn, phase });
+    return g;
+  }
+
+  function buildIndoRoadSigns(parent, isNight, cityId) {
+    const makeSignTex = (bg, border, line1, line2) => {
+      const c = document.createElement('canvas'); c.width = 256; c.height = 128;
+      const ctx = c.getContext('2d');
+      ctx.fillStyle = bg; ctx.fillRect(0, 0, 256, 128);
+      ctx.strokeStyle = border; ctx.lineWidth = 10; ctx.strokeRect(5, 5, 246, 118);
+      ctx.fillStyle = '#ffffff'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.font = '900 30px Nunito, sans-serif'; ctx.fillText(line1, 128, 44);
+      ctx.font = '800 22px Nunito, sans-serif'; ctx.fillText(line2, 128, 88);
+      const t = new THREE.CanvasTexture(c); t.anisotropy = maxAniso; return t;
+    };
+
+    const rppjLabel = cityId === 'semarang'
+      ? ['↑ SIMPANG LIMA', '← LAWANG SEWU']
+      : (cityId === 'jogja' ? ['↑ MALIOBORO', '→ PRAMBANAN'] : ['↑ SIMPANG 7', '← MENARA KUDUS']);
+
+    // Rambu RPPJ Hijau (Penunjuk Arah khas Indonesia)
+    const rppj = new THREE.Mesh(
+      new THREE.BoxGeometry(1.22, 0.56, 0.06),
+      new THREE.MeshBasicMaterial({ map: makeSignTex('#15803d', '#ffffff', rppjLabel[0], rppjLabel[1]) })
+    );
+    rppj.position.set(-4.95, 1.32, 5.55); rppj.rotation.y = 0.52;
+    parent.add(cyl(0.036, 0.048, 1.32, 6, 0x64748b, -4.95, 0.66, 5.55), rppj);
+
+    // Rambu Biru + Chevron Kuning-Hitam tikungan
+    const chev = new THREE.Mesh(
+      new THREE.BoxGeometry(0.96, 0.36, 0.06),
+      new THREE.MeshBasicMaterial({ map: makeSignTex('#1d4ed8', '#facc15', '▶▶ TIKUNGAN ▶▶', 'HATI-HATI') })
+    );
+    chev.position.set(5.45, 0.94, -5.85); chev.rotation.y = -0.62;
+    parent.add(cyl(0.032, 0.042, 0.96, 6, 0x475569, 5.45, 0.48, -5.85), chev);
+
+    // 4 Lampu Lalu Lintas bertudung di 4 sudut persimpangan Alun-Alun
+    [
+      [-5.95, 0.17,  6.25,  Math.PI * 0.75, 0.00],
+      [ 5.95, 0.17,  6.25, -Math.PI * 0.75, 0.25],
+      [ 5.95, 0.17, -6.25, -Math.PI * 0.25, 0.50],
+      [-5.95, 0.17, -6.25,  Math.PI * 0.25, 0.75]
+    ].forEach(([x, y, z, ry, ph]) => parent.add(buildTrafficLightIndo(x, y, z, ry, ph)));
+
+    if (isNight) {
+      parent.add(box(1.12, 0.04, 0.06, 0xfef08a, -4.95, 1.62, 5.55, { basic: true }));
+    }
+  }
+
+  function buildMysteryBox3D(isDana) {
+    const grp = new THREE.Group();
+    const baseHex = isDana ? 0x0284c7 : 0xea580c;
+    const ribHex = isDana ? 0xfacc15 : 0xfef08a;
+
+    const c = document.createElement('canvas'); c.width = 128; c.height = 128;
+    const ctx = c.getContext('2d');
+    ctx.fillStyle = isDana ? '#0284c7' : '#ea580c'; ctx.fillRect(0, 0, 128, 128);
+    ctx.strokeStyle = isDana ? '#facc15' : '#fef08a'; ctx.lineWidth = 14; ctx.strokeRect(7, 7, 114, 114);
+    ctx.fillStyle = '#ffffff'; ctx.font = '900 72px Fredoka, sans-serif';
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText(isDana ? '★' : '?', 64, 68);
+    const faceTex = new THREE.CanvasTexture(c); faceTex.anisotropy = maxAniso;
+    const faceMat = new THREE.MeshBasicMaterial({ map: faceTex });
+    const topMat = M(baseHex, { em: baseHex });
+
+    const cube = new THREE.Mesh(
+      new THREE.BoxGeometry(0.62, 0.56, 0.62),
+      [faceMat, faceMat, topMat, topMat, faceMat, faceMat]
+    );
+    cube.position.y = 0.34;
+    grp.add(
+      box(0.76, 0.07, 0.76, 0xf1f5f9, 0, 0.035, 0),
+      cube,
+      box(0.68, 0.07, 0.68, ribHex, 0, 0.63, 0, { basic: true })
+    );
+    const orb = new THREE.Mesh(new THREE.OctahedronGeometry(0.16, 0), M(ribHex, { em: ribHex }));
+    orb.position.y = 0.90;
+    grp.add(orb);
+    animatedLandmarks.push({ mesh: orb, baseY: 0.90, spin: isDana ? 2.0 : -2.3 });
+    return grp;
+  }
+
   // 1. GERBANG KUDUS KOTA KRETEK (GKKK)
   function buildGerbangGKKK3D() {
     const grp = new THREE.Group();
@@ -469,7 +585,7 @@ window.MonoWorld = (function () {
     return grp;
   }
 
-  // 2. KOMPLEK MENARA KUDUS & MASJID AL-AQSHA DETAIL
+  // 2. KOMPLEK MENARA KUDUS & MASJID AL-AQSHA DETAIL (ATAP GAPURA LURUS!)
   function buildMenaraKudusComplex3D(scale = 1) {
     const root = new THREE.Group();
     const silverDomeMat = makeSilverMat(0xe2e8f0, 0.20);
@@ -480,7 +596,7 @@ window.MonoWorld = (function () {
       box(1.06, 0.22, 0.09, brickDark, -0.44, 0.18, 0.50),
       box(0.22, 0.34, 0.14, brickMid, -0.82, 0.24, 0.50),
       box(0.22, 0.34, 0.14, brickMid, -0.24, 0.24, 0.50),
-      cone(0.14, 0.18, 4, brickDark, -0.24, 0.48, 0.50),
+      roof4Local(0.20, 0.20, 0.18, brickDark, -0.24, 0.48, 0.50),
       box(0.07, 0.07, 0.02, 0xf8fafc, -0.82, 0.26, 0.575, { basic: true })
     );
 
@@ -733,7 +849,6 @@ window.MonoWorld = (function () {
     grp.scale.setScalar(scale);
     return grp;
   }
-
   // -----------------------------------------------------------------------
   // 40 MINIATUR DIORAMA 3D REALISTIS (KUDUS + HOOK SEMARANG & YOGYAKARTA!)
   // -----------------------------------------------------------------------
@@ -779,8 +894,8 @@ window.MonoWorld = (function () {
         cyl(0.04, 0.055, 0.84, 8, 0xf8fafc, -0.62, 0.52, 0.12),
         cone(0.075, 0.16, 8, 0xfacc15, -0.62, 0.99, 0.12)
       );
-      const joglo1 = cone(0.42, 0.24, 4, 0x92400e, 0.36, 0.46, -0.02); joglo1.rotation.y = Math.PI / 4;
-      const joglo2 = cone(0.22, 0.20, 4, 0x78350f, 0.36, 0.65, -0.02); joglo2.rotation.y = Math.PI / 4;
+      const joglo1 = roof4Local(0.60, 0.50, 0.24, 0x92400e, 0.36, 0.46, -0.02);
+      const joglo2 = roof4Local(0.32, 0.28, 0.20, 0x78350f, 0.36, 0.65, -0.02);
       g.add(box(0.56, 0.24, 0.42, 0xfef3c7, 0.36, 0.22, -0.02), joglo1, joglo2);
       g.add(
         cyl(0.015, 0.018, 0.72, 6, 0xe2e8f0, 0.02, 0.46, 0.22),
@@ -807,7 +922,7 @@ window.MonoWorld = (function () {
 
     } else if (lm === 'desa_kaliwungu') {
       addBase(0x65a30d, 0x78350f);
-      const rf = cone(0.40, 0.26, 4, 0xb45309, -0.34, 0.48, -0.06); rf.rotation.y = Math.PI / 4;
+      const rf = roof4Local(0.60, 0.46, 0.26, 0xb45309, -0.34, 0.48, -0.06);
       g.add(box(0.54, 0.24, 0.38, 0xfef3c7, -0.34, 0.22, -0.06), rf);
       g.add(
         box(0.09, 0.34, 0.09, 0x9a3412, -0.52, 0.26, 0.24),
@@ -849,7 +964,7 @@ window.MonoWorld = (function () {
       );
       g.add(box(0.68, 0.30, 0.44, 0xf1f5f9, 0.24, 0.25, -0.04));
       [0.02, 0.24, 0.46].forEach(rx => {
-        const saw = cone(0.16, 0.18, 4, 0x0284c7, rx, 0.48, -0.04); saw.rotation.y = Math.PI / 4; g.add(saw);
+        g.add(roof4Local(0.24, 0.44, 0.18, 0x0284c7, rx, 0.48, -0.04));
       });
       g.add(
         cyl(0.04, 0.06, 0.82, 8, 0xf8fafc, 0.58, 0.50, -0.18),
@@ -864,8 +979,8 @@ window.MonoWorld = (function () {
         box(0.28, 0.22, 0.04, 0xd97706, -0.10, 0.34,  0.19),
         box(0.88, 0.08, 0.22, 0x92400e, -0.10, 0.48,  0.18)
       );
-      const baseRoof = cone(0.62, 0.26, 4, 0x9a3412, -0.10, 0.62, -0.04); baseRoof.rotation.y = Math.PI / 4;
-      const pencuTop = cone(0.30, 0.48, 4, 0x7c2d12, -0.10, 0.94, -0.04); pencuTop.rotation.y = Math.PI / 4;
+      const baseRoof = roof4Local(0.92, 0.54, 0.26, 0x9a3412, -0.10, 0.62, -0.04);
+      const pencuTop = roof4Local(0.44, 0.40, 0.48, 0x7c2d12, -0.10, 0.94, -0.04);
       g.add(baseRoof, pencuTop, box(0.18, 0.06, 0.05, 0xfacc15, -0.10, 1.18, -0.04));
       g.add(
         cyl(0.14, 0.18, 0.12, 8, 0xe7e5e4, 0.50, 0.16, 0.08),
@@ -934,11 +1049,10 @@ window.MonoWorld = (function () {
     } else if (lm === 'train') {
       addBase(0x78716c, 0x44403c);
       [-0.50, 0.50].forEach(sx => {
-        const rf = cone(0.26, 0.18, 4, 0xb91c1c, sx, 0.56, -0.06); rf.rotation.y = Math.PI / 4;
         g.add(
           box(0.34, 0.36, 0.48, 0xfef3c7, sx, 0.28, -0.06),
           box(0.12, 0.14, 0.50, 0xfde047, sx, 0.30, -0.06),
-          rf
+          roof4Local(0.38, 0.52, 0.18, 0xb91c1c, sx, 0.56, -0.06)
         );
       });
       g.add(
@@ -962,14 +1076,16 @@ window.MonoWorld = (function () {
         box(1.28, 0.06, 0.52, 0xd97706, 0, 0.56, -0.04),
         box(1.14, 0.10, 0.10, 0x0284c7, 0, 0.26, 0.24)
       );
-      const limasan = cone(0.46, 0.26, 4, 0xb45309, 0, 0.72, -0.04); limasan.rotation.y = Math.PI / 4;
+      const limasan = roof4Local(0.76, 0.54, 0.26, 0xb45309, 0, 0.72, -0.04);
       g.add(limasan, box(0.48, 0.10, 0.04, 0x1d4ed8, 0, 0.50, 0.23));
 
     } else if (lm === 'pasar_bitingan') {
       addBase(0x94a3b8, 0x475569);
       [-0.34, 0.34].forEach(hx => {
-        const rf = cone(0.36, 0.22, 4, 0xdc2626, hx, 0.46, -0.12); rf.rotation.y = Math.PI / 4;
-        g.add(box(0.56, 0.26, 0.36, 0xf8fafc, hx, 0.23, -0.12), rf);
+        g.add(
+          box(0.56, 0.26, 0.36, 0xf8fafc, hx, 0.23, -0.12),
+          roof4Local(0.60, 0.42, 0.22, 0xdc2626, hx, 0.46, -0.12)
+        );
       });
       [[-0.46, 0x0284c7], [0.0, 0xf97316], [0.46, 0xeab308]].forEach(([tx, col]) => {
         g.add(
@@ -980,7 +1096,7 @@ window.MonoWorld = (function () {
 
     } else if (lm === 'sentra_jenang') {
       addBase(0xfef3c7, 0xb45309);
-      const jRoof = cone(0.44, 0.24, 4, 0x78350f, -0.28, 0.66, -0.02); jRoof.rotation.y = Math.PI / 4;
+      const jRoof = roof4Local(0.78, 0.50, 0.24, 0x78350f, -0.28, 0.66, -0.02);
       g.add(
         box(0.72, 0.44, 0.44, 0x92400e, -0.28, 0.32, -0.02),
         box(0.56, 0.26, 0.04, 0xfacc15, -0.28, 0.36,  0.21, { em: 0xb45309 }),
@@ -1072,7 +1188,7 @@ window.MonoWorld = (function () {
           cone(0.14, ph * 0.45, 6, 0x15803d, px, 0.56 + ph * 0.3, pz, { flat: true })
         );
       });
-      const cabin = cone(0.32, 0.46, 4, 0x78350f, 0.06, 0.34, -0.06); cabin.rotation.y = Math.PI / 4;
+      const cabin = roof4Local(0.46, 0.46, 0.46, 0x78350f, 0.06, 0.34, -0.06);
       g.add(
         cabin,
         box(0.22, 0.22, 0.06, 0xfef08a, 0.06, 0.22, 0.12, { basic: true }),
@@ -1102,7 +1218,7 @@ window.MonoWorld = (function () {
       );
       const br = new THREE.Mesh(new THREE.TorusGeometry(0.20, 0.04, 6, 12, Math.PI), M(0x92400e));
       br.position.set(0, 0.14, 0.20); br.rotation.y = Math.PI / 2;
-      const gzRoof = cone(0.22, 0.16, 4, 0xb45309, 0.46, 0.40, 0.06); gzRoof.rotation.y = Math.PI / 4;
+      const gzRoof = roof4Local(0.32, 0.32, 0.16, 0xb45309, 0.46, 0.40, 0.06);
       g.add(br, box(0.22, 0.16, 0.22, 0xfef3c7, 0.46, 0.22, 0.06), gzRoof);
 
     } else if (lm === 'sunan_muria') {
@@ -1113,11 +1229,11 @@ window.MonoWorld = (function () {
         box(0.24, 0.14, 0.16, 0xe7e5e4, 0, 0.20, 0.16),
         box(0.10, 0.28, 0.09, 0x9a3412, -0.14, 0.46, 0.16),
         box(0.10, 0.28, 0.09, 0x9a3412,  0.14, 0.46, 0.16),
-        cone(0.20, 0.16, 4, 0x7c2d12, 0, 0.66, 0.16)
+        roof4Local(0.32, 0.22, 0.16, 0x7c2d12, 0, 0.66, 0.16)
       );
-      const t1 = cone(0.42, 0.18, 4, 0x451a03, 0, 0.68, -0.08); t1.rotation.y = Math.PI / 4;
-      const t2 = cone(0.28, 0.16, 4, 0x3b1508, 0, 0.84, -0.08); t2.rotation.y = Math.PI / 4;
-      const t3 = cone(0.16, 0.14, 4, 0x291306, 0, 0.98, -0.08); t3.rotation.y = Math.PI / 4;
+      const t1 = roof4Local(0.60, 0.48, 0.18, 0x451a03, 0, 0.68, -0.08);
+      const t2 = roof4Local(0.40, 0.34, 0.16, 0x3b1508, 0, 0.84, -0.08);
+      const t3 = roof4Local(0.24, 0.20, 0.14, 0x291306, 0, 0.98, -0.08);
       g.add(box(0.52, 0.22, 0.40, 0xf8fafc, 0, 0.49, -0.08), t1, t2, t3, sph(0.05, 0xfacc15, 0, 1.08, -0.08, { basic: true }));
 
     } else if (lm === 'hills_vaganza') {
@@ -1173,7 +1289,7 @@ window.MonoWorld = (function () {
       g.add(
         box(0.46, 0.30, 0.36, 0xf8fafc, -0.36, 0.25, 0),
         box(0.48, 0.06, 0.38, 0x0284c7, -0.36, 0.42, 0),
-        cone(0.22, 0.78, 4, 0x64748b, 0.06, 0.48, -0.04),
+        roof4Local(0.32, 0.32, 0.78, 0x64748b, 0.06, 0.48, -0.04),
         box(0.56, 0.04, 0.06, 0x475569, 0.06, 0.68, -0.04),
         box(0.42, 0.04, 0.06, 0x475569, 0.06, 0.52, -0.04)
       );
@@ -1191,15 +1307,10 @@ window.MonoWorld = (function () {
       const drop = sph(0.18, 0x0ea5e9, 0.46, 0.48, 0.04, { em: 0x0284c7 }); drop.scale.set(0.85, 1.25, 0.85);
       g.add(drop); animatedLandmarks.push({ mesh: drop, baseY: 0.48, spin: 1.6 });
 
-    } else if (lm === 'chest') {
-      const ch = new THREE.Group(); ch.position.set(0, 0.24, 0);
-      ch.add(box(0.62, 0.34, 0.42, 0x0284c7, 0, 0, 0), box(0.66, 0.09, 0.46, 0xfacc15, 0, 0.14, 0, { em: 0xd97706 }), box(0.12, 0.14, 0.48, 0xfacc15, 0, 0.04, 0));
-      g.add(ch); animatedLandmarks.push({ mesh: ch, baseY: 0.24, spin: 0.8 });
-
-    } else if (lm === 'qmark') {
-      const q = new THREE.Group(); q.position.set(0, 0.46, 0);
-      q.add(new THREE.Mesh(new THREE.OctahedronGeometry(0.28, 0), M(0xf97316, { em: 0xea580c })), new THREE.Mesh(new THREE.TorusGeometry(0.36, 0.045, 6, 16), M(0xfacc15, { em: 0xd97706 })));
-      g.add(q); animatedLandmarks.push({ mesh: q, baseY: 0.46, spin: 2.0 });
+    } else if (lm === 'chest' || lm === 'qmark') {
+      const mBox = buildMysteryBox3D(lm === 'chest');
+      mBox.position.set(0, 0.02, 0);
+      g.add(mBox);
 
     } else if (lm === 'coins_tax') {
       addBase(0xfef3c7, 0xd97706);
@@ -1584,7 +1695,6 @@ window.MonoWorld = (function () {
       grp.rotation.y = 0.22;
 
     } else if (style === 'heritage') {
-      // GAPURA LIMASAN KUDUS LURUS & RAPI (rotateY DULU baru scale agar atap TIDAK miring!)
       [-0.82, 0.82].forEach(px => {
         grp.add(
           box(0.10, 1.64, 0.10, 0x9a3412, px, 0.82, -0.02),
@@ -1602,7 +1712,6 @@ window.MonoWorld = (function () {
       );
       board.position.set(0, 1.36, 0.02);
 
-      // Lisplank datar + Atap Limasan Trapesium 2 tingkat 100% lurus sejajar papan
       const eaves = box(1.94, 0.045, 0.36, 0x451a03, 0, 1.74, -0.01);
 
       const lowerGeo = new THREE.CylinderGeometry(0.66, 1.00, 0.18, 4);
@@ -1629,7 +1738,6 @@ window.MonoWorld = (function () {
       grp.rotation.y = 0;
 
     } else if (style === 'nature') {
-      // Tiang digeser ke luar (±0.79) & sedikit ke belakang agar tidak memotong tulisan tepi
       [-0.79, 0.79].forEach(px => {
         grp.add(cyl(0.048, 0.062, 1.56, 7, 0x78350f, px, 0.78, -0.02));
       });
@@ -2063,8 +2171,7 @@ window.MonoWorld = (function () {
     m.position.y = yPos;
     return m;
   }
-
-  // DIORAMA TENGAH PAPAN (OTOMATIS MENYESUAIKAN KUDUS / SEMARANG / JOGJA + LUXURY!)
+  // DIORAMA TENGAH PAPAN (OTOMATIS MENYESUAIKAN KUDUS / SEMARANG / JOGJA + LUXURY + V4.1!)
   function buildCenterKudusDiorama3D(arena) {
     const cGrp = new THREE.Group();
     const isNight = arena.id === 'kota' || arena.id === 'pantai';
@@ -2097,6 +2204,7 @@ window.MonoWorld = (function () {
       cGrp.add(br);
     });
 
+    // Marka jalan putus-putus Indonesia & Zebra Cross di 4 sisi persimpangan
     [-2.4, -0.8, 0.8, 2.4].forEach(off => {
       cGrp.add(
         box(0.45, 0.02, 0.07, 0xf8fafc, off, 0.172,  6.11, { basic: true }),
@@ -2108,6 +2216,7 @@ window.MonoWorld = (function () {
     [-0.24, 0, 0.24].forEach(off => {
       cGrp.add(
         box(0.11, 0.024, 0.56, 0xf8fafc, -3.75 + off, 0.173, -6.45, { basic: true }),
+        box(0.11, 0.024, 0.56, 0xf8fafc,  4.10 + off, 0.173,  6.45, { basic: true }),
         box(0.56, 0.024, 0.11, 0xf8fafc,  6.05, 0.173, -0.20 + off, { basic: true }),
         box(0.56, 0.024, 0.11, 0xf8fafc, -6.05, 0.173,  1.35 + off, { basic: true })
       );
@@ -2165,12 +2274,16 @@ window.MonoWorld = (function () {
 
     addAlunFountainsAndOrnaments(cGrp, isNight);
 
+    const activeCityId = (window.MonoCities && window.MonoCities.getActiveId()) || 'kudus';
+    // FITUR V4.1: 4 Lampu Lalu Lintas bertudung + Rambu RPPJ Hijau & Chevron Biru
+    buildIndoRoadSigns(cGrp, isNight, activeCityId);
+
     // UPGRADE REALISME DIORAMA + VIDEOTRON LIVE ALUN-ALUN
     if (window.MonoLuxury) {
       window.MonoLuxury.enhanceCenterDiorama(cGrp, arena, { box, cyl, cone, sph, M, boardEnvMap });
     }
 
-    const activeCityId = (window.MonoCities && window.MonoCities.getActiveId()) || 'kudus';
+    const hasTrain = !!(window.MonoWorldCities && typeof window.MonoWorldCities.usesCenterTrain === 'function' && window.MonoWorldCities.usesCenterTrain(activeCityId));
     const usedCityCenter = !!(window.MonoWorldCities && window.MonoWorldCities.addCenterCityLandmarks(activeCityId, cGrp, isNight, { box, cyl, cone, sph, M }));
     if (!usedCityCenter) {
       const menaraDiorama = buildMenaraKudusComplex3D(0.94);
@@ -2222,9 +2335,8 @@ window.MonoWorld = (function () {
     cornerHouses.forEach(([hx, hz, hw, hd, roofCol]) => {
       cGrp.add(
         box(hw, 0.42, hd, 0xf8fafc, hx, 0.33, hz),
-        cone(Math.max(hw, hd) * 0.68, 0.28, 4, roofCol, hx, 0.68, hz)
+        roof4Local(hw + 0.08, hd + 0.08, 0.28, roofCol, hx, 0.68, hz)
       );
-      cGrp.children[cGrp.children.length - 1].rotation.y = Math.PI / 4;
     });
 
     const dicePad = new THREE.Mesh(
@@ -2247,23 +2359,26 @@ window.MonoWorld = (function () {
     buildDeckPed(-2.65, -2.85, 0x1e3a8a, 0x0284c7, 0xfacc15,  1);
     buildDeckPed( 2.45,  2.95, 0x9a3412, 0xea580c, 0xfef08a, -1);
 
-    [0.0, 0.33, 0.66].forEach((startU, idx) => {
-      const carCols = [0xf8fafc, 0x38bdf8, 0xef4444];
-      const mCar = new THREE.Group();
-      mCar.add(
-        box(0.36, 0.20, 0.66, carCols[idx], 0, 0.14, 0),
-        box(0.32, 0.13, 0.36, 0x0f172a, 0, 0.26, -0.04)
-      );
-      if (isNight) {
+    // Mobil lingkar Alun-Alun hanya muncul jika kota TIDAK memakai Rel Kereta Api KAI (Kudus)
+    if (!hasTrain) {
+      [0.0, 0.33, 0.66].forEach((startU, idx) => {
+        const carCols = [0xf8fafc, 0x38bdf8, 0xef4444];
+        const mCar = new THREE.Group();
         mCar.add(
-          box(0.09, 0.05, 0.04, 0xfef08a, -0.10, 0.13, 0.34, { basic: true }),
-          box(0.09, 0.05, 0.04, 0xfef08a,  0.10, 0.13, 0.34, { basic: true })
+          box(0.36, 0.20, 0.66, carCols[idx], 0, 0.14, 0),
+          box(0.32, 0.13, 0.36, 0x0f172a, 0, 0.26, -0.04)
         );
-      }
-      mCar.userData = { isAlunCar: true, u: startU, speed: 0.052 + idx * 0.007 };
-      cGrp.add(mCar);
-      orbitBalloons.push(mCar);
-    });
+        if (isNight) {
+          mCar.add(
+            box(0.09, 0.05, 0.04, 0xfef08a, -0.10, 0.13, 0.34, { basic: true }),
+            box(0.09, 0.05, 0.04, 0xfef08a,  0.10, 0.13, 0.34, { basic: true })
+          );
+        }
+        mCar.userData = { isAlunCar: true, u: startU, speed: 0.052 + idx * 0.007 };
+        cGrp.add(mCar);
+        orbitBalloons.push(mCar);
+      });
+    }
 
     return cGrp;
   }
@@ -2272,7 +2387,7 @@ window.MonoWorld = (function () {
     const arena = ARENAS[arenaId] || ARENAS.nusantara;
     disposeGroupChildren(boardGroup); disposeGroupChildren(envGroup);
     animatedLandmarks = []; clickableTileMeshes = [];
-    floatingClouds = []; orbitBalloons = []; trafficCars = []; muriaBirds = []; waterRipples = [];
+    floatingClouds = []; orbitBalloons = []; trafficCars = []; trafficLights = []; muriaBirds = []; waterRipples = [];
     fountainDroplets = []; swayingOrnaments = []; spinningBlades = []; popAnims = []; ambientField = null;
     if (window.MonoLuxury) window.MonoLuxury.resetDynamicItems();
     updateSkyDome(arena.id);
@@ -2425,8 +2540,7 @@ window.MonoWorld = (function () {
       const startX = -((houses - 1) * spacing) / 2;
       for (let i = 0; i < houses; i++) {
         const hx = startX + i * spacing;
-        const roof = cone(0.25, 0.19, 4, 0x15803d, hx, 0.40, zLot);
-        roof.rotation.y = Math.PI / 4;
+        const roof = roof4Local(0.35, 0.31, 0.19, 0x15803d, hx, 0.40, zLot);
         bAnimGrp.add(box(0.29, 0.23, 0.25, 0xfefce8, hx, 0.195, zLot), roof);
       }
     }
@@ -2676,6 +2790,20 @@ window.MonoWorld = (function () {
         spinningBlades[i].rotation.z -= dt * 1.6;
       }
       if (window.MonoLuxury) window.MonoLuxury.update(dt, elapsed);
+      // KONEKSI GERAK KERETA API KAI 3D (SEMARANG & YOGYAKARTA)
+      if (window.MonoWorldCities && typeof window.MonoWorldCities.update === 'function') {
+        window.MonoWorldCities.update(dt);
+      }
+      // ANIMASI 4 LAMPU LALU LINTAS BERTUDUNG MENYALA BERGANTIAN
+      if (trafficLights.length) {
+        const cyc = (elapsed * 0.22) % 1;
+        for (let i = 0; i < trafficLights.length; i++) {
+          const tl = trafficLights[i], p = (cyc + tl.phase) % 1;
+          tl.mRed.color.setHex(p < 0.45 ? 0xff2222 : 0x450a0a);
+          tl.mGrn.color.setHex(p >= 0.45 && p < 0.85 ? 0x4ade80 : 0x052e16);
+          tl.mYel.color.setHex(p >= 0.85 ? 0xfef08a : 0x422006);
+        }
+      }
 
       for (let i = 0; i < floatingClouds.length; i++) {
         const cl = floatingClouds[i];
