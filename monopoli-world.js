@@ -2,8 +2,8 @@
 // MONOPOLI-WORLD.JS V4.1 — DIORAMA 3D MULTI-KOTA + LUXURY VILLA & HOTEL
 // + 40 LANDMARK KUDUS UTUH + PLUG-IN SEMARANG & JOGJA (MonoWorldCities V2.0)
 // + PLUG-IN REALISME, VILLA HIJAU, HOTEL MERAH & VIDEOTRON (MonoLuxury)
-// + JALAN ASPAL MARKA INDO + 4 TRAFFIC LIGHT + RPPJ/CHEVRON + MYSTERY BOX 3D
-// + FIX ATAP MIRING KUDUS + KONEKSI GERAK KERETA API KAI SEMARANG & JOGJA
+// + JALAN ASPAL MARKA INDO (TANPA FOTO) + 4 TRAFFIC LIGHT + RPPJ/CHEVRON
+// + KOTAK MISTERI MELAYANG TENGAH JALAN + FIX ATAP KUDUS + KERETA API KAI
 // =========================================================================
 window.MonoWorld = (function () {
   const { GROUPS, TILES, ARENAS, formatRpShort } = window.MonoData;
@@ -424,7 +424,6 @@ window.MonoWorld = (function () {
       cyl(0.042, 0.062, 1.32, 8, 0x334155, 0, 0.66, 0),
       cyl(0.09, 0.11, 0.08, 8, 0x1e293b, 0, 0.04, 0),
       box(0.24, 0.62, 0.20, 0x0f172a, 0, 1.30, 0),
-      // 3 Tudung pelindung matahari khas lampu lalu lintas Indonesia
       box(0.26, 0.04, 0.26, 0x1e293b, 0, 1.50, 0.04),
       box(0.26, 0.04, 0.26, 0x1e293b, 0, 1.32, 0.04),
       box(0.26, 0.04, 0.26, 0x1e293b, 0, 1.14, 0.04)
@@ -456,7 +455,6 @@ window.MonoWorld = (function () {
       ? ['↑ SIMPANG LIMA', '← LAWANG SEWU']
       : (cityId === 'jogja' ? ['↑ MALIOBORO', '→ PRAMBANAN'] : ['↑ SIMPANG 7', '← MENARA KUDUS']);
 
-    // Rambu RPPJ Hijau (Penunjuk Arah khas Indonesia)
     const rppj = new THREE.Mesh(
       new THREE.BoxGeometry(1.22, 0.56, 0.06),
       new THREE.MeshBasicMaterial({ map: makeSignTex('#15803d', '#ffffff', rppjLabel[0], rppjLabel[1]) })
@@ -464,7 +462,6 @@ window.MonoWorld = (function () {
     rppj.position.set(-4.95, 1.32, 5.55); rppj.rotation.y = 0.52;
     parent.add(cyl(0.036, 0.048, 1.32, 6, 0x64748b, -4.95, 0.66, 5.55), rppj);
 
-    // Rambu Biru + Chevron Kuning-Hitam tikungan
     const chev = new THREE.Mesh(
       new THREE.BoxGeometry(0.96, 0.36, 0.06),
       new THREE.MeshBasicMaterial({ map: makeSignTex('#1d4ed8', '#facc15', '▶▶ TIKUNGAN ▶▶', 'HATI-HATI') })
@@ -472,7 +469,6 @@ window.MonoWorld = (function () {
     chev.position.set(5.45, 0.94, -5.85); chev.rotation.y = -0.62;
     parent.add(cyl(0.032, 0.042, 0.96, 6, 0x475569, 5.45, 0.48, -5.85), chev);
 
-    // 4 Lampu Lalu Lintas bertudung di 4 sudut persimpangan Alun-Alun
     [
       [-5.95, 0.17,  6.25,  Math.PI * 0.75, 0.00],
       [ 5.95, 0.17,  6.25, -Math.PI * 0.75, 0.25],
@@ -485,36 +481,57 @@ window.MonoWorld = (function () {
     }
   }
 
+  // Kotak Misteri Melayang & Berkilau di Tengah Jalan Aspal (gaya Ular Tangga 3D)
   function buildMysteryBox3D(isDana) {
     const grp = new THREE.Group();
-    const baseHex = isDana ? 0x0284c7 : 0xea580c;
-    const ribHex = isDana ? 0xfacc15 : 0xfef08a;
 
-    const c = document.createElement('canvas'); c.width = 128; c.height = 128;
+    const ringCol = isDana ? 0x38bdf8 : 0xfacc15;
+    const ring = new THREE.Mesh(
+      new THREE.RingGeometry(0.42, 0.56, 24),
+      new THREE.MeshBasicMaterial({ color: ringCol, side: THREE.DoubleSide, transparent: true, opacity: 0.90 })
+    );
+    ring.rotation.x = -Math.PI / 2;
+    ring.position.y = 0.03;
+    grp.add(ring);
+
+    const c = document.createElement('canvas'); c.width = 160; c.height = 160;
     const ctx = c.getContext('2d');
-    ctx.fillStyle = isDana ? '#0284c7' : '#ea580c'; ctx.fillRect(0, 0, 128, 128);
-    ctx.strokeStyle = isDana ? '#facc15' : '#fef08a'; ctx.lineWidth = 14; ctx.strokeRect(7, 7, 114, 114);
-    ctx.fillStyle = '#ffffff'; ctx.font = '900 72px Fredoka, sans-serif';
-    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    ctx.fillText(isDana ? '★' : '?', 64, 68);
-    const faceTex = new THREE.CanvasTexture(c); faceTex.anisotropy = maxAniso;
-    const faceMat = new THREE.MeshBasicMaterial({ map: faceTex });
-    const topMat = M(baseHex, { em: baseHex });
+    const bg = ctx.createLinearGradient(0, 0, 160, 160);
+    if (isDana) {
+      bg.addColorStop(0, '#38bdf8');
+      bg.addColorStop(0.55, '#818cf8');
+      bg.addColorStop(1, '#f472b6');
+    } else {
+      bg.addColorStop(0, '#fde047');
+      bg.addColorStop(0.55, '#fb923c');
+      bg.addColorStop(1, '#f43f5e');
+    }
+    ctx.fillStyle = bg;
+    ctx.fillRect(0, 0, 160, 160);
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = 14;
+    ctx.strokeRect(7, 7, 146, 146);
 
-    const cube = new THREE.Mesh(
-      new THREE.BoxGeometry(0.62, 0.56, 0.62),
-      [faceMat, faceMat, topMat, topMat, faceMat, faceMat]
-    );
-    cube.position.y = 0.34;
-    grp.add(
-      box(0.76, 0.07, 0.76, 0xf1f5f9, 0, 0.035, 0),
-      cube,
-      box(0.68, 0.07, 0.68, ribHex, 0, 0.63, 0, { basic: true })
-    );
-    const orb = new THREE.Mesh(new THREE.OctahedronGeometry(0.16, 0), M(ribHex, { em: ribHex }));
-    orb.position.y = 0.90;
-    grp.add(orb);
-    animatedLandmarks.push({ mesh: orb, baseY: 0.90, spin: isDana ? 2.0 : -2.3 });
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.font = '900 84px Fredoka, sans-serif';
+    ctx.lineWidth = 8;
+    ctx.strokeStyle = 'rgba(15,23,42,0.45)';
+    const sym = isDana ? '?!' : '?';
+    ctx.strokeText(sym, 80, 86);
+    ctx.fillStyle = '#ffffff';
+    ctx.fillText(sym, 80, 86);
+
+    const faceTex = new THREE.CanvasTexture(c);
+    faceTex.anisotropy = maxAniso;
+    const faceMat = new THREE.MeshBasicMaterial({ map: faceTex });
+
+    const cube = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.62, 0.62), faceMat);
+    cube.position.y = 0.72;
+    cube.rotation.set(0.24, 0.35, 0.18);
+    grp.add(cube);
+
+    animatedLandmarks.push({ mesh: cube, baseY: 0.72, spin: isDana ? 1.8 : -1.8 });
     return grp;
   }
 
@@ -585,7 +602,7 @@ window.MonoWorld = (function () {
     return grp;
   }
 
-  // 2. KOMPLEK MENARA KUDUS & MASJID AL-AQSHA DETAIL (ATAP GAPURA LURUS!)
+  // 2. KOMPLEK MENARA KUDUS & MASJID AL-AQSHA DETAIL
   function buildMenaraKudusComplex3D(scale = 1) {
     const root = new THREE.Group();
     const silverDomeMat = makeSilverMat(0xe2e8f0, 0.20);
@@ -1402,177 +1419,109 @@ window.MonoWorld = (function () {
     ctx.closePath(); ctx.fill();
   }
 
-  function drawTilePictureCard(ctx, tile, x, y, w, h) {
-    ctx.save();
-    ctx.beginPath();
-    const r = 20;
-    ctx.moveTo(x + r, y); ctx.lineTo(x + w - r, y); ctx.quadraticCurveTo(x + w, y, x + w, y + r);
-    ctx.lineTo(x + w, y + h - r); ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
-    ctx.lineTo(x + r, y + h); ctx.quadraticCurveTo(x, y + h, x, y + h - r);
-    ctx.lineTo(x, y + r); ctx.quadraticCurveTo(x, y, x + r, y);
-    ctx.closePath();
-    ctx.clip();
-
-    const lm = tile.lm || '';
-    const isNature = ['pijar_park', 'montel', 'rahtawu', 'sunan_muria', 'hills_vaganza', 'taman_oasis', 'taman_krida', 'desa_kaliwungu', 'patiayam', 'maerokoco', 'gua_kreo', 'dusun_semilir', 'gedong_songo', 'kaliurang', 'merapi_lava'].includes(lm);
-    const isWater  = ['waduk_logung', 'waterpark', 'pdam', 'pantai_marina', 'parangtritis', 'indrayanti', 'pelabuhan_smg', 'taman_sari'].includes(lm);
-    const isFood   = ['kuliner_lentog', 'sentra_jenang', 'pasar_kliwon', 'pasar_bitingan', 'semawis', 'malioboro', 'kpg_pelangi'].includes(lm);
-    const isNight  = ['mall_kudus', 'kaw_jati', 'pln', 'lingkar_kudus', 'bandara_smg'].includes(lm);
-
-    const sky = ctx.createLinearGradient(x, y, x, y + h);
-    if (isWater)       { sky.addColorStop(0, '#0284c7'); sky.addColorStop(1, '#bae6fd'); }
-    else if (isNature) { sky.addColorStop(0, '#38bdf8'); sky.addColorStop(1, '#dcfce7'); }
-    else if (isFood)   { sky.addColorStop(0, '#f59e0b'); sky.addColorStop(1, '#fef3c7'); }
-    else if (isNight)  { sky.addColorStop(0, '#1e3a8a'); sky.addColorStop(1, '#7dd3fc'); }
-    else if (tile.type === 'dana')       { sky.addColorStop(0, '#0369a1'); sky.addColorStop(1, '#bae6fd'); }
-    else if (tile.type === 'kesempatan') { sky.addColorStop(0, '#ea580c'); sky.addColorStop(1, '#fef08a'); }
-    else if (tile.type === 'tax')        { sky.addColorStop(0, '#9f1239'); sky.addColorStop(1, '#fecdd3'); }
-    else               { sky.addColorStop(0, '#60a5fa'); sky.addColorStop(1, '#fef9c3'); }
-    ctx.fillStyle = sky; ctx.fillRect(x, y, w, h);
-
-    ctx.fillStyle = 'rgba(255,255,255,0.45)';
-    ctx.beginPath(); ctx.arc(x + w * 0.80, y + h * 0.25, 26, 0, Math.PI * 2); ctx.fill();
-
-    if (isNature || lm === 'ojek_colo') {
-      ctx.fillStyle = '#15803d';
-      ctx.beginPath(); ctx.moveTo(x, y + h); ctx.lineTo(x + w * 0.32, y + h * 0.34); ctx.lineTo(x + w * 0.68, y + h); ctx.closePath(); ctx.fill();
-      ctx.fillStyle = '#16a34a';
-      ctx.beginPath(); ctx.moveTo(x + w * 0.35, y + h); ctx.lineTo(x + w * 0.72, y + h * 0.28); ctx.lineTo(x + w, y + h); ctx.closePath(); ctx.fill();
-      if (lm === 'montel') {
-        ctx.fillStyle = '#7dd3fc'; ctx.fillRect(x + w * 0.45, y + h * 0.36, 26, h * 0.64);
-      }
-    } else if (isWater) {
-      ctx.fillStyle = '#0ea5e9'; ctx.fillRect(x, y + h * 0.56, w, h * 0.44);
-      ctx.strokeStyle = 'rgba(255,255,255,0.65)'; ctx.lineWidth = 5;
-      for (let k = 0; k < 2; k++) {
-        ctx.beginPath(); ctx.moveTo(x + 20, y + h * (0.72 + k * 0.14));
-        ctx.quadraticCurveTo(x + w * 0.5, y + h * (0.64 + k * 0.14), x + w - 20, y + h * (0.72 + k * 0.14));
-        ctx.stroke();
-      }
-    } else if (lm === 'menara_kudus' || lm === 'simpang_tujuh' || lm === 'prambanan' || lm === 'lawang_sewu' || lm === 'majt_smg') {
-      ctx.fillStyle = '#22c55e'; ctx.fillRect(x, y + h * 0.74, w, h * 0.26);
-      ctx.fillStyle = lm === 'menara_kudus' ? '#9a3412' : '#0f766e';
-      ctx.fillRect(x + w * 0.40, y + h * 0.26, w * 0.20, h * 0.52);
-      ctx.beginPath(); ctx.moveTo(x + w * 0.34, y + h * 0.28); ctx.lineTo(x + w * 0.50, y + h * 0.12); ctx.lineTo(x + w * 0.66, y + h * 0.28); ctx.closePath(); ctx.fill();
-    } else if (lm === 'kampus_umk' || lm === 'mall_kudus' || lm === 'kaw_jati' || lm === 'gor_wergu') {
-      ctx.fillStyle = '#1e293b'; ctx.fillRect(x, y + h * 0.78, w, h * 0.22);
-      ctx.fillStyle = 'rgba(255,255,255,0.85)';
-      ctx.fillRect(x + w * 0.18, y + h * 0.36, w * 0.64, h * 0.42);
-      ctx.fillStyle = '#0284c7';
-      for (let wx = 0; wx < 4; wx++) ctx.fillRect(x + w * (0.24 + wx * 0.14), y + h * 0.46, w * 0.09, h * 0.14);
-    } else {
-      ctx.fillStyle = 'rgba(15,23,42,0.16)'; ctx.fillRect(x, y + h * 0.72, w, h * 0.28);
-    }
-
-    const iconMap = {
-      kuliner_lentog: '🍲', desa_kaliwungu: '🏡', bus_jati: '🚌', kaw_jati: '🏭',
-      museum_kretek: '🏛️', taman_krida: '🎡', gor_wergu: '🏟️', kampus_umk: '🎓',
-      taman_oasis: '🌳', train: '🚆', pasar_kliwon: '🛍️', pasar_bitingan: '🧺',
-      sentra_jenang: '🍬', patiayam: '🐘', waduk_logung: '🌊', waterpark: '🏊',
-      ojek_colo: '🏍️', pijar_park: '⛺', montel: '💧', rahtawu: '⛰️',
-      sunan_muria: '🕌', hills_vaganza: '🌸', mall_kudus: '🏬', lingkar_kudus: '🛣️',
-      simpang_tujuh: '🕌', menara_kudus: '🛕', pln: '⚡', pdam: '💧',
-      chest: '🏛️', qmark: '❓', coins_tax: '💸', diamond_tax: '💎'
-    };
-    const em = iconMap[lm] || (window.MonoWorldCities && window.MonoWorldCities.getExtraIcon(lm)) || tile.icon || '📍';
-    ctx.font = '82px sans-serif';
-    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    ctx.fillText(em, x + w * 0.5, y + h * 0.52);
-
-    ctx.restore();
-    ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 6;
-    ctx.beginPath();
-    ctx.moveTo(x + r, y); ctx.lineTo(x + w - r, y); ctx.quadraticCurveTo(x + w, y, x + w, y + r);
-    ctx.lineTo(x + w, y + h - r); ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
-    ctx.lineTo(x + r, y + h); ctx.quadraticCurveTo(x, y + h, x, y + h - r);
-    ctx.lineTo(x, y + r); ctx.quadraticCurveTo(x, y, x + r, y);
-    ctx.closePath(); ctx.stroke();
-  }
-
+  // TEKSTUR PETAK JALAN BERASPAL + KANSTIN HITAM-PUTIH + MARKA JALAN INDONESIA (TANPA FOTO!)
   function createTileCanvasTexture(tile) {
     const isCorner = tile.id % 10 === 0, W = isCorner ? 512 : 384, H = 512;
     const c = document.createElement('canvas'); c.width = W; c.height = H;
     const ctx = c.getContext('2d');
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
 
-    const bgGrad = ctx.createLinearGradient(0, 0, 0, H);
-    if (tile.type === 'start') { bgGrad.addColorStop(0, '#fef08a'); bgGrad.addColorStop(1, '#fde047'); }
-    else if (tile.type === 'jail') { bgGrad.addColorStop(0, '#ffedd5'); bgGrad.addColorStop(1, '#fed7aa'); }
-    else if (tile.type === 'parking') { bgGrad.addColorStop(0, '#dcfce7'); bgGrad.addColorStop(1, '#bbf7d0'); }
-    else if (tile.type === 'gotojail') { bgGrad.addColorStop(0, '#fee2e2'); bgGrad.addColorStop(1, '#fecaca'); }
-    else { bgGrad.addColorStop(0, '#ffffff'); bgGrad.addColorStop(1, '#e2e8f0'); }
-    ctx.fillStyle = bgGrad; ctx.fillRect(0, 0, W, H);
-    ctx.strokeStyle = '#cbd5e1'; ctx.lineWidth = 12; ctx.strokeRect(6, 6, W - 12, H - 12);
-    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    if (isCorner) {
+      ctx.fillStyle = '#334155';
+      ctx.fillRect(0, 0, W, H);
+      ctx.strokeStyle = '#f8fafc';
+      ctx.lineWidth = 10;
+      ctx.strokeRect(10, 10, W - 20, H - 20);
+
+      // Zebra cross di pinggir sudut persimpangan
+      ctx.fillStyle = 'rgba(248,250,252,0.85)';
+      for (let i = 0; i < 6; i++) {
+        ctx.fillRect(46 + i * 74, 18, 42, 34);
+        ctx.fillRect(46 + i * 74, H - 52, 42, 34);
+      }
+
+      const badgeCol = tile.type === 'start' ? '#eab308' : (tile.type === 'jail' ? '#ea580c' : (tile.type === 'parking' ? '#16a34a' : '#dc2626'));
+      ctx.fillStyle = badgeCol;
+      ctx.beginPath(); ctx.arc(W / 2, H / 2, 165, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 10; ctx.stroke();
+
+      ctx.font = '126px sans-serif';
+      ctx.fillText(tile.icon || '🏁', W / 2, 224);
+      ctx.fillStyle = '#ffffff';
+      ctx.font = '900 44px Fredoka, sans-serif';
+      ctx.fillText(tile.short, W / 2, 336);
+      if (tile.sub) {
+        ctx.fillStyle = '#fef08a';
+        ctx.font = '900 32px Nunito, sans-serif';
+        ctx.fillText(tile.sub, W / 2, 386);
+      }
+    } else {
+      // 1. Trotoar belakang sesuai warna zona properti
+      const grp = tile.group ? GROUPS[tile.group] : null;
+      if (grp) {
+        const hg = ctx.createLinearGradient(0, 0, 0, 174);
+        hg.addColorStop(0, grp.grad[0]);
+        hg.addColorStop(1, grp.grad[1]);
+        ctx.fillStyle = hg;
+      } else {
+        ctx.fillStyle = tile.type === 'dana' ? '#0284c7'
+          : (tile.type === 'kesempatan' ? '#ea580c'
+          : (tile.type === 'tax' ? '#be123c' : '#475569'));
+      }
+      ctx.fillRect(0, 0, W, 176);
+
+      // 2. Kanstin trotoar hitam-putih khas jalan Indonesia
+      const curbStep = 48;
+      for (let x = 0; x < W; x += curbStep) {
+        ctx.fillStyle = ((x / curbStep) % 2 === 0) ? '#f8fafc' : '#0f172a';
+        ctx.fillRect(x, 176, curbStep, 22);
+      }
+
+      // 3. Badan jalan beraspal gelap
+      const roadGrad = ctx.createLinearGradient(0, 198, 0, H);
+      roadGrad.addColorStop(0, '#334155');
+      roadGrad.addColorStop(0.5, '#293548');
+      roadGrad.addColorStop(1, '#1e293b');
+      ctx.fillStyle = roadGrad;
+      ctx.fillRect(0, 198, W, H - 198);
+
+      // Garis tepi putih atas & bawah jalan
+      ctx.fillStyle = '#f8fafc';
+      ctx.fillRect(0, 206, W, 8);
+      ctx.fillRect(0, H - 18, W, 10);
+
+      // Marka jalan putus-putus kuning di tengah jalur aspal
+      ctx.fillStyle = '#facc15';
+      ctx.fillRect(22, 336, 130, 14);
+      ctx.fillRect(232, 336, 130, 14);
+
+      // Garis batas tipis antar petak di aspal
+      ctx.fillStyle = 'rgba(255,255,255,0.18)';
+      ctx.fillRect(0, 198, 5, H - 198);
+      ctx.fillRect(W - 5, 198, 5, H - 198);
+
+      // Label harga / status dicetak rapi di tepi bawah aspal
+      const bot = tile.price ? formatRpShort(tile.price)
+        : (tile.amount ? ('-' + formatRpShort(tile.amount))
+        : (tile.type === 'dana' ? 'DANA UMUM' : 'KESEMPATAN'));
+      const pillBg = tile.amount ? '#dc2626'
+        : (tile.type === 'dana' ? '#0284c7'
+        : (tile.type === 'kesempatan' ? '#ea580c' : '#0f172a'));
+      ctx.fillStyle = pillBg;
+      fillRoundRect(ctx, 44, 412, W - 88, 66, 18);
+      ctx.strokeStyle = 'rgba(255,255,255,0.75)';
+      ctx.lineWidth = 4;
+      ctx.stroke();
+      ctx.fillStyle = '#ffffff';
+      ctx.font = '900 34px Nunito, sans-serif';
+      ctx.fillText(bot, W / 2, 446);
+    }
 
     const tex = new THREE.CanvasTexture(c);
     tex.anisotropy = maxAniso;
     tex.minFilter = THREE.LinearMipmapLinearFilter;
     tex.magFilter = THREE.LinearFilter;
-
-    if (tile.type === 'city') {
-      const grp = GROUPS[tile.group], hg = ctx.createLinearGradient(0, 12, 0, 186);
-      hg.addColorStop(0, grp.grad[0]); hg.addColorStop(1, grp.grad[1]);
-      ctx.fillStyle = hg; ctx.fillRect(12, 12, W - 24, 174);
-      ctx.fillStyle = '#fde047'; ctx.fillRect(12, 186, W - 24, 10);
-
-      drawTilePictureCard(ctx, tile, 26, 206, W - 52, 174);
-
-      ctx.fillStyle = '#0284c7'; fillRoundRect(ctx, 42, 394, W - 84, 78, 22);
-      ctx.fillStyle = '#ffffff'; ctx.font = '900 40px Nunito, sans-serif'; ctx.fillText(formatRpShort(tile.price), W / 2, 434);
-    } else if (isCorner) {
-      ctx.font = '140px sans-serif'; ctx.fillText(tile.icon || '🏁', W / 2, 230);
-      ctx.fillStyle = '#0f172a'; ctx.font = '900 50px Fredoka, sans-serif'; ctx.fillText(tile.short, W / 2, 356);
-      if (tile.sub) { ctx.fillStyle = '#dc2626'; ctx.font = '900 38px Nunito, sans-serif'; ctx.fillText(tile.sub, W / 2, 434); }
-    } else {
-      ctx.fillStyle = tile.type === 'dana' ? '#0284c7' : tile.type === 'kesempatan' ? '#ea580c' : tile.type === 'tax' ? '#be123c' : '#334155';
-      ctx.fillRect(12, 12, W - 24, 172);
-      ctx.fillStyle = '#fde047'; ctx.fillRect(12, 184, W - 24, 8);
-
-      drawTilePictureCard(ctx, tile, 26, 204, W - 52, 176);
-
-      const bot = tile.price ? formatRpShort(tile.price) : (tile.amount ? ('-' + formatRpShort(tile.amount)) : 'KARTU');
-      ctx.fillStyle = tile.amount ? '#dc2626' : (tile.type === 'dana' ? '#0284c7' : (tile.type === 'kesempatan' ? '#ea580c' : '#0f172a'));
-      fillRoundRect(ctx, 38, 394, W - 76, 78, 22);
-      ctx.fillStyle = '#ffffff'; ctx.font = '900 38px Nunito, sans-serif'; ctx.fillText(bot, W / 2, 434);
-    }
-
-    let customImgSrc = null;
-    try {
-      const activeCityId = (window.MonoCities && window.MonoCities.getActiveId()) || 'kudus';
-      const storeKey = activeCityId === 'kudus' ? 'mono_custom_tile_imgs' : ('mono_custom_tile_imgs_' + activeCityId);
-      const savedMap = JSON.parse(localStorage.getItem(storeKey) || '{}');
-      if (savedMap && savedMap[tile.id]) customImgSrc = savedMap[tile.id];
-    } catch (e) {}
-
-    const imgSrc = customImgSrc || tile.img;
-    if (!isCorner && imgSrc) {
-      const img = new Image();
-      if (!imgSrc.startsWith('data:')) img.crossOrigin = 'anonymous';
-      img.onload = () => {
-        ctx.save();
-        ctx.beginPath();
-        const x = 26, y = 206, w = W - 52, h = 174, r = 20;
-        ctx.moveTo(x + r, y); ctx.lineTo(x + w - r, y); ctx.quadraticCurveTo(x + w, y, x + w, y + r);
-        ctx.lineTo(x + w, y + h - r); ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
-        ctx.lineTo(x + r, y + h); ctx.quadraticCurveTo(x, y + h, x, y + h - r);
-        ctx.lineTo(x, y + r); ctx.quadraticCurveTo(x, y, x + r, y);
-        ctx.closePath(); ctx.clip();
-        ctx.drawImage(img, x, y, w, h);
-        ctx.restore();
-
-        ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 6;
-        ctx.beginPath();
-        ctx.moveTo(x + r, y); ctx.lineTo(x + w - r, y); ctx.quadraticCurveTo(x + w, y, x + w, y + r);
-        ctx.lineTo(x + w, y + h - r); ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
-        ctx.lineTo(x + r, y + h); ctx.quadraticCurveTo(x, y + h, x, y + h - r);
-        ctx.lineTo(x, y + r); ctx.quadraticCurveTo(x, y, x + r, y);
-        ctx.closePath(); ctx.stroke();
-
-        tex.needsUpdate = true;
-      };
-      img.src = imgSrc;
-    }
-
     return tex;
   }
 
@@ -2461,7 +2410,12 @@ window.MonoWorld = (function () {
 
       const landmark3D = buildCityLandmark3D(tile);
       if (!lay.isCorner) {
-        landmark3D.position.set(0, 0.01, -0.96);
+        if (tile.type === 'dana' || tile.type === 'kesempatan') {
+          // Kotak Misteri Dana Umum & Kesempatan tepat di tengah jalan aspal!
+          landmark3D.position.set(0, 0.02, 0.42);
+        } else {
+          landmark3D.position.set(0, 0.01, -0.96);
+        }
         const signObj = buildTileSignpost3D(tile);
         signObj.group.position.set(0, 0.01, -1.34);
         tGroup.add(signObj.group);
